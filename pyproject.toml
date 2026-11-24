@@ -10,8 +10,14 @@ readme = "README.md"
 requires-python = ">=3.9"
 dependencies = ["numpy", "scipy", "fonttools"]
 
+[project.optional-dependencies]
+ufo = ["ufoLib2"]
+
+[project.scripts]
+anulekha = "anulekha.cli:main"
+
 [tool.setuptools.packages.find]
 where = ["src"]
 
 [tool.setuptools.package-data]
-anulekha = ["writer.js", "elements.js"]
+anulekha = ["writer.js", "elements.js", "app/*"]

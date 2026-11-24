@@ -1,0 +1,151 @@
+"""
+Computing a font's pen paths (the editor's Compute button) and applying hand fixes.
+
+    compute(font_path, glyphs, out_dir, fixes, profile, progress=None, cancelled=None) -> summary
+        every glyph with an outline analysed in parallel (cached by its outline and the profile:
+        a second run only redoes what changed), the fixes applied, out_dir/ductus.json written.
+    refinalize(out_dir, fixes, names, profile) -> {name: glyph entry}
+        the fixes for these glyphs applied again to the stored analysis (instant; no recompute).
+    check_fix(entry)  -> raises ValueError if a fix entry is not {"candidate": n} or
+                         {"path": [["e1+", ...], ...]}, either optionally with "splits": [[x, y], ...]
+
+ductus.json: {"version", "profile", "glyphs": {name: {glyph, cp, bounds, strokeWidth, nodes,
+edges, candidates, chosen, strokes, flags, searchFlags}}}, the format anulekha.compact reads.
+Each glyph is analysed on its own (no "built from" start hints yet).
+"""
+import concurrent.futures
+import hashlib
+import json
+import os
+import re
+import time
+
+from .fontfile import open_glyphset
+from .geometry import IDENT
+from .paths import analyse, finalize
+from .profile import INDIC
+
+ALGO = 8          # same as anulekha.ALGO
+
+_W = {}
+
+
+def _init(path, profile):
+    _W["gs"] = open_glyphset(path)[0]
+    _W["profile"] = profile
+
+
+def _work(name):
+    t0 = time.time()
+    try:
+        res = analyse(_W["gs"], name, [(name, IDENT)], None, profile=_W["profile"])
+        return name, res, None, time.time() - t0
+    except Exception as e:                   # one bad glyph must not stop the font
+        return name, None, f"{type(e).__name__}: {e}", time.time() - t0
+
+
+def _key(g, profile):
+    return hashlib.sha1(json.dumps([ALGO, profile.key(), g["d"]]).encode()).hexdigest()
+
+
+def _read(p, default):
+    if os.path.exists(p):
+        with open(p, encoding="utf-8") as f:
+            return json.load(f)
+    return default
+
+
+def _write(p, data, compact=True):
+    tmp = p + ".tmp"
+    with open(tmp, "w", encoding="utf-8") as f:
+        json.dump(data, f, ensure_ascii=False, separators=(",", ":") if compact else None, indent=None if compact else 2)
+    os.replace(tmp, p)
+
+
+def _entry(g, res, fix, profile):
+    chosen, strokes, flags = finalize(res, fix, profile=profile)
+    return dict(glyph=g["name"], cp=(g["unicodes"] or [None])[0], bounds=g["bounds"],
+                strokeWidth=res["strokeWidth"], nodes=res["nodes"], edges=res["edges"],
+                candidates=res["candidates"], chosen=chosen, strokes=strokes, flags=flags,
+                searchFlags=res["searchFlags"])
+
+
+def compute(font_path, glyphs, out_dir, fixes, profile=INDIC, progress=None, cancelled=None, workers=None):
+    os.makedirs(out_dir, exist_ok=True)
+    cache_p = os.path.join(out_dir, "cache.json")
+    cache = _read(cache_p, {})
+    todo, results, errors = [], {}, {}
+    work = [g for g in glyphs if not g["empty"]]
+    for g in work:
+        hit = cache.get(g["name"])
+        if hit and hit["key"] == _key(g, profile):
+            results[g["name"]] = hit["result"]
+        else:
+            todo.append(g)
+    total, done = len(work), len(work) - len(todo)
+    slow = []
+    if progress: progress(done, total, None, slow)
+    if todo:
+        workers = workers or max(1, (os.cpu_count() or 2) - 1)
+        by_name = {g["name"]: g for g in todo}
+        with concurrent.futures.ProcessPoolExecutor(max_workers=workers, initializer=_init,
+                                                    initargs=(font_path, profile)) as pool:
+            futures = [pool.submit(_work, g["name"]) for g in todo]
+            for fut in concurrent.futures.as_completed(futures):
+                if cancelled and cancelled():
+                    for f in futures: f.cancel()
+                    break
+                name, res, err, secs = fut.result()
+                done += 1
+                if err: errors[name] = err
+                if secs > 5: slow.append([name, round(secs, 1)])
+                results[name] = res
+                cache[name] = dict(key=_key(by_name[name], profile), result=res)
+                if progress: progress(done, total, name, sorted(slow, key=lambda s: -s[1])[:5])
+        _write(cache_p, cache)
+    if cancelled and cancelled():
+        return dict(cancelled=True, done=done, total=total)
+    out = {}
+    for g in work:
+        res = results.get(g["name"])
+        if res:
+            out[g["name"]] = _entry(g, res, fixes.get(g["name"]), profile)
+    _write(os.path.join(out_dir, "ductus.json"), dict(version=1, profile=profile.key(), glyphs=out))
+    return dict(glyphs=len(out), analysed=len(todo), errors=errors,
+                noPath=[g["name"] for g in work if not results.get(g["name"]) and g["name"] not in errors],
+                fixed=sum(1 for e in out.values() if e["chosen"]["source"] == "fix"))
+
+
+def refinalize(out_dir, fixes, names, profile=INDIC):
+    p = os.path.join(out_dir, "ductus.json")
+    d = _read(p, None)
+    if not d:
+        return {}
+    changed = {}
+    for n in names:
+        e = d["glyphs"].get(n)
+        if not e: continue
+        chosen, strokes, flags = finalize(e, fixes.get(n), profile=profile)
+        e.update(chosen=chosen, strokes=strokes, flags=flags)
+        changed[n] = e
+    _write(p, d)
+    return changed
+
+
+def check_fix(e):
+    if not isinstance(e, dict) or not ({"candidate", "path"} & set(e)) or set(e) - {"candidate", "path", "splits"} \
+            or ("candidate" in e and "path" in e):
+        raise ValueError("a fix is {candidate} or {path}, optionally with splits")
+    if "candidate" in e and (not isinstance(e["candidate"], int) or isinstance(e["candidate"], bool) or e["candidate"] < 1):
+        raise ValueError("candidate is a number from 1")
+    if "path" in e:
+        p = e["path"]
+        if not (isinstance(p, list) and p and all(isinstance(s, list) and s and
+                all(isinstance(r, str) and re.fullmatch(r"e\d+[+-]", r) for r in s) for s in p)):
+            raise ValueError('a path is a list of pen strokes, each a list like "e3+"')
+    if "splits" in e:
+        sp = e["splits"]
+        if not (isinstance(sp, list) and sp and all(isinstance(q, list) and len(q) == 2 and
+                all(isinstance(v, (int, float)) and not isinstance(v, bool) for v in q) for q in sp)):
+            raise ValueError("splits is a list of [x, y] points")
+    return e

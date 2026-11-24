@@ -14,11 +14,36 @@ The core and the writer are here, taken out of the
 [Ikshu Tulu-Tigalari font](https://github.com/virtualvinodh/ikshu-tulu-tigalari), which uses this
 package for its pen paths (its `ductus.json` came out byte-identical after the move). Ikshu keeps
 its Tulu-Tigalari side: which glyphs, their names, how its glyphs are built from each other, the
-texts its join check shapes. There is no tool of its own yet for building and correcting (inputs, review page, command line).
+texts its join check shapes. It has its own editor (`anulekha serve`, below) for any TTF / OTF / UFO.
 
 ```
-pip install -e .          # numpy, scipy, fonttools
+pip install -e .          # numpy, scipy, fonttools  (pip install -e ".[ufo]" for UFOs: ufoLib2)
 ```
+
+### The editor
+
+```
+anulekha serve [PROJECTS_DIR] [--port 8791]     # default ~/anulekha-projects
+```
+
+Open http://127.0.0.1:8791/. A **project** is a folder holding one or more fonts. Drop a `.ttf`,
+an `.otf`, or a `.zip` of a `.ufo` into a project: the glyph grid appears at once (outlines, the
+characters they map to). **Compute pen paths** analyses every glyph in parallel with a progress
+bar (Ikshu's 1,500 glyphs: about 15 s; again after a change: only what changed). The cards then
+show each glyph's path and start, `?` on the ones worth checking; filter by those, by hand-fixed,
+by no path. A glyph opens the tracing window (from Ikshu's glyph viewer): Play, the ranked
+guesses, trace by hand (fitted onto the centreline), split points (pen lifts), ← → to step.
+**Save fixes** writes `fixes/<font>.json` in the project and applies them at once.
+
+```
+<project>/anulekha.json        name, fonts, profile (writing direction, cost weights)
+<project>/fonts/               the fonts as dropped (a UFO unzipped)
+<project>/fixes/<font>.json    hand fixes {"version": 1, "ductus": {glyph: fix}}
+<project>/build/<font>/        glyphs.json (the grid), ductus.json (the paths), cache.json
+```
+
+Not yet in the editor: "written as one" (GPOS joins), "built from" start hints, trying text,
+export.
 
 ```python
 from fontTools.ttLib import TTFont
@@ -39,6 +64,7 @@ chosen, strokes, flags = finalize(res, fix=None, profile=INDIC)
 | `writer.js` (`anulekha.writer_js()`) | writes text stroke by stroke in a web page with HarfBuzz and the font: `Anulekha.create({data, harfbuzz, script})` |
 | `elements.js` (with the writer in `writer_js()`) | the same as custom elements: `<anulekha-font>`, `<anulekha-text>`, `<anulekha-controls>` (below) |
 | `page_data(font, ductus)` | what the writer loads for one font (by glyph id) |
+| `anulekha.fontfile`, `anulekha.build`, `anulekha.server`, `app/` | the editor: reading TTF / OTF / UFO, Compute, fixes, the local app |
 
 In a page:
 
@@ -60,9 +86,8 @@ The Ikshu Tulu-Tigalari test page uses these elements for all its Write rows and
    direction of closed loops; more presets.
 2. **Inputs**: TTF / OTF / UFO; every glyph with an outline; start hints from components and
    shaping; text for the join check from the font's own characters and any text given.
-3. **Review and correction**: a glyph grid, a glyph window (play, guesses, trace by hand, split
-   points), "written as one" for GPOS-placed signs (today in Ikshu's glyph viewer).
-4. **A command line and a local app** (`anulekha serve`) with a drop zone for a font.
+3. **The editor, next**: "written as one" for GPOS-placed signs (today in Ikshu's glyph viewer),
+   "built from" start hints from components, a box to try text, export (ductus.json, page data, a page).
 
 Works best for monoline or low-contrast designs. High-contrast serif and broad-nib / brush
 designs, and cursive joining by attachment, are out of scope at first.

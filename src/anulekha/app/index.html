@@ -1,0 +1,1004 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Anulekha</title>
+<style>
+  :root {
+    --paper: #f6f1e7; --card: #fffdf8; --line: #ded5c3; --ink: #2b2013; --dim: #7a6e5c;
+    --accent: #3d7f6c; --accent-ink: #ffffff; --warn: #c0563a; --good: #3d7f6c; --trace: #3c6fb4;
+    --glyph: #2b2013; --shadow: 0 2px 10px rgba(40, 30, 10, 0.12);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --paper: #1b1a17; --card: #252320; --line: #3b3832; --ink: #ece5d6; --dim: #a59b88;
+      --accent: #6cb8a2; --accent-ink: #11201b; --warn: #e07a62; --good: #6cb8a2; --trace: #7aa6e6;
+      --glyph: #ece5d6; --shadow: 0 2px 10px rgba(0, 0, 0, 0.4);
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--paper); color: var(--ink); font: 14px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  button { font: inherit; color: inherit; }
+  header { display: flex; align-items: center; gap: 14px; padding: 12px 20px; border-bottom: 1px solid var(--line); position: sticky; top: 0; background: var(--paper); z-index: 5; flex-wrap: wrap; }
+  header h1 { font-size: 1.15rem; margin: 0; letter-spacing: 0.01em; }
+  header h1 small { font-weight: 400; color: var(--dim); }
+  #crumbs { display: flex; gap: 6px; align-items: center; color: var(--dim); flex-wrap: wrap; }
+  #crumbs a { color: var(--ink); text-decoration: none; }
+  #crumbs a:hover { text-decoration: underline; }
+  main { padding: 20px; max-width: 1400px; margin: 0 auto; }
+  .btn { padding: 6px 12px; border-radius: 7px; border: 1px solid var(--line); background: var(--card); cursor: pointer; }
+  .btn:hover { border-color: var(--accent); }
+  .btn.primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); font-weight: 600; }
+  .btn:disabled { opacity: 0.45; cursor: not-allowed; }
+  .btn.danger:hover { border-color: var(--warn); color: var(--warn); }
+  input[type="text"], input[type="search"] { padding: 6px 10px; border-radius: 7px; border: 1px solid var(--line); background: var(--card); color: inherit; font: inherit; }
+  .note { color: var(--dim); font-size: 0.85rem; }
+  .bad { color: var(--warn); }
+  .good { color: var(--good); }
+  h2 { font-size: 0.78rem; letter-spacing: 0.07em; text-transform: uppercase; color: var(--dim); margin: 24px 0 10px; }
+  .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  /* projects and fonts */
+  .list { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px; }
+  .item { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; display: flex; flex-direction: column; gap: 8px; }
+  .item h3 { margin: 0; font-size: 1rem; word-break: break-all; }
+  .item a.open { color: inherit; text-decoration: none; }
+  .item a.open:hover h3 { text-decoration: underline; }
+  #drop { border: 2px dashed var(--line); border-radius: 12px; padding: 28px; text-align: center; color: var(--dim); cursor: pointer; margin-top: 6px; }
+  #drop.over { border-color: var(--accent); color: var(--ink); background: color-mix(in srgb, var(--accent) 8%, transparent); }
+  /* the font view */
+  .toolbar { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-bottom: 14px; }
+  .chips { display: flex; gap: 6px; flex-wrap: wrap; }
+  .chip { padding: 4px 10px; border-radius: 999px; border: 1px solid var(--line); background: var(--card); cursor: pointer; font-size: 0.82rem; }
+  .chip.on { background: var(--ink); color: var(--paper); border-color: var(--ink); }
+  .chip .n { opacity: 0.65; margin-left: 4px; font-variant-numeric: tabular-nums; }
+  #progress { display: flex; align-items: center; gap: 10px; min-width: 260px; }
+  [hidden] { display: none !important; }
+  #progress .bar { flex: 1; height: 8px; border-radius: 4px; background: var(--line); overflow: hidden; min-width: 120px; }
+  #progress .bar i { display: block; height: 100%; background: var(--accent); width: 0; transition: width 0.3s; }
+  #grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(112px, 1fr)); gap: 10px; }
+  .gcard { position: relative; background: var(--card); border: 1px solid var(--line); border-radius: 9px; padding: 6px 6px 5px; cursor: pointer;
+    display: flex; flex-direction: column; align-items: center; gap: 3px; content-visibility: auto; contain-intrinsic-size: 112px 128px; }
+  .gcard:hover { box-shadow: var(--shadow); border-color: var(--accent); }
+  .gcard:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+  .gcard svg { width: 100%; height: 84px; display: block; }
+  .gcard .nm { font: 0.66rem/1.2 ui-monospace, "SF Mono", Menlo, monospace; color: var(--dim); max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .gcard .badge { position: absolute; top: 4px; right: 6px; font-size: 0.72rem; }
+  .gcard .badge.fix { color: var(--accent); }
+  .gcard .badge.check { color: var(--warn); font-weight: 700; }
+  .gcard .badge.unsaved { color: var(--warn); }
+  .gcard .cp { position: absolute; top: 4px; left: 6px; font: 0.6rem ui-monospace, Menlo, monospace; color: var(--dim); }
+  #empty { color: var(--dim); padding: 30px 0; }
+  /* the glyph window (from Ikshu's glyph viewer, Ductus tab) */
+  #win { position: fixed; inset: 0; background: rgba(10, 9, 8, 0.6); display: none; align-items: center; justify-content: center; padding: 20px; z-index: 20; }
+  #win.open { display: flex; }
+  #win-panel { position: relative; background: var(--card); border: 1px solid var(--line); border-radius: 14px; width: 100%; max-width: 1120px; max-height: 94vh;
+    overflow-y: auto; display: grid; grid-template-columns: minmax(0, 1fr) 320px; box-shadow: var(--shadow); }
+  @media (max-width: 780px) { #win-panel { grid-template-columns: 1fr; } }
+  #du-canvas-wrap { background: var(--paper); border-radius: 14px 0 0 14px; padding: 14px; display: flex; align-items: center; justify-content: center; min-height: 380px; }
+  #du-svg { width: 100%; max-height: 76vh; touch-action: none; cursor: crosshair; user-select: none; }
+  #du-info { padding: 20px; display: flex; flex-direction: column; gap: 13px; font-size: 0.84rem; }
+  #du-info h3 { font: 600 1rem/1.3 ui-monospace, "SF Mono", Menlo, monospace; margin: 0; word-break: break-all; padding-right: 30px; }
+  .lab { font-size: 0.68rem; letter-spacing: 0.07em; text-transform: uppercase; color: var(--dim); margin-bottom: 4px; }
+  .du-note { color: var(--dim); font-size: 0.78rem; line-height: 1.4; }
+  .du-note.bad { color: var(--warn); }
+  .du-note.good { color: var(--good); }
+  .du-row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: 6px; }
+  .du-row button { padding: 4px 9px; border-radius: 6px; border: 1px solid var(--line); background: var(--paper); font-size: 0.78rem; cursor: pointer; }
+  .du-row button:hover { border-color: var(--accent); }
+  .du-row button.active { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+  .du-row button.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); font-weight: 600; }
+  .du-row label { color: var(--dim); font-size: 0.76rem; }
+  .du-path { font: 0.78rem ui-monospace, Menlo, monospace; word-break: break-word; }
+  #win-close { position: absolute; top: 10px; right: 12px; border: none; background: none; font-size: 1.5rem; line-height: 1; cursor: pointer; color: var(--dim); z-index: 2; }
+  #win-close:hover { color: var(--ink); }
+  .nav { display: flex; gap: 6px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Anulekha <small>font ductus</small></h1>
+  <nav id="crumbs"></nav>
+</header>
+<main id="app"></main>
+
+<div id="win" role="dialog" aria-label="Glyph">
+  <div id="win-panel">
+    <button id="win-close" aria-label="Close" title="Close (Esc)">&times;</button>
+    <div id="du-canvas-wrap"><svg id="du-svg" role="img" aria-label="Glyph to trace"></svg></div>
+    <div id="du-info">
+      <div class="row" style="justify-content: space-between;">
+        <div class="nav"><button class="btn" id="du-prev" title="Previous glyph (←)">←</button><button class="btn" id="du-next" title="Next glyph (→)">→</button></div>
+        <span class="note" id="du-pos"></span>
+      </div>
+      <h3 id="du-name"></h3>
+      <div class="du-note" id="du-chars"></div>
+      <div>
+        <div class="lab">Trace it</div>
+        <div class="du-note">Draw over the glyph the way it is written: press, draw, release. Releasing lifts the pen; start the next stroke where you stopped to carry on. A rough line is fine: it is fitted onto the glyph's centreline.</div>
+        <div class="du-row"><button id="du-undo">Undo stroke</button><button id="du-clear">Clear trace</button><button id="du-play">Play</button>
+          <label><input type="checkbox" id="du-edges"> edge ids</label></div>
+        <div class="du-note" id="du-trace-status"></div>
+      </div>
+      <div>
+        <div class="lab">Split a stroke</div>
+        <div class="du-note">The thin line is the centreline, the dots its junctions and ends. Double-click the line where the pen lifts: the stroke splits there (◆). Double-click a junction dot to lift the pen there (a ring). Double-click a ◆ or ring again to take it away.</div>
+        <div class="du-note" id="du-split-status"></div>
+      </div>
+      <div>
+        <div class="lab">Or pick a guess</div>
+        <div class="du-row" id="du-guesses"></div>
+      </div>
+      <div>
+        <div class="lab">Path</div>
+        <div class="du-path" id="du-path"></div>
+        <div class="du-note" id="du-fix-state"></div>
+      </div>
+      <div class="du-row"><button id="du-save" class="primary">Save fixes</button></div>
+      <div class="du-note" id="du-save-status"></div>
+    </div>
+  </div>
+</div>
+
+<script>
+'use strict';
+const $ = id => document.getElementById(id);
+const app = $('app');
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+async function api(path, opts = {}) {
+  const r = await fetch('/api/projects' + path, opts);
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(j.error || `HTTP ${r.status}`);
+  return j;
+}
+const enc = encodeURIComponent;
+const REVIEW_FLAGS = ['close call', 'closed loop (start guessed)'];
+
+// ---------------------------------------------------------------- routing: #/  #/p/ID  #/p/ID/f/FONT
+let view = {}, lastHash = location.hash;
+function route() {
+  if (view.kind === 'font' && location.hash !== lastHash && duUnsavedCount() &&
+      !confirm(`${duUnsavedCount()} fix(es) are not saved. Leave without saving?`)) {
+    history.replaceState(null, '', lastHash); return;
+  }
+  lastHash = location.hash;
+  const m = location.hash.match(/^#\/p\/([^/]+)(?:\/f\/([^/]+))?/);
+  closeWin(true);
+  stopPolling();
+  if (!m) return showProjects();
+  if (!m[2]) return showProject(decodeURIComponent(m[1]));
+  return showFont(decodeURIComponent(m[1]), decodeURIComponent(m[2]));
+}
+window.addEventListener('hashchange', route);
+function crumbs(items) {
+  $('crumbs').innerHTML = [['#/', 'Projects'], ...items].map(([href, t], i, a) =>
+    i < a.length - 1 ? `<a href="${href}">${esc(t)}</a> <span>›</span>` : `<span style="color:var(--ink)">${esc(t)}</span>`).join(' ');
+}
+
+// ---------------------------------------------------------------- projects
+async function showProjects() {
+  view = { kind: 'projects' };
+  crumbs([]);
+  app.innerHTML = `<h2>Projects</h2><div class="list" id="plist"><div class="note">Loading…</div></div>
+    <h2>New project</h2><div class="row"><input type="text" id="pname" placeholder="Name, e.g. Ikshu or My family" size="30">
+    <button class="btn primary" id="pcreate">Create</button><span class="note" id="pmsg"></span></div>
+    <p class="note" style="margin-top:22px">A project is a folder holding one or more fonts, each with its pen paths and your fixes.</p>`;
+  const list = await api('');
+  $('plist').innerHTML = list.length ? list.map(p => `<div class="item"><a class="open" href="#/p/${enc(p.id)}"><h3>${esc(p.name)}</h3></a>
+      <div class="note">${p.fonts} font${p.fonts === 1 ? '' : 's'}</div></div>`).join('') : '<div class="note">No projects yet: create one below.</div>';
+  const create = async () => {
+    try { const r = await api('', { method: 'POST', body: JSON.stringify({ name: $('pname').value }) }); location.hash = `#/p/${enc(r.id)}`; }
+    catch (e) { $('pmsg').textContent = e.message; $('pmsg').className = 'note bad'; }
+  };
+  $('pcreate').onclick = create;
+  $('pname').onkeydown = e => { if (e.key === 'Enter') create(); };
+  $('pname').focus();
+}
+
+// ---------------------------------------------------------------- one project: its fonts, the drop zone
+async function showProject(pid) {
+  view = { kind: 'project', pid };
+  const p = await api('/' + enc(pid));
+  crumbs([[`#/p/${enc(pid)}`, p.name]]);
+  const fontCard = f => `<div class="item">
+      <a class="open" href="#/p/${enc(pid)}/f/${enc(f.id)}"><h3>${esc(f.id)}</h3></a>
+      <div class="note">${esc(f.name || f.file)} · ${f.glyphs ?? '?'} glyphs</div>
+      <div class="note">${f.computed ? '<span class="good">pen paths computed</span>' : 'not computed yet'}${f.fixes ? ` · ${f.fixes} hand fix${f.fixes === 1 ? '' : 'es'}` : ''}</div>
+      <div class="row"><a class="btn" href="#/p/${enc(pid)}/f/${enc(f.id)}" style="text-decoration:none">Open</a>
+        <button class="btn danger" data-rm="${esc(f.id)}">Remove</button></div></div>`;
+  app.innerHTML = `<h2>Fonts</h2><div class="list" id="flist">${p.fonts.length ? p.fonts.map(fontCard).join('') : '<div class="note">No fonts yet.</div>'}</div>
+    <h2>Add a font</h2>
+    <div id="drop" tabindex="0">Drop a <b>.ttf</b>, an <b>.otf</b>, or a <b>.zip</b> holding a <b>.ufo</b> folder here, or click to choose.
+      <input type="file" id="fpick" accept=".ttf,.otf,.zip" multiple hidden></div>
+    <div class="note" id="dmsg" style="margin-top:8px"></div>`;
+  app.querySelectorAll('[data-rm]').forEach(b => b.onclick = async () => {
+    if (!confirm(`Remove ${b.dataset.rm} from this project? Its font file and pen paths are deleted; its hand fixes are kept aside (fixes/${b.dataset.rm}.json.removed).`)) return;
+    await api(`/${enc(pid)}/fonts/${enc(b.dataset.rm)}`, { method: 'DELETE' });
+    showProject(pid);
+  });
+  const drop = $('drop'), pick = $('fpick');
+  const upload = async files => {
+    for (const file of files) {
+      $('dmsg').textContent = `Reading ${file.name}…`; $('dmsg').className = 'note';
+      try {
+        const f = await api(`/${enc(pid)}/fonts`, { method: 'POST', headers: { 'X-Filename': enc(file.name) }, body: file });
+        $('dmsg').innerHTML = `<span class="good">Added ${esc(f.id)}: ${f.glyphs} glyphs.</span>`;
+      } catch (e) { $('dmsg').textContent = `${file.name}: ${e.message}`; $('dmsg').className = 'note bad'; return; }
+    }
+    showProject(pid);
+  };
+  drop.onclick = () => pick.click();
+  drop.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') pick.click(); };
+  pick.onchange = () => upload([...pick.files]);
+  drop.ondragover = e => { e.preventDefault(); drop.classList.add('over'); };
+  drop.ondragleave = () => drop.classList.remove('over');
+  drop.ondrop = e => {
+    e.preventDefault(); drop.classList.remove('over');
+    const items = [...(e.dataTransfer.items || [])];
+    if (items.some(it => it.webkitGetAsEntry && it.webkitGetAsEntry() && it.webkitGetAsEntry().isDirectory)) {
+      $('dmsg').textContent = 'A .ufo is a folder: zip it first (right-click › Compress), then drop the .zip.'; $('dmsg').className = 'note bad'; return;
+    }
+    upload([...e.dataTransfer.files]);
+  };
+}
+
+// ---------------------------------------------------------------- one font: the grid
+let GLYPHS = [], GLYPH = {}, DU = {}, duFixes = {}, duSaved = {}, FILTER = 'all', QUERY = '', shown = [];
+let pollT = 0;
+function stopPolling() { clearTimeout(pollT); pollT = 0; }
+async function showFont(pid, fid) {
+  view = { kind: 'font', pid, fid };
+  const [p, f] = await Promise.all([api('/' + enc(pid)), api(`/${enc(pid)}/fonts/${enc(fid)}`)]);
+  crumbs([[`#/p/${enc(pid)}`, p.name], [`#/p/${enc(pid)}/f/${enc(fid)}`, fid]]);
+  app.innerHTML = `<div class="toolbar">
+      <button class="btn primary" id="compute"></button>
+      <div id="progress" hidden><div class="bar"><i></i></div><span class="note" id="ptext"></span><button class="btn" id="pcancel">Cancel</button></div>
+      <span class="note" id="cmsg"></span>
+      <span style="flex:1"></span>
+      <button class="btn" id="saveall" hidden></button>
+    </div>
+    <div class="toolbar"><input type="search" id="q" placeholder="Search name or character" size="26"><div class="chips" id="chips"></div></div>
+    <div id="grid"></div><div id="empty" hidden>Nothing matches.</div>`;
+  GLYPHS = await (await fetch(`/api/projects/${enc(pid)}/fonts/${enc(fid)}/glyphs`)).json();
+  GLYPH = {}; GLYPHS.forEach(g => { GLYPH[g.name] = g; });
+  await loadDuctus();
+  $('compute').onclick = startCompute;
+  $('pcancel').onclick = () => api(`/${enc(pid)}/fonts/${enc(fid)}/compute`, { method: 'DELETE' });
+  $('saveall').onclick = () => duSave($('cmsg'));
+  $('q').value = QUERY;
+  $('q').oninput = () => { QUERY = $('q').value; renderGrid(); };
+  renderChips(); renderGrid(); computeState(f.job || null);
+  if (f.job && f.job.running) poll();
+}
+async function loadDuctus() {
+  const d = await api(`/${enc(view.pid)}/fonts/${enc(view.fid)}/ductus`);
+  DU = d.glyphs; duFixes = d.fixes || {}; duSaved = JSON.parse(JSON.stringify(duFixes)); view.computed = d.computed;
+}
+const isCheck = n => DU[n] && (DU[n].f || []).some(f => REVIEW_FLAGS.includes(f));
+const isFixed = n => !!duFixes[n];
+const FILTERS = [
+  ['all', 'All', g => true],
+  ['path', 'With a pen path', g => !!DU[g.name]],
+  ['check', 'Worth checking ?', g => isCheck(g.name)],
+  ['fixed', 'Hand-fixed ✎', g => isFixed(g.name)],
+  ['nopath', 'No pen path', g => !g.empty && !DU[g.name]],
+  ['empty', 'Empty', g => g.empty],
+];
+function renderChips() {
+  $('chips').innerHTML = FILTERS.map(([id, label, fn]) => {
+    const n = GLYPHS.filter(fn).length;
+    if (!n && id !== 'all' && id !== FILTER) return '';
+    return `<button class="chip${FILTER === id ? ' on' : ''}" data-f="${id}">${label}<span class="n">${n}</span></button>`;
+  }).join('');
+  $('chips').querySelectorAll('.chip').forEach(b => b.onclick = () => { FILTER = b.dataset.f; renderChips(); renderGrid(); });
+}
+const chars = g => g.unicodes.map(cp => String.fromCodePoint(cp)).join(' ');
+const uplus = g => g.unicodes.length ? 'U+' + g.unicodes[0].toString(16).toUpperCase().padStart(4, '0') : '';
+function matches(g) {
+  if (!QUERY) return true;
+  const q = QUERY.trim().toLowerCase();
+  return g.name.toLowerCase().includes(q) || chars(g).includes(QUERY.trim()) || uplus(g).toLowerCase().includes(q);
+}
+function cardSVG(g) {
+  const b = g.bounds || [0, 0, g.width || 500, 700];
+  const pad = 0.08 * Math.max(b[2] - b[0], b[3] - b[1], 200);
+  const vb = `${b[0] - pad} ${-(b[3] + pad)} ${b[2] - b[0] + 2 * pad} ${b[3] - b[1] + 2 * pad}`;
+  let ink = `<path d="${g.d}" fill="var(--glyph)" fill-opacity="${DU[g.name] ? 0.22 : 0.9}"/>`;
+  if (DU[g.name]) {
+    const gr = duGraph(g.name, (duFixes[g.name] && duFixes[g.name].splits) || []), w = gr.w;
+    const path = duPathOf(gr, duFixes[g.name]);
+    let ok = true;
+    try { ok = !duCheck(gr, path).err; } catch (e) { ok = false; }
+    if (ok) path.forEach(stroke => {
+      const P = duStrokePoints(gr, stroke);
+      ink += `<polyline points="${duPts(P)}" fill="none" stroke="var(--accent)" stroke-width="${0.32 * w}" stroke-linecap="round" stroke-linejoin="round"/>`;
+      ink += `<circle cx="${P[0][0]}" cy="${P[0][1]}" r="${0.42 * w}" fill="var(--warn)"/>`;
+    });
+  }
+  return `<svg viewBox="${vb}" xmlns="http://www.w3.org/2000/svg"><g transform="scale(1,-1)">${ink}</g></svg>`;
+}
+function cardHTML(g) {
+  const fixed = isFixed(g.name), unsaved = JSON.stringify(duFixes[g.name] || null) !== JSON.stringify(duSaved[g.name] || null);
+  const badge = unsaved ? '<span class="badge unsaved" title="Fix not saved">✎•</span>' : fixed ? '<span class="badge fix" title="Hand-fixed">✎</span>'
+    : isCheck(g.name) ? `<span class="badge check" title="Worth checking: ${esc(DU[g.name].f.filter(f => REVIEW_FLAGS.includes(f)).join(', '))}">?</span>` : '';
+  return `${g.empty ? '' : cardSVG(g)}<span class="cp">${esc(uplus(g))}</span>${badge}<span class="nm" title="${esc(g.name)}">${esc(g.name)}</span>`;
+}
+function renderGrid() {
+  const fn = FILTERS.find(f => f[0] === FILTER)[2];
+  shown = GLYPHS.filter(g => fn(g) && matches(g)).map(g => g.name);
+  const grid = $('grid');
+  grid.innerHTML = '';
+  const frag = document.createDocumentFragment();
+  shown.forEach(n => {
+    const g = GLYPH[n], c = document.createElement('div');
+    c.className = 'gcard'; c.tabIndex = 0; c.dataset.name = n;
+    c.title = `${n}${g.unicodes.length ? ' · ' + chars(g) + ' ' + uplus(g) : ''}${DU[n] ? '' : g.empty ? ' · empty' : view.computed ? ' · no pen path found' : ''}`;
+    c.innerHTML = cardHTML(g);
+    c.onclick = () => openWin(n);
+    c.onkeydown = e => { if (e.key === 'Enter') openWin(n); };
+    frag.appendChild(c);
+  });
+  grid.appendChild(frag);
+  $('empty').hidden = shown.length > 0;
+  updateSaveAll();
+}
+function refreshCard(n) {
+  const c = $('grid') && $('grid').querySelector(`.gcard[data-name="${CSS.escape(n)}"]`);
+  if (c) c.innerHTML = cardHTML(GLYPH[n]);
+}
+function updateSaveAll() {
+  const n = duUnsavedCount(), b = $('saveall');
+  if (!b) return;
+  b.hidden = !n; b.textContent = `Save fixes (${n})`;
+}
+
+// ---------------------------------------------------------------- Compute
+function computeState(job) {
+  const running = job && job.running;
+  $('compute').textContent = view.computed ? 'Recompute pen paths' : 'Compute pen paths';
+  $('compute').disabled = !!running;
+  $('progress').hidden = !running;
+  if (running) {
+    const pct = job.total ? Math.round(100 * job.done / job.total) : 0;
+    $('progress').querySelector('i').style.width = pct + '%';
+    $('ptext').textContent = `${job.done} / ${job.total || '…'} glyphs` + (job.slow && job.slow.length ? ` · slow: ${job.slow.map(s => s[0]).slice(0, 2).join(', ')}` : '');
+  }
+  if (!running && job && job.result && !job.result.cancelled) {
+    const r = job.result;
+    $('cmsg').innerHTML = `Computed ${r.glyphs} pen paths in ${job.seconds} s (${r.analysed} analysed, the rest from the cache)` +
+      (r.noPath && r.noPath.length ? ` · ${r.noPath.length} without a centreline` : '') +
+      (Object.keys(r.errors || {}).length ? ` · <span class="bad">${Object.keys(r.errors).length} failed</span>` : '');
+  } else if (!running && job && job.result && job.result.cancelled) $('cmsg').textContent = 'Cancelled.';
+  else if (!running && job && job.error) { $('cmsg').textContent = 'Stopped: ' + job.error; $('cmsg').className = 'note bad'; }
+  else if (!view.computed && !running) $('cmsg').textContent = 'Press Compute to find the pen paths (about a minute for a large font; later runs only redo what changed).';
+}
+async function startCompute() {
+  const unsaved = duUnsavedCount();
+  if (unsaved && !confirm(`${unsaved} fix(es) are not saved; Compute uses the saved ones. Compute anyway?`)) return;
+  $('cmsg').textContent = ''; $('cmsg').className = 'note';
+  const job = await api(`/${enc(view.pid)}/fonts/${enc(view.fid)}/compute`, { method: 'POST' });
+  computeState(job); poll();
+}
+async function poll() {
+  stopPolling();
+  const v = view;
+  const job = await api(`/${enc(v.pid)}/fonts/${enc(v.fid)}/compute`);
+  if (view !== v) return;
+  computeState(job);
+  if (job.running) { pollT = setTimeout(poll, 600); return; }
+  await loadDuctus();
+  if (view !== v) return;
+  computeState(job); renderChips(); renderGrid();
+}
+
+// ---------------------------------------------------------------- the glyph window: Ikshu's glyph viewer's
+// Ductus tab, for any font. A compact entry (anulekha.compact, uncut) per glyph in DU; the trace is
+// fitted onto the centreline here (duSnap), split points cut here (duSplit = anulekha.graph.split);
+// Save sends the fixes, and the server applies the changed ones at once.
+const duSvg = $('du-svg');
+const DU_NS = 'http://www.w3.org/2000/svg';
+let duName = null, duTrace = [], duDrawing = null, duMissing = [], duRaf = 0, duFlip = null;
+function duEl(tag, attrs, parent) {
+  const e = document.createElementNS(DU_NS, tag);
+  for (const k in attrs) e.setAttribute(k, attrs[k]);
+  if (parent) parent.appendChild(e);
+  return e;
+}
+const duPts = P => P.map(p => p[0] + ',' + p[1]).join(' ');
+function duEdges(g) {
+  if (!g._edges) {
+    g._edges = {};
+    Object.entries(g.e).forEach(([id, [a, b, level, flat]]) => {
+      const points = []; let x = 0, y = 0;
+      for (let i = 0; i < flat.length; i += 2) { x += flat[i]; y += flat[i + 1]; points.push([x, y]); }
+      g._edges[id] = { a, b, level, points };
+    });
+  }
+  return g._edges;
+}
+function duCum(P) {
+  const c = [0];
+  for (let i = 1; i < P.length; i++) c.push(c[i - 1] + Math.hypot(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1]));
+  return c;
+}
+function duCheck(g, path) {
+  const E = duEdges(g), covered = new Set();
+  if (!path.length) return { err: 'Nothing traced yet.', missing: Object.keys(E) };
+  for (const stroke of path) {
+    let at = null;
+    for (const ref of stroke) {
+      const e = E[ref.slice(0, -1)], fwd = ref.endsWith('+');
+      if (!e) return { err: `"${ref}" is not an edge of this glyph.`, missing: [] };
+      if (at !== null && (fwd ? e.a : e.b) !== at) return { err: `${ref} starts at ${fwd ? e.a : e.b}, but the pen is at ${at}.`, missing: [] };
+      at = fwd ? e.b : e.a; covered.add(ref.slice(0, -1));
+    }
+  }
+  const missing = Object.keys(E).filter(id => !covered.has(id));
+  return missing.length ? { err: `Not traced yet: ${missing.join(', ')} (red).`, missing } : { err: null, missing: [] };
+}
+function duStrokePoints(g, stroke) {
+  const E = duEdges(g), out = [];
+  for (const ref of stroke) {
+    const e = E[ref.slice(0, -1)];
+    const P = ref.endsWith('+') ? e.points : e.points.slice().reverse();
+    P.forEach((p, i) => { if (i || !out.length) out.push(p); });
+  }
+  return out;
+}
+function duPathOf(g, entry) {
+  if (!entry) return g.k[0][1];
+  if (entry.candidate) return (g.k[entry.candidate - 1] || g.k[0])[1];
+  return entry.path;
+}
+function duEntryFor(g, path, splits) {
+  if (splits && splits.length) return { path, splits };
+  const i = g.k.findIndex(c => JSON.stringify(c[1]) === JSON.stringify(path));
+  if (i === 0) return null;
+  return i > 0 ? { candidate: i + 1 } : { path };
+}
+// split points: anulekha.graph.split, keep the two the same
+const duRnd = v => Math.floor(v + 0.5), duNum = id => parseInt(id.slice(1), 10);
+function duSplit(g, splits) {
+  const nodes = {}, edges = {}, parts = {}, owner = {}, lifts = [];
+  Object.entries(g.nd).forEach(([k, v]) => { nodes[k] = { x: v[0], y: v[1] }; });
+  Object.entries(duEdges(g)).forEach(([k, e]) => { edges[k] = { a: e.a, b: e.b, level: e.level, points: e.points.map(p => p.slice()) }; owner[k] = k; });
+  let ne = Math.max(0, ...Object.keys(edges).map(duNum)), nn = Math.max(0, ...Object.keys(nodes).map(duNum));
+  for (const [px, py] of splits) {
+    let best = null;
+    for (const [eid, e] of Object.entries(edges)) {
+      const P = e.points;
+      for (let i = 1; i < P.length; i++) {
+        const [ax, ay] = P[i - 1], [bx, by] = P[i], vx = bx - ax, vy = by - ay, L2 = vx * vx + vy * vy;
+        const u = L2 ? Math.max(0, Math.min(1, ((px - ax) * vx + (py - ay) * vy) / L2)) : 0;
+        const qx = ax + u * vx, qy = ay + u * vy, d = Math.hypot(px - qx, py - qy);
+        if (!best || d < best.d) best = { d, eid, i, qx, qy };
+      }
+    }
+    if (!best) continue;
+    const { eid, i, qx, qy } = best, e = edges[eid];
+    const ends = [e.a, e.b].map(n => [Math.hypot(qx - nodes[n].x, qy - nodes[n].y), n])
+      .sort((p, q) => p[0] - q[0] || (p[1] < q[1] ? -1 : p[1] > q[1] ? 1 : 0));
+    if (ends[0][0] < 0.25 * g.w) { lifts.push(ends[0][1]); continue; }
+    const q = [duRnd(qx), duRnd(qy)], P = e.points, same = (a, b) => a[0] === b[0] && a[1] === b[1];
+    const first = P.slice(0, i).concat(same(q, P[i - 1]) ? [] : [q]);
+    const rest = (same(q, P[i]) ? [] : [q]).concat(P.slice(i));
+    ne++; nn++;
+    const nid = 'n' + nn, nw = 'e' + ne;
+    nodes[nid] = { x: q[0], y: q[1], split: true };
+    edges[nw] = { a: nid, b: e.b, level: e.level, points: rest };
+    edges[eid] = { a: e.a, b: nid, level: e.level, points: first };
+    const o = owner[eid]; owner[nw] = o;
+    const seq = parts[o] || (parts[o] = [o]);
+    seq.splice(seq.indexOf(eid) + 1, 0, nw);
+    lifts.push(nid);
+  }
+  return { nodes, edges, parts, lifts };
+}
+const duRewrite = (path, parts) => path.map(st => st.flatMap(r => {
+  const ids = parts[r.slice(0, -1)];
+  return !ids ? [r] : r.endsWith('+') ? ids.map(i => i + '+') : ids.slice().reverse().map(i => i + '-');
+}));
+function duGraph(name, splits) {
+  const g = DU[name], key = JSON.stringify(splits || []);
+  g._cuts = g._cuts || {};
+  if (g._cuts[key]) return g._cuts[key];
+  let d;
+  if (!splits || !splits.length) d = Object.assign({}, g, { lifts: new Set(), splitNodes: new Set(), liftOf: [] });
+  else {
+    const r = duSplit(g, splits), nd = {}, E = {};
+    Object.entries(r.nodes).forEach(([k, v]) => { nd[k] = [v.x, v.y]; });
+    Object.entries(r.edges).forEach(([k, e]) => { E[k] = { a: e.a, b: e.b, level: e.level, points: e.points }; });
+    d = Object.assign({}, g, { nd, _edges: E, k: g.k.map(c => [c[0], duRewrite(c[1], r.parts), ...c.slice(2)]),
+      lifts: new Set(r.lifts), splitNodes: new Set(Object.keys(r.nodes).filter(k => r.nodes[k].split)), liftOf: r.lifts });
+  }
+  delete d._cuts;
+  return (g._cuts[key] = d);
+}
+const duSplitsOf = name => (duFixes[name] && duFixes[name].splits) || [];
+const duG = () => duGraph(duName, duSplitsOf(duName));
+const duFrom = (E, r) => { const e = E[r.slice(0, -1)]; return r.endsWith('+') ? e.a : e.b; };
+const duTo = (E, r) => { const e = E[r.slice(0, -1)]; return r.endsWith('+') ? e.b : e.a; };
+function duBreak(g, path) {
+  const E = duEdges(g), out = [];
+  path.forEach(stroke => {
+    let cur = [];
+    stroke.forEach((ref, i) => {
+      cur.push(ref);
+      if (i < stroke.length - 1 && g.lifts.has(duTo(E, ref))) { out.push(cur); cur = []; }
+    });
+    if (cur.length) out.push(cur);
+  });
+  return out;
+}
+function duSplitStatus(text, cls) { const el = $('du-split-status'); el.textContent = text; el.className = 'du-note' + (cls ? ' ' + cls : ''); }
+function duSplitAt(p) {
+  const g = duG(), w = g.w, E = duEdges(g);
+  let best = null;
+  Object.values(E).forEach(e => {
+    const P = e.points;
+    for (let i = 1; i < P.length; i++) {
+      const [ax, ay] = P[i - 1], [bx, by] = P[i], vx = bx - ax, vy = by - ay, L2 = vx * vx + vy * vy;
+      const u = L2 ? Math.max(0, Math.min(1, ((p[0] - ax) * vx + (p[1] - ay) * vy) / L2)) : 0;
+      const q = [ax + u * vx, ay + u * vy], d = Math.hypot(p[0] - q[0], p[1] - q[1]);
+      if (!best || d < best.d) best = { d, q };
+    }
+  });
+  const nodeNear = pt => {
+    let nb = null;
+    Object.entries(g.nd).forEach(([nid, xy]) => { const d = Math.hypot(pt[0] - xy[0], pt[1] - xy[1]); if (!nb || d < nb.d) nb = { d, nid }; });
+    return nb && nb.d < 0.8 * w ? nb.nid : null;
+  };
+  let nid = nodeNear(p);
+  if (!nid) {
+    if (!best || best.d > w) { duSplitStatus('Double-click on the centreline (the thin line) or one of its dots.', 'bad'); return; }
+    nid = nodeNear(best.q);
+    if (!nid) { duAddSplit([duRnd(best.q[0]), duRnd(best.q[1])]); return; }
+  }
+  const k = g.liftOf.indexOf(nid);
+  if (k >= 0) { duRemoveSplit(k); return; }
+  const deg = Object.values(E).reduce((c, e) => c + (e.a === nid) + (e.b === nid), 0);
+  if (deg < 2) { duSplitStatus('That is the end of a stroke: the pen lifts there anyway.', 'bad'); return; }
+  duAddSplit(g.nd[nid].slice());
+}
+function duAddSplit(q) {
+  const g = duG(), splits = duSplitsOf(duName).concat([q]);
+  const g2 = duGraph(duName, splits), N = g2.liftOf[g2.liftOf.length - 1];
+  let path = duCurrentPath(g);
+  if (g2.splitNodes.has(N) && !g.nd[N]) {
+    const E2 = duEdges(g2), Y = Object.keys(E2).find(id => E2[id].a === N), Z = Object.keys(E2).find(id => E2[id].b === N && id !== Y);
+    path = path.map(st => st.flatMap(r => r === Z + '+' ? [Z + '+', Y + '+'] : r === Z + '-' ? [Y + '-', Z + '-'] : [r]));
+  }
+  duFixes[duName] = { path: duBreak(g2, path), splits };
+  duSplitStatus(g2.splitNodes.has(N) ? 'Split the stroke there. Save to keep it.' : 'The pen lifts at that junction now. Save to keep it.', 'good');
+  duAfterSplit();
+}
+function duRemoveSplit(k) {
+  const g = duG(), E = duEdges(g), N = g.liftOf[k];
+  const splits = duSplitsOf(duName).filter((_, i) => i !== k), g2 = duGraph(duName, splits);
+  let path = [];
+  duCurrentPath(g).forEach(st => {
+    const prev = path[path.length - 1];
+    if (prev && !g2.lifts.has(N) && duTo(E, prev[prev.length - 1]) === N && duFrom(E, st[0]) === N) prev.push(...st);
+    else path.push(st.slice());
+  });
+  if (g.splitNodes.has(N)) {
+    const Q = Object.keys(E).find(id => E[id].a === N), P = Object.keys(E).find(id => E[id].b === N && id !== Q), qn = duNum(Q);
+    path = path.map(st => {
+      const o = [];
+      st.forEach(r => {
+        const last = o[o.length - 1];
+        if (r === Q + '+' && last === P + '+') return;
+        if (r === P + '-' && last === Q + '-') { o[o.length - 1] = P + '-'; return; }
+        o.push(r);
+      });
+      return o;
+    });
+    path = path.some(st => st.some(r => r.slice(0, -1) === Q)) ? null
+      : path.map(st => st.map(r => { const n = duNum(r.slice(0, -1)); return n > qn ? 'e' + (n - 1) + r.slice(-1) : r; }));
+  }
+  const what = g.splitNodes.has(N) ? 'split' : 'lift point';
+  let note = `Took that ${what} away. Save to keep it.`, cls = 'good';
+  if (!path || duCheck(g2, path).err) {
+    path = duBreak(g2, g2.k[0][1]);
+    note = `Took that ${what} away; your path needed it, so this is guess #1 again: trace it if that is wrong.`; cls = 'bad';
+  }
+  const entry = duEntryFor(g2, path, splits);
+  if (entry) duFixes[duName] = entry; else delete duFixes[duName];
+  duSplitStatus(note, cls);
+  duAfterSplit();
+}
+function duAfterSplit() {
+  if (duTrace.length) duAfterTrace();
+  else { duTraceStatus(''); duDraw(); duInfo(); duPlay(); }
+  refreshCard(duName); updateSaveAll();
+}
+// fitting a trace onto the centreline (like matching a GPS track to roads), Viterbi over (edge, direction)
+function duResample(P, step) {
+  const c = duCum(P), total = c[c.length - 1], out = [];
+  if (total < 1e-6) return [P[0]];
+  for (let s = 0, i = 1; ; s = Math.min(s + step, total)) {
+    while (i < P.length - 1 && c[i] < s) i++;
+    const t = c[i] > c[i - 1] ? (s - c[i - 1]) / (c[i] - c[i - 1]) : 0;
+    out.push([P[i - 1][0] + t * (P[i][0] - P[i - 1][0]), P[i - 1][1] + t * (P[i][1] - P[i - 1][1])]);
+    if (s >= total) break;
+  }
+  return out;
+}
+function duProject(gm, p) {
+  let best = { d: Infinity, s: 0, t: [1, 0] };
+  for (let i = 1; i < gm.P.length; i++) {
+    const a = gm.P[i - 1], b = gm.P[i], vx = b[0] - a[0], vy = b[1] - a[1], L2 = vx * vx + vy * vy;
+    const u = L2 ? Math.max(0, Math.min(1, ((p[0] - a[0]) * vx + (p[1] - a[1]) * vy) / L2)) : 0;
+    const qx = a[0] + u * vx, qy = a[1] + u * vy, d = Math.hypot(p[0] - qx, p[1] - qy);
+    if (d < best.d) { const L = Math.sqrt(L2) || 1; best = { d, s: gm.c[i - 1] + u * (gm.c[i] - gm.c[i - 1]), t: [vx / L, vy / L] }; }
+  }
+  return best;
+}
+function duRoute(g, from, to) {
+  const E = duEdges(g), dist = { [from]: 0 }, prev = {}, todo = new Set(Object.keys(g.nd));
+  while (todo.size) {
+    let u = null;
+    todo.forEach(n => { if (dist[n] !== undefined && (u === null || dist[n] < dist[u])) u = n; });
+    if (u === null || u === to) break;
+    todo.delete(u);
+    Object.entries(E).forEach(([id, e]) => {
+      const L = duCum(e.points).pop();
+      [[e.a, e.b, '+'], [e.b, e.a, '-']].forEach(([x, y, sgn]) => {
+        if (x === u && (dist[y] === undefined || dist[u] + L < dist[y])) { dist[y] = dist[u] + L; prev[y] = [u, id + sgn]; }
+      });
+    });
+  }
+  if (from !== to && !prev[to]) return null;
+  const out = []; let n = to;
+  while (n !== from) { out.unshift(prev[n][1]); n = prev[n][0]; }
+  return out;
+}
+function duSnapStroke(g, trace) {
+  const E = duEdges(g), w = g.w;
+  const geo = Object.entries(E).map(([id, e]) => { const c = duCum(e.points); return { id, e, P: e.points, c, L: c[c.length - 1] }; });
+  const S = duResample(trace, w / 3);
+  if (S.length < 3) return [];
+  const dirs = S.map((p, i) => {
+    const a = S[Math.max(0, i - 2)], b = S[Math.min(S.length - 1, i + 2)], L = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
+    return [(b[0] - a[0]) / L, (b[1] - a[1]) / L];
+  });
+  const proj = S.map(p => geo.map(gm => duProject(gm, p)));
+  const states = [];
+  geo.forEach((gm, k) => { states.push({ k, d: 1, from: gm.e.a, to: gm.e.b }); states.push({ k, d: -1, from: gm.e.b, to: gm.e.a }); });
+  const n = states.length;
+  const emit = (i, q) => {
+    const st = states[q], pr = proj[i][st.k];
+    const along = (dirs[i][0] * pr.t[0] + dirs[i][1] * pr.t[1]) * st.d;
+    return pr.d / w + 1.5 * (1 - along) + (pr.d > 2.5 * w ? 10 : 0);
+  };
+  const isLoop = k => geo[k].e.a === geo[k].e.b;
+  const toEnd = (i, q) => { const st = states[q], s = proj[i][st.k].s, L = geo[st.k].L; return (isLoop(st.k) ? Math.min(s, L - s) : st.d > 0 ? L - s : s) / w; };
+  const fromStart = (i, q) => { const st = states[q], s = proj[i][st.k].s, L = geo[st.k].L; return (isLoop(st.k) ? Math.min(s, L - s) : st.d > 0 ? s : L - s) / w; };
+  const step = (i, q) => {
+    const st = states[q], L = geo[st.k].L;
+    let ds = proj[i][st.k].s - proj[i - 1][st.k].s;
+    if (isLoop(st.k)) ds = ((ds + L / 2) % L + L) % L - L / 2;
+    return ds * st.d;
+  };
+  const trans = (i, j, q) => {
+    if (j === q) { const ds = step(i, q); return ds < 0 ? -ds / w : 0; }
+    const a = states[j], b = states[q];
+    const near = toEnd(i - 1, j) + fromStart(i, q);
+    return (a.to === b.from ? 0.4 : 8) + 0.8 * near;
+  };
+  let cost = states.map((_, q) => emit(0, q) + 0.5 * fromStart(0, q));
+  const back = [];
+  for (let i = 1; i < S.length; i++) {
+    const next = new Array(n), bk = new Array(n);
+    for (let q = 0; q < n; q++) {
+      let best = Infinity, arg = 0;
+      for (let j = 0; j < n; j++) { const c = cost[j] + trans(i, j, q); if (c < best) { best = c; arg = j; } }
+      next[q] = best + emit(i, q); bk[q] = arg;
+    }
+    back.push(bk); cost = next;
+  }
+  let q = 0;
+  for (let k = 1; k < n; k++) if (cost[k] + 0.5 * toEnd(S.length - 1, k) < cost[q] + 0.5 * toEnd(S.length - 1, q)) q = k;
+  const seq = [q];
+  for (let i = back.length - 1; i >= 0; i--) { q = back[i][q]; seq.unshift(q); }
+  const visits = [];
+  for (let i = 0; i < seq.length; ) {
+    let j = i;
+    while (j + 1 < seq.length && seq[j + 1] === seq[i]) j++;
+    const st = states[seq[i]], gm = geo[st.k];
+    let cover = 0;
+    for (let r = i + 1; r <= j; r++) cover += Math.max(0, step(r, seq[i]));
+    if (cover >= Math.min(0.35 * gm.L, 1.2 * w) || (j > i && gm.L < 1.5 * w)) visits.push({ ref: gm.id + (st.d > 0 ? '+' : '-'), from: st.from, to: st.to });
+    i = j + 1;
+  }
+  const refs = [];
+  let at = null;
+  visits.forEach(v => {
+    if (refs.length && refs[refs.length - 1] === v.ref) return;
+    if (at !== null && at !== v.from) { const r = duRoute(g, at, v.from); if (r) refs.push(...r); }
+    refs.push(v.ref); at = v.to;
+  });
+  return refs;
+}
+function duFillTiny(g, strokes) {
+  const E = duEdges(g);
+  duCheck(g, strokes).missing.forEach(id => {
+    const e = E[id], L = duCum(e.points).pop();
+    if (L >= 0.8 * g.w) return;
+    const ins = e.a === e.b ? at => (at === e.a ? [id + '+'] : null)
+      : at => at === e.a ? [id + '+', id + '-'] : at === e.b ? [id + '-', id + '+'] : null;
+    for (const stroke of strokes) {
+      let at = null;
+      for (let i = 0; i <= stroke.length; i++) {
+        const ref = stroke[i];
+        if (i < stroke.length) { const f = E[ref.slice(0, -1)]; const from = ref.endsWith('+') ? f.a : f.b; if (at === null) at = from; }
+        const add = ins(at);
+        if (add) { stroke.splice(i, 0, ...add); return; }
+        if (i < stroke.length) { const f = E[ref.slice(0, -1)]; at = ref.endsWith('+') ? f.b : f.a; }
+      }
+    }
+  });
+  return strokes;
+}
+function duSnap(g) {
+  const strokes = [];
+  duTrace.forEach((tr, t) => {
+    const refs = duSnapStroke(g, tr);
+    if (!refs.length) return;
+    if (strokes.length && t > 0) {
+      const prevTrace = duTrace[t - 1], end = prevTrace[prevTrace.length - 1], beg = tr[0];
+      if (Math.hypot(end[0] - beg[0], end[1] - beg[1]) < 1.5 * g.w) {
+        const last = strokes[strokes.length - 1], E = duEdges(g);
+        const lr = last[last.length - 1], le = E[lr.slice(0, -1)], at = lr.endsWith('+') ? le.b : le.a;
+        const fe = E[refs[0].slice(0, -1)], from = refs[0].endsWith('+') ? fe.a : fe.b;
+        const bridge = g.lifts.has(at) ? null : at === from ? [] : duRoute(g, at, from);
+        if (bridge) { last.push(...bridge, ...refs.filter((r, i) => i || r !== lr)); return; }
+      }
+    }
+    strokes.push(refs);
+  });
+  return duBreak(g, duFillTiny(g, strokes));
+}
+// drawing the editor
+function duCurrentPath(g) { return duPathOf(g, duFixes[duName]); }
+function duDraw() {
+  cancelAnimationFrame(duRaf);
+  const g = duG(), w = g.w, [x0, y0, x1, y1] = g.b, pad = 1.6 * w;
+  duSvg.setAttribute('viewBox', `${x0 - pad} ${-(y1 + pad)} ${x1 - x0 + 2 * pad} ${y1 - y0 + 2 * pad}`);
+  duSvg.textContent = '';
+  const flip = duFlip = duEl('g', { transform: 'scale(1,-1)' }, duSvg);
+  duEl('path', { d: GLYPH[duName].d, fill: 'var(--glyph)', 'fill-opacity': 0.16 }, flip);
+  const E = duEdges(g), sz = 0.5 * w;
+  const arrow = (P, parent, color) => {
+    if (P.length < 3) return;
+    const m = Math.floor(P.length / 2), a = P[Math.max(m - 2, 0)], b = P[Math.min(m + 2, P.length - 1)];
+    const ang = Math.atan2(b[1] - a[1], b[0] - a[0]), c = P[m];
+    const wing = d => [c[0] + sz * Math.cos(ang + d), c[1] + sz * Math.sin(ang + d)];
+    duEl('polyline', { points: duPts([wing(2.6), c, wing(-2.6)]), fill: 'none', stroke: color, 'stroke-width': 2.5, 'vector-effect': 'non-scaling-stroke', 'stroke-linecap': 'round' }, parent);
+  };
+  const showIds = $('du-edges').checked;
+  Object.values(E).forEach(e => duEl('polyline', { points: duPts(e.points), fill: 'none', stroke: 'var(--ink)', 'stroke-opacity': 0.6, 'stroke-width': 1.2,
+                                                   'vector-effect': 'non-scaling-stroke', 'stroke-linejoin': 'round' }, flip));
+  Object.entries(E).forEach(([id, e]) => {
+    const miss = duMissing.includes(id);
+    if (miss) duEl('polyline', { points: duPts(e.points), fill: 'none', stroke: 'var(--warn)', 'stroke-width': 5, 'stroke-opacity': 0.8, 'vector-effect': 'non-scaling-stroke', 'stroke-linecap': 'round' }, flip);
+    if (showIds || miss) {
+      const m = e.points[Math.floor(e.points.length / 2)];
+      const t = duEl('text', { x: m[0], y: -(m[1] + 0.6 * w), 'font-size': 0.7 * w, fill: miss ? 'var(--warn)' : 'var(--dim)', 'text-anchor': 'middle', 'font-family': 'monospace' }, duSvg);
+      t.textContent = id;
+    }
+  });
+  const path = duCurrentPath(g);
+  path.forEach(stroke => {
+    const P = duStrokePoints(g, stroke);
+    duEl('polyline', { points: duPts(P), fill: 'none', stroke: 'var(--accent)', 'stroke-width': 4, 'stroke-opacity': 0.55, 'vector-effect': 'non-scaling-stroke', 'stroke-linejoin': 'round', 'stroke-linecap': 'round' }, flip);
+    stroke.forEach(ref => { const e = E[ref.slice(0, -1)]; arrow(ref.endsWith('+') ? e.points : e.points.slice().reverse(), flip, 'var(--accent)'); });
+  });
+  Object.entries(g.nd).forEach(([nid, [x, y]]) => {
+    if (g.splitNodes.has(nid)) {
+      const r = 0.6 * w;
+      duEl('polygon', { points: duPts([[x, y + r], [x + r, y], [x, y - r], [x - r, y]]), fill: 'var(--warn)', stroke: 'var(--paper)', 'stroke-width': 1.5, 'vector-effect': 'non-scaling-stroke' }, flip);
+    } else if (g.lifts.has(nid)) {
+      duEl('circle', { cx: x, cy: y, r: 0.6 * w, fill: 'none', stroke: 'var(--warn)', 'stroke-width': 3, 'vector-effect': 'non-scaling-stroke' }, flip);
+    }
+    duEl('circle', { cx: x, cy: y, r: 0.14 * w, fill: 'var(--ink)', 'fill-opacity': 0.75 }, flip);
+  });
+  path.forEach((stroke, si) => {
+    const p = duStrokePoints(g, stroke)[0];
+    duEl('circle', { cx: p[0], cy: p[1], r: 0.4 * w, fill: 'var(--paper)', stroke: 'var(--accent)', 'stroke-width': 2, 'vector-effect': 'non-scaling-stroke' }, flip);
+    const t = duEl('text', { x: p[0], y: -p[1], 'font-size': 0.5 * w, fill: 'var(--ink)', 'text-anchor': 'middle', 'dominant-baseline': 'central' }, duSvg);
+    t.textContent = String(si + 1);
+  });
+  duTrace.forEach(tr => duEl('polyline', { points: duPts(tr), fill: 'none', stroke: 'var(--trace)', 'stroke-opacity': 0.45, 'stroke-width': 0.55 * w, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }, flip));
+  duDrawing = null;
+}
+function duInfo() {
+  const g = duG(), entry = duFixes[duName] || null, gl = GLYPH[duName];
+  $('du-name').textContent = duName;
+  $('du-chars').textContent = gl.unicodes.length ? gl.unicodes.map(cp => `${String.fromCodePoint(cp)}  U+${cp.toString(16).toUpperCase().padStart(4, '0')}`).join(' · ') : 'not mapped to a character';
+  const i = shown.indexOf(duName);
+  $('du-pos').textContent = i >= 0 ? `${i + 1} / ${shown.length}` : '';
+  $('du-prev').disabled = i <= 0; $('du-next').disabled = i < 0 || i >= shown.length - 1;
+  const box = $('du-guesses'); box.innerHTML = '';
+  g.k.forEach((c, i) => {
+    const b = document.createElement('button');
+    const on = i === 0 ? !entry : entry && entry.candidate === i + 1;
+    b.className = on ? 'active' : '';
+    b.textContent = i === 0 ? '#1 (automatic)' : '#' + (i + 1);
+    b.title = `cost ${c[0]}` + (g.liftOf.length ? ' (picking a guess takes the split points away)' : '');
+    b.onclick = () => { duTrace = []; duMissing = []; duSet(i === 0 ? null : { candidate: i + 1 }); duTraceStatus(''); duSplitStatus(''); duPlay(); };
+    box.appendChild(b);
+  });
+  $('du-path').textContent = duCurrentPath(g).map(s => s.join(' ')).join(' | ');
+  const cuts = g.liftOf.filter(n => g.splitNodes.has(n)).length, rings = g.liftOf.length - cuts;
+  if (!$('du-split-status').textContent)
+    duSplitStatus(g.liftOf.length ? [cuts ? `${cuts} split point${cuts > 1 ? 's' : ''}` : '', rings ? `${rings} lift point${rings > 1 ? 's' : ''} at junctions` : ''].filter(Boolean).join(', ') + '.' : '');
+  const saved = JSON.stringify(duSaved[duName] || null), now = JSON.stringify(entry);
+  const st = $('du-fix-state');
+  st.className = 'du-note' + (now !== saved ? ' bad' : '');
+  const flags = (g.f || []).filter(f => !/^\d+ pen strokes?$/.test(f));
+  st.textContent = (entry ? 'Hand fix ' + now + '. ' : 'No hand fix: the automatic guess. ') + (now !== saved ? 'Not saved yet.' : entry ? 'Saved.' : '')
+    + (g.x ? ` The saved fix was not applied: ${g.x}` : '') + (flags.length ? ` Flags: ${flags.join(', ')}.` : '');
+  const unsaved = duUnsavedCount();
+  $('du-save').textContent = unsaved ? `Save fixes (${unsaved})` : 'Save fixes';
+}
+function duUnsavedCount() {
+  let n = 0;
+  new Set([...Object.keys(duFixes), ...Object.keys(duSaved)]).forEach(k => { if (JSON.stringify(duFixes[k]) !== JSON.stringify(duSaved[k])) n++; });
+  return n;
+}
+function duSet(entry) {
+  if (entry) duFixes[duName] = entry; else delete duFixes[duName];
+  duDraw(); duInfo(); refreshCard(duName); updateSaveAll();
+}
+function duTraceStatus(text, cls) { const el = $('du-trace-status'); el.textContent = text; el.className = 'du-note' + (cls ? ' ' + cls : ''); }
+function duAfterTrace() {
+  const g = duG();
+  if (!duTrace.length) { duMissing = []; duDraw(); duTraceStatus(''); return; }
+  const path = duSnap(g), chk = duCheck(g, path);
+  duMissing = chk.missing;
+  if (chk.err) {
+    duDraw();
+    duTraceStatus(chk.err + (path.length ? ' So far: ' + path.map(s => s.join(' ')).join(' | ') + '.' : '') + ' Keep drawing, or Undo / Clear.', 'bad');
+    return;
+  }
+  const entry = duEntryFor(g, path, duSplitsOf(duName));
+  duTrace = []; duSplitStatus('');
+  duSet(entry);
+  duTraceStatus(entry && entry.path ? 'Traced: a new path. Save to keep it.' : `Traced: that is guess #${entry ? entry.candidate : 1}.`, 'good');
+  duPlay();
+}
+// mouse / pen / touch
+function duToFont(ev) {
+  const pt = duSvg.createSVGPoint(); pt.x = ev.clientX; pt.y = ev.clientY;
+  const q = pt.matrixTransform(duFlip.getScreenCTM().inverse());
+  return [q.x, q.y];
+}
+duSvg.addEventListener('pointerdown', ev => {
+  if (!duName || ev.button > 0) return;
+  cancelAnimationFrame(duRaf);
+  duSvg.setPointerCapture(ev.pointerId);
+  const p = duToFont(ev);
+  duTrace.push([p]);
+  duDrawing = duEl('polyline', { points: duPts([p]), fill: 'none', stroke: 'var(--trace)', 'stroke-opacity': 0.6, 'stroke-width': 0.55 * DU[duName].w,
+                                 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }, duFlip);
+  ev.preventDefault();
+});
+duSvg.addEventListener('pointermove', ev => {
+  if (!duDrawing) return;
+  const tr = duTrace[duTrace.length - 1], p = duToFont(ev), q = tr[tr.length - 1];
+  if (Math.hypot(p[0] - q[0], p[1] - q[1]) < 3) return;
+  tr.push(p); duDrawing.setAttribute('points', duPts(tr));
+});
+let duLastTap = null;
+const duEnd = () => {
+  if (!duDrawing) return;
+  duDrawing = null;
+  const tr = duTrace[duTrace.length - 1], w = DU[duName].w;
+  if (duCum(tr).pop() < 0.4 * w) {
+    duTrace.pop();
+    const p = tr[0], now = performance.now(), last = duLastTap;
+    duLastTap = { t: now, p };
+    if (last && now - last.t < 450 && Math.hypot(p[0] - last.p[0], p[1] - last.p[1]) < 0.8 * w) { duLastTap = null; duSplitAt(p); }
+    else duDraw();
+    return;
+  }
+  duLastTap = null;
+  duAfterTrace();
+};
+duSvg.addEventListener('pointerup', duEnd);
+duSvg.addEventListener('pointercancel', duEnd);
+$('du-undo').onclick = () => { duTrace.pop(); duAfterTrace(); };
+$('du-clear').onclick = () => { duTrace = []; duAfterTrace(); };
+$('du-edges').onchange = () => duDraw();
+function duPlay() {
+  duDraw();
+  const g = duG(), strokes = duCurrentPath(g).map(s => duStrokePoints(g, s));
+  const items = []; let t = 0;
+  strokes.forEach((P, i) => {
+    const c = duCum(P), L = c[c.length - 1], T = 700 * Math.sqrt(Math.max(L, 60) / 600);
+    if (i) t += 250;
+    items.push({ P, c, L, t0: t, T }); t += T;
+  });
+  const layer = duEl('g', {}, duFlip);
+  const trails = items.map(() => duEl('polyline', { points: '', fill: 'none', stroke: 'var(--ink)', 'stroke-width': 0.35 * g.w, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }, layer));
+  const dot = duEl('circle', { r: 0.3 * g.w, fill: 'var(--warn)' }, layer);
+  const ease = u => u < 0.5 ? 4 * u * u * u : 1 - Math.pow(-2 * u + 2, 3) / 2;
+  const start = performance.now();
+  const tick = now => {
+    const el = now - start;
+    let pen = null;
+    items.forEach((it, k) => {
+      if (el <= it.t0) return;
+      const f = ease(Math.min(1, (el - it.t0) / it.T)), target = f * it.L, out = [it.P[0]];
+      for (let i = 1; i < it.P.length; i++) {
+        if (it.c[i] <= target) { out.push(it.P[i]); continue; }
+        const a = it.P[i - 1], b = it.P[i], u = (target - it.c[i - 1]) / ((it.c[i] - it.c[i - 1]) || 1);
+        out.push([a[0] + u * (b[0] - a[0]), a[1] + u * (b[1] - a[1])]); break;
+      }
+      trails[k].setAttribute('points', duPts(out));
+      pen = out[out.length - 1];
+    });
+    if (pen) { dot.setAttribute('cx', pen[0]); dot.setAttribute('cy', pen[1]); }
+    if (el < t + 300) duRaf = requestAnimationFrame(tick); else layer.remove();
+  };
+  duRaf = requestAnimationFrame(tick);
+}
+$('du-play').onclick = () => { if (duName) duPlay(); };
+
+// open / close / step
+function openWin(name) {
+  const g = GLYPH[name];
+  if (!g) return;
+  if (!DU[name]) {
+    const why = g.empty ? 'it is empty (no outline)' : view.computed ? 'no centreline was found (too small or thin to trace)' : 'pen paths are not computed yet: press Compute';
+    $('cmsg').textContent = `${name}: no pen path, ${why}.`; $('cmsg').className = 'note';
+    return;
+  }
+  duName = name; duTrace = []; duMissing = []; duLastTap = null;
+  $('win').classList.add('open');
+  duTraceStatus(''); duSplitStatus(''); $('du-save-status').textContent = '';
+  requestAnimationFrame(() => { duDraw(); duInfo(); duPlay(); });
+}
+function stepWin(d) {
+  let i = shown.indexOf(duName) + d;
+  while (i >= 0 && i < shown.length && !DU[shown[i]]) i += d;
+  if (i >= 0 && i < shown.length) openWin(shown[i]);
+}
+function closeWin(quiet) {
+  if (!$('win').classList.contains('open')) return;
+  cancelAnimationFrame(duRaf);
+  $('win').classList.remove('open');
+  duName = null;
+}
+$('win-close').onclick = () => closeWin();
+$('win').addEventListener('click', e => { if (e.target === $('win')) closeWin(); });
+$('du-prev').onclick = () => stepWin(-1);
+$('du-next').onclick = () => stepWin(1);
+document.addEventListener('keydown', e => {
+  if (!$('win').classList.contains('open') || /^(INPUT|TEXTAREA)$/.test(e.target.tagName)) return;
+  if (e.key === 'Escape') closeWin();
+  else if (e.key === 'ArrowLeft') stepWin(-1);
+  else if (e.key === 'ArrowRight') stepWin(1);
+});
+// save: every fix of this font; the server applies the changed ones at once
+async function duSave(status) {
+  status = status || $('du-save-status');
+  status.textContent = 'Saving…'; status.className = 'du-note';
+  try {
+    const r = await api(`/${enc(view.pid)}/fonts/${enc(view.fid)}/fixes`, { method: 'POST', body: JSON.stringify({ fixes: duFixes }) });
+    Object.assign(DU, r.glyphs);
+    duSaved = JSON.parse(JSON.stringify(duFixes));
+    status.textContent = `Saved ${r.saved} fix${r.saved === 1 ? '' : 'es'} (${r.changed} changed, applied).`; status.className = 'du-note good';
+    Object.keys(r.glyphs).forEach(refreshCard);
+    if (duName) { duDraw(); duInfo(); }
+    renderChips(); updateSaveAll();
+  } catch (e) { status.textContent = 'Not saved: ' + e.message; status.className = 'du-note bad'; }
+}
+$('du-save').onclick = () => duSave();
+window.addEventListener('beforeunload', e => { if (view.kind === 'font' && duUnsavedCount()) { e.preventDefault(); e.returnValue = ''; } });
+
+route();
+</script>
+</body>
+</html>
