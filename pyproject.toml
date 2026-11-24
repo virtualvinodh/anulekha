@@ -1,0 +1,17 @@
+[build-system]
+requires = ["setuptools>=64"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "anulekha"
+version = "0.1.0"
+description = "Font ductus: reconstruct, and correct, the pen path of every glyph in a font"
+readme = "README.md"
+requires-python = ">=3.9"
+dependencies = ["numpy", "scipy", "fonttools"]
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+anulekha = ["writer.js"]

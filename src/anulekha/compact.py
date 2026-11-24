@@ -1,0 +1,67 @@
+"""
+ductus.json compacted for a page: edge points delta-encoded, no outlines and no strokes (a page
+segments a path with the same rule as paths.segment).
+
+    entry(name, g, cut=True)             -> one glyph's compact entry
+    compact(d, key_of, cut=True)         -> {key: entry} for every glyph key_of(name, glyph) gives a key for
+    compact_units(d, part_key, cut=True) -> {unit name: entry} for the joined units, with where each part sits
+
+Entry fields: n (name), cp, w (stroke width), b (bounds), nd (nodes: id -> [x, y]),
+e (edges: id -> [from, to, level, [x0, y0, dx1, dy1, ...]]), k (guesses: [cost, path, extra
+travel, turning, direction]), p (chosen path), s ("fix" when a hand fix chose it), x (why a
+hand fix was ignored), f (flags), bf (built from: chain of names), sp (split points).
+"""
+from .graph import split, rewrite
+
+
+def entry(name, g, cut=True):
+    """cut=True: the edges cut at the chosen fix's split points (what the path uses);
+    cut=False: as found, with the split points in sp (the glyph viewer cuts them itself)."""
+    sp = g["chosen"].get("splits")
+    if sp and cut:
+        nodes, edges_, parts, _ = split(g["nodes"], g["edges"], sp, g["strokeWidth"])
+        g = dict(g, nodes=nodes, edges=edges_,
+                 candidates=[dict(c, path=rewrite(c["path"], parts)) for c in g["candidates"]])
+    edges = {}
+    for eid, e in g["edges"].items():
+        flat, px, py = [], 0, 0
+        for x, y in e["points"]:
+            flat += [x - px, y - py]; px, py = x, y
+        edges[eid] = [e["a"], e["b"], e["level"], flat]
+    out = dict(n=name, w=g["strokeWidth"], b=[round(v) for v in g["bounds"]],
+               nd={nid: [nd["x"], nd["y"]] for nid, nd in g["nodes"].items()}, e=edges,
+               k=[[c["cost"], c["path"], c["length"], c["turning_deg"], c["direction"]] for c in g["candidates"]],
+               p=g["chosen"]["path"], f=g["flags"])
+    if g.get("cp"): out["cp"] = g["cp"]
+    if g["chosen"]["source"] == "fix": out["s"] = "fix"
+    if g["chosen"].get("fixError"): out["x"] = g["chosen"]["fixError"]
+    if g.get("builtFrom"): out["bf"] = g["builtFrom"]
+    if sp: out["sp"] = sp
+    return out
+
+
+def compact(d, key_of, cut=True):
+    out = {}
+    for name, g in d["glyphs"].items():
+        k = key_of(name, g)
+        if k is not None:
+            out[k] = entry(name, g, cut)
+    return out
+
+
+def compact_units(d, part_key, cut=True):
+    """The joined units (generate_ductus.build_units) compacted like glyph entries, keyed by unit
+    name ("base+sign" UFO names, or the syllable itself), plus pt (parts: [[part_key(part), dx,
+    dy], ...], the first at 0, 0), kd ("rule" | "syllable"), t (the syllable), j (joints: [x, y]
+    or null per joined part) and ex (an example syllable). Units with a part part_key gives no
+    key for are left out."""
+    out = {}
+    for name, u in d.get("units", {}).items():
+        keys = [part_key(p) for p in u["parts"]]
+        if None in keys: continue
+        e = entry(name, u, cut)
+        e.update(pt=[[k, p["dx"], p["dy"]] for k, p in zip(keys, u["parts"])], kd=u["kind"],
+                 j=[jt["at"] if jt else None for jt in u["joints"]], ex=u["example"])
+        if u.get("text"): e["t"] = u["text"]
+        out[name] = e
+    return out

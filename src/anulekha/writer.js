@@ -1,0 +1,1098 @@
+/* Anulekha writer: writes text out stroke by stroke with the real font (anulekha, font ductus).
+
+   Independent of the page it sits in. It needs only:
+     data      the compact ductus data (anulekha.compact: {upem, asc, desc, glyphs: {glyph id: entry}, units})
+     harfbuzz  a function returning a Promise of {hb, font} (harfbuzzjs and the same font)
+     script    (optional) the characters of the script to write, as the inside of a regular
+               expression character class, e.g. '\\u{11380}-\\u{113FF}' (default: letters, marks, digits)
+   It shapes the text with HarfBuzz (so ligatures, below-forms placed by GPOS and pre-base
+   signs come out as the font draws them, written in visual order), lays it out, and reveals
+   each glyph's real outline with a mask that grows along its pen path (tools/DUCTUS.md).
+   A page can inline it (anulekha.writer_js()) or load it as a script.
+
+     const W = Anulekha.create({ data, harfbuzz, script })
+     W.ready()                          load HarfBuzz (once)
+     W.layout(text, opts)               shaped lines of placements, in font units
+     W.reveal(parent, placements, o)    the animation of some placements (time -> drawing)
+     W.write(svg, text, opts)           a player writing text into an <svg>
+     W.playOver(element, text, opts)    a player covering element in place, with a toolbar
+                                        (opts.styleFrom: the element whose font size to match)
+     W.playInline(root, opts)           a player writing root's own text where it stands: the
+                                        words to come faint, each one drawn over in turn, then
+                                        the page's text again (opts: unit (selector a word may not
+                                        cross, default td/li/p/div/.word), exclude, family (only
+                                        text in this font), speed, follow, onEnd(ok, player),
+                                        seek (default on: a click on a word jumps the pen there),
+                                        canSeek() (when to let it))
+     W.popover(anchor, text, opts)      a player in a small floating card
+     W.attachHover(root, selector, o)   a ▶ on hovering an element (long-press on touch; ikshu.html
+                                        no longer uses it: its pen mode uses syllableAt + popover)
+     W.syllableAt(x, y, opts)           the syllable under a point: { text, range } (after ready())
+     W.textOf(element)                  the text of an element in the script, annotations left out
+   A player: { done (Promise), stop(), pause(), resume(), speed, paused }.
+   Helpers (the Ductus tab used them; kept for other pages): glyph, edgesOf, strokePoints, cumLen, segmentStroke,
+   strokesFor, checkPath, outlineOf, GAP.
+
+   Colours: ink and pen are currentColor, the ghost (the text still to be written) is
+   currentColor at low opacity; the toolbar and card take --ikd-bg / --ikd-fg / --ikd-line
+   (falling back to the page's --paper / --ink / --paper-line, then white / near-black). */
+(function (global) {
+  'use strict';
+  const NS = 'http://www.w3.org/2000/svg';
+  // pauses (ms): between pen strokes of one glyph, glyphs of one syllable, syllables, words;
+  // a glyph with no ductus (punctuation, a dotted circle's dashes) fades in instead
+  const GAP = { penLift: 300, glyph: 140, cluster: 260, space: 420, fade: 220, line: 500 };
+  const SPEEDS = [['½×', 0.5], ['1×', 1], ['2×', 2], ['4×', 4], ['8×', 8]];
+  const CSS = `
+.ikd-ghost { fill: currentColor; fill-opacity: 0.13; }
+.ikd-ink { fill: currentColor; }
+.ikd-pen { fill: currentColor; }
+.ikd-over { position: relative; }
+.ikd-layer { position: absolute; left: 0; top: 0; width: 0; height: 0; overflow: visible; pointer-events: none; z-index: 2; }
+.ikd-layer svg { pointer-events: none; }
+::highlight(ikd-pen) { background-color: rgba(214, 150, 40, 0.28); }
+.ikd-seekable { cursor: pointer; }
+.ikd-over > svg { display: block; overflow: visible; }
+.ikd-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 0 0 8px; font: 13px/1.3 system-ui, sans-serif; }
+.ikd-bar button { font: inherit; padding: 3px 9px; border-radius: 6px; cursor: pointer;
+  border: 1px solid var(--ikd-line, var(--paper-line, #ccc)); background: var(--ikd-bg, var(--paper, #fff)); color: var(--ikd-fg, var(--ink, #222)); }
+.ikd-bar button.on { background: var(--ikd-fg, var(--ink, #222)); color: var(--ikd-bg, var(--paper, #fff)); }
+.ikd-bar .ikd-note { opacity: 0.65; margin-left: 4px; }
+.ikd-pop { position: fixed; z-index: 10000; padding: 10px 12px 12px; border-radius: 10px; max-width: calc(100vw - 16px);
+  background: var(--ikd-bg, var(--paper, #fff)); color: var(--ikd-fg, var(--ink, #222));
+  border: 1px solid var(--ikd-line, var(--paper-line, #ccc)); box-shadow: 0 8px 28px rgba(0,0,0,0.22); }
+.ikd-pop svg { display: block; }
+.ikd-pop .ikd-bar { margin: 0 0 6px; }
+.ikd-bar .ikd-close { margin-left: auto; }
+.ikd-hover { position: fixed; z-index: 9999; width: 22px; height: 22px; padding: 0; border-radius: 50%; cursor: pointer;
+  font: 11px/20px system-ui, sans-serif; text-align: center; display: none;
+  border: 1px solid var(--ikd-line, var(--paper-line, #ccc)); background: var(--ikd-bg, var(--paper, #fff)); color: var(--ikd-fg, var(--ink, #222));
+  box-shadow: 0 1px 4px rgba(0,0,0,0.18); }
+.ikd-hover:hover { background: var(--ikd-fg, var(--ink, #222)); color: var(--ikd-bg, var(--paper, #fff)); }
+@media print { .ikd-hover, .ikd-pop, .ikd-bar, .ikd-layer { display: none !important; } }
+`;
+  let cssDone = false;
+  function injectCss() {
+    if (cssDone || typeof document === 'undefined') return;
+    const s = document.createElement('style');
+    s.textContent = CSS; document.head.appendChild(s); cssDone = true;
+  }
+  function el(tag, attrs, parent) {
+    const e = document.createElementNS(NS, tag);
+    for (const k in attrs) e.setAttribute(k, attrs[k]);
+    if (parent) parent.appendChild(e);
+    return e;
+  }
+  function html(tag, cls, parent, text) {
+    const e = document.createElement(tag);
+    if (cls) e.className = cls;
+    if (text !== undefined) e.textContent = text;
+    if (parent) parent.appendChild(e);
+    return e;
+  }
+  const ptsAttr = P => P.map(p => p[0] + ',' + p[1]).join(' ');
+
+  // ---- lognormal speed profile of one primitive stroke (thesis section 3.3) ----
+  function erf(x) {
+    const s = Math.sign(x); x = Math.abs(x);
+    const t = 1 / (1 + 0.3275911 * x);
+    return s * (1 - (((((1.061405429 * t - 1.453152027) * t) + 1.421413741) * t - 0.284496736) * t + 0.254829592) * t * Math.exp(-x * x));
+  }
+  const PHI = x => 0.5 * (1 + erf(x / Math.SQRT2));
+  const LOGN_MU = Math.log(0.55), LOGN_SIGMA = 0.45, LOGN_SPAN = 1.6;
+  const LOGN_END = PHI((Math.log(LOGN_SPAN) - LOGN_MU) / LOGN_SIGMA);
+  const progress = u => u <= 0 ? 0 : u >= 1 ? 1 : PHI((Math.log(u * LOGN_SPAN) - LOGN_MU) / LOGN_SIGMA) / LOGN_END;
+  // The primitive strokes of one pen stroke overlap in time: the next starts when the current
+  // one is this far through, so the pen slows at a turn without stopping (the "ligation" of the
+  // sigma-lognormal model, DUCTUS.md section 8).
+  const OVERLAP = 0.4;
+  const primTime = L => 380 * Math.sqrt(Math.max(L, 40) / 300);
+  let maskSeq = 0;
+
+  function cumLen(P) {
+    const c = [0];
+    for (let i = 1; i < P.length; i++) c.push(c[i - 1] + Math.hypot(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1]));
+    return c;
+  }
+  function pointAt(P, c, s) {
+    let i = 1;
+    while (i < P.length - 1 && c[i] < s) i++;
+    const t = c[i] > c[i - 1] ? Math.min(1, Math.max(0, (s - c[i - 1]) / (c[i] - c[i - 1]))) : 0;
+    return [P[i - 1][0] + t * (P[i][0] - P[i - 1][0]), P[i - 1][1] + t * (P[i][1] - P[i - 1][1])];
+  }
+  // Primitive strokes of one pen stroke: the same rule as generate_ductus.segment (cut where the
+  // vertical movement reverses by more than half a stroke width; 210-330 degrees = down-stroke).
+  function segmentStroke(P, w) {
+    if (P.length < 2) return [{ points: [P[0], P[0]], down: false }];
+    const c = cumLen(P), total = c[c.length - 1], Q = [];
+    for (let s = 0, i = 1; ; s = Math.min(s + 8, total)) {
+      while (i < P.length - 1 && c[i] < s) i++;
+      const t = c[i] > c[i - 1] ? (s - c[i - 1]) / (c[i] - c[i - 1]) : 0;
+      Q.push([P[i - 1][0] + t * (P[i][0] - P[i - 1][0]), P[i - 1][1] + t * (P[i][1] - P[i - 1][1])]);
+      if (s >= total) break;
+    }
+    const cuts = []; let ref = 0, trend = 0;
+    for (let i = 1; i < Q.length; i++) {
+      const dy = Q[i][1] - Q[ref][1];
+      if (trend >= 0 && dy < -w / 2) { if (trend > 0) cuts.push(ref); trend = -1; ref = i; }
+      else if (trend <= 0 && dy > w / 2) { if (trend < 0) cuts.push(ref); trend = 1; ref = i; }
+      else if ((trend > 0 && Q[i][1] > Q[ref][1]) || (trend < 0 && Q[i][1] < Q[ref][1])) ref = i;
+    }
+    const b = [0, ...cuts, Q.length - 1], prims = [];
+    for (let k = 0; k + 1 < b.length; k++) {
+      if (b[k + 1] <= b[k]) continue;
+      const seg = Q.slice(b[k], b[k + 1] + 1), v = [seg[seg.length - 1][0] - seg[0][0], seg[seg.length - 1][1] - seg[0][1]];
+      const ang = (Math.atan2(v[1], v[0]) * 180 / Math.PI + 360) % 360;
+      prims.push({ points: seg, down: ang >= 210 && ang <= 330 });
+    }
+    return prims.length ? prims : [{ points: Q, down: false }];
+  }
+
+  const DEFAULT_SCRIPT = '\\p{L}\\p{M}\\p{N}';
+  const DROP_SEL = '.ann, .tex-ann, .tex-lbl, .tex-guide, .label, .seq, script, style, button, .ikd-hover';
+
+  function create({ data, harfbuzz, script }) {
+    injectCss();
+    // the script's characters; worth writing: those, joiners, variation selectors, the dotted
+    // circle and white space
+    const SCRIPT = script || DEFAULT_SCRIPT;
+    const TIG = new RegExp('[' + SCRIPT + ']', 'u');
+    const KEEP = new RegExp('[' + SCRIPT + '\\u200C\\u200D\\uFE00-\\uFE0F\\u25CC\\s]', 'u');
+    const upem = data.upem, asc = data.asc || 0.8 * upem, desc = data.desc || 0.25 * upem;
+    let hbP = null, HB = null;
+    const ready = () => hbP || (hbP = Promise.resolve().then(harfbuzz).then(x => { HB = x; return x; }));
+    const outlines = new Map();
+    const outlineOf = key => {
+      if (!outlines.has(key)) outlines.set(key, HB.font.glyphToPath(Number(key)));
+      return outlines.get(key);
+    };
+    const glyph = key => data.glyphs[key];
+    function edgesOf(g) {
+      if (!g._edges) {
+        g._edges = {};
+        Object.entries(g.e).forEach(([id, [a, b, level, flat]]) => {
+          const points = []; let x = 0, y = 0;
+          for (let i = 0; i < flat.length; i += 2) { x += flat[i]; y += flat[i + 1]; points.push([x, y]); }
+          g._edges[id] = { a, b, level, points };
+        });
+      }
+      return g._edges;
+    }
+    function strokePoints(g, stroke) {
+      const E = edgesOf(g), out = [];
+      for (const ref of stroke) {
+        const e = E[ref.slice(0, -1)];
+        const P = ref.endsWith('+') ? e.points : e.points.slice().reverse();
+        P.forEach((p, i) => { if (i || !out.length) out.push(p); });
+      }
+      return out;
+    }
+    const strokesFor = (g, path) => path.map(stroke => segmentStroke(strokePoints(g, stroke), g.w));
+    const strokeCache = new Map();
+    const chosenStrokes = key => {
+      if (!strokeCache.has(key)) strokeCache.set(key, strokesFor(data.glyphs[key], data.glyphs[key].p));
+      return strokeCache.get(key);
+    };
+    // Same checks as generate_ductus.path_geometry: a continuous walk per pen stroke that
+    // covers every edge.
+    function checkPath(g, path) {
+      if (!path.length) return 'The path is empty.';
+      const E = edgesOf(g), covered = new Set();
+      for (const stroke of path) {
+        let at = null;
+        for (const ref of stroke) {
+          const m = /^(e\d+)([+-])$/.exec(ref);
+          if (!m || !E[m[1]]) return `"${ref}" is not an edge id followed by + or -.`;
+          const e = E[m[1]], fwd = m[2] === '+';
+          if (at !== null && (fwd ? e.a : e.b) !== at) return `${ref} starts at ${fwd ? e.a : e.b}, but the pen is at ${at}.`;
+          at = fwd ? e.b : e.a; covered.add(m[1]);
+        }
+      }
+      const missing = Object.keys(E).filter(id => !covered.has(id));
+      return missing.length ? 'It does not cover ' + missing.join(', ') + '.' : null;
+    }
+
+    // ---- joined units (DUCTUS.md, "Joined units"): a base and the signs that join it, or a whole
+    // syllable, written as one pen path across its glyphs. data.units (generate_ductus.py) has
+    // each with its glyphs and where they sit (pt: [[glyph id, dx, dy], ...]); data.apart lists
+    // syllables never joined. A shaped syllable is matched to them here. ----
+    const units = data.units || {}, apart = new Set(data.apart || []);
+    const unitsByFirst = new Map();
+    Object.entries(units).forEach(([name, u]) => {
+      if (u.kd === 'syllable') return;
+      const k = String(u.pt[0][0]);
+      if (!unitsByFirst.has(k)) unitsByFirst.set(k, []);
+      unitsByFirst.get(k).push(name);
+    });
+    unitsByFirst.forEach(list => list.sort((a, b) => units[b].pt.length - units[a].pt.length));
+    const unitStrokeCache = new Map();
+    const unitStrokes = name => {
+      if (!unitStrokeCache.has(name)) unitStrokeCache.set(name, strokesFor(units[name], units[name].p));
+      return unitStrokeCache.get(name);
+    };
+    const TOL = 3;                              // font units a glyph may sit off the unit's placement
+    const sits = (pl, host, dx, dy) => Math.abs(pl.gx - host.gx - dx) <= TOL && Math.abs(host.gy - pl.gy - dy) <= TOL;
+    function unitPlacement(name, host, members) {
+      const u = units[name];
+      return { key: name, unit: u, gx: host.gx, gy: host.gy, gap: host.gap, cluster: host.cluster, ce: host.ce,
+               parts: u.pt.map(([k, dx, dy]) => ({ d: outlineOf(String(k)), dx, dy })), strokes: unitStrokes(name), members };
+    }
+    // placements (in writing order, each with cluster / ce: its syllable is text.slice(cluster,
+    // ce)) -> the same with joined units in place of their glyphs
+    function joinUnits(pls, text) {
+      if (!pls.length || (!unitsByFirst.size && !Object.keys(units).length)) return pls;
+      const out = [];
+      for (let i = 0; i < pls.length;) {
+        let j = i;
+        while (j < pls.length && pls[j].cluster === pls[i].cluster) j++;
+        const group = pls.slice(i, j), syl = text.slice(group[0].cluster, group[0].ce);
+        i = j;
+        if (apart.has(syl)) { out.push(...group); continue; }
+        const su = units[syl];
+        if (su && su.kd === 'syllable' && su.pt.length === group.length &&
+            su.pt.every(([k, dx, dy], m) => String(k) === group[m].key && sits(group[m], group[0], dx, dy))) {
+          out.push(unitPlacement(syl, group[0], group)); continue;
+        }
+        const used = new Set();
+        group.forEach((pl, a) => {
+          if (used.has(a)) return;
+          for (const name of unitsByFirst.get(pl.key) || []) {
+            const take = [];
+            const ok = units[name].pt.slice(1).every(([k, dx, dy]) => {
+              const b = group.findIndex((q, m) => m > a && !used.has(m) && !take.includes(m) && q.key === String(k) && sits(q, pl, dx, dy));
+              if (b < 0) return false;
+              take.push(b); return true;
+            });
+            if (ok) { take.forEach(b => used.add(b)); used.add(a); out.push(unitPlacement(name, pl, [a, ...take].map(m => group[m]))); return; }
+          }
+          out.push(pl);
+        });
+      }
+      return out;
+    }
+    // where each glyph's syllable ends: the next cluster's start (clusters rise in reading order)
+    function clusterEnds(glyphs, len) {
+      const starts = [...new Set(glyphs.map(g => g.cluster))].sort((a, b) => a - b);
+      const next = new Map();
+      starts.forEach((c, i) => next.set(c, i + 1 < starts.length ? starts[i + 1] : len));
+      return c => next.get(c);
+    }
+
+    // ---- layout: each paragraph shaped once, broken into lines between words ----
+    // -> { lines: [{ y (baseline), placements }], width, height } in font units; a placement is
+    // { key, d (outline), gx, gy (where the glyph's origin goes), strokes (null: fades in), gap }
+    function layout(text, opts = {}) {
+      const { hb, font } = HB;
+      const maxW = opts.maxWidth || Infinity, lineH = opts.lineHeight || 2.1 * upem;
+      const first = opts.firstBaseline !== undefined ? opts.firstBaseline : (lineH - asc - desc) / 2 + asc;
+      const lines = [];
+      let y = first, maxX = 0;
+      String(text).replace(/\s+$/, '').split('\n').forEach(para => {
+        const buffer = new hb.Buffer();
+        buffer.addText(para);
+        buffer.guessSegmentProperties();
+        hb.shape(font, buffer);
+        const glyphs = buffer.getGlyphInfosAndPositions();
+        if (buffer.destroy) buffer.destroy();
+        const endOf = clusterEnds(glyphs, para.length);
+        // words: runs of glyphs between spaces
+        const tokens = []; let word = null;
+        glyphs.forEach(gl => {
+          if (/\s/.test(para.charAt(gl.cluster))) { word = null; tokens.push({ space: true, adv: gl.xAdvance }); return; }
+          if (!word) { word = { glyphs: [], width: 0 }; tokens.push(word); }
+          word.glyphs.push(gl); word.width += gl.xAdvance;
+        });
+        let line = { y, placements: [] }, x = 0, pending = lines.length ? GAP.line : 0, prevCluster = null;
+        lines.push(line);
+        tokens.forEach(tk => {
+          if (tk.space) { if (x > 0) x += tk.adv; pending = Math.max(pending, GAP.space); prevCluster = null; return; }
+          if (x > 0 && x + tk.width > maxW) {
+            maxX = Math.max(maxX, x); y += lineH; x = 0;
+            line = { y, placements: [] }; lines.push(line); pending = GAP.line;
+          }
+          const word = [];
+          tk.glyphs.forEach(gl => {
+            const key = String(gl.codepoint), d = outlineOf(key);
+            if (d) {
+              const gap = Math.max(pending, prevCluster === null ? 0 : gl.cluster !== prevCluster ? GAP.cluster : GAP.glyph);
+              word.push({ key, d, gx: x + gl.xOffset, gy: y - gl.yOffset, strokes: data.glyphs[key] ? chosenStrokes(key) : null, gap,
+                          cluster: gl.cluster, ce: endOf(gl.cluster) });
+              pending = 0; prevCluster = gl.cluster;
+            }
+            x += gl.xAdvance;
+          });
+          line.placements.push(...joinUnits(word, para));
+        });
+        maxX = Math.max(maxX, x); y += lineH;
+      });
+      // line i's box is [i * lineH, (i + 1) * lineH], its baseline first below its top
+      return { lines, width: maxX, height: y - first, lineHeight: lineH, first };
+    }
+
+    // a placement's outline into parent: one path, or (a joined unit) a group of its glyphs' paths
+    function outlineInto(parent, pl, cls) {
+      if (!pl.parts) return el('path', { d: pl.d, class: cls }, parent);
+      const g = el('g', { class: cls }, parent);
+      pl.parts.forEach(pt => { if (pt.d) el('path', { d: pt.d, transform: `translate(${pt.dx},${pt.dy})` }, g); });
+      return g;
+    }
+
+    // ---- the animation of some placements: a time -> drawing function. One mask line per pen
+    // stroke; an attribute is only written when it changes (each write redraws that mask). ----
+    function reveal(parent, placements, opts = {}) {
+      const strokes = [], fades = [], prims = [], groups = [];
+      let t = 0;
+      placements.forEach(pl => {
+        t += pl.gap || 0;
+        const grp = el('g', { transform: `translate(${pl.gx},${pl.gy}) scale(1,-1)` }, parent);
+        if (opts.ghost) outlineInto(grp, pl, opts.ghostClass || 'ikd-ghost');
+        if (!pl.strokes) {
+          const ink = el('path', { d: pl.d, class: opts.inkClass || 'ikd-ink', opacity: 0 }, grp);
+          fades.push({ ink, t0: t, T: GAP.fade, op: 0 }); t += GAP.fade;
+          return;
+        }
+        const id = 'ikd-mask-' + (++maskSeq), w = pl.unit ? pl.unit.w : data.glyphs[pl.key].w;
+        const mask = el('mask', { id }, grp);
+        const ink = outlineInto(grp, pl, opts.inkClass || 'ikd-ink');
+        ink.setAttribute('mask', `url(#${id})`);
+        groups.push({ mask, ink });
+        pl.strokes.forEach((primList, si) => {
+          if (si) t += GAP.penLift;
+          const P = [], parts = [];
+          let s0 = 0, cursor = t, end = t;
+          primList.forEach((pr, i) => {
+            const L = cumLen(pr.points)[pr.points.length - 1], T = primTime(L);
+            pr.points.forEach((p, j) => { if (j || !P.length) P.push(p); });
+            parts.push({ s0, L, t0: cursor, T, down: pr.down });
+            s0 += L; end = Math.max(end, cursor + T);
+            cursor += i < primList.length - 1 ? T * (1 - OVERLAP) : T;
+          });
+          const c = cumLen(P), total = c[c.length - 1];
+          const line = el('polyline', { points: ptsAttr(P), fill: 'none', stroke: '#fff', 'stroke-width': 1.45 * w,
+                                        'stroke-linecap': 'round', 'stroke-linejoin': 'round', visibility: 'hidden' }, mask);
+          const item = { line, P, c, total, parts, t0: t, t1: end, gx: pl.gx, gy: pl.gy, w, shown: 0 };
+          strokes.push(item);
+          parts.forEach((pa, k) => prims.push({ item, k, down: pa.down, si }));
+          t = end;
+        });
+      });
+      // the pen's dot: at least as wide as twice the stroke it is on, so it stands out of the ink at
+      // any size (opts.penR is the least, e.g. a couple of pixels for small text)
+      const penMin = opts.penR || 0.03 * upem;
+      const pen = el('circle', { r: penMin, class: opts.penClass || 'ikd-pen', visibility: 'hidden' }, parent);
+      let penShown = false, penR = penMin;
+      function show(it, s) {
+        const q = Math.min(it.total, Math.round(s * 2) / 2);
+        if (q === it.shown) return;
+        if (q <= 0) it.line.setAttribute('visibility', 'hidden');
+        else {
+          if (it.shown <= 0) it.line.setAttribute('visibility', 'visible');
+          it.line.setAttribute('stroke-dasharray', q >= it.total - 0.5 ? 'none' : `${q} ${it.total + 1}`);
+        }
+        it.shown = q;
+      }
+      function movePen(it, s) {
+        if (!it) { if (penShown) { pen.setAttribute('visibility', 'hidden'); penShown = false; } return; }
+        const p = pointAt(it.P, it.c, s), r = Math.max(penMin, it.w || 0);
+        if (r !== penR) { pen.setAttribute('r', r); penR = r; }
+        pen.setAttribute('cx', it.gx + p[0]); pen.setAttribute('cy', it.gy - p[1]);
+        if (!penShown) { pen.setAttribute('visibility', 'visible'); penShown = true; }
+      }
+      function lengthAt(it, elapsed) {
+        if (elapsed <= it.t0) return 0;
+        if (elapsed >= it.t1) return it.total;
+        let s = 0;
+        for (const pa of it.parts) s += pa.L * progress((elapsed - pa.t0) / pa.T);
+        return Math.min(s, it.total);
+      }
+      function update(elapsed) {
+        for (const f of fades) {
+          const op = Math.round(Math.max(0, Math.min(1, (elapsed - f.t0) / f.T)) * 50) / 50;
+          if (op !== f.op) { f.ink.setAttribute('opacity', op); f.op = op; }
+        }
+        let active = null, activeS = 0;
+        for (const it of strokes) {
+          const s = lengthAt(it, elapsed);
+          show(it, s);
+          if (elapsed > it.t0 && elapsed < it.t1) { active = it; activeS = s; }
+        }
+        movePen(active, activeS);
+      }
+      // Step: everything up to the end of primitive stroke k
+      function showUntil(k) {
+        const target = prims[k];
+        let after = false;
+        for (const it of strokes) {
+          if (it === target.item) { const pa = it.parts[target.k]; show(it, pa.s0 + pa.L); movePen(it, pa.s0 + pa.L); after = true; }
+          else show(it, after ? 0 : it.total);
+        }
+        for (const f of fades) f.ink.setAttribute('opacity', 1);
+      }
+      // finished: plain ink, no masks left to redraw
+      function settle() {
+        groups.forEach(({ mask, ink }) => { ink.removeAttribute('mask'); mask.remove(); });
+        fades.forEach(f => f.ink.setAttribute('opacity', 1));
+        pen.remove();
+      }
+      return { total: t, update, showUntil, settle, prims, pen };
+    }
+
+    // ---- a player: writes text into an svg, one line at a time (a line's animation is only
+    // built when the pen gets there, and settled when it is done) ----
+    function write(svg, text, opts = {}) {
+      const player = { speed: opts.speed || 1, paused: false, stopped: false };
+      let resolveDone;
+      player.done = new Promise(r => { resolveDone = r; });
+      let raf = 0;
+      player.stop = () => { if (player.stopped) return; player.stopped = true; cancelAnimationFrame(raf); resolveDone(false); };
+      player.pause = () => { player.paused = true; };
+      player.resume = () => { player.paused = false; };
+      ready().then(() => {
+        if (player.stopped) return;
+        const L = layout(text, opts), pad = opts.pad !== undefined ? opts.pad : 0.3 * upem;
+        const W = isFinite(opts.maxWidth) && opts.fixedWidth ? opts.maxWidth : L.width;
+        player.layout = L;
+        svg.setAttribute('viewBox', `${-pad} 0 ${W + 2 * pad} ${L.height}`);
+        if (opts.onLayout) opts.onLayout(L, W + 2 * pad);
+        svg.textContent = '';
+        if (opts.ghost !== false) {               // all of it faint first, so the reader sees what is coming
+          const ghost = el('g', {}, svg);
+          L.lines.forEach(ln => ln.placements.forEach(pl => {
+            const g = el('g', { transform: `translate(${pl.gx},${pl.gy}) scale(1,-1)` }, ghost);
+            outlineInto(g, pl, 'ikd-ghost');
+          }));
+        }
+        const ink = el('g', {}, svg);
+        const penR = opts.penR || 0.035 * upem;
+        let li = -1, rv = null, elapsed = 0, last = null;
+        const next = () => {
+          if (rv) rv.settle();
+          li++;
+          while (li < L.lines.length && !L.lines[li].placements.length) li++;
+          if (li >= L.lines.length) { rv = null; return false; }
+          const at = ink.childNodes.length;
+          rv = reveal(ink, L.lines[li].placements, { penR });
+          elapsed = 0;
+          if (opts.onLine) opts.onLine(L.lines[li], li, ink.childNodes[at]);
+          return true;
+        };
+        player.rv = () => rv;
+        if (!next()) { resolveDone(true); return; }
+        const tick = now => {
+          if (player.stopped) return;
+          if (last !== null && !player.paused) elapsed += Math.min(now - last, 100) * player.speed;
+          last = now;
+          rv.update(elapsed);
+          if (elapsed >= rv.total + 60 && !next()) { player.stopped = true; resolveDone(true); return; }
+          raf = requestAnimationFrame(tick);
+        };
+        raf = requestAnimationFrame(tick);
+      }).catch(err => { player.error = err; player.stopped = true; resolveDone(false); if (opts.onError) opts.onError(err); });
+      return player;
+    }
+
+    // ---- toolbar: pause / stop / speed ----
+    function toolbar(parent, player, opts = {}) {
+      const bar = html('div', 'ikd-bar', parent);
+      const btn = (text, title, fn, cls) => { const b = html('button', cls || '', bar, text); b.type = 'button'; if (title) b.title = title; b.addEventListener('click', fn); return b; };
+      const pause = btn('Pause', 'Pause / resume', () => {
+        const p = player.current();
+        if (!p) return;
+        if (p.paused) { p.resume(); pause.textContent = 'Pause'; } else { p.pause(); pause.textContent = 'Resume'; }
+      });
+      if (opts.again) btn('Again', 'Write it again', () => { pause.textContent = 'Pause'; opts.again(); });
+      const speeds = SPEEDS.map(([label, v]) => {
+        const b = btn(label, 'Speed', () => {
+          player.speed = v; const p = player.current(); if (p) p.speed = v;
+          speeds.forEach(x => x.classList.toggle('on', x === b));
+        }, v === player.speed ? 'on' : '');
+        return b;
+      });
+      const note = html('span', 'ikd-note', bar);
+      if (opts.stopLabel !== false) btn(opts.stopLabel || 'Stop', opts.stopTitle || 'Stop writing', () => opts.stop(), 'ikd-close');
+      return { bar, note, close: opts.stop, resetPause: () => { pause.textContent = 'Pause'; } };
+    }
+
+    // ---- in place: the element is hidden and the text written where it was, at its size ----
+    let active = null;                          // one in-place player at a time
+    function playOver(element, text, opts = {}) {
+      if (active) active.close();
+      const cs = getComputedStyle(opts.styleFrom || element), own = getComputedStyle(element);
+      const fontPx = parseFloat(cs.fontSize) || 24;
+      const lhPx = cs.lineHeight === 'normal' ? 1.6 * fontPx : parseFloat(cs.lineHeight);
+      const k = fontPx / upem;                  // px per font unit
+      const contentW = Math.max(60, element.clientWidth - parseFloat(own.paddingLeft) - parseFloat(own.paddingRight));
+      const box = html('div', 'ikd-over');
+      box.style.paddingLeft = own.paddingLeft; box.style.paddingRight = own.paddingRight;
+      box.style.paddingTop = own.paddingTop; box.style.paddingBottom = own.paddingBottom;
+      box.style.color = cs.color;
+      const ctl = { speed: opts.speed || 1, cur: null, current: () => ctl.cur };
+      const prevDisplay = element.style.display;
+      let closed = false;
+      const close = () => {
+        if (closed) return; closed = true;
+        if (ctl.cur) ctl.cur.stop();
+        box.remove(); element.style.display = prevDisplay;
+        if (active === handle) active = null;
+        if (opts.onClose) opts.onClose();
+      };
+      const tb = toolbar(box, ctl, { stop: close, stopLabel: opts.stopLabel, again: () => start() });
+      const svg = el('svg', { role: 'img', 'aria-label': 'The text being written' }, box);
+      svg.style.width = contentW + 'px';
+      element.parentNode.insertBefore(box, element);
+      element.style.display = 'none';
+      const pad = 0;
+      let count = 0;
+      function start() {
+        if (ctl.cur) ctl.cur.stop();
+        tb.resetPause();
+        if (!hasScript(text)) { tb.note.textContent = 'Nothing in this script to write here.'; return; }
+        tb.note.textContent = 'Loading…';
+        const p = ctl.cur = write(svg, text, {
+          maxWidth: contentW / k, fixedWidth: true, lineHeight: lhPx / k, pad, speed: ctl.speed, penR: Math.max(0.035 * upem, 2.2 / k),
+          onLayout: (L) => {
+            svg.style.height = (L.height * k) + 'px';
+            count = L.lines.reduce((c, ln) => c + ln.placements.length, 0);
+            tb.note.textContent = count ? '' : 'Nothing to write here.';
+          },
+          onLine: (ln, i, first) => {         // keep the line being written in view, unless the reader scrolled away
+            if (opts.follow === false || !first) return;
+            const r = first.getBoundingClientRect(), vh = window.innerHeight;
+            if (r.bottom > vh - 8 && r.top < vh + 2 * lhPx) first.scrollIntoView({ block: 'center', behavior: 'smooth' });
+          },
+          onError: err => { tb.note.textContent = "Couldn't load the shaping engine: " + err.message; },
+        });
+        p.done.then(ok => { if (ok && ctl.cur === p && count) tb.note.textContent = 'Done.'; if (ok && ctl.cur === p && opts.closeWhenDone) setTimeout(() => { if (ctl.cur === p) close(); }, opts.closeWhenDone); });
+      }
+      start();
+      const handle = { close, box, get player() { return ctl.cur; } };
+      active = handle;
+      return handle;
+    }
+
+    // ---- inline: the text written where the page shows it ----
+    // The page's own text stays in place (same lines, size, labels). Every word to come is
+    // shown faint, the word being written is hidden and drawn over by a small svg at exactly
+    // its place on screen, and once written it is the page's text again. Faint / hidden go
+    // through the CSS Custom Highlight API, so the page's DOM is not touched (one absolutely
+    // placed layer is added to root while it plays).
+    const HLR = typeof window !== 'undefined' && window.CSS && window.CSS.highlights;   // (CSS below is our style sheet)
+    const HL = !!HLR && typeof Highlight !== 'undefined';
+    const UNIT = 'td, th, li, p, div, .word';
+    const range = (node, a, b) => { const r = document.createRange(); r.setStart(node, a); r.setEnd(node, b); return r; };
+    const rectsOf = r => [...r.getClientRects()].filter(x => x.width > 0 || x.height > 0);
+    // runs: maximal stretches of the script (no white space, nothing skipped in between, one
+    // unit element) -> [{ pieces: [{ node, start, end }], text, el }]
+    function textRuns(root, opts) {
+      const skipSel = DROP_SEL + ', .ikd-layer' + (opts.exclude ? ', ' + opts.exclude : '');
+      const unitSel = opts.unit || UNIT, okCache = new Map();
+      const ok = p => {
+        if (!okCache.has(p)) {
+          let v = !p.closest(skipSel) && p.getClientRects().length > 0;
+          if (v && opts.family) v = getComputedStyle(p).fontFamily.includes(opts.family);
+          okCache.set(p, v);
+        }
+        return okCache.get(p);
+      };
+      const runs = [];
+      let cur = null;
+      // a run of other characters (punctuation in another font) is "plain": it just appears
+      const end = () => { if (cur && (cur.plain || TIG.test(cur.text))) runs.push(cur); cur = null; };
+      const tw = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+      for (let n = tw.nextNode(); n; n = tw.nextNode()) {
+        const p = n.parentElement, s = n.data;
+        if (!p || !ok(p)) { if (/\S/.test(s)) end(); continue; }
+        const unit = p.closest(unitSel);
+        if (cur && cur.unit !== unit) end();
+        let i = 0;
+        for (const ch of s) {
+          if (!/\s/.test(ch)) {
+            const plain = !KEEP.test(ch);
+            if (cur && cur.plain !== plain) end();
+            if (!cur) cur = { unit, pieces: [], text: '', el: p, plain };
+            const last = cur.pieces[cur.pieces.length - 1];
+            if (last && last.node === n && last.end === i) last.end += ch.length;
+            else cur.pieces.push({ node: n, start: i, end: i + ch.length });
+            cur.text += ch;
+          } else end();
+          i += ch.length;
+        }
+      }
+      end();
+      return runs;
+    }
+    // a run as drawn: one segment per screen line it sits on (a long run without spaces can wrap)
+    function segmentsOf(run) {
+      if (run.plain) return [{ plain: true, pieces: run.pieces, text: run.text, ranges: run.pieces.map(pc => range(pc.node, pc.start, pc.end)) }];
+      const rs = run.pieces.map(pc => rectsOf(range(pc.node, pc.start, pc.end)));
+      const flat = rs.flat();
+      if (!flat.length) return [];
+      const top0 = flat[0].top, h = flat[0].height || 1;
+      const seg = (pieces, text) => ({ pieces, text, unit: run.unit, ranges: pieces.map(pc => range(pc.node, pc.start, pc.end)) });
+      if (flat.every(r => Math.abs(r.top - top0) < 2)) return [seg(run.pieces, run.text)];
+      // wraps: split character by character on the line each one sits on
+      const out = [];
+      let cur = null, curTop = null;
+      run.pieces.forEach(pc => {
+        let i = pc.start;
+        for (const ch of pc.node.data.slice(pc.start, pc.end)) {
+          const r = rectsOf(range(pc.node, i, i + ch.length))[0];
+          if (r && r.height && (curTop === null || Math.abs(r.top - curTop) >= 2)) {
+            if (cur) out.push(seg(cur.pieces, cur.text));
+            cur = { pieces: [], text: '' }; curTop = r.top;
+          }
+          if (!cur) cur = { pieces: [], text: '' };
+          const last = cur.pieces[cur.pieces.length - 1];
+          if (last && last.node === pc.node && last.end === i) last.end += ch.length;
+          else cur.pieces.push({ node: pc.node, start: i, end: i + ch.length });
+          cur.text += ch;
+          i += ch.length;
+        }
+      });
+      if (cur) out.push(seg(cur.pieces, cur.text));
+      return out.filter(s => TIG.test(s.text));
+    }
+    // The text around a segment that the browser shapes together with it: inside the same inline
+    // formatting box and unit, back to the start of the previous word and on to the end of the next
+    // one. The font's spacing reaches across a space (after a protruding U the next word is pushed
+    // right, the U gets room before a space), so a word shaped on its own would be drawn a few
+    // pixels away from where the page shows it. Across a line break it depends: Chrome shapes the
+    // paragraph first and reshapes a line's ends only up to where breaking is safe, so the player
+    // tries the word with both neighbours, one, or none, and keeps the one as wide as the page's.
+    function textAround(s, root, skipSel) {
+      const first = s.pieces[0], last = s.pieces[s.pieces.length - 1];
+      const tw = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+      const box = ifcOf(first.node);
+      // chars in reading order away from the segment; false: stop (end of the neighbouring word,
+      // a character in another font where the browser breaks its run, or 48 units)
+      const side = (chars, put) => {
+        for (const ch of chars) {
+          const t = put('');
+          if (/\s/.test(ch)) { if (/\S/.test(t) && /\s/.test(t)) return false; }
+          else if (!KEEP.test(ch)) return false;
+          put(ch);
+          if (put('').length > 48) return false;
+        }
+        return true;
+      };
+      let after = '', before = '';
+      const putA = ch => (after += ch), putB = ch => (before = ch + before);
+      const go = (dir, node, from, put) => {
+        const slice = dir > 0 ? node.data.slice(from) : node.data.slice(0, from);
+        if (!slice.length) return true;
+        const r = rectsOf(range(node, dir > 0 ? from : 0, dir > 0 ? node.data.length : from));
+        if (!r.length) {
+          // a space with no box is where a line was broken
+          if (!/^\s+$/.test(slice)) return false;    // not drawn
+          return side([' '], put);
+        }
+        const chars = [...slice];
+        return side(dir > 0 ? chars : chars.reverse(), put);
+      };
+      const walk = (dir, start, from, put) => {
+        if (!go(dir, start, from, put)) return;
+        tw.currentNode = start;
+        for (let n = dir > 0 ? tw.nextNode() : tw.previousNode(); n; n = dir > 0 ? tw.nextNode() : tw.previousNode()) {
+          const p = n.parentElement;
+          if (!p || (s.unit && !s.unit.contains(n))) return;
+          if (p.closest(skipSel) || !n.data.length) continue;
+          if (ifcOf(n) !== box) return;
+          if (!go(dir, n, dir > 0 ? 0 : n.data.length, put)) return;
+        }
+      };
+      walk(-1, first.node, first.start, putB);
+      walk(1, last.node, last.end, putA);
+      return { before, after };
+    }
+    const ifcCache = new WeakMap();
+    function ifcOf(node) {
+      let e = node.parentElement;
+      const start = e;
+      if (ifcCache.has(start)) return ifcCache.get(start);
+      while (e && e.parentElement && getComputedStyle(e).display === 'inline') e = e.parentElement;
+      ifcCache.set(start, e);
+      return e;
+    }
+    // a segment shaped with its context: its placements (origin = where its first cluster starts,
+    // baseline 0) and its advance
+    function shapeInContext(before, text, after) {
+      const { hb, font } = HB, buffer = new hb.Buffer();
+      buffer.addText(before + text + after);
+      buffer.guessSegmentProperties();
+      hb.shape(font, buffer);
+      const a = before.length, b = a + text.length, pls = [], all = before + text + after;
+      let x = 0, x0 = null, width = 0, prevCluster = null;
+      const glyphs = buffer.getGlyphInfosAndPositions(), endOf = clusterEnds(glyphs, all.length);
+      glyphs.forEach(gl => {
+        if (gl.cluster >= a && gl.cluster < b) {
+          if (x0 === null) x0 = x;
+          const key = String(gl.codepoint), d = outlineOf(key);
+          if (d) {
+            pls.push({ key, d, gx: x - x0 + gl.xOffset, gy: -gl.yOffset, strokes: data.glyphs[key] ? chosenStrokes(key) : null,
+                       gap: prevCluster === null ? 0 : gl.cluster !== prevCluster ? GAP.cluster : GAP.glyph,
+                       cluster: gl.cluster, ce: endOf(gl.cluster) });
+            prevCluster = gl.cluster;
+          }
+          width += gl.xAdvance;
+        }
+        x += gl.xAdvance;
+      });
+      if (buffer.destroy) buffer.destroy();
+      return { pls: joinUnits(pls, all), width };
+    }
+    // ---- the syllable under a point on the page: the word around the character there, shaped,
+    // and the HarfBuzz cluster (syllable) holding that character -> { text, range } or null ----
+    function caretAt(x, y) {
+      if (document.caretPositionFromPoint) {
+        const p = document.caretPositionFromPoint(x, y);
+        return p && p.offsetNode ? [p.offsetNode, p.offset] : null;
+      }
+      if (document.caretRangeFromPoint) {
+        const r = document.caretRangeFromPoint(x, y);
+        return r ? [r.startContainer, r.startOffset] : null;
+      }
+      return null;
+    }
+    function syllableAt(x, y, opts = {}) {
+      if (!HB) return null;
+      const c = caretAt(x, y);
+      if (!c || c[0].nodeType !== 3) return null;
+      const [node, off] = c, el0 = node.parentElement;
+      if (!el0 || el0.closest(DROP_SEL + ', .ikd-layer, .ikd-pop' + (opts.exclude ? ', ' + opts.exclude : ''))) return null;
+      if (opts.within && !opts.within.contains(node)) return null;
+      const data = node.data, cps = [];
+      for (let i = 0; i < data.length;) { const ch = String.fromCodePoint(data.codePointAt(i)); cps.push({ i, ch }); i += ch.length; }
+      const word = ch => !/\s/.test(ch) && KEEP.test(ch);
+      // the character the point is on: the one after the caret, or before it, whose box holds x
+      let k = cps.findIndex(q => q.i >= off);
+      if (k < 0) k = cps.length;
+      const holds = j => j >= 0 && j < cps.length && rectsOf(range(node, cps[j].i, cps[j].i + cps[j].ch.length)).some(r => x >= r.left - 1 && x <= r.right + 1 && y >= r.top - 1 && y <= r.bottom + 1);
+      k = holds(k) ? k : holds(k - 1) ? k - 1 : -1;
+      if (k < 0 || !word(cps[k].ch)) return null;
+      let a = k, b = k;
+      while (a > 0 && word(cps[a - 1].ch)) a--;
+      while (b + 1 < cps.length && word(cps[b + 1].ch)) b++;
+      const w0 = cps[a].i, w1 = cps[b].i + cps[b].ch.length, text = data.slice(w0, w1);
+      if (!TIG.test(text)) return null;
+      const { hb, font } = HB, buffer = new hb.Buffer();
+      buffer.addText(text); buffer.guessSegmentProperties(); hb.shape(font, buffer);
+      const starts = [...new Set(buffer.getGlyphInfosAndPositions().map(g => g.cluster))].sort((p, q) => p - q);
+      if (buffer.destroy) buffer.destroy();
+      const rel = cps[k].i - w0;
+      let cs = 0;
+      starts.forEach(v => { if (v <= rel) cs = v; });
+      const ce = starts.find(v => v > cs);
+      const end = ce === undefined ? text.length : ce;
+      return { text: text.slice(cs, end), range: range(node, w0 + cs, w0 + end), node, start: w0 + cs, end: w0 + end };
+    }
+    let inline = null;                          // one inline player at a time
+    function playInline(root, opts = {}) {
+      if (inline) inline.stop();
+      if (active) active.close();
+      closePopover();
+      const player = { speed: opts.speed || 1, paused: false, stopped: false,
+                       stats: { runs: 0, segments: 0, written: 0, off: [] } };
+      let resolveDone;
+      player.done = new Promise(r => { resolveDone = r; });
+      const layer = html('div', 'ikd-layer');
+      const skipSel = DROP_SEL + ', .ikd-layer' + (opts.exclude ? ', ' + opts.exclude : '');
+      const prevPos = root.style.position;
+      if (getComputedStyle(root).position === 'static') root.style.position = 'relative';
+      root.appendChild(layer);
+      const runs = textRuns(root, opts);
+      player.stats.runs = runs.filter(r => !r.plain).length;
+      // faint / hidden
+      const wait = HL ? new Highlight() : null, now = HL ? new Highlight() : null;
+      const col = getComputedStyle(runs.length ? runs[0].el : root).color;
+      const m = /rgba?\(([^)]+)\)/.exec(col), rgb = m ? m[1].split(',').slice(0, 3).join(',') : '0,0,0';
+      const style = html('style', '', document.head);
+      style.textContent = `::highlight(ikd-wait) { color: rgba(${rgb},0.16); } ::highlight(ikd-now) { color: transparent; }`;
+      if (HL) {
+        runs.forEach(r => { r.ranges = r.pieces.map(pc => range(pc.node, pc.start, pc.end)); r.ranges.forEach(x => wait.add(x)); });
+        HLR.set('ikd-wait', wait); HLR.set('ikd-now', now);
+      }
+      const hidden = [];                        // without the Highlight API: hide the element instead
+      const hide = s => {
+        if (HL) { s.ranges.forEach(x => { wait.delete(x); now.add(x); }); return; }
+        s.pieces.forEach(pc => { const p = pc.node.parentElement; if (!hidden.some(h => h[0] === p)) { hidden.push([p, p.style.color]); p.style.color = 'transparent'; } });
+      };
+      const unhide = s => {
+        if (HL) { s.ranges.forEach(x => now.delete(x)); return; }
+        while (hidden.length) { const [p, c] = hidden.pop(); p.style.color = c; }
+      };
+      let raf = 0, ri = -1, segs = [], si = 0, cur = null, elapsed = 0, last = null, prevY = null, prevSeen = true;
+      // where a segment's origin is, relative to the layer (re-measured on scroll / resize)
+      function place(s) {
+        const r = rectsOf(s.ranges[0])[0];
+        if (!r) return false;
+        const o = layer.getBoundingClientRect();
+        s.x = r.left - o.left; s.y = r.top + r.height * asc / (asc + desc) - o.top; s.rect = r;
+        if (s.svg) { s.svg.style.left = s.x + 'px'; s.svg.style.top = s.y + 'px'; }
+        return true;
+      }
+      function seen(s) {
+        const r = s.rect, el0 = s.pieces[0].node.parentElement;
+        if (r.bottom < 0 || r.top > innerHeight || r.right < 0 || r.left > innerWidth) return false;
+        const hit = document.elementFromPoint(Math.min(Math.max(r.left + r.width / 2, 0), innerWidth - 1),
+                                              Math.min(Math.max(r.top + r.height / 2, 0), innerHeight - 1));
+        return !!hit && (hit === el0 || el0.contains(hit) || hit.contains(el0));
+      }
+      function begin(s) {
+        if (s.plain) {                          // shown as the pen passes
+          if (HL) s.ranges.forEach(x => wait.delete(x));
+          s.rv = { total: GAP.glyph, update() {} };
+          elapsed = 0;
+          return true;
+        }
+        if (!place(s)) return false;
+        const el0 = s.pieces[0].node.parentElement, cs = getComputedStyle(el0);
+        const k = (parseFloat(cs.fontSize) || 16) / upem;
+        const rects = s.ranges.flatMap(rectsOf), w = Math.max(...rects.map(r => r.right)) - Math.min(...rects.map(r => r.left));
+        const ctx = textAround(s, root, skipSel);
+        let shaped = null;
+        for (const [b, a] of [[ctx.before, ctx.after], ['', ctx.after], [ctx.before, ''], ['', '']]) {
+          const t = shapeInContext(b, s.text, a);
+          if (!shaped) shaped = t;
+          if (Math.abs(t.width * k - w) < 0.75) { shaped = t; ctx.used = [b, a]; break; }
+        }
+        const pls = shaped.pls;
+        if (!pls.length) return false;
+        // the reader's view follows the pen, unless they scrolled away from it
+        if (opts.follow !== false) {
+          const vis = seen(s);
+          if (!vis && prevSeen) { el0.scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'smooth' }); prevSeen = true; }
+          else prevSeen = vis;
+        }
+        // how well the page's line and the shaped one agree (for tests)
+        const hbW = shaped.width * k;
+        player.stats.segments++;
+        if (Math.abs(hbW - w) > 1.5) player.stats.off.push({ text: s.text, page: Math.round(w * 10) / 10, shaped: Math.round(hbW * 10) / 10, before: ctx.before, after: ctx.after, lines: rects.length });
+        const svg = s.svg = el('svg', { width: 1, height: 1, 'aria-hidden': 'true' }, layer);
+        svg.style.cssText = `position:absolute;left:${s.x}px;top:${s.y}px;overflow:visible;color:${cs.color}`;
+        const g = el('g', { transform: `scale(${k})` }, svg);
+        pls[0].gap = 0;
+        hide(s);
+        s.rv = reveal(g, pls, { ghost: true, penR: Math.max(0.035 * upem, 2.2 / k) });
+        const gap = prevY === null ? 0 : Math.abs(s.rect.top - prevY) > 2 ? GAP.line : GAP.space;
+        prevY = s.rect.top;
+        elapsed = -gap;
+        return true;
+      }
+      function endSeg(s) {
+        if (s.plain) return;
+        if (s.svg) s.svg.remove();
+        unhide(s);
+        player.stats.written++;
+      }
+      function next() {
+        if (cur) { endSeg(cur); cur = null; }
+        for (;;) {
+          if (si < segs.length) {
+            const s = segs[si++];
+            if (begin(s)) { cur = s; return true; }
+            if (HL) s.ranges.forEach(x => wait.delete(x));
+            continue;
+          }
+          ri++;
+          if (ri >= runs.length) return false;
+          const run = runs[ri];
+          segs = segmentsOf(run); si = 0;
+          if (HL) { run.ranges.forEach(x => wait.delete(x)); segs.forEach(s => s.ranges.forEach(x => wait.add(x))); }
+        }
+      }
+      const onMove = () => { if (cur && !cur.plain) place(cur); };
+      // a click on a word jumps the pen there (back or on): the words before it are the page's
+      // text again, it and the ones after it faint
+      function seek(target) {
+        if (cur && !cur.plain) { if (cur.svg) cur.svg.remove(); unhide(cur); }
+        cur = null;
+        if (HL) { wait.clear(); now.clear(); runs.slice(target).forEach(run => run.ranges.forEach(x => wait.add(x))); }
+        ri = target - 1; segs = []; si = 0; prevY = null; prevSeen = true; player.paused = false;
+        if (!next()) finish(true);
+      }
+      player.seek = seek;
+      const onClick = e => {
+        if (opts.canSeek && !opts.canSeek()) return;
+        const c = caretAt(e.clientX, e.clientY);
+        if (!c) return;
+        const r = runs.findIndex(run => run.pieces.some(pc => pc.node === c[0] && c[1] >= pc.start && c[1] <= pc.end));
+        if (r < 0) return;
+        e.stopPropagation(); e.preventDefault();
+        seek(r);
+      };
+      const mo = new MutationObserver(recs => {
+        // changes in the layer, or in parts not written (opts.exclude: e.g. the page's own Write
+        // button, whose label changes while it writes), don't stop the writing
+        const el = n => n.nodeType === 1 ? n : n.parentElement;
+        const ours = r => r.target === layer || layer.contains(r.target) ||
+          (r.target === root && [...r.addedNodes, ...r.removedNodes].every(n => n === layer)) ||
+          (r.target !== root && opts.exclude && el(r.target) && el(r.target).closest(opts.exclude));
+        if (!recs.every(ours)) finish(false);
+      });
+      function finish(ok) {
+        if (player.stopped) return;
+        player.stopped = true;
+        cancelAnimationFrame(raf);
+        mo.disconnect();
+        window.removeEventListener('scroll', onMove, true);
+        window.removeEventListener('resize', onMove);
+        window.removeEventListener('beforeprint', stop);
+        root.removeEventListener('click', onClick, true);
+        root.classList.remove('ikd-seekable');
+        if (cur && !cur.plain) { if (cur.svg) cur.svg.remove(); unhide(cur); }
+        while (hidden.length) { const [p, c] = hidden.pop(); p.style.color = c; }
+        if (HL) { HLR.delete('ikd-wait'); HLR.delete('ikd-now'); }
+        style.remove(); layer.remove();
+        root.style.position = prevPos;
+        if (inline === player) inline = null;
+        resolveDone(ok);
+        if (opts.onEnd) opts.onEnd(ok, player);
+      }
+      const stop = () => finish(false);
+      player.stop = stop;
+      player.pause = () => { player.paused = true; };
+      player.resume = () => { player.paused = false; };
+      player.segment = () => cur;               // the segment being written (for tests)
+      inline = player;
+      mo.observe(root, { childList: true, subtree: true, characterData: true });
+      window.addEventListener('scroll', onMove, true);
+      window.addEventListener('resize', onMove);
+      window.addEventListener('beforeprint', stop);
+      if (opts.seek !== false) { root.addEventListener('click', onClick, true); root.classList.add('ikd-seekable'); }
+      if (!runs.length) { Promise.resolve().then(() => finish(true)); return player; }
+      ready().then(() => {
+        if (player.stopped) return;
+        if (!next()) { finish(true); return; }
+        const tick = t => {
+          if (player.stopped) return;
+          if (last !== null && !player.paused) elapsed += Math.min(t - last, 100) * player.speed;
+          last = t;
+          cur.rv.update(Math.max(0, elapsed));
+          if (elapsed >= cur.rv.total + 60 && !next()) { finish(true); return; }
+          raf = requestAnimationFrame(tick);
+        };
+        raf = requestAnimationFrame(tick);
+      }).catch(err => { player.error = err; finish(false); if (opts.onError) opts.onError(err); });
+      return player;
+    }
+
+    // ---- a small floating card next to an element ----
+    let pop = null;
+    function closePopover() { if (pop) { pop.close(); pop = null; } }
+    function popover(anchor, text, opts = {}) {
+      closePopover();
+      const fontPx = opts.fontPx || 64, k = fontPx / upem;
+      const card = html('div', 'ikd-pop');
+      card.setAttribute('role', 'dialog'); card.setAttribute('aria-label', 'Writing ' + text);
+      const ctl = { speed: opts.speed || 1, cur: null, current: () => ctl.cur };
+      const svg = el('svg', { role: 'img', 'aria-label': text });
+      const close = () => {
+        if (ctl.cur) ctl.cur.stop();
+        card.remove();
+        document.removeEventListener('pointerdown', outside, true);
+        document.removeEventListener('keydown', esc, true);
+        if (pop && pop.card === card) pop = null;
+      };
+      const tb = toolbar(card, ctl, { stop: close, stopLabel: '×', stopTitle: 'Close', again: () => start() });
+      card.appendChild(svg);
+      document.body.appendChild(card);
+      const maxW = Math.min(520, window.innerWidth - 40);
+      function place() {
+        const r = anchor.getBoundingClientRect(), cw = card.offsetWidth, ch = card.offsetHeight;
+        let left = Math.min(Math.max(8, r.left + r.width / 2 - cw / 2), window.innerWidth - cw - 8);
+        let top = r.bottom + 8;
+        if (top + ch > window.innerHeight - 8) top = Math.max(8, r.top - ch - 8);
+        card.style.left = left + 'px'; card.style.top = top + 'px';
+      }
+      function start() {
+        if (ctl.cur) ctl.cur.stop();
+        tb.resetPause();
+        ctl.cur = write(svg, text, {
+          maxWidth: maxW / k, lineHeight: 1.9 * upem, pad: 0.25 * upem, speed: ctl.speed, penR: 0.04 * upem,
+          onLayout: (L, vbW) => { svg.style.width = Math.max(120, vbW * k) + 'px'; svg.style.height = (L.height * k) + 'px'; place(); },
+          onError: err => { tb.note.textContent = "Couldn't load the shaping engine: " + err.message; },
+        });
+      }
+      const outside = e => { if (!card.contains(e.target) && !(opts.keepOpenFor && opts.keepOpenFor.contains(e.target))) close(); };
+      const esc = e => { if (e.key === 'Escape') { e.stopPropagation(); close(); } };
+      document.addEventListener('pointerdown', outside, true);
+      document.addEventListener('keydown', esc, true);
+      place(); start();
+      pop = { close, card };
+      return pop;
+    }
+
+    // ---- the text of an element in the script, without guide annotations or labels ----
+    function textOf(node) {
+      const c = node.cloneNode(true);
+      c.querySelectorAll(DROP_SEL).forEach(x => x.remove());
+      return [...c.textContent].filter(ch => KEEP.test(ch)).join('').replace(/\s+/g, ' ').trim();
+    }
+    const hasScript = s => TIG.test(s);
+
+    // ---- a ▶ on hovering any element matching selector inside root (long-press on touch) ----
+    function attachHover(root, selector, opts = {}) {
+      const btn = html('button', 'ikd-hover', document.body, '▶');
+      btn.type = 'button'; btn.title = opts.title || 'Watch it being written';
+      btn.setAttribute('aria-label', btn.title);
+      let target = null, hideT = 0;
+      const skip = e => opts.exclude && e.closest(opts.exclude);
+      const show = elx => {
+        clearTimeout(hideT);
+        if (target === elx) return;
+        target = elx;
+        const r = elx.getBoundingClientRect();
+        btn.style.left = Math.min(window.innerWidth - 26, r.right - 11) + 'px';
+        btn.style.top = Math.max(2, r.top - 11) + 'px';
+        btn.style.display = 'block';
+      };
+      const hide = () => { clearTimeout(hideT); hideT = setTimeout(() => { btn.style.display = 'none'; target = null; }, 260); };
+      const find = node => {
+        const m = node && node.closest ? node.closest(selector) : null;
+        if (m && m === target) return m;
+        if (!m || !root.contains(m) || skip(m)) return null;
+        return hasScript(textOf(m)) ? m : null;
+      };
+      root.addEventListener('pointerover', e => {
+        if (e.pointerType === 'touch') return;
+        const m = find(e.target);
+        if (m) show(m); else if (!btn.contains(e.target)) hide();
+      });
+      root.addEventListener('pointerleave', hide);
+      btn.addEventListener('pointerenter', () => clearTimeout(hideT));
+      btn.addEventListener('pointerleave', hide);
+      window.addEventListener('scroll', () => { btn.style.display = 'none'; target = null; }, true);
+      btn.addEventListener('click', e => {
+        e.stopPropagation();
+        if (!target) return;
+        const t = target; btn.style.display = 'none'; target = null;
+        popover(t, textOf(t), { keepOpenFor: btn });
+      });
+      // touch: hold a finger on it
+      let lp = 0, lpStart = null, swallowClick = false;
+      root.addEventListener('pointerdown', e => {
+        if (e.pointerType !== 'touch') return;
+        const m = find(e.target);
+        if (!m) return;
+        lpStart = [e.clientX, e.clientY];
+        lp = setTimeout(() => { swallowClick = true; popover(m, textOf(m)); }, 480);
+      });
+      const cancel = e => { if (lpStart && e.type === 'pointermove' && Math.hypot(e.clientX - lpStart[0], e.clientY - lpStart[1]) < 10) return; clearTimeout(lp); lpStart = null; };
+      root.addEventListener('pointermove', cancel);
+      root.addEventListener('pointerup', cancel);
+      root.addEventListener('pointercancel', cancel);
+      root.addEventListener('contextmenu', e => { if (swallowClick) e.preventDefault(); });
+      root.addEventListener('click', e => { if (swallowClick) { swallowClick = false; e.stopPropagation(); e.preventDefault(); } }, true);
+      return { button: btn };
+    }
+
+    return {
+      data, upem, GAP, ready, glyph, outlineOf, edgesOf, strokePoints, cumLen, segmentStroke, strokesFor, checkPath,
+      layout, reveal, write, playOver, playInline, popover, closePopover, attachHover, textOf, hasScript, hasTigalari: hasScript,
+      units, joinUnits, syllableAt,
+    };
+  }
+
+  global.Anulekha = { create, GAP, SPEEDS, segmentStroke, cumLen };
+  global.IkshuDuctus = global.Anulekha;      // the name the Ikshu pages first used
+})(typeof window !== 'undefined' ? window : this);

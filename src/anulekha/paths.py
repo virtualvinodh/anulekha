@@ -1,0 +1,386 @@
+"""
+Centreline graph -> pen paths. Every way to walk all of a glyph's edges (Euler walks, with the
+cheapest retraces where the graph needs them) is searched by branch and bound and ranked by the
+thesis cost (eq. 3.3: extra travel, turning, and writing against the script's direction, from a
+Profile), the best few kept as guesses; the chosen one is segmented into up / down strokes. A
+hand fix ({"candidate": n} or {"path": [[edge refs], ...]}, optionally with "splits") overrides
+the first guess.
+
+    analyse(glyphset, gname, chain, hint, profile) -> ranked guesses for one glyph (build_graph + rank)
+    rank(g, hint, ordered=True, profile)           -> the same for any graph (ordered=False: its
+                                                      build levels may be written in any order)
+    finalize(res, fix, profile)                    -> (chosen, strokes, flags): the fix applied, the path segmented
+    as_graph(unit, width)                          -> a centreline in ductus.json format as a graph for rank()
+    path_geometry, segment, resample, rdp
+
+`hint` is a point the path should start near (e.g. where the glyph this one is built from starts).
+"""
+import heapq
+import itertools
+import math
+
+import numpy as np
+
+from .geometry import IDENT, PX, SHARP_DEG, build_graph, plen, smooth, at_len, tangent_out, t_apply
+from .graph import split, rewrite
+from .profile import INDIC
+
+REVIEW_FLAGS = ('close call', 'closed loop (start guessed)')   # a page may mark these with "?"
+
+
+def components(g):
+    parent = {n: n for n in g['nodes']}
+    def find(n):
+        while parent[n] != n: parent[n] = parent[parent[n]]; n = parent[n]
+        return n
+    for e in g['edges']: parent[find(e['a'])] = find(e['b'])
+    groups = {}
+    for n in g['nodes']: groups.setdefault(find(n), []).append(n)
+    return [dict(nodes=ns, edges=[e for e in g['edges'] if e['a'] in ns]) for ns in groups.values()]
+
+
+# ---------------------------------------------------------------- candidate search
+
+def odd_nodes(nodes, edges):
+    d = {n: 0 for n in nodes}
+    for e in edges: d[e['a']] += 1; d[e['b']] += 1
+    return [n for n in nodes if d[n] % 2]
+
+
+def dijkstra(edges, s):
+    dist, prev, pq = {s: 0.0}, {}, [(0.0, s)]
+    while pq:
+        dd, u = heapq.heappop(pq)
+        if dd > dist.get(u, 1e18): continue
+        for i, e in enumerate(edges):
+            for a, b in ((e['a'], e['b']), (e['b'], e['a'])):
+                if a == u and dd + e['len'] < dist.get(b, 1e18):
+                    dist[b] = dd + e['len']; prev[b] = (u, i); heapq.heappush(pq, (dist[b], b))
+    return dist, prev
+
+
+def route(prev, s, t):
+    out, u = [], t
+    while u != s: u, i = prev[u]; out.append(i)
+    return out
+
+
+def best_pairing(nodes, D):
+    """Cheapest way to pair up `nodes` (an even count) by retrace length D[a][b]."""
+    n = len(nodes)
+    memo = {}
+    def f(mask):
+        if mask == (1 << n) - 1: return 0.0, []
+        if mask in memo: return memo[mask]
+        i = next(k for k in range(n) if not mask & (1 << k))
+        best = (1e18, [])
+        for j in range(i + 1, n):
+            if mask & (1 << j): continue
+            c, p = f(mask | (1 << i) | (1 << j))
+            c += D[nodes[i]][nodes[j]]
+            if c < best[0]: best = (c, [(nodes[i], nodes[j])] + p)
+        memo[mask] = best
+        return best
+    return f(0)
+
+
+def augmentations(comp):
+    """Retraces that make one walk possible: for each choice of the two nodes left odd (where
+    the pen starts and ends), the cheapest pairing of the other odd nodes, each pair joined by
+    retracing the shortest route between them. Cheapest first."""
+    odd = odd_nodes(comp['nodes'], comp['edges'])
+    if len(odd) <= 2:
+        return [[]]
+    paths = {s: dijkstra(comp['edges'], s) for s in odd}
+    D = {a: {b: paths[a][0].get(b, 1e9) for b in odd} for a in odd}
+    out = []
+    for keep in itertools.combinations(odd, 2):
+        rest = [n for n in odd if n not in keep]
+        cost, pairing = best_pairing(rest, D) if len(rest) <= 14 else (0.0, list(zip(rest[::2], rest[1::2])))
+        extra = []
+        for s, t in pairing:
+            extra += [dict(comp['edges'][i], dup=True) for i in route(paths[s][1], s, t)]
+        out.append((cost, extra))
+    out.sort(key=lambda c: c[0])
+    return [e for _, e in out]
+
+
+def search(comp, g, bbox, hint, keep=None, ordered=True, profile=INDIC):
+    """Best `keep` walks for one connected piece, by branch and bound (every cost term only
+    grows along a walk, so a partial walk already worse than the keep-th best stops). With
+    `ordered`, edges of a lower build level must all be walked before any higher one."""
+    nodes, w = g['nodes'], g['width']
+    xmin, ymin, xmax, ymax = bbox
+    diag = math.hypot(xmax - xmin, ymax - ymin) or 1.0
+    ink = sum(e['len'] for e in comp['edges'])
+    n_edges = max(1, len(comp['edges']))
+    best, seen = [], set()
+    if keep is None: keep = profile.top_n
+    W_LEN, W_TURN, W_DIR = profile.weights
+    hx = 1 if profile.horizontal == 'ltr' else -1      # +1: moving left is against the script
+    vy = 1 if profile.vertical == 'ttb' else -1        # +1: moving up is against it
+    budget = [profile.step_budget]
+    for extra in augmentations(comp):
+        if budget[0] <= 0: break
+        E = comp['edges'] + extra
+        len_term = min(1.0, sum(e['len'] for e in E) / ink - 1) if ink else 0.0
+        geo = []
+        for e in E:
+            d = {}
+            for fwd in (True, False):
+                P = e['pts'] if fwd else e['pts'][::-1]
+                D = np.diff(P, axis=0)
+                d[fwd] = dict(out=tangent_out(P, w), inn=-tangent_out(P[::-1], w),
+                              against=float(np.clip(-hx * D[:, 0], 0, None).sum() + np.clip(vy * D[:, 1], 0, None).sum()))
+            geo.append(d)
+        total_move = sum(float(np.abs(np.diff(e['pts'], axis=0)).sum()) for e in E) or 1.0
+        adj = {n: [] for n in comp['nodes']}
+        for i, e in enumerate(E):
+            adj[e['a']].append(i)
+            if e['b'] != e['a']: adj[e['b']].append(i)
+        remaining = {}
+        for e in E: remaining[e['level']] = remaining.get(e['level'], 0) + 1
+        odd = odd_nodes(comp['nodes'], E)
+        starts = odd if odd else [n for n in comp['nodes'] if adj[n]]
+        used = [False] * len(E)
+
+        def bound():
+            return -best[0][0] if len(best) >= keep else 1e18
+
+        def dfs(u, trail, turn, against, start_term, prev):
+            budget[0] -= 1
+            if budget[0] <= 0: return
+            base = W_LEN * len_term + W_TURN * turn / (math.pi * n_edges) + W_DIR * (0.5 * start_term + 0.5 * against / total_move)
+            if base >= bound(): return
+            if len(trail) == len(E):
+                key = tuple((E[i]['id'], f) for i, f in trail)
+                if key in seen: return
+                seen.add(key)
+                res = dict(cost=base, trail=[(E[i], f) for i, f in trail], len=len_term,
+                           turn=turn, dir=0.5 * start_term + 0.5 * against / total_move)
+                heapq.heappush(best, (-base, len(seen), res))
+                if len(best) > keep: heapq.heappop(best)
+                return
+            low = min(l for l, c in remaining.items() if c) if ordered else None
+            moves = []
+            for i in adj[u]:
+                if used[i] or (ordered and E[i]['level'] != low): continue
+                e = E[i]
+                for fwd in ((True, False) if e['a'] == e['b'] else (e['a'] == u,)):
+                    gi = geo[i][fwd]
+                    t = 0.0 if prev is None else math.acos(max(-1.0, min(1.0, float(prev @ gi['out']))))
+                    moves.append((t, i, fwd, gi))
+            moves.sort(key=lambda m: m[0])
+            for t, i, fwd, gi in moves:
+                e = E[i]
+                used[i] = True; remaining[e['level']] -= 1; trail.append((i, fwd))
+                dfs(e['b'] if fwd else e['a'], trail, turn + t, against + gi['against'], start_term, gi['inn'])
+                trail.pop(); remaining[e['level']] += 1; used[i] = False
+
+        for s in starts:
+            x, y = nodes[s]['xy']
+            if hint is not None:
+                start_term = min(1.0, math.hypot(x - hint[0], y - hint[1]) / diag)
+            else:
+                fx = (x - xmin) if hx == 1 else (xmax - x)
+                fy = (ymax - y) if vy == 1 else (y - ymin)
+                start_term = (fx / max(xmax - xmin, 1) + fy / max(ymax - ymin, 1)) / 2
+            dfs(s, [], 0.0, 0.0, start_term, None)
+    return [r for _, _, r in sorted(best, key=lambda t: -t[0])]
+
+
+def walk_to_path(trail):
+    return [[e['id'] + ('+' if fwd else '-') for e, fwd in trail]]
+
+
+def analyse(glyphset, gname, chain, hint, profile=INDIC):
+    """Graph + ranked guesses for one glyph (everything that doesn't depend on hand fixes)."""
+    g = build_graph(glyphset, gname, chain)
+    if g is None:
+        return None
+    return rank(g, hint, profile=profile)
+
+
+def rank(g, hint, ordered=True, profile=INDIC):
+    """Ranked guesses for a centreline graph (a glyph's, or a joined unit's with ordered=False:
+    its glyphs may be written in any order)."""
+    allpts = np.concatenate([e['pts'] for e in g['edges']])
+    bbox = (*allpts.min(0), *allpts.max(0))
+    comps = [c for c in components(g) if c['edges']]
+    # lower build level first (ka before the sign), then the longer piece (thesis)
+    comps.sort(key=lambda c: (min(e['level'] for e in c['edges']), -sum(e['len'] for e in c['edges'])))
+    flags = []
+    per_comp = []
+    for k, c in enumerate(comps):
+        h = hint if k == 0 else None
+        r = search(c, g, bbox, h, ordered=ordered, profile=profile)
+        if not r and ordered and len({e['level'] for e in c['edges']}) > 1:
+            # one stroke can't finish the lower level first: lift the pen between levels
+            parts = []
+            for lvl in sorted({e['level'] for e in c['edges']}):
+                sub = dict(nodes=c['nodes'], edges=[e for e in c['edges'] if e['level'] == lvl])
+                for sc in components(dict(nodes=sub['nodes'], edges=sub['edges'])):
+                    if sc['edges']:
+                        parts.append(search(sc, g, bbox, h if not parts else None, keep=1, ordered=False, profile=profile)[:1])
+            if all(parts):
+                trail_paths = [p[0] for p in parts]
+                r = [dict(cost=sum(p['cost'] for p in trail_paths) / len(trail_paths),
+                          trail=None, paths=[s for p in trail_paths for s in walk_to_path(p['trail'])],
+                          len=sum(p['len'] for p in trail_paths) / len(trail_paths),
+                          turn=sum(p['turn'] for p in trail_paths), dir=sum(p['dir'] for p in trail_paths) / len(trail_paths))]
+                flags.append('pen lift between parts')
+        if not r:
+            r = search(c, g, bbox, h, ordered=False, profile=profile)
+            if r: flags.append('build order not kept')
+        if not r:
+            return None
+        for x in r:
+            if x.get('trail') is not None: x['paths'] = walk_to_path(x['trail'])
+        per_comp.append(r)
+    # guess #1 = every piece's best walk; the others swap in the cheapest single-piece
+    # alternatives (the full product explodes on many-piece glyphs like the dotted circle)
+    picks = [tuple(0 for _ in per_comp)]
+    alts = sorted((per_comp[k][j]['cost'] - per_comp[k][0]['cost'], k, j)
+                  for k in range(len(per_comp)) for j in range(1, len(per_comp[k])))
+    for _, k, j in alts[:profile.top_n - 1]:
+        picks.append(tuple(j if i == k else 0 for i in range(len(per_comp))))
+    combos = []
+    for pick in picks:
+        rs = [per_comp[k][j] for k, j in enumerate(pick)]
+        combos.append(dict(cost=round(sum(r['cost'] for r in rs) / len(rs), 4),
+                           path=[s for r in rs for s in r['paths']],
+                           length=round(sum(r['len'] for r in rs) / len(rs), 3),
+                           turning_deg=round(math.degrees(sum(r['turn'] for r in rs))),
+                           direction=round(sum(r['dir'] for r in rs) / len(rs), 3)))
+    combos.sort(key=lambda c: c['cost'])
+    cands = combos[:profile.top_n]
+    for i, c in enumerate(cands, 1): c['rank'] = i
+    if any(n['kind'] == 'pseudo' for n in g['nodes'].values()) and hint is None:
+        flags.append('closed loop (start guessed)')
+    if g['merged']: flags.append('crossing merged')
+    return dict(
+        strokeWidth=round(g['width']),
+        nodes={k: dict(x=round(v['xy'][0]), y=round(v['xy'][1]), kind=v['kind']) for k, v in g['nodes'].items()},
+        edges={e['id']: dict(a=e['a'], b=e['b'], length=round(e['len']), level=e['level'],
+                             points=[[round(x), round(y)] for x, y in rdp(e['pts'], 1.2)]) for e in g['edges']},
+        candidates=cands, searchFlags=flags)
+
+
+# ---------------------------------------------------------------- paths -> strokes
+
+def path_geometry(edges, path):
+    """Pen strokes as point arrays, or ValueError if the path isn't a valid walk."""
+    covered, out = set(), []
+    if not path: raise ValueError('the path is empty')
+    for stroke in path:
+        P, end = [], None
+        for ref in stroke:
+            eid, sign = ref[:-1], ref[-1:]
+            if eid not in edges or sign not in '+-':
+                raise ValueError(f'{ref!r} is not an edge id + "+" or "-"')
+            e = edges[eid]; fwd = sign == '+'
+            a, b = (e['a'], e['b']) if fwd else (e['b'], e['a'])
+            if end is not None and a != end:
+                raise ValueError(f'{ref} starts at {a}, but the pen is at {end}')
+            Q = e['points'] if fwd else e['points'][::-1]
+            P.extend(Q if not P else Q[1:]); end = b; covered.add(eid)
+        out.append(np.array(P, float))
+    missing = set(edges) - covered
+    if missing:
+        raise ValueError('does not cover ' + ', '.join(sorted(missing, key=lambda s: int(s[1:]))))
+    return out
+
+
+def resample(P, step=8.0):
+    d = np.r_[0, np.cumsum(np.linalg.norm(np.diff(P, axis=0), axis=1))]
+    s = np.arange(0, d[-1] + 1e-9, step)
+    if s[-1] < d[-1]: s = np.r_[s, d[-1]]
+    return np.c_[np.interp(s, d, P[:, 0]), np.interp(s, d, P[:, 1])], s
+
+
+def rdp(P, eps):
+    P = np.asarray(P, float)
+    if len(P) < 3: return P
+    a, b = P[0], P[-1]; ab = b - a; n = np.linalg.norm(ab)
+    R = P - a
+    d = np.abs(ab[0] * R[:, 1] - ab[1] * R[:, 0]) / n if n > 1e-9 else np.linalg.norm(R, axis=1)
+    i = int(np.argmax(d))
+    if d[i] <= eps: return np.array([a, b])
+    return np.vstack([rdp(P[:i + 1], eps)[:-1], rdp(P[i:], eps)])
+
+
+def segment(P, w):
+    """Primitive strokes: cut where the vertical movement reverses by more than half a stroke
+    width (Teulings & Schomaker up/down strokes). The page's segmentStroke is the same rule."""
+    if len(P) < 2:
+        return [dict(points=[[round(P[0][0]), round(P[0][1])]] * 2, down=False, length=0)]
+    P, s = resample(P)
+    hyst = 0.5 * w
+    cuts, ref, trend = [], 0, 0
+    for i in range(1, len(P)):
+        dy = P[i, 1] - P[ref, 1]
+        if trend >= 0 and dy < -hyst:
+            if trend > 0: cuts.append(ref)
+            trend, ref = -1, i
+        elif trend <= 0 and dy > hyst:
+            if trend < 0: cuts.append(ref)
+            trend, ref = 1, i
+        elif (trend > 0 and P[i, 1] > P[ref, 1]) or (trend < 0 and P[i, 1] < P[ref, 1]):
+            ref = i
+    bounds = [0] + cuts + [len(P) - 1]
+    prims = []
+    for a, b in zip(bounds, bounds[1:]):
+        if b <= a: continue
+        v = P[b] - P[a]
+        ang = math.degrees(math.atan2(v[1], v[0])) % 360
+        prims.append(dict(points=[[round(x), round(y)] for x, y in rdp(P[a:b + 1], 1.5)],
+                          down=bool(210 <= ang <= 330), length=round(s[b] - s[a])))
+    return prims
+
+
+def finalize(res, fix, profile=INDIC):
+    """Apply a hand fix (if any) and segment the chosen path. A fix's split points cut the
+    edges first (graph.split); the path then uses the cut edges' ids."""
+    cands = res['candidates']
+    chosen, source, err, edges, splits = cands[0]['path'], 'auto', None, res['edges'], None
+    if fix:
+        try:
+            if fix.get('splits'):
+                splits = fix['splits']
+                _, edges, parts, _ = split(res['nodes'], res['edges'], splits, res['strokeWidth'])
+            if 'candidate' in fix:
+                k = int(fix['candidate'])
+                if not 1 <= k <= len(cands): raise ValueError(f'there are {len(cands)} guesses')
+                chosen = cands[k - 1]['path'] if not splits else rewrite(cands[k - 1]['path'], parts)
+            elif 'path' in fix:
+                chosen = fix['path']
+            else:
+                raise ValueError('expected "candidate" or "path"')
+            path_geometry(edges, chosen)
+            source = 'fix'
+        except (ValueError, TypeError, KeyError) as e:
+            err = str(e) or 'invalid entry'
+            chosen, edges, splits = cands[0]['path'], res['edges'], None
+    strokes = [dict(primitives=segment(P, res['strokeWidth'])) for P in path_geometry(edges, chosen)]
+    ids = [r[:-1] for s in chosen for r in s]
+    flags = list(res['searchFlags'])
+    # a close call only matters when the runner-up starts somewhere else or the other way
+    # round; two walks differing only in where a retrace goes are not worth a look
+    if len(cands) > 1 and cands[1]['cost'] - cands[0]['cost'] < profile.close:
+        starts = lambda c: [st[0] for st in c['path']]
+        if starts(cands[0]) != starts(cands[1]): flags.insert(0, 'close call')
+    if len(ids) > len(set(ids)): flags.append('retrace')
+    if len(chosen) > 1: flags.append(f'{len(chosen)} pen strokes')
+    return dict(source=source, path=chosen, **({'splits': splits} if splits else {}),
+                **({'fixError': err} if err else {})), strokes, flags
+
+
+def as_graph(U, width):
+    """A joined unit's centreline (ductus.json format) as build_graph's graph, for rank()."""
+    nodes = {k: dict(xy=np.array([v['x'], v['y']], float), kind=v['kind']) for k, v in U['nodes'].items()}
+    edges = []
+    for k, e in U['edges'].items():
+        P = np.array(e['points'], float)
+        edges.append(dict(id=k, a=e['a'], b=e['b'], pts=P, len=plen(P), level=e['level']))
+    edges.sort(key=lambda e: int(e['id'][1:]))
+    return dict(nodes=nodes, edges=edges, width=width, merged=[])
