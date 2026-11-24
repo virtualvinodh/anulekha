@@ -3,13 +3,18 @@ anulekha serve: the editor as a local app. Projects are folders under one direct
 
     <projects>/<project>/anulekha.json        {"name", "fonts": [{"id", "file"}], "profile": {...}}
     <projects>/<project>/fonts/<font file or .ufo folder>
-    <projects>/<project>/fixes/<font id>.json  {"version": 1, "ductus": {glyph: fix}}  (hand fixes)
+    <projects>/<project>/fixes/<font id>.json  hand fixes and what is written as one:
+                                               {"version": 1, "ductus": {glyph or "base+mark": fix},
+                                                "joins": {mark: {"except": [...]}}, "together": [...],
+                                                "apart": [...], "paths": {syllable: fix}}
+    <projects>/<project>/texts/*.txt           text whose syllables the join check looks at
     <projects>/<project>/build/<font id>/      glyphs.json (the grid), ductus.json, cache.json
 
 API (JSON): GET/POST /api/projects; GET /api/projects/P; POST /api/projects/P/fonts (the file as
 the body, its name in X-Filename: a .ttf / .otf, or a .zip holding a .ufo); DELETE …/fonts/F;
 GET …/fonts/F/glyphs; POST / GET / DELETE …/fonts/F/compute (start, progress, cancel);
-GET …/fonts/F/ductus; POST …/fonts/F/fixes {"fixes": {glyph: fix}}. The page is app/index.html.
+GET …/fonts/F/ductus; POST …/fonts/F/fixes {ductus, paths, joins, together, apart}; POST …/profile;
+POST …/fonts/F/preview; GET / POST /api/projects/P/texts, DELETE …/texts/NAME. The page is app/index.html.
 """
 import http.server
 import io
@@ -25,7 +30,7 @@ from importlib import resources
 from urllib.parse import unquote, urlparse
 
 from .build import check_fix, compute, refinalize
-from .compact import compact
+from .compact import compact, compact_units
 from .fontfile import read_glyphs
 from .profile import INDIC, Profile
 
@@ -81,13 +86,68 @@ class Store:
                                                                            weights=[0.4, 0.4, 0.2])), f, indent=2)
         return pid
 
+    @staticmethod
+    def to_profile(p):
+        """A Profile from its JSON form (missing settings: the Indic preset's); ValueError if invalid."""
+        p = p or {}
+        w = p.get("weights", INDIC.weights)
+        if not (isinstance(w, (list, tuple)) and len(w) == 3 and all(isinstance(v, (int, float)) and v >= 0 for v in w) and sum(w) > 0):
+            raise ValueError("weights are three numbers, not all zero")
+        w = tuple(round(v / sum(w), 4) for v in w)
+        top_n, close, budget = p.get("top_n", INDIC.top_n), p.get("close", INDIC.close), p.get("step_budget", INDIC.step_budget)
+        if not (isinstance(top_n, int) and 1 <= top_n <= 10): raise ValueError("guesses kept: 1 to 10")
+        if not (isinstance(close, (int, float)) and 0 <= close <= 1): raise ValueError("close call: 0 to 1")
+        if not (isinstance(budget, int) and 1000 <= budget <= 5000000): raise ValueError("search budget: 1,000 to 5,000,000 steps")
+        return Profile(weights=w, horizontal=p.get("horizontal", "ltr"), vertical=p.get("vertical", "ttb"),
+                       top_n=top_n, close=float(close), step_budget=budget)
+
+    @staticmethod
+    def profile_json(pr):
+        return dict(horizontal=pr.horizontal, vertical=pr.vertical, weights=list(pr.weights), top_n=pr.top_n,
+                    close=pr.close, step_budget=pr.step_budget)
+
     def profile(self, pid):
-        p = self.meta(pid).get("profile") or {}
         try:
-            return Profile(weights=tuple(p.get("weights", INDIC.weights)), horizontal=p.get("horizontal", "ltr"),
-                           vertical=p.get("vertical", "ttb"))
+            return self.to_profile(self.meta(pid).get("profile"))
         except ValueError:
             return INDIC
+
+    def set_profile(self, pid, p):
+        """Save the project's writing habits. Fixes naming a guess ("candidate": n) are first turned into
+        the path they stand for, since the numbering changes with the ranking."""
+        pr = self.to_profile(p)
+        frozen = 0
+        for f in self.meta(pid).get("fonts", []):
+            dp = os.path.join(self.bdir(pid, f["id"]), "ductus.json")
+            if not os.path.exists(dp):
+                continue
+            with open(dp, encoding="utf-8") as fh:
+                dd = json.load(fh)
+            entries = dict(dd.get("units", {}), **dd["glyphs"])
+            doc, changed = self.doc(pid, f["id"]), False
+            for sec in ("ductus", "paths"):
+                for n, e in list(doc[sec].items()):
+                    g = entries.get(n)
+                    if "candidate" in e and g and g["chosen"].get("source") == "fix":
+                        doc[sec][n] = dict(path=g["chosen"]["path"], **({"splits": e["splits"]} if e.get("splits") else {}))
+                        changed = True; frozen += 1
+            if changed:
+                self.save_doc(pid, f["id"], doc)
+        m = self.meta(pid)
+        m["profile"] = self.profile_json(pr)
+        self.save_meta(pid, m)
+        return pr, frozen
+
+    def glyphset(self, pid, fid):
+        """The font's glyphs for a one-glyph preview, opened once per font."""
+        key = (pid, fid)
+        if not hasattr(self, "_gs"): self._gs = {}
+        path = self.fpath(pid, fid)
+        st = os.stat(path).st_mtime
+        if key not in self._gs or self._gs[key][0] != st:
+            from .fontfile import open_glyphset
+            self._gs[key] = (st, open_glyphset(path)[0])
+        return self._gs[key][1]
 
     # ---- fonts
     def font(self, pid, fid):
@@ -102,19 +162,85 @@ class Store:
     def bdir(self, pid, fid):
         return os.path.join(self.pdir(pid), "build", fid)
 
-    def fixes(self, pid, fid):
+    SECTIONS = {"ductus": dict, "joins": dict, "together": list, "apart": list, "paths": dict}
+
+    def doc(self, pid, fid):
+        """The font's fixes file, every section present."""
         p = os.path.join(self.pdir(pid), "fixes", fid + ".json")
+        d = {}
         if os.path.exists(p):
             with open(p, encoding="utf-8") as f:
-                return json.load(f).get("ductus", {})
-        return {}
+                d = json.load(f)
+        return {k: d.get(k, t()) for k, t in self.SECTIONS.items()}
 
-    def save_fixes(self, pid, fid, fixes):
+    def save_doc(self, pid, fid, doc):
         d = os.path.join(self.pdir(pid), "fixes")
         os.makedirs(d, exist_ok=True)
+        out = {"version": 1}
+        out.update({k: doc.get(k, t()) for k, t in self.SECTIONS.items()})
         with open(os.path.join(d, fid + ".json"), "w", encoding="utf-8") as f:
-            json.dump({"version": 1, "ductus": fixes}, f, indent=2, ensure_ascii=False)
+            json.dump(out, f, indent=2, ensure_ascii=False)
             f.write("\n")
+
+    def fixes(self, pid, fid):
+        return self.doc(pid, fid)["ductus"]
+
+    def save_fixes(self, pid, fid, fixes):
+        doc = self.doc(pid, fid)
+        doc["ductus"] = fixes
+        self.save_doc(pid, fid, doc)
+
+    @staticmethod
+    def check_doc(doc):
+        """A fixes file as the page sends it; ValueError if it is not one."""
+        out = {}
+        for k, t in Store.SECTIONS.items():
+            v = doc.get(k, t())
+            if not isinstance(v, t): raise ValueError(f'"{k}" should be a {"map" if t is dict else "list"}')
+            out[k] = v
+        for sec in ("ductus", "paths"):
+            for n, e in out[sec].items():
+                try: check_fix(e)
+                except ValueError as err: raise ValueError(f"{n}: {err}")
+        for sign, rule in out["joins"].items():
+            ex = (rule or {}).get("except", [])
+            if not isinstance(rule, dict) or set(rule) - {"except"} or not all(isinstance(b, str) and b for b in ex):
+                raise ValueError(f'joins: {sign}: a rule is {{}} or {{"except": [base, ...]}}')
+        for k in ("together", "apart"):
+            if not all(isinstance(t, str) and t.strip() for t in out[k]): raise ValueError(f"{k}: a list of syllables")
+        both = set(out["together"]) & set(out["apart"])
+        if both: raise ValueError(f"{', '.join(sorted(both))}: both written as one and kept separate")
+        return out
+
+    # ---- texts: what the join check reads
+    def texts_dir(self, pid):
+        return os.path.join(self.pdir(pid), "texts")
+
+    def texts(self, pid):
+        d = self.texts_dir(pid)
+        out = []
+        if os.path.isdir(d):
+            for n in sorted(os.listdir(d)):
+                if n.endswith(".txt"):
+                    with open(os.path.join(d, n), encoding="utf-8") as f:
+                        out.append(dict(name=n, text=f.read()))
+        return out
+
+    def add_text(self, pid, text, name=None):
+        d = self.texts_dir(pid)
+        os.makedirs(d, exist_ok=True)
+        base = slug(os.path.splitext(name)[0]) if name else "text"
+        n, k = base + ".txt", 2
+        while os.path.exists(os.path.join(d, n)):
+            n = f"{base}-{k}.txt"; k += 1
+        with open(os.path.join(d, n), "w", encoding="utf-8") as f:
+            f.write(text)
+        return n
+
+    def remove_text(self, pid, name):
+        p = os.path.join(self.texts_dir(pid), os.path.basename(name))
+        if not p.endswith(".txt") or not os.path.exists(p): raise KeyError(f"no text {name!r}")
+        os.remove(p)
 
     def add_font(self, pid, filename, body):
         m, pd = self.meta(pid), self.pdir(pid)
@@ -184,7 +310,14 @@ class Store:
 
     def font_info(self, pid, f):
         bd = self.bdir(pid, f["id"])
-        info = dict(f, computed=os.path.exists(os.path.join(bd, "ductus.json")), fixes=len(self.fixes(pid, f["id"])))
+        dp = os.path.join(bd, "ductus.json")
+        doc = self.doc(pid, f["id"])
+        info = dict(f, computed=os.path.exists(dp), fixes=len(doc["ductus"]) + len(doc["paths"]))
+        if info["computed"]:
+            with open(dp, encoding="utf-8") as fh:
+                head = fh.read(400)          # {"version":1,"profile":[...],...: no need to load it all
+            m = re.search(r'"profile":(\[[^\]]*\][^\]]*\])', head)
+            info["stale"] = bool(m) and json.loads(m.group(1)) != self.profile(pid).key()
         gp = os.path.join(bd, "glyphs.json")
         if os.path.exists(gp):
             with open(gp, encoding="utf-8") as fh:
@@ -207,14 +340,14 @@ class Store:
         path, bd = self.fpath(pid, fid), self.bdir(pid, fid)
         with open(os.path.join(bd, "glyphs.json"), encoding="utf-8") as f:
             glyphs = json.load(f)
-        fixes, profile = self.fixes(pid, fid), self.profile(pid)
+        doc, profile, texts = self.doc(pid, fid), self.profile(pid), [t["text"] for t in self.texts(pid)]
 
-        def progress(done, total, name, slow):
-            job.update(done=done, total=total, current=name, slow=slow)
+        def progress(done, total, name, slow, phase="glyphs"):
+            job.update(done=done, total=total, current=name, slow=slow, phase=phase)
 
         def run():
             try:
-                job["result"] = compute(path, glyphs, bd, fixes, profile, progress, lambda: job["cancel"])
+                job["result"] = compute(path, glyphs, bd, doc, profile, progress, lambda: job["cancel"], texts=texts)
             except Exception as e:
                 job["error"] = f"{type(e).__name__}: {e}"
             finally:
@@ -274,6 +407,18 @@ def make_handler(store):
                     m = store.meta(pid)
                     return self.send_json(dict(id=pid, name=m.get("name", pid), profile=m.get("profile"),
                                                fonts=[store.font_info(pid, f) for f in m.get("fonts", [])]))
+                if parts[1:] == ["texts"]:
+                    if method == "GET": return self.send_json(store.texts(pid))
+                    if method == "POST":
+                        req = json.loads(self.body() or b"{}")
+                        text = req.get("text", "")
+                        if not isinstance(text, str) or not text.strip(): raise ValueError("an empty text")
+                        return self.send_json({"name": store.add_text(pid, text, req.get("name"))})
+                if len(parts) == 3 and parts[1] == "texts" and method == "DELETE":
+                    store.remove_text(pid, parts[2]); return self.send_json({"ok": True})
+                if parts[1:] == ["profile"] and method == "POST":
+                    pr, frozen = store.set_profile(pid, json.loads(self.body() or b"{}").get("profile"))
+                    return self.send_json(dict(profile=store.profile_json(pr), frozen=frozen))
                 if parts[1:] == ["fonts"] and method == "POST":
                     fid = store.add_font(pid, unquote(self.headers.get("X-Filename", "")), self.body())
                     return self.send_json(store.font_info(pid, store.font(pid, fid)))
@@ -289,7 +434,8 @@ def make_handler(store):
                         return self.send_file(open(os.path.join(bd, "glyphs.json"), "rb").read(), "application/json")
                     if rest == ["file"] and method == "GET":
                         p = store.fpath(pid, fid)
-                        if os.path.isdir(p): return self.send_json({"error": "a UFO has no font file"}, 404)
+                        if os.path.isdir(p): p = os.path.join(bd, "compiled.ttf")     # a UFO: its compiled copy, if any
+                        if not os.path.exists(p): return self.send_json({"error": "no compiled font yet"}, 404)
                         return self.send_file(open(p, "rb").read(), "font/ttf")
                     if rest == ["compute"]:
                         if method == "POST":
@@ -306,21 +452,37 @@ def make_handler(store):
                         p = os.path.join(bd, "ductus.json")
                         d = json.load(open(p, encoding="utf-8")) if os.path.exists(p) else {"glyphs": {}}
                         return self.send_json(dict(glyphs=compact(d, lambda name, g: name, cut=False),
-                                                   fixes=store.fixes(pid, fid), computed=os.path.exists(p)))
+                                                   units=compact_units(d, lambda part: part["name"], cut=False),
+                                                   joinReport=d.get("joinReport", {}), unitsSkipped=d.get("unitsSkipped", {}),
+                                                   unitsProblems=d.get("unitsProblems", []), unitsNote=d.get("unitsNote"),
+                                                   doc=store.doc(pid, fid), computed=os.path.exists(p)))
+                    if rest == ["preview"] and method == "POST":
+                        req = json.loads(self.body() or b"{}")
+                        pr = store.to_profile(req.get("profile"))
+                        name = req.get("glyph")
+                        from .geometry import IDENT
+                        from .paths import analyse
+                        t0 = time.time()
+                        res = analyse(store.glyphset(pid, fid), name, [(name, IDENT)], None, profile=pr)
+                        if not res:
+                            raise ValueError(f"{name}: no centreline")
+                        k = [[c["cost"], c["path"], c["length"], c["turning_deg"], c["direction"]] for c in res["candidates"]]
+                        return self.send_json(dict(k=k, seconds=round(time.time() - t0, 2)))
                     if rest == ["fixes"] and method == "POST":
-                        fixes = json.loads(self.body() or b"{}").get("fixes")
-                        if not isinstance(fixes, dict):
-                            raise ValueError("expected {fixes: {glyph: fix}}")
-                        for n, e in fixes.items():
-                            try: check_fix(e)
-                            except ValueError as err: raise ValueError(f"{n}: {err}")
-                        old = store.fixes(pid, fid)
-                        store.save_fixes(pid, fid, fixes)
-                        changed = [n for n in set(old) | set(fixes) if old.get(n) != fixes.get(n)]
-                        upd = refinalize(bd, fixes, changed, store.profile(pid))
-                        d = dict(glyphs={n: e for n, e in upd.items()})
-                        return self.send_json(dict(saved=len(fixes), changed=len(changed),
-                                                   glyphs=compact(d, lambda name, g: name, cut=False)))
+                        req = json.loads(self.body() or b"{}")
+                        if "fixes" in req and "ductus" not in req: req["ductus"] = req.pop("fixes")   # the first editor's form
+                        old = store.doc(pid, fid)
+                        doc = store.check_doc(dict(old, **{k: v for k, v in req.items() if k in store.SECTIONS}))
+                        store.save_doc(pid, fid, doc)
+                        changed = [n for sec in ("ductus", "paths") for n in set(old[sec]) | set(doc[sec]) if old[sec].get(n) != doc[sec].get(n)]
+                        upd = refinalize(bd, doc, changed, store.profile(pid))
+                        g_upd = {n: e for n, e in upd.items() if "kind" not in e}
+                        u_upd = {n: e for n, e in upd.items() if "kind" in e}
+                        joins_changed = any(old[k] != doc[k] for k in ("joins", "together", "apart")) or set(old["paths"]) != set(doc["paths"])
+                        return self.send_json(dict(saved=len(doc["ductus"]) + len(doc["paths"]), changed=len(changed),
+                                                   glyphs=compact(dict(glyphs=g_upd), lambda name, g: name, cut=False),
+                                                   units=compact_units(dict(units=u_upd), lambda part: part["name"], cut=False),
+                                                   needsCompute=joins_changed))
                 return self.send_json({"error": "not found"}, 404)
             except KeyError as e:
                 return self.send_json({"error": str(e).strip("'\"")}, 404)

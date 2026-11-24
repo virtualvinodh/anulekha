@@ -69,6 +69,57 @@
   .gcard .badge.unsaved { color: var(--warn); }
   .gcard .cp { position: absolute; top: 4px; left: 6px; font: 0.6rem ui-monospace, Menlo, monospace; color: var(--dim); }
   #empty { color: var(--dim); padding: 30px 0; }
+  /* the font page: grid + the writing-habits panel */
+  .fontpage { display: grid; grid-template-columns: minmax(0, 1fr) 310px; gap: 22px; align-items: start; }
+  @media (max-width: 980px) { .fontpage { grid-template-columns: 1fr; } }
+  #habits { position: sticky; top: 70px; background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px;
+    display: flex; flex-direction: column; gap: 10px; max-height: calc(100vh - 90px); overflow-y: auto; font-size: 0.85rem; }
+  #habits h2 { margin: 0; }
+  #habits > * { flex-shrink: 0; }
+  .seg { display: inline-flex; border: 1px solid var(--line); border-radius: 7px; overflow: hidden; }
+  .seg button { border: none; background: transparent; padding: 5px 10px; cursor: pointer; font-size: 0.8rem; }
+  .seg button + button { border-left: 1px solid var(--line); }
+  .seg button.on { background: var(--ink); color: var(--paper); }
+  .wrow { display: grid; grid-template-columns: 92px 1fr 42px; gap: 8px; align-items: center; }
+  .wrow input { width: 100%; accent-color: var(--accent); }
+  .wrow .pct { text-align: right; font-variant-numeric: tabular-nums; }
+  #habits details summary { cursor: pointer; color: var(--dim); }
+  #habits details[open] summary { margin-bottom: 6px; }
+  #habits .explain p { margin: 0 0 7px; line-height: 1.45; }
+  #habits .explain b { font-weight: 600; }
+  #habits input[type="number"] { width: 90px; padding: 4px 6px; border-radius: 6px; border: 1px solid var(--line); background: var(--paper); color: inherit; font: inherit; }
+  #hstate.stale { color: var(--warn); }
+  /* tabs: Glyphs | Written as one */
+  .ftabs { display: flex; gap: 6px; margin-bottom: 12px; }
+  .ftab { padding: 6px 14px; border-radius: 8px; border: 1px solid var(--line); background: var(--card); cursor: pointer; }
+  .ftab.on { background: var(--ink); color: var(--paper); border-color: var(--ink); }
+  .ftab .n { opacity: 0.65; margin-left: 5px; font-variant-numeric: tabular-nums; }
+  #wao { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; margin-bottom: 14px; font-size: 0.86rem; }
+  #wao h3 { margin: 14px 0 6px; font-size: 0.72rem; letter-spacing: 0.07em; text-transform: uppercase; color: var(--dim); }
+  #wao h3:first-child { margin-top: 0; }
+  #wao textarea { width: 100%; min-height: 70px; border: 1px solid var(--line); border-radius: 8px; background: var(--paper); color: inherit; padding: 8px 10px;
+    font: 1.15rem/1.5 "AnulekhaFont", system-ui, sans-serif; resize: vertical; }
+  #wao textarea.over { border-color: var(--accent); }
+  .sign { padding: 8px 0; border-top: 1px solid var(--line); }
+  .sign:first-of-type { border-top: none; }
+  .sign label { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; }
+  .sign code, #wao code { font: 0.82rem ui-monospace, Menlo, monospace; color: var(--accent); }
+  .chips2 { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 6px; }
+  .bchip { display: inline-flex; align-items: center; gap: 3px; border: 1px solid var(--line); border-radius: 7px; padding: 1px 6px 1px 3px; background: var(--paper); }
+  .bchip.off { opacity: 0.45; }
+  .bchip button { border: none; background: none; cursor: pointer; padding: 0 2px; font: 1.35rem/1.4 "AnulekhaFont", system-ui, sans-serif; color: inherit; }
+  .bchip button:disabled { cursor: default; }
+  .bchip .x { font: 0.85rem system-ui; color: var(--dim); }
+  .bchip .mk { font-size: 0.7rem; color: var(--accent); }
+  .syl { font-family: "AnulekhaFont", system-ui, sans-serif; }
+  /* the glyph window's guesses with their costs */
+  .gtable { width: 100%; border-collapse: collapse; font-size: 0.76rem; font-variant-numeric: tabular-nums; }
+  .gtable th { text-align: right; font-weight: 500; color: var(--dim); padding: 2px 4px; }
+  .gtable th:first-child, .gtable td:first-child { text-align: left; }
+  .gtable td { text-align: right; padding: 3px 4px; border-top: 1px solid var(--line); }
+  .gtable tr.pick { cursor: pointer; }
+  .gtable tr.pick:hover td { background: color-mix(in srgb, var(--accent) 10%, transparent); }
+  .gtable tr.on td { background: color-mix(in srgb, var(--accent) 22%, transparent); font-weight: 600; }
   /* the glyph window (from Ikshu's glyph viewer, Ductus tab) */
   #win { position: fixed; inset: 0; background: rgba(10, 9, 8, 0.6); display: none; align-items: center; justify-content: center; padding: 20px; z-index: 20; }
   #win.open { display: flex; }
@@ -127,7 +178,13 @@
       </div>
       <div>
         <div class="lab">Or pick a guess</div>
-        <div class="du-row" id="du-guesses"></div>
+        <table class="gtable" id="du-guesses"></table>
+        <div class="du-note">cost = w₁·extra travel + w₂·turning + w₃·direction (the panel's "How it's calculated").</div>
+        <div class="du-row"><button id="du-preview" title="Rank this glyph again with the writing-habits panel's settings, without applying them">Preview with the panel's settings</button></div>
+        <div id="du-preview-box" hidden>
+          <div class="du-note" id="du-preview-note"></div>
+          <table class="gtable" id="du-preview-table"></table>
+        </div>
       </div>
       <div>
         <div class="lab">Path</div>
@@ -203,7 +260,7 @@ async function showProject(pid) {
   const fontCard = f => `<div class="item">
       <a class="open" href="#/p/${enc(pid)}/f/${enc(f.id)}"><h3>${esc(f.id)}</h3></a>
       <div class="note">${esc(f.name || f.file)} · ${f.glyphs ?? '?'} glyphs</div>
-      <div class="note">${f.computed ? '<span class="good">pen paths computed</span>' : 'not computed yet'}${f.fixes ? ` · ${f.fixes} hand fix${f.fixes === 1 ? '' : 'es'}` : ''}</div>
+      <div class="note">${f.computed ? (f.stale ? '<span class="bad">computed with other settings</span>' : '<span class="good">pen paths computed</span>') : 'not computed yet'}${f.fixes ? ` · ${f.fixes} hand fix${f.fixes === 1 ? '' : 'es'}` : ''}</div>
       <div class="row"><a class="btn" href="#/p/${enc(pid)}/f/${enc(f.id)}" style="text-decoration:none">Open</a>
         <button class="btn danger" data-rm="${esc(f.id)}">Remove</button></div></div>`;
   app.innerHTML = `<h2>Fonts</h2><div class="list" id="flist">${p.fonts.length ? p.fonts.map(fontCard).join('') : '<div class="note">No fonts yet.</div>'}</div>
@@ -250,29 +307,50 @@ async function showFont(pid, fid) {
   view = { kind: 'font', pid, fid };
   const [p, f] = await Promise.all([api('/' + enc(pid)), api(`/${enc(pid)}/fonts/${enc(fid)}`)]);
   crumbs([[`#/p/${enc(pid)}`, p.name], [`#/p/${enc(pid)}/f/${enc(fid)}`, fid]]);
-  app.innerHTML = `<div class="toolbar">
+  HAB.saved = normProfile(p.profile); HAB.draft = JSON.parse(JSON.stringify(HAB.saved)); HAB.stale = !!f.stale;
+  app.innerHTML = `<div class="fontpage"><div class="fmain"><div class="toolbar">
       <button class="btn primary" id="compute"></button>
       <div id="progress" hidden><div class="bar"><i></i></div><span class="note" id="ptext"></span><button class="btn" id="pcancel">Cancel</button></div>
       <span class="note" id="cmsg"></span>
       <span style="flex:1"></span>
       <button class="btn" id="saveall" hidden></button>
     </div>
-    <div class="toolbar"><input type="search" id="q" placeholder="Search name or character" size="26"><div class="chips" id="chips"></div></div>
-    <div id="grid"></div><div id="empty" hidden>Nothing matches.</div>`;
+    <div class="ftabs" id="ftabs"></div>
+    <div id="wao" hidden></div>
+    <div class="toolbar" id="gtools"><input type="search" id="q" placeholder="Search name or character" size="26"><div class="chips" id="chips"></div></div>
+    <div id="grid"></div><div id="empty" hidden>Nothing matches.</div></div>
+    <aside id="habits" aria-label="Writing habits"></aside></div>`;
   GLYPHS = await (await fetch(`/api/projects/${enc(pid)}/fonts/${enc(fid)}/glyphs`)).json();
   GLYPH = {}; GLYPHS.forEach(g => { GLYPH[g.name] = g; });
   await loadDuctus();
-  $('compute').onclick = startCompute;
+  $('compute').onclick = () => startCompute();
   $('pcancel').onclick = () => api(`/${enc(pid)}/fonts/${enc(fid)}/compute`, { method: 'DELETE' });
   $('saveall').onclick = () => duSave($('cmsg'));
   $('q').value = QUERY;
   $('q').oninput = () => { QUERY = $('q').value; renderGrid(); };
-  renderChips(); renderGrid(); computeState(f.job || null);
+  loadFontFace();
+  renderTabs(); renderChips(); renderGrid(); computeState(f.job || null); renderHabits();
   if (f.job && f.job.running) poll();
 }
+let UNITS = [], JR = {}, WAO = { joins: {}, together: [], apart: [] }, WAO_SAVED = null, WAO_INFO = {}, FTAB = 'glyphs', TEXTS = [];
 async function loadDuctus() {
   const d = await api(`/${enc(view.pid)}/fonts/${enc(view.fid)}/ductus`);
-  DU = d.glyphs; duFixes = d.fixes || {}; duSaved = JSON.parse(JSON.stringify(duFixes)); view.computed = d.computed;
+  DU = Object.assign({}, d.glyphs, d.units); UNITS = Object.keys(d.units || {});
+  duFixes = Object.assign({}, d.doc.ductus, d.doc.paths); duSaved = JSON.parse(JSON.stringify(duFixes));
+  WAO = { joins: d.doc.joins || {}, together: d.doc.together || [], apart: d.doc.apart || [] }; WAO_SAVED = JSON.parse(JSON.stringify(WAO));
+  JR = d.joinReport || {}; WAO_INFO = { skipped: d.unitsSkipped || {}, problems: d.unitsProblems || [], note: d.unitsNote };
+  view.computed = d.computed;
+  try { TEXTS = await api(`/${enc(view.pid)}/texts`); } catch (e) { TEXTS = []; }
+}
+// the font itself, to show syllables (a UFO: its compiled copy, made when Written as one is computed)
+let fontFaceFor = null;
+async function loadFontFace() {
+  const key = view.pid + '/' + view.fid;
+  if (fontFaceFor === key) return;
+  try {
+    const ff = new FontFace('AnulekhaFont', `url(/api/projects/${enc(view.pid)}/fonts/${enc(view.fid)}/file?${Date.now()})`);
+    await ff.load(); document.fonts.add(ff); fontFaceFor = key;
+  } catch (e) { /* no compiled font yet: syllables show in the system font */ }
 }
 const isCheck = n => DU[n] && (DU[n].f || []).some(f => REVIEW_FLAGS.includes(f));
 const isFixed = n => !!duFixes[n];
@@ -324,6 +402,8 @@ function cardHTML(g) {
   return `${g.empty ? '' : cardSVG(g)}<span class="cp">${esc(uplus(g))}</span>${badge}<span class="nm" title="${esc(g.name)}">${esc(g.name)}</span>`;
 }
 function renderGrid() {
+  if (FTAB === 'wao') return renderUnitGrid();
+  $('gtools').hidden = false;
   const fn = FILTERS.find(f => f[0] === FILTER)[2];
   shown = GLYPHS.filter(g => fn(g) && matches(g)).map(g => g.name);
   const grid = $('grid');
@@ -344,12 +424,277 @@ function renderGrid() {
 }
 function refreshCard(n) {
   const c = $('grid') && $('grid').querySelector(`.gcard[data-name="${CSS.escape(n)}"]`);
-  if (c) c.innerHTML = cardHTML(GLYPH[n]);
+  if (c) c.innerHTML = GLYPH[n] ? cardHTML(GLYPH[n]) : unitCardHTML(n);
 }
 function updateSaveAll() {
   const n = duUnsavedCount(), b = $('saveall');
   if (!b) return;
   b.hidden = !n; b.textContent = `Save fixes (${n})`;
+}
+
+// ---------------------------------------------------------------- Written as one (anulekha.units)
+// Signs that GPOS hangs on a letter, written in one go with it where their centrelines touch, and
+// syllables listed by hand. Only the syllables in the project's texts are checked.
+function renderTabs() {
+  const n = UNITS.length;
+  $('ftabs').innerHTML = [['glyphs', 'Glyphs', GLYPHS.length], ['wao', 'Written as one', n]]
+    .map(([id, t, c]) => `<button class="ftab${FTAB === id ? ' on' : ''}" data-t="${id}">${t}<span class="n">${c}</span></button>`).join('');
+  $('ftabs').querySelectorAll('.ftab').forEach(b => b.onclick = () => { if (FTAB !== b.dataset.t) { FTAB = b.dataset.t; renderTabs(); renderGrid(); } });
+  $('wao').hidden = FTAB !== 'wao';
+  if (FTAB === 'wao') renderWao();
+}
+const glyphLabel = n => n.replace(/-tutg$/, '');
+function unitLabel(n) {
+  const u = DU[n];
+  return !u ? n : u.kd === 'syllable' ? n : u.pt.map(p => glyphLabel(p[0])).join(' + ');
+}
+function unitSVG(n) {
+  const u = DU[n], [x0, y0, x1, y1] = u.b, pad = 0.08 * Math.max(x1 - x0, y1 - y0, 200);
+  let ink = u.pt.filter(([g]) => GLYPH[g]).map(([g, dx, dy]) => `<path d="${GLYPH[g].d}" transform="translate(${dx},${dy})" fill="var(--glyph)" fill-opacity="0.22"/>`).join('');
+  const gr = duGraph(n, (duFixes[n] && duFixes[n].splits) || []), w = gr.w, path = duPathOf(gr, duFixes[n]);
+  let ok = true; try { ok = !duCheck(gr, path).err; } catch (e) { ok = false; }
+  if (ok) path.forEach(stroke => {
+    const P = duStrokePoints(gr, stroke);
+    ink += `<polyline points="${duPts(P)}" fill="none" stroke="var(--accent)" stroke-width="${0.32 * w}" stroke-linecap="round" stroke-linejoin="round"/>`;
+    ink += `<circle cx="${P[0][0]}" cy="${P[0][1]}" r="${0.42 * w}" fill="var(--warn)"/>`;
+  });
+  return `<svg viewBox="${x0 - pad} ${-(y1 + pad)} ${x1 - x0 + 2 * pad} ${y1 - y0 + 2 * pad}" xmlns="http://www.w3.org/2000/svg"><g transform="scale(1,-1)">${ink}</g></svg>`;
+}
+function unitCardHTML(n) {
+  const u = DU[n], unsaved = JSON.stringify(duFixes[n] || null) !== JSON.stringify(duSaved[n] || null);
+  const badge = unsaved ? '<span class="badge unsaved" title="Fix not saved">✎•</span>' : duFixes[n] ? '<span class="badge fix" title="Hand-fixed">✎</span>' : '';
+  return `${unitSVG(n)}<span class="cp syl" style="font-size:0.95rem">${esc(u.kd === 'syllable' ? n : (u.ex || ''))}</span>${badge}<span class="nm" title="${esc(unitLabel(n))}">${esc(u.kd === 'syllable' ? 'syllable' : unitLabel(n))}</span>`;
+}
+function renderUnitGrid() {
+  $('gtools').hidden = true;
+  const key = n => DU[n].kd === 'syllable' ? '~' + n : DU[n].pt[DU[n].pt.length - 1][0] + ' ' + n;
+  shown = UNITS.slice().sort((a, b) => key(a).localeCompare(key(b)));
+  const grid = $('grid');
+  grid.innerHTML = '';
+  const frag = document.createDocumentFragment();
+  shown.forEach(n => {
+    const c = document.createElement('div');
+    c.className = 'gcard'; c.tabIndex = 0; c.dataset.name = n;
+    c.title = DU[n].kd === 'syllable' ? `${n}: a syllable written as one` : `${unitLabel(n)}${DU[n].ex ? ', as in ' + DU[n].ex : ''}`;
+    c.innerHTML = unitCardHTML(n);
+    c.onclick = () => openWin(n);
+    c.onkeydown = e => { if (e.key === 'Enter') openWin(n); };
+    frag.appendChild(c);
+  });
+  grid.appendChild(frag);
+  $('empty').hidden = shown.length > 0;
+  $('empty').textContent = view.computed ? 'Nothing is written as one yet: switch a sign on above (or list a syllable), then Save & compute.' : 'Compute first.';
+  updateSaveAll();
+}
+const waoChanged = () => JSON.stringify(WAO) !== JSON.stringify(WAO_SAVED);
+let waoOpenSign = null;
+function renderWao() {
+  const box = $('wao');
+  const h = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
+  box.innerHTML = '';
+  // texts
+  box.appendChild(h('h3', '', 'Texts'));
+  box.appendChild(h('div', 'note', 'Paste or drop text in the font\'s script (a .txt file, a word list, syllables separated by spaces or commas, a whole passage). Only the syllables in these texts are checked for signs touching their letter.'));
+  const tl = h('div', 'chips2');
+  if (!TEXTS.length) tl.appendChild(h('span', 'note', 'No texts yet.'));
+  TEXTS.forEach(t => {
+    const c = h('span', 'bchip');
+    const nm = h('span', '', `${t.name} · ${[...t.text].length.toLocaleString()} characters`); nm.style.cssText = 'font-size:0.8rem;padding:2px 4px';
+    nm.title = t.text.slice(0, 300);
+    const x = h('button', 'x', '×'); x.title = 'Remove this text';
+    x.onclick = async () => { if (!confirm(`Remove ${t.name}?`)) return; await api(`/${enc(view.pid)}/texts/${enc(t.name)}`, { method: 'DELETE' }); TEXTS = await api(`/${enc(view.pid)}/texts`); renderWao(); waoMsg('Removed. Compute to update what is found.'); };
+    c.append(nm, x); tl.appendChild(c);
+  });
+  box.appendChild(tl);
+  const ta = h('textarea'); ta.id = 'wao-text'; ta.placeholder = 'Paste text here, or drop a .txt file';
+  const addRow = h('div', 'row'); addRow.style.marginTop = '6px';
+  const add = h('button', 'btn', 'Add text');
+  const addText = async (text, name) => {
+    if (!text.trim()) return;
+    try { await api(`/${enc(view.pid)}/texts`, { method: 'POST', body: JSON.stringify({ text, name }) }); TEXTS = await api(`/${enc(view.pid)}/texts`); renderWao(); waoMsg('Text added. Compute to check its syllables.', 'good'); }
+    catch (e) { waoMsg('Not added: ' + e.message, 'bad'); }
+  };
+  add.onclick = () => addText(ta.value);
+  ta.ondragover = e => { e.preventDefault(); ta.classList.add('over'); };
+  ta.ondragleave = () => ta.classList.remove('over');
+  ta.ondrop = async e => { e.preventDefault(); ta.classList.remove('over'); for (const f of e.dataTransfer.files) await addText(await f.text(), f.name); };
+  addRow.append(add, h('span', 'note', 'For every font in this project.'));
+  box.append(ta, addRow);
+  // signs
+  box.appendChild(h('h3', '', 'Signs that touch their letter'));
+  const signs = Object.keys(JR).sort((a, b) => Object.keys(JR[b]).length - Object.keys(JR[a]).length || a.localeCompare(b));
+  if (WAO_INFO.note) box.appendChild(h('div', 'note bad', WAO_INFO.note));
+  if (!signs.length) box.appendChild(h('div', 'note', view.computed ? (TEXTS.length ? 'In these texts, no sign touches its letter.' : 'Add text, then Compute.') : 'Compute first.'));
+  const letterOf = base => { const g = GLYPH[base]; return g && g.unicodes.length ? String.fromCodePoint(g.unicodes[0]) : null; };
+  signs.forEach(sign => {
+    const row = h('div', 'sign'), bases = JR[sign], rule = WAO.joins[sign];
+    const lab = h('label'), cb = h('input'); cb.type = 'checkbox'; cb.checked = !!rule;
+    cb.onchange = () => { if (cb.checked) WAO.joins[sign] = {}; else delete WAO.joins[sign]; waoOpenSign = sign; renderWao(); updateSaveAll(); };
+    lab.append(cb, h('code', '', sign), document.createTextNode(' written in one go with its letter'));
+    row.append(lab, h('span', 'note', `  touches ${Object.keys(bases).length} letter${Object.keys(bases).length > 1 ? 's' : ''}`));
+    const ex = new Set((rule && rule.except) || []);
+    const isOut = base => ex.has(base) || (letterOf(base) !== null && ex.has(letterOf(base)));
+    if (!rule && waoOpenSign !== sign) {
+      const more = h('button', '', 'show'); more.style.cssText = 'margin-left:8px;background:none;border:none;color:var(--accent);cursor:pointer;font-size:0.8rem;';
+      more.onclick = () => { waoOpenSign = sign; renderWao(); };
+      row.appendChild(more);
+    } else {
+      const chips = h('div', 'chips2');
+      Object.entries(bases).forEach(([base, [dist, syl]]) => {
+        const unit = base + '+' + sign, out = rule && isOut(base), chip = h('span', 'bchip' + (out || !rule ? ' off' : ''));
+        if (rule) {
+          const t = h('input'); t.type = 'checkbox'; t.checked = !out; t.title = out ? `${base}: left out (tick to join)` : `${base}: joined (untick to leave it out)`;
+          t.onchange = () => {
+            const list = new Set(WAO.joins[sign].except || []);
+            if (t.checked) { list.delete(base); list.delete(letterOf(base)); } else list.add(base);
+            WAO.joins[sign] = list.size ? { except: [...list].sort() } : {};
+            waoOpenSign = sign; renderWao(); updateSaveAll();
+          };
+          chip.appendChild(t);
+        }
+        const b = h('button', '', syl);
+        b.title = `${base} + ${sign} (as in ${syl}; centrelines ${dist} units apart)` + (DU[unit] ? ': click to trace' : rule && !out ? ': not built yet, Save & compute' : '');
+        b.disabled = !DU[unit];
+        if (DU[unit]) b.onclick = () => openWin(unit);
+        chip.appendChild(b);
+        if (duFixes[unit]) chip.appendChild(h('span', 'mk', '✎'));
+        chips.appendChild(chip);
+      });
+      row.appendChild(chips);
+    }
+    box.appendChild(row);
+  });
+  // syllables
+  box.appendChild(h('h3', '', 'Syllables'));
+  const bar = h('div', 'row'), inp = h('input'); inp.type = 'text'; inp.className = 'syl'; inp.placeholder = 'Syllables, separated by spaces or commas'; inp.size = 32;
+  const one = h('button', 'btn', 'Write as one'), sep = h('button', 'btn', 'Keep separate');
+  const addSyl = (list, other) => {
+    const items = [...new Set(inp.value.split(/[\s,;\u3001\uFF0C]+/u).filter(Boolean))];
+    items.forEach(t => {
+      WAO[other] = WAO[other].filter(x => x !== t);
+      if (!WAO[list].includes(t)) WAO[list] = [...WAO[list], t];
+      if (list === 'apart' && duFixes[t]) delete duFixes[t];
+    });
+    inp.value = ''; renderWao(); updateSaveAll();
+    if (items.length) waoMsg(`Listed ${items.length}. Save & compute to build ${list === 'together' ? 'them' : 'without them'}.`);
+  };
+  one.onclick = () => addSyl('together', 'apart'); sep.onclick = () => addSyl('apart', 'together');
+  bar.append(inp, one, sep); box.appendChild(bar);
+  const traced = Object.keys(duFixes).filter(k => DU[k] && DU[k].kd === 'syllable' && !WAO.together.includes(k));
+  [['Written as one', [...WAO.together, ...traced], 'together'], ['Kept separate', WAO.apart, 'apart']].forEach(([label, list, key]) => {
+    const line = h('div', 'chips2');
+    line.appendChild(h('span', 'note', label + ':'));
+    if (!list.length) line.appendChild(h('span', 'note', ' none'));
+    list.forEach(t => {
+      const chip = h('span', 'bchip' + (key === 'together' && WAO_INFO.skipped[t] && !DU[t] ? ' off' : '')), b = h('button', '', t);
+      b.disabled = key !== 'together' || !DU[t];
+      b.title = key === 'apart' ? 'Written glyph by glyph, whatever the sign rules say' : DU[t] ? 'Click to trace it' : WAO_INFO.skipped[t] ? 'Not built: ' + WAO_INFO.skipped[t] : 'Not built yet: Save & compute';
+      if (!b.disabled) b.onclick = () => openWin(t);
+      chip.appendChild(b);
+      if (duFixes[t]) chip.appendChild(h('span', 'mk', '✎'));
+      const x = h('button', 'x', '×'); x.title = 'Take it off the list' + (duFixes[t] ? ' (and its traced path)' : '');
+      x.onclick = () => { WAO[key] = WAO[key].filter(v => v !== t); if (key === 'together') delete duFixes[t]; renderWao(); updateSaveAll(); };
+      chip.appendChild(x);
+      line.appendChild(chip);
+    });
+    box.appendChild(line);
+  });
+  const sk = Object.entries(WAO_INFO.skipped || {});
+  if (sk.length) box.appendChild(h('div', 'note bad syl', 'Not built: ' + sk.map(([t, why]) => `${t} (${why})`).join('; ') + '.'));
+  const act = h('div', 'row'); act.style.marginTop = '12px';
+  const save = h('button', 'btn', 'Save'), sc = h('button', 'btn primary', 'Save & compute');
+  const st = h('span', 'note'); st.id = 'wao-msg';
+  save.onclick = () => duSave(st); sc.onclick = async () => { if (await duSave(st)) startCompute(true); };
+  act.append(save, sc, st);
+  box.appendChild(act);
+  if (waoChanged()) waoMsg('Changed, not saved yet.', 'bad');
+}
+function waoMsg(t, cls) { const el = $('wao-msg'); if (el) { el.textContent = t; el.className = 'note' + (cls ? ' ' + cls : ''); } }
+
+// ---------------------------------------------------------------- the writing-habits panel (anulekha.profile)
+const PRESET = { horizontal: 'ltr', vertical: 'ttb', weights: [0.4, 0.4, 0.2], top_n: 5, close: 0.03, step_budget: 120000 };
+const HAB = { saved: null, draft: null, stale: false };
+const normProfile = p => Object.assign({}, PRESET, p || {}, { weights: ((p && p.weights) || PRESET.weights).slice() });
+const shares = w => { const t = w.reduce((a, b) => a + b, 0) || 1; return w.map(v => v / t); };
+const pct = v => Math.round(100 * v);
+function describe(p) {
+  const w = shares(p.weights).map(pct).join(' / ');
+  return `${p.horizontal === 'ltr' ? 'left → right' : 'right → left'}, ${p.vertical === 'ttb' ? 'top → bottom' : 'bottom → top'}, weights ${w}`;
+}
+const sameProfile = (a, b) => JSON.stringify(Object.assign({}, a, { weights: shares(a.weights).map(v => +v.toFixed(4)) })) ===
+                              JSON.stringify(Object.assign({}, b, { weights: shares(b.weights).map(v => +v.toFixed(4)) }));
+function renderHabits() {
+  const box = $('habits');
+  if (!box) return;
+  const d = HAB.draft, changed = !sameProfile(d, HAB.saved), w = shares(d.weights);
+  const state = changed ? ['Changed, not applied yet.', 'stale'] : HAB.stale ? ['The pen paths were computed with other settings: Apply to recompute.', 'stale']
+    : view.computed ? ['The pen paths use these settings.', ''] : ['Used when you Compute.', ''];
+  const seg = (k, opts) => `<div class="seg" data-k="${k}">${opts.map(([v, t]) => `<button type="button" data-v="${v}" class="${d[k] === v ? 'on' : ''}">${t}</button>`).join('')}</div>`;
+  const wrow = (i, label, tip) => `<div class="wrow" title="${tip}"><span>${label}</span><input type="range" min="0" max="100" step="1" value="${Math.round(100 * d.weights[i])}" data-w="${i}" aria-label="${label} weight"><span class="pct">${pct(w[i])}%</span></div>`;
+  box.innerHTML = `<h2>Writing habits</h2>
+    <div class="note">For every font in this project: how the pen paths are ranked.</div>
+    <div class="lab">Writing direction</div>
+    ${seg('horizontal', [['ltr', 'Left → right'], ['rtl', 'Right → left']])}
+    ${seg('vertical', [['ttb', 'Top → bottom'], ['btt', 'Bottom → top']])}
+    <div class="lab">Weights</div>
+    ${wrow(0, 'Extra travel', 'w₁: walking more than the ink (retraces) costs')}
+    ${wrow(1, 'Turning', 'w₂: sharp turns at junctions cost')}
+    ${wrow(2, 'Direction', 'w₃: starting far from the preferred corner, and moving against the writing direction, cost')}
+    <div class="row"><span class="lab" style="margin:0">Guesses kept</span><input type="number" min="1" max="10" value="${d.top_n}" id="h-topn"></div>
+    <details><summary>Advanced</summary>
+      <div class="row"><span>Close call under</span><input type="number" min="0" max="1" step="0.005" value="${d.close}" id="h-close"></div>
+      <div class="note">A runner-up this close in cost to #1, starting elsewhere, marks the glyph "worth checking".</div>
+      <div class="row" style="margin-top:6px"><span>Search budget</span><input type="number" min="1000" max="5000000" step="10000" value="${d.step_budget}" id="h-budget"></div>
+      <div class="note">Steps per connected piece; a very complex glyph stops searching there.</div>
+    </details>
+    <div class="note ${state[1] ? 'bad' : ''}" id="hstate">${state[0]}</div>
+    <div class="row">
+      <button class="btn primary" id="h-apply" ${changed || HAB.stale ? '' : 'disabled'}>Apply to this font</button>
+      <button class="btn" id="h-undo" ${changed ? '' : 'disabled'}>Undo changes</button>
+      <button class="btn" id="h-preset" title="The thesis's settings for Indic scripts">Indic preset</button>
+    </div>
+    <div class="note" id="hmsg"></div>
+    <details class="explain" open><summary>How it's calculated</summary>
+      <p>The outline is thinned to its <b>centreline</b>: ends, junctions, and the edges between them. A pen path walks every edge at least once; where the
+        centreline branches, some edge has to be walked twice (a <b>retrace</b>) or the pen lifts.</p>
+      <p>Every way to walk it is scored (thesis, eq. 3.3):<br>
+        <b>cost = ${pct(w[0])}% × extra travel + ${pct(w[1])}% × turning + ${pct(w[2])}% × direction</b></p>
+      <p><b>Extra travel</b>: how much more the pen walks than there is ink (retraces count twice), 0 to 1.</p>
+      <p><b>Turning</b>: the turns at the junctions passed through, summed and divided by π × the number of edges: carrying straight on is cheap, doubling back costly.</p>
+      <p><b>Direction</b>: half for where the path starts (the ${d.vertical === 'ttb' ? 'top' : 'bottom'}-${d.horizontal === 'ltr' ? 'left' : 'right'} corner is best),
+        half for the share of movement ${d.horizontal === 'ltr' ? 'leftward' : 'rightward'} or ${d.vertical === 'ttb' ? 'upward' : 'downward'}, against the writing direction.
+        Length and turning are the same both ways round a path, so direction alone decides which end the pen starts from.</p>
+      <p>The cheapest walks are the <b>guesses</b>, #1 the automatic choice. Fixed for now: retraces take the cheapest pairing of junctions, a glyph is one
+        pen stroke where it can be, separate pieces go longer first, and a path is cut into up and down strokes where the vertical movement turns.</p>
+      <p>Applying recomputes this font (the cache keeps each setting's results, so going back is quick). A fix that names a guess ("#2") is kept as the
+        path it stands for, since the numbering changes; traced paths and split points stay as they are.</p>
+    </details>`;
+  box.querySelectorAll('.seg').forEach(sg => sg.querySelectorAll('button').forEach(b => b.onclick = () => { HAB.draft[sg.dataset.k] = b.dataset.v; renderHabits(); }));
+  box.querySelectorAll('input[data-w]').forEach(r => {
+    r.oninput = () => {                // while dragging: just the percentages
+      HAB.draft.weights[+r.dataset.w] = +r.value / 100;
+      const w = shares(HAB.draft.weights);
+      box.querySelectorAll('.wrow .pct').forEach((el, k) => { el.textContent = pct(w[k]) + '%'; });
+    };
+    r.onchange = () => renderHabits();   // on release: the rest (state, buttons, the formula)
+  });
+  const num = (id, k, lo, hi, int) => { $(id).onchange = () => { let v = +$(id).value; if (!isFinite(v)) return; v = Math.min(hi, Math.max(lo, int ? Math.round(v) : v)); HAB.draft[k] = v; renderHabits(); }; };
+  num('h-topn', 'top_n', 1, 10, true); num('h-close', 'close', 0, 1, false); num('h-budget', 'step_budget', 1000, 5000000, true);
+  $('h-undo').onclick = () => { HAB.draft = JSON.parse(JSON.stringify(HAB.saved)); renderHabits(); };
+  $('h-preset').onclick = () => { HAB.draft = normProfile(PRESET); renderHabits(); };
+  $('h-apply').onclick = applyHabits;
+}
+async function applyHabits() {
+  if (duUnsavedCount()) { $('hmsg').textContent = 'Save (or undo) your fixes first.'; $('hmsg').className = 'note bad'; return; }
+  if (HAB.draft.weights.every(v => !v)) { $('hmsg').textContent = 'The weights cannot all be 0.'; $('hmsg').className = 'note bad'; return; }
+  try {
+    const r = await api(`/${enc(view.pid)}/profile`, { method: 'POST', body: JSON.stringify({ profile: HAB.draft }) });
+    HAB.saved = normProfile(r.profile); HAB.draft = JSON.parse(JSON.stringify(HAB.saved)); HAB.stale = true;
+    if (r.frozen) await loadDuctus();
+    renderHabits();
+    $('hmsg').textContent = r.frozen ? `Kept ${r.frozen} "guess #n" fix(es) as the paths they stood for.` : ''; $('hmsg').className = 'note';
+    await startCompute(true);
+  } catch (e) { $('hmsg').textContent = 'Not applied: ' + e.message; $('hmsg').className = 'note bad'; }
 }
 
 // ---------------------------------------------------------------- Compute
@@ -372,9 +717,9 @@ function computeState(job) {
   else if (!running && job && job.error) { $('cmsg').textContent = 'Stopped: ' + job.error; $('cmsg').className = 'note bad'; }
   else if (!view.computed && !running) $('cmsg').textContent = 'Press Compute to find the pen paths (about a minute for a large font; later runs only redo what changed).';
 }
-async function startCompute() {
+async function startCompute(quiet) {
   const unsaved = duUnsavedCount();
-  if (unsaved && !confirm(`${unsaved} fix(es) are not saved; Compute uses the saved ones. Compute anyway?`)) return;
+  if (unsaved && quiet !== true && !confirm(`${unsaved} fix(es) are not saved; Compute uses the saved ones. Compute anyway?`)) return;
   $('cmsg').textContent = ''; $('cmsg').className = 'note';
   const job = await api(`/${enc(view.pid)}/fonts/${enc(view.fid)}/compute`, { method: 'POST' });
   computeState(job); poll();
@@ -388,7 +733,8 @@ async function poll() {
   if (job.running) { pollT = setTimeout(poll, 600); return; }
   await loadDuctus();
   if (view !== v) return;
-  computeState(job); renderChips(); renderGrid();
+  if (job.result && !job.result.cancelled) HAB.stale = false;
+  computeState(job); loadFontFace(); renderTabs(); renderChips(); renderGrid(); renderHabits();
 }
 
 // ---------------------------------------------------------------- the glyph window: Ikshu's glyph viewer's
@@ -767,7 +1113,8 @@ function duDraw() {
   duSvg.setAttribute('viewBox', `${x0 - pad} ${-(y1 + pad)} ${x1 - x0 + 2 * pad} ${y1 - y0 + 2 * pad}`);
   duSvg.textContent = '';
   const flip = duFlip = duEl('g', { transform: 'scale(1,-1)' }, duSvg);
-  duEl('path', { d: GLYPH[duName].d, fill: 'var(--glyph)', 'fill-opacity': 0.16 }, flip);
+  if (g.pt) g.pt.forEach(([n, dx, dy]) => { if (GLYPH[n]) duEl('path', { d: GLYPH[n].d, transform: `translate(${dx},${dy})`, fill: 'var(--glyph)', 'fill-opacity': 0.16 }, flip); });
+  else duEl('path', { d: GLYPH[duName].d, fill: 'var(--glyph)', 'fill-opacity': 0.16 }, flip);
   const E = duEdges(g), sz = 0.5 * w;
   const arrow = (P, parent, color) => {
     if (P.length < 3) return;
@@ -814,20 +1161,27 @@ function duDraw() {
 }
 function duInfo() {
   const g = duG(), entry = duFixes[duName] || null, gl = GLYPH[duName];
-  $('du-name').textContent = duName;
-  $('du-chars').textContent = gl.unicodes.length ? gl.unicodes.map(cp => `${String.fromCodePoint(cp)}  U+${cp.toString(16).toUpperCase().padStart(4, '0')}`).join(' · ') : 'not mapped to a character';
+  $('du-name').textContent = g.pt ? unitLabel(duName) : duName;
+  $('du-chars').classList.toggle('syl', !!g.pt);
+  $('du-chars').textContent = g.pt
+    ? (g.kd === 'syllable' ? `${duName}: a syllable written as one. ` : `Written as one${g.ex ? `, as in ${g.ex}` : ''}. `) +
+      ((g.j || []).some(Boolean) ? 'Joined where the strokes touch.' : '') + ((g.j || []).some(x => !x) ? ' Some of its glyphs touch nothing: a pen lift there.' : '')
+    : gl.unicodes.length ? gl.unicodes.map(cp => `${String.fromCodePoint(cp)}  U+${cp.toString(16).toUpperCase().padStart(4, '0')}`).join(' · ') : 'not mapped to a character';
+  $('du-preview').hidden = !!g.pt;
   const i = shown.indexOf(duName);
   $('du-pos').textContent = i >= 0 ? `${i + 1} / ${shown.length}` : '';
   $('du-prev').disabled = i <= 0; $('du-next').disabled = i < 0 || i >= shown.length - 1;
-  const box = $('du-guesses'); box.innerHTML = '';
+  const box = $('du-guesses');
+  const cur = JSON.stringify(duCurrentPath(g));
+  box.innerHTML = '<tr><th>guess</th><th>cost</th><th>travel</th><th>turning</th><th>direction</th></tr>';
   g.k.forEach((c, i) => {
-    const b = document.createElement('button');
-    const on = i === 0 ? !entry : entry && entry.candidate === i + 1;
-    b.className = on ? 'active' : '';
-    b.textContent = i === 0 ? '#1 (automatic)' : '#' + (i + 1);
-    b.title = `cost ${c[0]}` + (g.liftOf.length ? ' (picking a guess takes the split points away)' : '');
-    b.onclick = () => { duTrace = []; duMissing = []; duSet(i === 0 ? null : { candidate: i + 1 }); duTraceStatus(''); duSplitStatus(''); duPlay(); };
-    box.appendChild(b);
+    const tr = document.createElement('tr');
+    const on = JSON.stringify(c[1]) === cur;
+    tr.className = 'pick' + (on ? ' on' : '');
+    tr.innerHTML = `<td>#${i + 1}${i === 0 ? ' (automatic)' : ''}</td><td>${fmt(c[0], 3)}</td><td>${fmt(c[2], 3)}</td><td>${Math.round(c[3])}°</td><td>${fmt(c[4], 3)}</td>`;
+    tr.title = 'Use this guess' + (g.liftOf.length ? ' (picking a guess takes the split points away)' : '');
+    tr.onclick = () => { duTrace = []; duMissing = []; duSet(i === 0 ? null : { candidate: i + 1 }); duTraceStatus(''); duSplitStatus(''); duPlay(); };
+    box.appendChild(tr);
   });
   $('du-path').textContent = duCurrentPath(g).map(s => s.join(' ')).join(' | ');
   const cuts = g.liftOf.filter(n => g.splitNodes.has(n)).length, rings = g.liftOf.length - cuts;
@@ -842,9 +1196,40 @@ function duInfo() {
   const unsaved = duUnsavedCount();
   $('du-save').textContent = unsaved ? `Save fixes (${unsaved})` : 'Save fixes';
 }
+const fmt = (v, d) => (typeof v === 'number' ? v.toFixed(d) : '');
+// re-rank the open glyph with the panel's (unapplied) settings
+async function duPreview() {
+  const box = $('du-preview-box'), note = $('du-preview-note'), tb = $('du-preview-table');
+  box.hidden = false; note.textContent = 'Ranking with the panel\'s settings…'; note.className = 'du-note'; tb.innerHTML = '';
+  const name = duName;
+  try {
+    const r = await api(`/${enc(view.pid)}/fonts/${enc(view.fid)}/preview`, { method: 'POST', body: JSON.stringify({ glyph: name, profile: HAB.draft }) });
+    if (duName !== name) return;
+    const g = duG(), cur = JSON.stringify(duCurrentPath(g)), first = JSON.stringify(DU[name].k[0][1]);
+    note.textContent = `With the panel's settings (${describe(HAB.draft)}), not applied: ` +
+      (JSON.stringify(r.k[0][1]) === first ? 'the same #1.' : 'a different #1.') + ` Click one to use it as this glyph's fix. (${r.seconds} s)`;
+    tb.innerHTML = '<tr><th>guess</th><th>cost</th><th>travel</th><th>turning</th><th>direction</th></tr>';
+    r.k.forEach((c, i) => {
+      const tr = document.createElement('tr');
+      tr.className = 'pick' + (JSON.stringify(c[1]) === cur ? ' on' : '');
+      tr.innerHTML = `<td>#${i + 1}</td><td>${fmt(c[0], 3)}</td><td>${fmt(c[2], 3)}</td><td>${Math.round(c[3])}°</td><td>${fmt(c[4], 3)}</td>`;
+      tr.title = c[1].map(s => s.join(' ')).join(' | ');
+      tr.onclick = () => {
+        // the same centreline (the settings only change the ranking): this path as a fix
+        const g0 = duGraph(duName, []), entry = duEntryFor(g0, c[1], []);
+        duTrace = []; duMissing = []; duSet(entry); duTraceStatus('Took the previewed path. Save to keep it.', 'good'); duPlay();
+        duPreview();
+      };
+      tb.appendChild(tr);
+    });
+  } catch (e) { note.textContent = 'No preview: ' + e.message; note.className = 'du-note bad'; }
+}
+$('du-preview').onclick = duPreview;
+
 function duUnsavedCount() {
   let n = 0;
   new Set([...Object.keys(duFixes), ...Object.keys(duSaved)]).forEach(k => { if (JSON.stringify(duFixes[k]) !== JSON.stringify(duSaved[k])) n++; });
+  if (WAO_SAVED) ['joins', 'together', 'apart'].forEach(k => { if (JSON.stringify(WAO[k]) !== JSON.stringify(WAO_SAVED[k])) n++; });
   return n;
 }
 function duSet(entry) {
@@ -948,7 +1333,7 @@ $('du-play').onclick = () => { if (duName) duPlay(); };
 
 // open / close / step
 function openWin(name) {
-  const g = GLYPH[name];
+  const g = GLYPH[name] || (DU[name] && DU[name].pt ? { empty: false } : null);
   if (!g) return;
   if (!DU[name]) {
     const why = g.empty ? 'it is empty (no outline)' : view.computed ? 'no centreline was found (too small or thin to trace)' : 'pen paths are not computed yet: press Compute';
@@ -958,6 +1343,7 @@ function openWin(name) {
   duName = name; duTrace = []; duMissing = []; duLastTap = null;
   $('win').classList.add('open');
   duTraceStatus(''); duSplitStatus(''); $('du-save-status').textContent = '';
+  $('du-preview-box').hidden = true;
   requestAnimationFrame(() => { duDraw(); duInfo(); duPlay(); });
 }
 function stepWin(d) {
@@ -984,16 +1370,23 @@ document.addEventListener('keydown', e => {
 // save: every fix of this font; the server applies the changed ones at once
 async function duSave(status) {
   status = status || $('du-save-status');
-  status.textContent = 'Saving…'; status.className = 'du-note';
+  const base = status.id === 'du-save-status' ? 'du-note' : 'note';
+  status.textContent = 'Saving…'; status.className = base;
+  const ductus = {}, paths = {};
+  Object.entries(duFixes).forEach(([k, v]) => { ((DU[k] && DU[k].kd === 'syllable') || (!GLYPH[k] && !DU[k]) ? paths : ductus)[k] = v; });
   try {
-    const r = await api(`/${enc(view.pid)}/fonts/${enc(view.fid)}/fixes`, { method: 'POST', body: JSON.stringify({ fixes: duFixes }) });
-    Object.assign(DU, r.glyphs);
-    duSaved = JSON.parse(JSON.stringify(duFixes));
-    status.textContent = `Saved ${r.saved} fix${r.saved === 1 ? '' : 'es'} (${r.changed} changed, applied).`; status.className = 'du-note good';
-    Object.keys(r.glyphs).forEach(refreshCard);
+    const r = await api(`/${enc(view.pid)}/fonts/${enc(view.fid)}/fixes`, { method: 'POST',
+      body: JSON.stringify({ ductus, paths, joins: WAO.joins, together: WAO.together, apart: WAO.apart }) });
+    Object.assign(DU, r.glyphs, r.units);
+    Object.keys(r.glyphs).concat(Object.keys(r.units)).forEach(k => { if (DU[k]) delete DU[k]._cuts; });
+    duSaved = JSON.parse(JSON.stringify(duFixes)); WAO_SAVED = JSON.parse(JSON.stringify(WAO));
+    status.textContent = `Saved ${r.saved} fix${r.saved === 1 ? '' : 'es'} (${r.changed} changed, applied).` + (r.needsCompute ? ' What is written as one changed: Compute to rebuild it.' : '');
+    status.className = base + ' good';
+    Object.keys(r.glyphs).concat(Object.keys(r.units)).forEach(refreshCard);
     if (duName) { duDraw(); duInfo(); }
     renderChips(); updateSaveAll();
-  } catch (e) { status.textContent = 'Not saved: ' + e.message; status.className = 'du-note bad'; }
+    return true;
+  } catch (e) { status.textContent = 'Not saved: ' + e.message; status.className = base + ' bad'; return false; }
 }
 $('du-save').onclick = () => duSave();
 window.addEventListener('beforeunload', e => { if (view.kind === 'font' && duUnsavedCount()) { e.preventDefault(); e.returnValue = ''; } });

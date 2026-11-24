@@ -12,6 +12,8 @@ dependencies = ["numpy", "scipy", "fonttools"]
 
 [project.optional-dependencies]
 ufo = ["ufoLib2"]
+joins = ["uharfbuzz"]                     # written as one (+ ufo2ft for a UFO)
+all = ["ufoLib2", "uharfbuzz", "ufo2ft"]
 
 [project.scripts]
 anulekha = "anulekha.cli:main"

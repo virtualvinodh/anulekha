@@ -38,12 +38,30 @@ guesses, trace by hand (fitted onto the centreline), split points (pen lifts), �
 ```
 <project>/anulekha.json        name, fonts, profile (writing direction, cost weights)
 <project>/fonts/               the fonts as dropped (a UFO unzipped)
-<project>/fixes/<font>.json    hand fixes {"version": 1, "ductus": {glyph: fix}}
+<project>/fixes/<font>.json    hand fixes and what is written as one: {"version": 1, "ductus": {glyph or unit: fix},
+                               "joins": {mark: {"except": [...]}}, "together": [...], "apart": [...], "paths": {syllable: fix}}
 <project>/build/<font>/        glyphs.json (the grid), ductus.json (the paths), cache.json
 ```
 
-Not yet in the editor: "written as one" (GPOS joins), "built from" start hints, trying text,
-export.
+**Writing habits** (the panel beside the grid, for the whole project): writing direction (left →
+right or right → left, top → bottom or bottom → top), the three weights of the cost, how many
+guesses to keep, and "How it's calculated" in plain words. The glyph window shows each guess's
+cost and its three parts, and **Preview with the panel's settings** re-ranks the open glyph before
+anything is applied. **Apply** recomputes the font; a fix naming a guess ("#2") is first kept as
+the path it stands for.
+
+**Written as one** (a tab beside Glyphs): signs that GPOS hangs on a letter (GDEF marks) written in
+one go with it where their centrelines touch. Add **texts** to the project (paste, or drop a
+`.txt`: a passage, a word list, syllables): only the syllables in them are checked. Switch a sign
+on to join it to every letter it touches, untick a letter to leave it out; list syllables to write
+as one or keep separate. The joined units get their own cards and open in the same window. Needs
+`pip install -e ".[joins]"` (uharfbuzz; for a UFO also ufo2ft, which compiles it to get its GPOS).
+
+```
+<project>/texts/*.txt          what the join check reads (for every font in the project)
+```
+
+Not yet in the editor: "built from" start hints, trying text, export.
 
 ```python
 from fontTools.ttLib import TTFont
@@ -64,7 +82,7 @@ chosen, strokes, flags = finalize(res, fix=None, profile=INDIC)
 | `writer.js` (`anulekha.writer_js()`) | writes text stroke by stroke in a web page with HarfBuzz and the font: `Anulekha.create({data, harfbuzz, script})` |
 | `elements.js` (with the writer in `writer_js()`) | the same as custom elements: `<anulekha-font>`, `<anulekha-text>`, `<anulekha-controls>` (below) |
 | `page_data(font, ductus)` | what the writer loads for one font (by glyph id) |
-| `anulekha.fontfile`, `anulekha.build`, `anulekha.server`, `app/` | the editor: reading TTF / OTF / UFO, Compute, fixes, the local app |
+| `anulekha.fontfile`, `anulekha.build`, `anulekha.units`, `anulekha.server`, `app/` | the editor: reading TTF / OTF / UFO, Compute, written as one, fixes, the local app |
 
 In a page:
 
@@ -86,8 +104,8 @@ The Ikshu Tulu-Tigalari test page uses these elements for all its Write rows and
    direction of closed loops; more presets.
 2. **Inputs**: TTF / OTF / UFO; every glyph with an outline; start hints from components and
    shaping; text for the join check from the font's own characters and any text given.
-3. **The editor, next**: "written as one" for GPOS-placed signs (today in Ikshu's glyph viewer),
-   "built from" start hints from components, a box to try text, export (ductus.json, page data, a page).
+3. **The editor, next**: "built from" start hints from components, a box to try text, export
+   (ductus.json, page data, a page).
 
 Works best for monoline or low-contrast designs. High-contrast serif and broad-nib / brush
 designs, and cursive joining by attachment, are out of scope at first.

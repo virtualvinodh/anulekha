@@ -1,11 +1,13 @@
 """
 Computing a font's pen paths (the editor's Compute button) and applying hand fixes.
 
-    compute(font_path, glyphs, out_dir, fixes, profile, progress=None, cancelled=None) -> summary
+    compute(font_path, glyphs, out_dir, doc, profile, progress=None, cancelled=None, texts=None) -> summary
         every glyph with an outline analysed in parallel (cached by its outline and the profile:
-        a second run only redoes what changed), the fixes applied, out_dir/ductus.json written.
-    refinalize(out_dir, fixes, names, profile) -> {name: glyph entry}
-        the fixes for these glyphs applied again to the stored analysis (instant; no recompute).
+        a second run only redoes what changed), the fixes applied, then the joined units ("written as
+        one", anulekha.units) found in the texts; out_dir/ductus.json written. doc = the fixes file
+        ({ductus, joins, together, apart, paths}).
+    refinalize(out_dir, doc, names, profile) -> {name: glyph or unit entry}
+        the fixes for these glyphs / units applied again to the stored analysis (instant; no recompute).
     check_fix(entry)  -> raises ValueError if a fix entry is not {"candidate": n} or
                          {"path": [["e1+", ...], ...]}, either optionally with "splits": [[x, y], ...]
 
@@ -20,7 +22,7 @@ import os
 import re
 import time
 
-from .fontfile import open_glyphset
+from .fontfile import is_ufo, open_glyphset
 from .geometry import IDENT
 from .paths import analyse, finalize
 from .profile import INDIC
@@ -70,8 +72,9 @@ def _entry(g, res, fix, profile):
                 searchFlags=res["searchFlags"])
 
 
-def compute(font_path, glyphs, out_dir, fixes, profile=INDIC, progress=None, cancelled=None, workers=None):
+def compute(font_path, glyphs, out_dir, doc, profile=INDIC, progress=None, cancelled=None, workers=None, texts=None):
     os.makedirs(out_dir, exist_ok=True)
+    fixes = doc.get("ductus", {})
     cache_p = os.path.join(out_dir, "cache.json")
     cache = _read(cache_p, {})
     todo, results, errors = [], {}, {}
@@ -110,13 +113,36 @@ def compute(font_path, glyphs, out_dir, fixes, profile=INDIC, progress=None, can
         res = results.get(g["name"])
         if res:
             out[g["name"]] = _entry(g, res, fixes.get(g["name"]), profile)
-    _write(os.path.join(out_dir, "ductus.json"), dict(version=1, profile=profile.key(), glyphs=out))
+    # written as one: only when there is text to look in, or syllables listed by hand
+    units, report, skipped, problems, note = {}, {}, {}, [], None
+    if texts or doc.get("together") or doc.get("paths"):
+        try:
+            from .units import build_units, compile_ufo
+            if progress: progress(0, 0, None, [], "units")
+            compiled = compile_ufo(font_path, out_dir) if is_ufo(font_path) else font_path
+            ucache_p = os.path.join(out_dir, "units_cache.json")
+            ucache = _read(ucache_p, {})
+            units, report, skipped, problems = build_units(
+                compiled, out, {g["name"]: g["bounds"] for g in glyphs if g["bounds"]}, doc, texts or [], profile, ucache,
+                (lambda i, n, name: progress(i, n, name, [], "units")) if progress else None)
+            _write(ucache_p, ucache)
+        except ImportError as e:
+            note = (f"Written as one needs {e.name or 'uharfbuzz'} (pip install uharfbuzz"
+                    + (" ufo2ft" if is_ufo(font_path) else "") + ")")
+        except Exception as e:
+            note = f"Written as one stopped: {type(e).__name__}: {e}"
+    elif doc.get("joins"):
+        note = "Add text to the project (Written as one › Texts): only the syllables in it are checked."
+    _write(os.path.join(out_dir, "ductus.json"), dict(version=1, profile=profile.key(), glyphs=out, units=units,
+                                                      joinReport=report, apart=sorted(doc.get("apart", [])),
+                                                      unitsSkipped=skipped, unitsProblems=problems, unitsNote=note))
     return dict(glyphs=len(out), analysed=len(todo), errors=errors,
                 noPath=[g["name"] for g in work if not results.get(g["name"]) and g["name"] not in errors],
-                fixed=sum(1 for e in out.values() if e["chosen"]["source"] == "fix"))
+                fixed=sum(1 for e in out.values() if e["chosen"]["source"] == "fix"),
+                units=len(units), signs=len(report), unitsNote=note, unitsProblems=problems[:20])
 
 
-def refinalize(out_dir, fixes, names, profile=INDIC):
+def refinalize(out_dir, doc, names, profile=INDIC):
     p = os.path.join(out_dir, "ductus.json")
     d = _read(p, None)
     if not d:
@@ -124,8 +150,14 @@ def refinalize(out_dir, fixes, names, profile=INDIC):
     changed = {}
     for n in names:
         e = d["glyphs"].get(n)
-        if not e: continue
-        chosen, strokes, flags = finalize(e, fixes.get(n), profile=profile)
+        if e:
+            fix = doc.get("ductus", {}).get(n)
+        else:
+            e = d.get("units", {}).get(n)
+            if not e or "searchFlags" not in e: continue
+            fix = (doc.get("paths", {}) if e["kind"] == "syllable" else doc.get("ductus", {})).get(n)
+        chosen, strokes, flags = finalize(e, fix, profile=profile)
+        if e.get("kind") == "rule" and None in e.get("joints", []): flags.append("not all joined")
         e.update(chosen=chosen, strokes=strokes, flags=flags)
         changed[n] = e
     _write(p, d)
