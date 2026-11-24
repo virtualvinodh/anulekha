@@ -5,6 +5,7 @@ segments a path with the same rule as paths.segment).
     entry(name, g, cut=True)             -> one glyph's compact entry
     compact(d, key_of, cut=True)         -> {key: entry} for every glyph key_of(name, glyph) gives a key for
     compact_units(d, part_key, cut=True) -> {unit name: entry} for the joined units, with where each part sits
+    page_data(font, d)                   -> what writer.js loads for one font: {upem, asc, desc, glyphs, units, apart}, by glyph id
 
 Entry fields: n (name), cp, w (stroke width), b (bounds), nd (nodes: id -> [x, y]),
 e (edges: id -> [from, to, level, [x0, y0, dx1, dy1, ...]]), k (guesses: [cost, path, extra
@@ -65,3 +66,19 @@ def compact_units(d, part_key, cut=True):
         if u.get("text"): e["t"] = u["text"]
         out[name] = e
     return out
+
+
+def page_data(font, d):
+    """Everything the writer (writer.js) needs for one font, keyed by glyph id in that font file:
+    {upem, asc, desc, glyphs, units, apart}. font: a fontTools TTFont or a path to the font
+    file the page uses; d: the ductus.json content (glyph entries carry "glyph", the glyph's
+    name in that font)."""
+    from fontTools.ttLib import TTFont
+    if not hasattr(font, "getGlyphOrder"):
+        font = TTFont(font)
+    gid = {n: i for i, n in enumerate(font.getGlyphOrder())}
+    key_of = lambda name, g: str(gid[g["glyph"]]) if g.get("glyph") in gid else None
+    return dict(upem=font["head"].unitsPerEm, asc=font["hhea"].ascent, desc=-font["hhea"].descent,
+                glyphs=compact(d, key_of),
+                units=compact_units(d, lambda p: str(gid[p["glyph"]]) if p["glyph"] in gid else None),
+                apart=d.get("apart", []))
