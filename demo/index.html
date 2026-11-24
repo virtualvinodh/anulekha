@@ -21,136 +21,58 @@
   .out { font-family: "DemoFont", system-ui, sans-serif; font-size: 2.6rem; line-height: 1.7; padding: 12px 4px; min-height: 2em; }
   .row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 10px 0; }
   .note { color: var(--dim); font-size: 0.85rem; }
-  /* the controls: [▶ Write | 1× | ✎] */
-  .wgroup { display: inline-flex; border-radius: 6px; overflow: hidden; background: var(--accent); color: var(--on-accent); font: 600 0.88rem/1 system-ui, sans-serif; user-select: none; }
-  .wgroup button { all: unset; cursor: pointer; display: inline-flex; align-items: center; gap: 7px; padding: 8px 13px; }
-  .wgroup button:hover { background: color-mix(in srgb, var(--on-accent) 16%, transparent); }
-  .wgroup button + button { border-left: 1px solid color-mix(in srgb, var(--on-accent) 28%, transparent); }
-  .wgroup .prog { font-weight: 400; opacity: 0.75; font-size: 0.85em; font-variant-numeric: tabular-nums; }
-  .wgroup .pen[aria-pressed="true"] { background: var(--on-accent); color: var(--accent); box-shadow: inset 0 0 0 2px var(--accent); }
+  /* the controls ([▶ Write | 1× | ✎], drawn by the library): colours through its variables */
+  anulekha-controls { display: inline-block; --anulekha-controls-bg: var(--accent); --anulekha-controls-fg: var(--on-accent); }
   .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(64px, 1fr)); gap: 8px; }
   .grid div { border: 1px solid var(--line); border-radius: 8px; text-align: center; font-family: "DemoFont", system-ui, sans-serif; font-size: 2rem; line-height: 1.9; }
-  body.pen-mode main { cursor: crosshair; }
   #status { margin-top: 30px; }
 </style>
 </head>
 <body>
 <main>
   <h1>Anulekha <small>font ductus · demo</small></h1>
-  <p class="sub">The library as it is (<code>src/anulekha/writer.js</code>) with the font and data from <code>demo/build_demo.py</code>.
+  <p class="sub">The library's elements (<code>&lt;anulekha-font&gt;</code>, <code>&lt;anulekha-text&gt;</code>, <code>&lt;anulekha-controls&gt;</code>) with the font and data from <code>demo/build_demo.py</code>.
     <b>Write</b> writes the text below where it stands; with <b>✎</b> on, click a syllable to see it written enlarged.</p>
 
+  <anulekha-font name="demo" data="out/data.json" src="out/font.ttf" harfbuzz="vendor/harfbuzzjs/index.mjs" family="DemoFont"></anulekha-font>
+
   <div class="row">
-    <span class="wgroup" role="group" aria-label="Writing">
-      <button type="button" class="play"><span class="ico">▶</span><span class="lbl">Write</span><span class="prog"></span></button>
-      <button type="button" class="speed" title="Writing speed">1×</button>
-      <button type="button" class="pen" aria-pressed="false" title="Pen: click a syllable to watch it written (Esc to stop)">✎</button>
-    </span>
+    <anulekha-controls for="demo-text"></anulekha-controls>
     <span class="note">keys: W writes / stops, E pen</span>
   </div>
 
-  <h2>Your text</h2>
-  <textarea id="input" spellcheck="false" placeholder="Paste text in the font's script"></textarea>
-  <div class="out" id="output"></div>
+  <anulekha-text id="demo-text" pen exclude="textarea, h2" unit=".grid div, .out" pen-exclude="h2">
+    <h2>Your text</h2>
+    <textarea id="input" spellcheck="false" placeholder="Paste text in the font's script"></textarea>
+    <div class="out" id="output"></div>
 
-  <h2>Every letter with a pen path</h2>
-  <div class="grid" id="letters"></div>
+    <h2>Every letter with a pen path</h2>
+    <div class="grid" id="letters"></div>
+  </anulekha-text>
 
   <p class="note" id="status">Loading…</p>
 </main>
 
 <script src="../src/anulekha/writer.js"></script>
+<script src="../src/anulekha/elements.js"></script>
 <script type="module">
+  // the page's own part: the font for its text, the text box, the letter grid. Writing, the
+  // controls and the pen are the elements' (anulekha-font / anulekha-text / anulekha-controls).
   const $ = id => document.getElementById(id);
-  const status = t => { $('status').textContent = t; };
+  const fontEl = document.querySelector('anulekha-font');
   let data;
-  try {
-    data = await (await fetch('out/data.json')).json();
-  } catch (e) {
-    status('No demo data: run  python3 demo/build_demo.py FONT DUCTUS_JSON  first.');
-    throw e;
-  }
-  // the font, for the page's text and for HarfBuzz
-  const fontUrl = 'out/' + data.fontFile;
-  const face = new FontFace('DemoFont', `url(${fontUrl})`);
-  document.fonts.add(await face.load());
-  let hbP = null;
-  const harfbuzz = () => hbP || (hbP = (async () => {
-    const hb = await import('./vendor/harfbuzzjs/index.mjs');
-    const bytes = new Uint8Array(await (await fetch(fontUrl)).arrayBuffer());
-    return { hb, font: new hb.Font(new hb.Face(new hb.Blob(bytes), 0)) };
-  })());
-
-  const W = Anulekha.create({ data, harfbuzz, script: data.script });
-
-  // content: a sample (the first letters) and every letter with a pen path
+  try { data = await fontEl.load(); } catch (e) { data = null; }
+  if (!data) { $('status').textContent = 'No demo data: run  python3 demo/build_demo.py FONT DUCTUS_JSON  first.'; throw new Error('no data'); }
+  document.fonts.add(await new FontFace('DemoFont', 'url(out/' + data.fontFile + ')').load());
+  fontEl.setAttribute('src', 'out/' + data.fontFile);
   const sample = [...data.letters].slice(0, 12).join('');
-  $('input').value = localStorage.getItem('anulekha-demo-text') || sample;
+  let saved = null; try { saved = localStorage.getItem('anulekha-demo-text'); } catch (e) {}
+  $('input').value = saved || sample;
   const render = () => { $('output').textContent = $('input').value; };
   $('input').addEventListener('input', () => { render(); try { localStorage.setItem('anulekha-demo-text', $('input').value); } catch (e) {} });
   render();
   $('letters').innerHTML = [...data.letters].map(ch => `<div>${ch}</div>`).join('');
-  status(`${Object.keys(data.glyphs).length} glyphs with a pen path, ${Object.keys(data.units).length} joined units.`);
-
-  // ---- Write | speed | pen
-  const main = document.querySelector('main');
-  const play = document.querySelector('.wgroup .play'), speed = document.querySelector('.wgroup .speed'), penBtn = document.querySelector('.wgroup .pen');
-  let speedIdx = 1, playing = null, penOn = false, progT = 0;
-  const label = (pct) => {
-    play.querySelector('.ico').textContent = playing ? '■' : '▶';
-    play.querySelector('.lbl').textContent = playing ? 'Stop' : 'Write';
-    play.querySelector('.prog').textContent = playing && pct ? pct : '';
-  };
-  function write() {
-    if (playing) { playing.stop(); return; }
-    const p = W.playInline(main, {
-      family: 'DemoFont', speed: Anulekha.SPEEDS[speedIdx][1], canSeek: () => !penOn,
-      exclude: 'textarea, h1, h2, .row, .sub, .note', unit: '.grid div, .out',
-      onEnd: () => { clearInterval(progT); if (playing === p) playing = null; label(); },
-    });
-    if (p.stopped) return;
-    playing = p; label();
-    clearInterval(progT);
-    progT = setInterval(() => { const s = p.stats; if (playing === p) label(s.runs ? Math.min(99, Math.floor(100 * s.written / s.runs)) + '%' : ''); }, 400);
-  }
-  play.onclick = write;
-  speed.onclick = () => {
-    speedIdx = (speedIdx + 1) % Anulekha.SPEEDS.length;
-    speed.textContent = Anulekha.SPEEDS[speedIdx][0];
-    if (playing) playing.speed = Anulekha.SPEEDS[speedIdx][1];
-  };
-
-  // ---- the pen: highlight the syllable under the pointer, click to write it enlarged
-  const SKIP = 'button, textarea, h1, h2, .row, .sub, .note, .ikd-pop';
-  const hl = (window.CSS && CSS.highlights && typeof Highlight !== 'undefined') ? new Highlight() : null;
-  function setPen(on) {
-    penOn = on;
-    document.body.classList.toggle('pen-mode', on);
-    penBtn.setAttribute('aria-pressed', String(on));
-    if (on) { W.ready().catch(() => {}); if (hl) CSS.highlights.set('ikd-pen', hl); }
-    else { if (hl) { hl.clear(); CSS.highlights.delete('ikd-pen'); } W.closePopover(); }
-  }
-  penBtn.onclick = () => setPen(!penOn);
-  const target = (x, y, t) => (!penOn || !main.contains(t) || t.closest(SKIP)) ? null : W.syllableAt(x, y, { within: main, exclude: SKIP });
-  let raf = 0;
-  document.addEventListener('pointermove', e => {
-    if (!penOn || e.pointerType === 'touch') return;
-    cancelAnimationFrame(raf);
-    raf = requestAnimationFrame(() => { const s = target(e.clientX, e.clientY, e.target); if (hl) { hl.clear(); if (s) hl.add(s.range); } });
-  }, true);
-  document.addEventListener('click', e => {
-    const s = target(e.clientX, e.clientY, e.target);
-    if (!s) return;
-    e.stopPropagation(); e.preventDefault();
-    W.popover(s.range, s.text);
-  }, true);
-  document.addEventListener('keydown', e => {
-    if (e.key === 'Escape' && penOn && !document.querySelector('.ikd-pop')) { setPen(false); return; }
-    if (e.ctrlKey || e.metaKey || e.altKey || /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) return;
-    if (e.key === 'w' || e.key === 'W') { e.preventDefault(); write(); }
-    else if (e.key === 'e' || e.key === 'E') { e.preventDefault(); setPen(!penOn); }
-  });
-  $('input').addEventListener('input', () => { if (playing) playing.stop(); });
+  $('status').textContent = `${Object.keys(data.glyphs).length} glyphs with a pen path, ${Object.keys(data.units).length} joined units.`;
 </script>
 </body>
 </html>

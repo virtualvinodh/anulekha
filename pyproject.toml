@@ -14,4 +14,4 @@ dependencies = ["numpy", "scipy", "fonttools"]
 where = ["src"]
 
 [tool.setuptools.package-data]
-anulekha = ["writer.js"]
+anulekha = ["writer.js", "elements.js"]
