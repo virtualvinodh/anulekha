@@ -25,7 +25,8 @@ more flow rounds corners, Curvature makes the bends tighter or wider (the stroke
 Variation makes every attempt its own, wandering slowly rather than jerking, Shakiness makes the
 line wobble movement by movement without leaving its course (four attempts are shown side by
 side). **Packages** (`.anulekha`): one zip per font with everything a page needs: the font, its pen paths,
-the project's hands, and its Handwriting settings as the default hand (`manifest.json`, `font.ttf`,
+the project's hands, and as the default hand the one marked ★ (else the library's own; the
+Handwriting panel's settings are the workbench and are never published) (`manifest.json`, `font.ttf`,
 `ductus.json`, `hands.json`). The editor's **Export package** (per font) makes one, or
 `anulekha package --project DIR --font ID -o X.anulekha`, or `anulekha package FONT DUCTUS_JSON -o
 X.anulekha [--hands FILE]`. A page loads it with `<anulekha-font package="X.anulekha"
@@ -43,7 +44,8 @@ stays underneath for selecting and copying; writing with it on leaves the hand a
 (`demo/`) has both, and Load hands… for a file; `build_demo.py … --hands FILE` builds one in.
 
 **Saved hands**: Save as… keeps the current settings under a name of your own, beside the presets;
-click one to use it, ✎ to rename, × to delete; Export hands / Import… move them between projects as
+click one to use it, ✎ to rename, × to delete, ☆ / ★ to make it the Default of pages made from the
+project (one at a time; none: the library's default hand); Export hands / Import… move them between projects as
 a file. A hand is the sliders; Free hand and Keep the start times stay as they are. Saved in
 `anulekha.json` (`hands`).
 
@@ -82,6 +84,11 @@ bar (Ikshu's 1,500 glyphs: about 15 s; again after a change: only what changed).
 show each glyph's path and start, `?` on the ones worth checking; filter by those, by hand-fixed,
 by no path. A glyph opens the tracing window (from Ikshu's glyph viewer): Play, the ranked
 guesses, trace by hand (fitted onto the centreline), split points (pen lifts), ← → to step.
+**Dots** (a full stop, the dot of i or !, a colon, an ellipsis, a nukta, the dots of a dotted circle)
+are written as taps: the pen comes down at the dot's centre and the ink grows to its size in one
+short pulse (`DOT_TIME` × a short movement's time, about 0.1 s). They come after the strokes of
+their glyph, several of them in reading order, dots set round a centre going round it from the
+top. Before, such glyphs had no pen path and a dot within a glyph was left out.
 **Save fixes** writes `fixes/<font>.json` in the project and applies them at once.
 
 Every card is drawn at one scale (the frame spans the font's 5th–95th percentile of glyph bottoms
@@ -134,7 +141,7 @@ chosen, strokes, flags = finalize(res, fix=None, profile=INDIC)
 
 | Module | What |
 |---|---|
-| `anulekha.geometry` | outline → raster → skeleton → centreline graph (nodes, edges, stroke width); affine transforms |
+| `anulekha.geometry` | outline → raster → skeleton → centreline graph (nodes, edges, stroke width; dots: a piece of ink with no centreline, or one shorter than a stroke width, round enough, is a dot, a tiny edge carrying its radius); affine transforms |
 | `anulekha.paths` | every walk of the graph (Euler walks + retraces), ranked by the thesis cost, top guesses; hand fixes; up/down segmentation |
 | `anulekha.graph` | split points (pen lifts) and joining two glyphs' centrelines where they touch |
 | `anulekha.compact` | the compact format a page loads |

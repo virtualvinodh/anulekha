@@ -136,6 +136,7 @@
   .hpresets button.mine.on { border-style: solid; }
   .hpresets button .cx { margin-left: 6px; opacity: 0.6; }
   .hpresets button .cx:hover { opacity: 1; }
+  .hpresets button .cx.star { margin: 0 4px 0 0; }
   .hpresets button.add { color: var(--dim); }
   .hands-io { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
   .hands-io .btn { padding: 3px 9px; font-size: 0.76rem; }
@@ -487,14 +488,14 @@ async function showFont(pid, fid) {
   const [p, f] = await Promise.all([api('/' + enc(pid)), api(`/${enc(pid)}/fonts/${enc(fid)}`)]);
   crumbs([[`#/p/${enc(pid)}`, p.name], [`#/p/${enc(pid)}/f/${enc(fid)}`, fid]]);
   HAB.saved = normProfile(p.profile); HAB.draft = JSON.parse(JSON.stringify(HAB.saved)); HAB.stale = !!f.stale;
-  HAND.draft = Object.assign({}, Anulekha.STYLE, p.handwriting || {}); HAND.preview = null; HAND.hands = p.hands || [];
+  HAND.draft = Object.assign({}, Anulekha.STYLE, p.handwriting || {}); HAND.preview = null; HAND.hands = p.hands || []; HAND.defaultHand = p.defaultHand || null;
   app.innerHTML = `<div class="fontpage"><div class="fmain"><div class="toolbar">
       <button class="btn primary" id="compute"></button>
       <div id="progress" hidden><div class="bar"><i></i></div><span class="note" id="ptext"></span><button class="btn" id="pcancel">Cancel</button></div>
       <span class="note" id="cmsg"></span>
       <span style="flex:1"></span>
       <button class="btn" id="saveall" hidden></button>
-      <a class="btn" id="export-pkg" style="text-decoration:none" title="One file for web pages: this font, its pen paths and the project's hands (the Handwriting settings as the default). A page loads it with &lt;anulekha-font package=&quot;…&quot;&gt;">Export package</a>
+      <a class="btn" id="export-pkg" style="text-decoration:none" title="One file for web pages: this font, its pen paths and the project's hands (the ★ one as the default, else the library's own). A page loads it with &lt;anulekha-font package=&quot;…&quot;&gt;">Export package</a>
     </div>
     <div class="ftabs" id="ftabs"></div>
     <div id="wao" hidden></div>
@@ -603,7 +604,8 @@ function cardSVG(g) {
     let ok = true;
     try { ok = !duCheck(gr, path).err; } catch (e) { ok = false; }
     if (ok) path.forEach(stroke => {
-      const P = duStrokePoints(gr, stroke);
+      const P = duStrokePoints(gr, stroke), dt = duDotOf(gr, stroke);
+      if (dt) { ink += `<circle cx="${dt.c[0]}" cy="${dt.c[1]}" r="${0.6 * dt.r}" fill="var(--accent)"/>`; return; }
       ink += `<polyline points="${duPts(P)}" fill="none" stroke="var(--accent)" stroke-width="${0.32 * w}" stroke-linecap="round" stroke-linejoin="round"/>`;
       ink += `<circle cx="${P[0][0]}" cy="${P[0][1]}" r="${0.42 * w}" fill="var(--warn)" stroke="var(--card)" stroke-width="${0.12 * w}"/>`;
     });
@@ -838,7 +840,8 @@ function unitSVG(n) {
   const gr = duGraph(n, (duFixes[n] && duFixes[n].splits) || []), w = gr.w, path = duPathOf(gr, duFixes[n]);
   let ok = true; try { ok = !duCheck(gr, path).err; } catch (e) { ok = false; }
   if (ok) path.forEach(stroke => {
-    const P = duStrokePoints(gr, stroke);
+    const P = duStrokePoints(gr, stroke), dt = duDotOf(gr, stroke);
+    if (dt) { ink += `<circle cx="${dt.c[0]}" cy="${dt.c[1]}" r="${0.6 * dt.r}" fill="var(--accent)"/>`; return; }
     ink += `<polyline points="${duPts(P)}" fill="none" stroke="var(--accent)" stroke-width="${0.32 * w}" stroke-linecap="round" stroke-linejoin="round"/>`;
     ink += `<circle cx="${P[0][0]}" cy="${P[0][1]}" r="${0.42 * w}" fill="var(--warn)" stroke="var(--card)" stroke-width="${0.12 * w}"/>`;
   });
@@ -1130,7 +1133,7 @@ function renderHand() {
     <div class="note">How the pen moves (Play, the speed profile, written text): Plamondon's sigma-lognormal model. The path stays the font's. Saved for the project as you change it.</div>
     <label class="row" title="The parameters draw the letter themselves (fitted to the font once, so the default hand gives it back); change them and see how it would look"><input type="checkbox" id="h-free" ${d.free ? 'checked' : ''}> <b>Free hand</b>: the letter follows the hand, not the font</label>
     <label class="row" title="When each stroke starts (t₀) comes from Tempo and Flow. Ticked, as in the model: σ and μ change only the strokes themselves, so they change how much the strokes overlap (slower: more, the strokes blend; quicker: less, the pen pauses between them). Unticked: each start waits for the changed stroke before it, so the overlap stays as Flow sets it and σ and μ act like a second Tempo. The default hand is the same either way."><input type="checkbox" id="h-resp" ${d.response ? 'checked' : ''}> <b>Keep the start times</b> (as in the model): σ and μ change the strokes, not when they start</label>
-    <div class="hpresets">${Object.keys(HAND_PRESETS).map(n => `<button type="button" data-p="${n}" class="${handIs(HAND_PRESETS[n]) ? 'on' : ''}" title="A preset">${n}</button>`).join('')}${HAND.hands.map((hd, i) => `<button type="button" data-u="${i}" class="mine${handIs(hd.settings) ? ' on' : ''}" title="Your hand: click to use it">${esc(hd.name)}<span class="cx" data-act="rename" title="Rename">✎</span><span class="cx" data-act="delete" title="Delete">×</span></button>`).join('')}<button type="button" class="add" id="h-saveas" title="Keep these settings as a hand of your own">＋ Save as…</button></div>
+    <div class="hpresets">${Object.keys(HAND_PRESETS).map(n => `<button type="button" data-p="${n}" class="${handIs(HAND_PRESETS[n]) ? 'on' : ''}" title="A preset">${n}</button>`).join('')}${HAND.hands.map((hd, i) => `<button type="button" data-u="${i}" class="mine${handIs(hd.settings) ? ' on' : ''}" title="Your hand: click to use it${HAND.defaultHand === hd.name ? '. ★: the Default of pages made from this project' : ''}"><span class="cx star" data-act="star" title="${HAND.defaultHand === hd.name ? 'The Default of pages made from this project (click: the library\'s own again)' : 'Make this the Default of pages made from this project (packages, Ikshu\'s page)'}">${HAND.defaultHand === hd.name ? '★' : '☆'}</span>${esc(hd.name)}<span class="cx" data-act="rename" title="Rename">✎</span><span class="cx" data-act="delete" title="Delete">×</span></button>`).join('')}<button type="button" class="add" id="h-saveas" title="Keep these settings as a hand of your own">＋ Save as…</button></div>
     <div class="hands-io"><button class="btn" id="h-export" title="Download this project's hands as a file" ${HAND.hands.length ? '' : 'disabled'}>Export hands</button><button class="btn" id="h-import" title="Add hands from a file exported from Anulekha">Import…</button><input type="file" id="h-import-file" accept=".json,application/json" hidden></div>
     ${shown.filter(([k]) => HAND_MAIN.includes(k)).map(row).join('')}
     <details id="h-adv"${handAdvOpen() ? ' open' : ''}><summary>Advanced</summary>${shown.filter(([k]) => !HAND_MAIN.includes(k)).map(row).join('')}</details>
@@ -1162,6 +1165,11 @@ function renderHand() {
     const i = +b.dataset.u, act = e.target.dataset && e.target.dataset.act;
     if (act === 'rename') return handRename(i);
     if (act === 'delete') return handDelete(i);
+    if (act === 'star') {
+      const n = HAND.hands[i].name;
+      HAND.defaultHand = HAND.defaultHand === n ? null : n;
+      return handsSave(HAND.defaultHand ? `${n} is now the Default of pages made from this project.` : 'Pages made from this project write in the library\'s default hand.');
+    }
     HAND.draft = handApply(HAND.hands[i].settings);
     renderHand(); handSave();
   });
@@ -1189,8 +1197,9 @@ function handSave() {
 }
 async function handsSave(msg) {
   try {
-    const r = await api(`/${enc(view.pid)}/hands`, { method: 'POST', body: JSON.stringify({ hands: HAND.hands }) });
-    HAND.hands = r.hands;
+    if (HAND.defaultHand && !HAND.hands.some(h => h.name === HAND.defaultHand)) HAND.defaultHand = null;
+    const r = await api(`/${enc(view.pid)}/hands`, { method: 'POST', body: JSON.stringify({ hands: HAND.hands, defaultHand: HAND.defaultHand }) });
+    HAND.hands = r.hands; HAND.defaultHand = r.defaultHand || null;
     renderHand();
     if (msg) { $('hand-msg').textContent = msg; $('hand-msg').className = 'note good'; }
   } catch (e) {
@@ -1216,6 +1225,7 @@ async function handRename(i) {
     check: v => presetName(v) ? `${v} is a preset.` : HAND.hands.some((h, j) => j !== i && h.name.toLowerCase() === v.toLowerCase()) ? `There is already a hand named ${v}.` : null });
   if (!name || name === old) return;
   HAND.hands[i].name = name;
+  if (HAND.defaultHand === old) HAND.defaultHand = name;
   handsSave(`Renamed to ${name}.`);
 }
 async function handDelete(i) {
@@ -1297,7 +1307,7 @@ function handPreview(play) {
 }
 // a timeline's ink at rest: the free-hand line, or the font's path drawn thin
 function handInk(parent, tl, w) {
-  tl.items.forEach(it => duEl('polyline', { points: duPts(it.F || it.P), fill: 'none', stroke: 'var(--ink)', 'stroke-width': (it.F ? Anulekha.HAND_PEN : 0.35) * w,
+  tl.items.forEach(it => it.dot ? duEl('circle', { cx: it.dot.c[0], cy: it.dot.c[1], r: (it.F || tl.free ? 1 : 0.6) * it.dot.r, fill: 'var(--ink)' }, parent) : duEl('polyline', { points: duPts(it.F || it.P), fill: 'none', stroke: 'var(--ink)', 'stroke-width': (it.F ? Anulekha.HAND_PEN : 0.35) * w,
     'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'stroke-opacity': it.F ? 1 : 0.85 }, parent));
 }
 
@@ -1358,13 +1368,20 @@ const duPts = P => P.map(p => p[0] + ',' + p[1]).join(' ');
 function duEdges(g) {
   if (!g._edges) {
     g._edges = {};
-    Object.entries(g.e).forEach(([id, [a, b, level, flat]]) => {
+    Object.entries(g.e).forEach(([id, [a, b, level, flat, dot]]) => {
       const points = []; let x = 0, y = 0;
       for (let i = 0; i < flat.length; i += 2) { x += flat[i]; y += flat[i + 1]; points.push([x, y]); }
-      g._edges[id] = { a, b, level, points };
+      g._edges[id] = { a, b, level, points, dot: dot || 0 };
     });
   }
   return g._edges;
+}
+// a pen stroke that is one dot (a full stop, the dot of i): { c: its centre, r: its radius }, or null
+function duDotOf(g, stroke) {
+  const e = stroke.length === 1 && duEdges(g)[stroke[0].slice(0, -1)];
+  if (!e || !e.dot) return null;
+  const P = e.points;
+  return { c: [(P[0][0] + P[P.length - 1][0]) / 2, (P[0][1] + P[P.length - 1][1]) / 2], r: e.dot };
 }
 function duCum(P) {
   const c = [0];
@@ -1741,7 +1758,8 @@ function duDraw() {
   });
   const path = duCurrentPath(g);
   path.forEach(stroke => {
-    const P = duStrokePoints(g, stroke);
+    const P = duStrokePoints(g, stroke), dt = duDotOf(g, stroke);
+    if (dt) { duEl('circle', { cx: dt.c[0], cy: dt.c[1], r: dt.r, fill: 'none', stroke: 'var(--accent)', 'stroke-width': 3, 'stroke-opacity': 0.7, 'vector-effect': 'non-scaling-stroke' }, flip); return; }
     duEl('polyline', { points: duPts(P), fill: 'none', stroke: 'var(--accent)', 'stroke-width': 4, 'stroke-opacity': 0.55, 'vector-effect': 'non-scaling-stroke', 'stroke-linejoin': 'round', 'stroke-linecap': 'round' }, flip);
     stroke.forEach(ref => { const e = E[ref.slice(0, -1)]; arrow(ref.endsWith('+') ? e.points : e.points.slice().reverse(), flip, 'var(--accent)'); });
   });
@@ -1931,6 +1949,13 @@ function timeline(g, path, style, seed) {
     }
     const raw = m.free ? m.free.points().map(([x, y]) => [x + O[0], y + O[1]]) : null;
     const F = raw && slant ? raw.map(p => Anulekha.lean(p, slant)) : raw;
+    const dt = duDotOf(g, stroke);
+    if (dt) {                            // a dot: a tap at its centre (free hand: where the pen got to)
+      const T = Anulekha.DOT_TIME * m.T, at = F ? F[0] : dt.c;
+      items.push({ P: [at, at], c: [0, 0], m, air, t0: t, T, F: null, dot: { c: at, r: dt.r } }); t += T;
+      prev = raw ? raw[0] : dt.c; prevFont = dt.c;
+      return;
+    }
     items.push({ P, c, m, air, t0: t, T: m.T, F, Fdt: m.free ? m.free.dt : 5 }); t += m.T;
     prev = raw ? raw[raw.length - 1] : P[P.length - 1]; prevFont = P[P.length - 1];
   });
@@ -1946,6 +1971,7 @@ function penAt(tl, t) {
       return [a[0] + u * (b[0] - a[0]), a[1] + u * (b[1] - a[1]), true];
     }
     if (t >= it.t0 && t <= it.t0 + it.T) {
+      if (it.dot) return [it.dot.c[0], it.dot.c[1], false];
       if (it.F) { const x = Math.min(it.F.length - 1, (t - it.t0) / it.Fdt), k = Math.min(it.F.length - 2, Math.floor(x)), u = x - k, a = it.F[k], b = it.F[k + 1] || a; return [a[0] + u * (b[0] - a[0]), a[1] + u * (b[1] - a[1]), false]; }
       const s = it.m.at(t - it.t0);
       let i = 1; while (i < it.P.length - 1 && it.c[i] < s) i++;
@@ -1981,13 +2007,18 @@ renderSpeeds();
 // air. setRaf(id) receives each frame's request (to cancel it); onTick(ms) each frame
 function animate(group, g, tl, setRaf, onTick) {
   const layer = duEl('g', {}, group);
-  const trails = tl.items.map(() => duEl('polyline', { points: '', fill: 'none', stroke: 'var(--ink)', 'stroke-width': (tl.free ? Anulekha.HAND_PEN : 0.35) * g.w, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }, layer));
+  const trails = tl.items.map(it => it.dot ? duEl('circle', { cx: it.dot.c[0], cy: it.dot.c[1], r: 0, fill: 'var(--ink)' }, layer)
+    : duEl('polyline', { points: '', fill: 'none', stroke: 'var(--ink)', 'stroke-width': (tl.free ? Anulekha.HAND_PEN : 0.35) * g.w, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }, layer));
   const dot = duEl('circle', { r: 0.3 * g.w, fill: 'var(--warn)', stroke: 'var(--card)', 'stroke-width': 0.08 * g.w }, layer);
   const start = performance.now(), rate = PLAY_SPEED;
   const tick = now => {
     const el = (now - start) * rate;
     tl.items.forEach((it, k) => {
       if (el <= it.t0) return;
+      if (it.dot) {                       // a dot: its disc, grown as far as the tap has got
+        trails[k].setAttribute('r', Anulekha.pulse(Math.min(1, (el - it.t0) / it.T)) * (tl.free ? it.dot.r : 0.6 * it.dot.r));
+        return;
+      }
       if (it.F) {                         // free hand: the model's own line, as far as it has got
         const n = Math.min(it.F.length, Math.floor((el - it.t0) / it.Fdt) + 1), out = it.F.slice(0, n), p = penAt(tl, Math.min(el, it.t0 + it.T));
         if (p && n < it.F.length) out.push([p[0], p[1]]);
@@ -2116,7 +2147,7 @@ function duMovesDraw(tl) {
   const f0 = v => Math.round(v).toLocaleString();
   box.innerHTML = `<table><thead><tr><th>#</th><th></th><th title="When its command starts (ms)">t₀</th><th title="How long it lasts (ms)">lasts</th><th title="Its length (font units)">D</th>
     <th title="Its response time: ln of seconds, as fitted in the literature">μ</th><th title="Its spread">σ</th><th title="Its direction at the start">θs</th><th title="Its direction at the end">θe</th></tr></thead><tbody>` +
-    rows.map(({ it, si, k, q }, i) => `<tr class="mv" data-i="${i}"><td>${tl.items.length > 1 ? (si + 1) + '.' : ''}${k + 1}</td><td>${q.down ? 'down' : 'up'}</td><td>${f0(it.t0 + q.t0)}</td><td>${f0(q.T)}</td><td>${f0(q.D)}</td>
+    rows.map(({ it, si, k, q }, i) => `<tr class="mv" data-i="${i}"><td>${tl.items.length > 1 ? (si + 1) + '.' : ''}${k + 1}</td><td>${it.dot ? 'dot' : q.down ? 'down' : 'up'}</td><td>${f0(it.t0 + q.t0)}</td><td>${f0(it.dot ? it.T : q.T)}</td><td>${f0(q.D)}</td>
       <td title="${(Math.exp(q.mu) * 1000).toFixed(0)} ms">${q.mu.toFixed(2)}</td><td>${q.sigma.toFixed(2)}</td><td>${q.thS.toFixed(0)}°</td><td>${q.thE.toFixed(0)}°</td></tr>`).join('') + '</tbody></table>';
   const clear = () => { duSvg.querySelectorAll('.mv-hl').forEach(e => e.remove()); $('du-speed-svg').querySelectorAll('.mv-hl').forEach(e => e.remove()); };
   box.querySelectorAll('tr.mv').forEach(tr => {
@@ -2126,7 +2157,8 @@ function duMovesDraw(tl) {
       let pts;
       if (it.F) { const a = Math.floor(q.t0 / it.Fdt), b = Math.ceil((q.t0 + q.T) / it.Fdt); pts = it.F.slice(a, b + 1); }
       else { pts = []; for (let i = 0; i < it.P.length; i++) if (it.c[i] >= q.s0 && it.c[i] <= q.s0 + q.L) pts.push(it.P[i]); }
-      if (pts.length > 1 && duFlip) duEl('polyline', { class: 'mv-hl', points: duPts(pts), fill: 'none', stroke: 'var(--ink)', 'stroke-opacity': 0.45, 'stroke-width': 0.9 * g.w, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }, duFlip);
+      if (it.dot && duFlip) duEl('circle', { class: 'mv-hl', cx: it.dot.c[0], cy: it.dot.c[1], r: it.dot.r * 1.3, fill: 'var(--ink)', 'fill-opacity': 0.3 }, duFlip);
+      if (!it.dot && pts.length > 1 && duFlip) duEl('polyline', { class: 'mv-hl', points: duPts(pts), fill: 'none', stroke: 'var(--ink)', 'stroke-opacity': 0.45, 'stroke-width': 0.9 * g.w, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }, duFlip);
       const st = duSpeedState;
       if (st) duEl('rect', { class: 'mv-hl', x: st.X(it.t0 + q.t0), y: 20, width: Math.max(1, st.X(it.t0 + q.t0 + q.T) - st.X(it.t0 + q.t0)), height: 146, fill: 'var(--ink)', 'fill-opacity': 0.08 }, $('du-speed-svg'));
     };

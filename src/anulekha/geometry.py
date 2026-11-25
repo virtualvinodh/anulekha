@@ -27,6 +27,9 @@ SPUR = 60                       # font units: thinning spurs shorter than this a
 STUB = 0.75                     # end edges shorter than this x stroke width are dropped after merging
 PINHOLE = 120                   # raster pixels (~ 85 x 85 units): holes smaller than this are filled
 SHARP_DEG = 75                  # turning over +-1.5 stroke widths above this = sharp corner
+DOT = 1.0                       # a piece of ink whose centreline is shorter than this x stroke width is a dot
+SPECK = 0.3                     # ... unless its radius is under this x stroke width (a speck, not ink)
+ROUND = 0.6                     # ... and it fills this much of its bounding box (round 0.79, square 1; a dash's L-shaped corner ~0.5 is not a dot)
 N8 = [(-1, 0), (-1, 1), (0, 1), (1, 1), (1, 0), (1, -1), (0, -1), (-1, -1)]   # clockwise ring
 
 
@@ -224,10 +227,13 @@ def build_graph(glyphset, gname, chain):
         img = img | np.isin(hl, [i + 1 for i, a in enumerate(sizes) if a < PINHOLE])
     tofont = lambda r, c: ((c + 0.5) / PX + x0, y1 - (r + 0.5) / PX)
     sk = thin_staircases(prune_spurs(zhang_suen(img), int(SPUR * PX)))
-    if not sk.any():
+    H, W = img.shape
+    # pieces of ink (8-connected) and their sizes: a piece with no centreline is a dot (below)
+    inkl, ni = ndimage.label(img, np.ones((3, 3)))
+    if not sk.any() and not ni:
         return None
     dist = ndimage.distance_transform_edt(img)
-    width = float(np.median(2 * dist[sk]) / PX)
+    width = float(np.median(2 * dist[sk]) / PX) if sk.any() else None
     deg = {p: len(nbrs(sk, *p)) for p in zip(*np.where(sk))}
     node_mask = np.zeros_like(sk)
     for p, d in deg.items():
@@ -305,8 +311,38 @@ def build_graph(glyphset, gname, chain):
                     changed = True
                     break
             if changed: break
+    # Dots: a piece of ink whose centreline is missing or shorter than DOT x the stroke width (a
+    # full stop, the dot of i or !, a nukta, the dots of a dotted circle) is written as a tap: a
+    # tiny edge across its centre, carrying its radius (from the ink's area), and its own pieces
+    # of centreline, if any, go
+    def piece_of(xy):
+        r, c = int(round((y1 - xy[1]) * PX - 0.5)), int(round((xy[0] - x0) * PX - 0.5))
+        return int(inkl[r, c]) if 0 <= r < H and 0 <= c < W else 0
+    plens = {}
+    for e in edges:
+        k = piece_of(e['pts'][len(e['pts']) // 2])
+        plens[k] = plens.get(k, 0.0) + plen(e['pts'])
+    areas = ndimage.sum(img, inkl, range(1, ni + 1)) if ni else []
+    radii = {k: math.sqrt(areas[k - 1] / math.pi) / PX for k in range(1, ni + 1)}
+    ref_w = width or 2 * float(np.median(list(radii.values()))) if radii else width
+    dots = []
+    for k in range(1, ni + 1):
+        if plens.get(k, 0.0) >= DOT * ref_w or radii[k] < SPECK * ref_w:
+            continue
+        ys, xs = np.where(inkl == k)
+        if len(ys) < ROUND * (ys.max() - ys.min() + 1) * (xs.max() - xs.min() + 1):
+            continue                       # not round enough: a bit of a stroke, not a dot
+        edges = [e for e in edges if piece_of(e['pts'][len(e['pts']) // 2]) != k]
+        dots.append((np.mean([tofont(r, c) for r, c in zip(ys, xs)], 0), radii[k]))
+    for c, r in dots:
+        na = max(nodes, default=0) + 1
+        nodes[na] = dict(xy=np.array([c[0] - 0.5, c[1]]), kind='dot')
+        nodes[na + 1] = dict(xy=np.array([c[0] + 0.5, c[1]]), kind='dot')
+        edges.append(dict(a=na, b=na + 1, pts=np.array([[c[0] - 0.5, c[1]], [c[0] + 0.5, c[1]]]), dot=r))
     if not edges:
         return None
+    if width is None:
+        width = ref_w
     nodes = {k: v for k, v in nodes.items() if any(k in (e['a'], e['b']) for e in edges)}
     for e in edges: e['len'] = plen(e['pts'])
     # build level of each edge: the first chain step whose (slightly grown) outline holds most of it
@@ -315,7 +351,6 @@ def build_graph(glyphset, gname, chain):
     for g2, t in chain[:-1]:
         m = fill(outline(glyphset, g2, t), frame)
         levels.append(ndimage.binary_dilation(m, iterations=grow))
-    H, W = img.shape
     for e in edges:
         e['level'] = len(chain) - 1
         inner = e['pts'][1:-1] if len(e['pts']) > 2 else e['pts']

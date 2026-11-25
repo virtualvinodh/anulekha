@@ -361,8 +361,9 @@
     const c = cumLen(P), total = c[c.length - 1], h = Math.max(0.75 * w, 8);
     if (P.length < 2 || total < 1) {
       const T = primTime(0, st);
-      return { T, total, pulses: 1, at: t => (t >= T ? total : 0), free: st.free === true ? { at: () => [0, 0], points: () => [[0, 0]], end: [0, 0] } : null,
-               profile: () => ({ dt: T, speed: [0, 0], joins: [], pulses: [] }) };
+      return { T, total, pulses: 1, at: t => (t >= T ? total : 0), free: st.free === true ? { dt: T, at: () => [0, 0], points: () => [[0, 0]], end: [0, 0] } : null,
+               profile: () => ({ dt: T, speed: [0, 0], joins: [], pulses: [] }),
+               movements: () => [{ t0: 0, T, planned: T, s0: 0, L: 0, D: 0, mu: Math.log(st.peak * (T / 1000) / LOGN_SPAN), sigma: st.sigma, thS: 0, thE: 0, down: false, dot: true }] };
     }
     if (st.free === true) return freeMotion(prims, P, c, w, h, st, gauss, vary, seed);
     let b = [0];
@@ -483,6 +484,8 @@
   // the free hand's pen: this many times the glyph's stroke width (the centreline's estimate), which
   // gives as much ink as the font (Ikshu: the font 15 % more than the width alone)
   const HAND_PEN = 1.15;
+  // a dot (a full stop, the dot of i) is a tap: this share of a short movement's time
+  const DOT_TIME = 0.55;
   const lean = (p, slant) => (slant ? [p[0] + p[1] * Math.tan(slant * Math.PI / 180), p[1]] : p);
 
   // ---- free hand: the letter drawn by the model itself, not held to the font.
@@ -695,10 +698,10 @@
     function edgesOf(g) {
       if (!g._edges) {
         g._edges = {};
-        Object.entries(g.e).forEach(([id, [a, b, level, flat]]) => {
+        Object.entries(g.e).forEach(([id, [a, b, level, flat, dot]]) => {
           const points = []; let x = 0, y = 0;
           for (let i = 0; i < flat.length; i += 2) { x += flat[i]; y += flat[i + 1]; points.push([x, y]); }
-          g._edges[id] = { a, b, level, points };
+          g._edges[id] = { a, b, level, points, dot: dot || 0 };
         });
       }
       return g._edges;
@@ -712,7 +715,16 @@
       }
       return out;
     }
-    const strokesFor = (g, path) => path.map(stroke => segmentStroke(strokePoints(g, stroke), g.w));
+    // a pen stroke's primitives; a dot (a stroke of one dot edge) is one primitive at its centre,
+    // with its radius: written as a tap
+    const strokesFor = (g, path) => path.map(stroke => {
+      const e = stroke.length === 1 && edgesOf(g)[stroke[0].slice(0, -1)];
+      if (e && e.dot) {
+        const P = e.points, c = [(P[0][0] + P[P.length - 1][0]) / 2, (P[0][1] + P[P.length - 1][1]) / 2];
+        return [{ points: [c, c], down: false, dot: e.dot }];
+      }
+      return segmentStroke(strokePoints(g, stroke), g.w);
+    });
     const strokeCache = new Map();
     const chosenStrokes = key => {
       if (!strokeCache.has(key)) strokeCache.set(key, strokesFor(data.glyphs[key], data.glyphs[key].p));
@@ -892,6 +904,33 @@
           groups.push({ mask, ink });
         }
         pl.strokes.forEach(primList => {
+          if (primList.length === 1 && primList[0].dot) {       // a dot: a tap, a disc growing at its centre
+            const R = primList[0].dot, c0 = primList[0].points[0];
+            let D = c0;
+            if (free) {
+              if (freeAt) { const dx = c0[0] - fontAt[0], dy = c0[1] - fontAt[1]; D = [freeAt[0] + dx * Math.cos(tilt) - dy * Math.sin(tilt), freeAt[1] + dx * Math.sin(tilt) + dy * Math.cos(tilt)]; }
+              freeAt = D; fontAt = c0;
+              if (slant) D = lean(D, slant);
+            }
+            const from = [pl.gx + D[0], pl.gy - D[1]];
+            if (penAt) {
+              const air = airTime(Math.hypot(from[0] - penAt[0], from[1] - penAt[1]), hand), wait = Math.max(pending, air);
+              airs.push({ a: penAt, b: from, t0: t + wait - air, T: air });
+              t += wait;
+            } else t += pending;
+            pending = 0;
+            const T = DOT_TIME * primTime(0, hand);
+            // pinned: a growing disc in the mask shows the font's own dot; free hand: ink of its size
+            const disc = free ? el('circle', { cx: D[0], cy: D[1], r: 0, fill: 'currentColor', class: 'ikd-hand', visibility: 'hidden' }, grp)
+                              : el('circle', { cx: D[0], cy: D[1], r: 0, fill: '#fff', visibility: 'hidden' }, mask);
+            const item = { dot: disc, R: free ? R : 1.3 * R + 0.2 * w, P: [D, D], c: [0, 0], total: 1, parts: [{ s0: 0, L: 1, down: false }],
+                           m: { at: u => progress(u / T), T }, t0: t, t1: t + T, gx: pl.gx, gy: pl.gy, w, shown: 0, free: false, fontTotal: 1 };
+            strokes.push(item);
+            prims.push({ item, k: 0, down: false });
+            t += T;
+            penAt = from;
+            return;
+          }
           const P = [], parts = [];
           let s0 = 0;
           primList.forEach(pr => {
@@ -946,6 +985,14 @@
       let penShown = false, penR = penMin, penAir = false;
       const penLift = up => { if (up !== penAir) { pen.setAttribute('opacity', up ? 0.35 : 1); penAir = up; } };
       function show(it, s) {
+        if (it.dot) {                            // a dot: its disc, grown as far as the tap has got
+          const f = Math.round(Math.max(0, Math.min(1, s / it.total)) * 40) / 40;
+          if (f === it.shown) return;
+          it.dot.setAttribute('visibility', f > 0 ? 'visible' : 'hidden');
+          it.dot.setAttribute('r', f * it.R);
+          it.shown = f;
+          return;
+        }
         const q = Math.min(it.total, Math.round(s * 2) / 2);
         if (q === it.shown) return;
         if (q <= 0) it.line.setAttribute('visibility', 'hidden');
@@ -1003,7 +1050,7 @@
       // finished: plain ink, no masks left to redraw
       function settle() {
         groups.forEach(({ mask, ink }) => { ink.removeAttribute('mask'); mask.remove(); });
-        strokes.forEach(it => { if (it.free) show(it, it.total); });
+        strokes.forEach(it => { if (it.free || it.dot) show(it, it.total); });
         fades.forEach(f => f.ink.setAttribute('opacity', 1));
         pen.remove();
       }
@@ -1764,6 +1811,6 @@
     };
   }
 
-  global.Anulekha = { create, GAP, SPEEDS, STYLE, PRESETS, HAND_PEN, segmentStroke, cumLen, motion, airTime, pulse: progress, lean };
+  global.Anulekha = { create, GAP, SPEEDS, STYLE, PRESETS, HAND_PEN, DOT_TIME, segmentStroke, cumLen, motion, airTime, pulse: progress, lean };
   global.IkshuDuctus = global.Anulekha;      // the name the Ikshu pages first used
 })(typeof window !== 'undefined' ? window : this);

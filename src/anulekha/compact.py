@@ -8,7 +8,7 @@ segments a path with the same rule as paths.segment).
     page_data(font, d)                   -> what writer.js loads for one font: {upem, asc, desc, glyphs, units, apart}, by glyph id
 
 Entry fields: n (name), cp, w (stroke width), b (bounds), nd (nodes: id -> [x, y]),
-e (edges: id -> [from, to, level, [x0, y0, dx1, dy1, ...]]), k (guesses: [cost, path, extra
+e (edges: id -> [from, to, level, [x0, y0, dx1, dy1, ...]], a dot's radius 5th: a tap, not a line), k (guesses: [cost, path, extra
 travel, turning, direction]), p (chosen path), s ("fix" when a hand fix chose it), x (why a
 hand fix was ignored), f (flags), bf (built from: chain of names), sp (split points).
 """
@@ -28,7 +28,7 @@ def entry(name, g, cut=True):
         flat, px, py = [], 0, 0
         for x, y in e["points"]:
             flat += [x - px, y - py]; px, py = x, y
-        edges[eid] = [e["a"], e["b"], e["level"], flat]
+        edges[eid] = [e["a"], e["b"], e["level"], flat] + ([e["dot"]] if e.get("dot") else [])
     out = dict(n=name, w=g["strokeWidth"], b=[round(v) for v in g["bounds"]],
                nd={nid: [nd["x"], nd["y"]] for nid, nd in g["nodes"].items()}, e=edges,
                k=[[c["cost"], c["path"], c["length"], c["turning_deg"], c["direction"]] for c in g["candidates"]],

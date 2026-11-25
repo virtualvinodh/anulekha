@@ -23,7 +23,7 @@ from .graph import join, rewrite, split
 from .compact import compact, compact_units, entry, page_data
 from .profile import INDIC, PRESETS, Profile
 
-ALGO = 8          # bump when the analysis changes: a cache keyed on it is then invalid
+ALGO = 9          # bump when the analysis changes: a cache keyed on it is then invalid
 
 
 def writer_js(elements=True):

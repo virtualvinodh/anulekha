@@ -27,7 +27,7 @@ from .geometry import IDENT
 from .paths import analyse, finalize
 from .profile import INDIC
 
-ALGO = 8          # same as anulekha.ALGO
+ALGO = 9          # same as anulekha.ALGO
 
 _W = {}
 

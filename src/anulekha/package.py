@@ -9,13 +9,15 @@ An Anulekha package (.anulekha): everything a page needs for one font, in one zi
                     keyed by glyph id in that font file
     hands.json      {"anulekha": "hands", "version": 1, "hands": [{"name", "settings"}, ...]}
 
-"default" is the hand a page writes in unless the reader picks another (the project's Handwriting
-settings); "hands" the ones it offers. A page loads it with <anulekha-font package="X.anulekha">
+"default" is the hand a page writes in unless the reader picks another (the project's ★ hand, or
+the library's own when none is marked); "hands" the ones it offers. A page loads it with <anulekha-font package="X.anulekha">
 (or package="#id" with the zip, base64, inside the page), and the library unzips it itself.
 
     build(font_path, ductus, out_path, hands=(), default=None, name=None, project=None, family=None)
-    from_project(project_dir, font_id, out_path)    the editor's project: its pen paths, hands and
-                                                    Handwriting settings (the default hand)
+    from_project(project_dir, font_id, out_path)    the editor's project: its pen paths and hands; the
+                                                    Default is the hand marked ★ (defaultHand), else
+                                                    the library's own (the Handwriting panel's
+                                                    settings are the workbench, never published)
     read(path) -> {"manifest", "ductus", "hands", "font": bytes}
 """
 import io
@@ -45,7 +47,14 @@ def _hands_list(hands):
     return out
 
 
-def build(font_path, ductus, out_path=None, hands=(), default=None, name=None, project=None, family=None):
+def project_default(meta):
+    """(name, settings) of the project's ★ hand, or (None, {}): the library's default hand."""
+    name = meta.get("defaultHand")
+    h = next((x for x in meta.get("hands", []) if x.get("name") == name), None) if name else None
+    return (name, dict(h["settings"])) if h else (None, {})
+
+
+def build(font_path, ductus, out_path=None, hands=(), default=None, name=None, project=None, family=None, default_name=None):
     """Write the package to out_path (or return its bytes when out_path is None)."""
     with open(font_path, "rb") as f:
         font_bytes = f.read()
@@ -59,7 +68,7 @@ def build(font_path, ductus, out_path=None, hands=(), default=None, name=None, p
         "format": "anulekha-package", "version": 1, "name": name, "project": project,
         "created": time.strftime("%Y-%m-%d %H:%M"), "font": "font" + ext, "family": family or name,
         "script": script, "letters": letters,
-        "default": {k: v for k, v in (default or {}).items() if k != "free"},
+        "default": {k: v for k, v in (default or {}).items() if k != "free"}, "defaultHand": default_name,
         "glyphs": len(data["glyphs"]), "units": len(data.get("units", {})), "hands": [h["name"] for h in hands],
     }
     buf = io.BytesIO()
@@ -95,7 +104,8 @@ def from_project(project_dir, font_id, out_path=None):
     if os.path.isdir(path):                       # a UFO: the compiled copy (glyph ids as the page uses them)
         from .units import compile_ufo
         path = compile_ufo(path, bdir)
-    return build(path, ductus, out_path, hands=meta.get("hands", []), default=meta.get("handwriting", {}),
+    dname, dsettings = project_default(meta)
+    return build(path, ductus, out_path, hands=meta.get("hands", []), default=dsettings, default_name=dname,
                  name=font_id, project=meta.get("name"))
 
 

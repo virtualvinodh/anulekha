@@ -2,7 +2,7 @@
 anulekha serve: the editor as a local app. Projects are folders under one directory:
 
     <projects>/<project>/anulekha.json        {"name", "fonts": [{"id", "file"}], "profile": {...}, "handwriting": {...},
-                                               "hands": [{"name", "settings": {...}}]}
+                                               "hands": [{"name", "settings": {...}}], "defaultHand": name or null}
     <projects>/<project>/fonts/<font file or .ufo folder>
     <projects>/<project>/fixes/<font id>.json  hand fixes and what is written as one:
                                                {"version": 1, "ductus": {glyph or "base+mark": fix},
@@ -146,7 +146,9 @@ class Store:
 
     # saved hands: named handwriting settings of the project ({"name", "settings"}); the view (free
     # hand) and the timing rule (keep the start times) are not part of a hand
-    def set_hands(self, pid, hands):
+    def set_hands(self, pid, hands, default_hand=None):
+        """The saved hands, and which one (by name, or None) is a page's Default (packages); the
+        Handwriting panel's own settings are the workbench and are never published."""
         if not isinstance(hands, list): raise ValueError("hands is a list")
         out, seen = [], set()
         for hd in hands:
@@ -157,8 +159,11 @@ class Store:
             seen.add(name.casefold())
             st = self.check_handwriting({k: v for k, v in (hd.get("settings") or {}).items() if k not in ("free", "response")})
             out.append(dict(name=name, settings=st))
+        if default_hand is not None and not any(h["name"] == default_hand for h in out):
+            raise ValueError(f"no hand {default_hand!r} to be the default")
         m = self.meta(pid)
         m["hands"] = out
+        m["defaultHand"] = default_hand
         self.save_meta(pid, m)
         return out
 
@@ -485,7 +490,7 @@ def make_handler(store):
                 pid = parts[0]
                 if len(parts) == 1 and method == "GET":
                     m = store.meta(pid)
-                    return self.send_json(dict(id=pid, name=m.get("name", pid), profile=m.get("profile"), handwriting=m.get("handwriting", {}), hands=m.get("hands", []),
+                    return self.send_json(dict(id=pid, name=m.get("name", pid), profile=m.get("profile"), handwriting=m.get("handwriting", {}), hands=m.get("hands", []), defaultHand=m.get("defaultHand"),
                                                fonts=[store.font_info(pid, f) for f in m.get("fonts", [])]))
                 if parts[1:] == ["texts"]:
                     if method == "GET": return self.send_json(store.texts(pid))
@@ -497,7 +502,9 @@ def make_handler(store):
                 if len(parts) == 3 and parts[1] == "texts" and method == "DELETE":
                     store.remove_text(pid, parts[2]); return self.send_json({"ok": True})
                 if parts[1:] == ["hands"] and method == "POST":
-                    return self.send_json(dict(hands=store.set_hands(pid, json.loads(self.body() or b"{}").get("hands"))))
+                    req = json.loads(self.body() or b"{}")
+                    hands = store.set_hands(pid, req.get("hands"), req.get("defaultHand"))
+                    return self.send_json(dict(hands=hands, defaultHand=store.meta(pid).get("defaultHand")))
                 if parts[1:] == ["handwriting"] and method == "POST":
                     return self.send_json(dict(handwriting=store.set_handwriting(pid, json.loads(self.body() or b"{}").get("handwriting"))))
                 if parts[1:] == ["profile"] and method == "POST":

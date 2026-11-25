@@ -207,8 +207,21 @@ def rank(g, hint, ordered=True, profile=INDIC):
     allpts = np.concatenate([e['pts'] for e in g['edges']])
     bbox = (*allpts.min(0), *allpts.max(0))
     comps = [c for c in components(g) if c['edges']]
-    # lower build level first (ka before the sign), then the longer piece (thesis)
+    # lower build level first (ka before the sign), then the longer piece (thesis); dots come last
+    # of their level, so after the strokes they sit on (i, !, a nukta)
     comps.sort(key=lambda c: (min(e['level'] for e in c['edges']), -sum(e['len'] for e in c['edges'])))
+    # dots set round a common centre (a dotted circle) are written going round it, from the top
+    dots = [c for c in comps if all(e.get('dot') for e in c['edges'])]
+    if len(dots) >= 4:
+        ctr = [(c['edges'][0]['pts'][0] + c['edges'][0]['pts'][-1]) / 2 for c in dots]
+        mid = np.mean(ctr, 0)
+        rad = [float(np.linalg.norm(p - mid)) for p in ctr]
+        if np.mean(rad) > 0 and np.std(rad) < 0.2 * np.mean(rad):
+            order = sorted(range(len(dots)), key=lambda i: (math.atan2(ctr[i][0] - mid[0], ctr[i][1] - mid[1]) + 2 * math.pi) % (2 * math.pi))
+            ring = [dots[i] for i in order]
+            it = iter(ring)
+            ids = {id(c) for c in dots}
+            comps = [next(it) if id(c) in ids else c for c in comps]
     flags = []
     per_comp = []
     for k, c in enumerate(comps):
@@ -262,7 +275,8 @@ def rank(g, hint, ordered=True, profile=INDIC):
         strokeWidth=round(g['width']),
         nodes={k: dict(x=round(v['xy'][0]), y=round(v['xy'][1]), kind=v['kind']) for k, v in g['nodes'].items()},
         edges={e['id']: dict(a=e['a'], b=e['b'], length=round(e['len']), level=e['level'],
-                             points=[[round(x), round(y)] for x, y in rdp(e['pts'], 1.2)]) for e in g['edges']},
+                             points=[[round(x), round(y)] for x, y in rdp(e['pts'], 1.2)],
+                             **({'dot': round(e['dot'])} if e.get('dot') else {})) for e in g['edges']},
         candidates=cands, searchFlags=flags)
 
 
@@ -381,6 +395,6 @@ def as_graph(U, width):
     edges = []
     for k, e in U['edges'].items():
         P = np.array(e['points'], float)
-        edges.append(dict(id=k, a=e['a'], b=e['b'], pts=P, len=plen(P), level=e['level']))
+        edges.append(dict(id=k, a=e['a'], b=e['b'], pts=P, len=plen(P), level=e['level'], **({'dot': e['dot']} if e.get('dot') else {})))
     edges.sort(key=lambda e: int(e['id'][1:]))
     return dict(nodes=nodes, edges=edges, width=width, merged=[])
