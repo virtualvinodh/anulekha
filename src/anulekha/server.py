@@ -17,7 +17,7 @@ API (JSON): GET/POST /api/projects; GET /api/projects/P; POST /api/projects/P/fo
 the body, its name in X-Filename: a .ttf / .otf, or a .zip holding a .ufo); DELETE …/fonts/F;
 GET …/fonts/F/glyphs; POST / GET / DELETE …/fonts/F/compute (start, progress, cancel);
 GET …/fonts/F/ductus; POST …/fonts/F/fixes {ductus, paths, joins, together, apart}; POST …/profile;
-POST …/fonts/F/preview; POST …/handwriting {handwriting}; POST …/hands {hands: [{name, settings}]}; GET / POST …/fonts/F/categories {categories: [...]} (the whole list);
+POST …/fonts/F/preview; GET …/fonts/F/package (the .anulekha for pages); POST …/handwriting {handwriting}; POST …/hands {hands: [{name, settings}]}; GET / POST …/fonts/F/categories {categories: [...]} (the whole list);
 GET / POST /api/projects/P/texts, DELETE …/texts/NAME. The page is app/index.html.
 """
 import http.server
@@ -537,6 +537,17 @@ def make_handler(store):
                             job = store.jobs.get((pid, fid))
                             if job: job["cancel"] = True
                             return self.send_json({"ok": True})
+                    if rest == ["package"] and method == "GET":
+                        from .package import from_project
+                        data = from_project(store.pdir(pid), fid)
+                        self.send_response(200)
+                        self.send_header("Content-Type", "application/zip")
+                        self.send_header("Content-Disposition", f'attachment; filename="{fid}.anulekha"')
+                        self.send_header("Content-Length", str(len(data)))
+                        self.send_header("Cache-Control", "no-store")
+                        self.end_headers()
+                        self.wfile.write(data)
+                        return
                     if rest == ["ductus"] and method == "GET":
                         p = os.path.join(bd, "ductus.json")
                         d = json.load(open(p, encoding="utf-8")) if os.path.exists(p) else {"glyphs": {}}

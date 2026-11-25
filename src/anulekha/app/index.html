@@ -494,6 +494,7 @@ async function showFont(pid, fid) {
       <span class="note" id="cmsg"></span>
       <span style="flex:1"></span>
       <button class="btn" id="saveall" hidden></button>
+      <a class="btn" id="export-pkg" style="text-decoration:none" title="One file for web pages: this font, its pen paths and the project's hands (the Handwriting settings as the default). A page loads it with &lt;anulekha-font package=&quot;…&quot;&gt;">Export package</a>
     </div>
     <div class="ftabs" id="ftabs"></div>
     <div id="wao" hidden></div>
@@ -511,6 +512,8 @@ async function showFont(pid, fid) {
   try { const c = localStorage.getItem(`anulekha.cat.${pid}/${fid}`); if (c && CATS.some(x => x.name === c)) CAT = c; } catch (e) { }
   await loadDuctus();
   $('compute').onclick = () => startCompute();
+  $('export-pkg').href = `/api/projects/${enc(pid)}/fonts/${enc(fid)}/package`;
+  $('export-pkg').setAttribute('download', `${fid}.anulekha`);
   $('pcancel').onclick = () => api(`/${enc(pid)}/fonts/${enc(fid)}/compute`, { method: 'DELETE' });
   $('saveall').onclick = () => duSave($('cmsg'));
   let cz = 1.3;

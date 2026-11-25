@@ -24,7 +24,17 @@ back, within a fraction of a stroke width); change the hand and see how the lett
 more flow rounds corners, Curvature makes the bends tighter or wider (the stroke keeps its length),
 Variation makes every attempt its own, wandering slowly rather than jerking, Shakiness makes the
 line wobble movement by movement without leaving its course (four attempts are shown side by
-side). **On a page** (the elements): `<anulekha-font … hands="hands.json" presets>` offers hands (the
+side). **Packages** (`.anulekha`): one zip per font with everything a page needs: the font, its pen paths,
+the project's hands, and its Handwriting settings as the default hand (`manifest.json`, `font.ttf`,
+`ductus.json`, `hands.json`). The editor's **Export package** (per font) makes one, or
+`anulekha package --project DIR --font ID -o X.anulekha`, or `anulekha package FONT DUCTUS_JSON -o
+X.anulekha [--hands FILE]`. A page loads it with `<anulekha-font package="X.anulekha"
+register="Family" harfbuzz="…/index.mjs">`; the library unzips it itself (the browser's own
+decompression), registers the font for the page's text, shapes with its bytes and fills the hand
+menu. A page opened from disk cannot fetch: it carries the zip inside, base64 in a script element,
+and says `package="#that-id"` (Ikshu's `ikshu-offline.html` does).
+
+**On a page** (the elements): `<anulekha-font … hands="hands.json" presets>` offers hands (the
 editor's Export hands file; `presets`: the library's Fluent, Careful, Unsteady too), and
 `<anulekha-controls>` then has a hand menu beside the speed. With `<anulekha-controls free>`: **Free
 hand** (the model draws the letters as a pen line, the font hidden while it writes: no faint preview,

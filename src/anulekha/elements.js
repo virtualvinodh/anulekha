@@ -11,6 +11,12 @@
          list of {name, settings}); presets: offer the library's ready-made hands too. Script:
          .hands (the list), .hand (the one in use, by name; "Default" is the writer's own),
          .setHand(name), .free (free hand: the model draws the letters, the font is not shown).
+     <anulekha-font name="f" package="Ikshu.anulekha | #script-id" register="Ikshu" harfbuzz="…/index.mjs">
+         or all of it from one package (anulekha package / the editor's Export package: a zip of the
+         font, its pen paths and hands, the default hand among them); #script-id: the zip, base64,
+         inside the page (a page opened from disk cannot fetch). The library unzips it itself.
+         register: the CSS family to register the package's font as (for the page's text).
+         .fontBytes(): the font file's bytes (for a page running its own HarfBuzz).
 
      <anulekha-text font="f" pen write="selector" exclude="selector" unit="selector" pen-exclude="selector">
          …any content…
@@ -86,16 +92,76 @@ body.anulekha-pen-mode anulekha-text[pen] :is(input[type="text"], textarea) { cu
   const state = { speedIdx: 1, pen: false, playing: null, current: null, progT: 0 };
   const SPEEDS = A.SPEEDS;
 
+  // ---- a zip (the .anulekha package): read with the browser's own decompression ----
+  async function unzip(buf) {
+    const b = new Uint8Array(buf), dv = new DataView(b.buffer, b.byteOffset, b.byteLength), out = new Map();
+    let e = b.length - 22;
+    while (e >= Math.max(0, b.length - 65557) && dv.getUint32(e, true) !== 0x06054b50) e--;
+    if (e < 0 || dv.getUint32(e, true) !== 0x06054b50) throw new Error('not a zip file');
+    const count = dv.getUint16(e + 10, true);
+    let p = dv.getUint32(e + 16, true);
+    const td = new TextDecoder();
+    for (let i = 0; i < count; i++) {
+      if (dv.getUint32(p, true) !== 0x02014b50) throw new Error('a damaged zip file');
+      const method = dv.getUint16(p + 10, true), size = dv.getUint32(p + 20, true);
+      const nl = dv.getUint16(p + 28, true), xl = dv.getUint16(p + 30, true), cl = dv.getUint16(p + 32, true), local = dv.getUint32(p + 42, true);
+      const name = td.decode(b.subarray(p + 46, p + 46 + nl));
+      const start = local + 30 + dv.getUint16(local + 26, true) + dv.getUint16(local + 28, true);
+      const raw = b.subarray(start, start + size);
+      if (method === 0) out.set(name, raw.slice());
+      else if (method === 8) out.set(name, new Uint8Array(await new Response(new Blob([raw]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer()));
+      else throw new Error(`zip: ${name}: compression ${method} not supported`);
+      p += 46 + nl + xl + cl;
+    }
+    return out;
+  }
+  const b64bytes = s => Uint8Array.from(atob(s.replace(/\s+/g, '')), c => c.charCodeAt(0));
+
   // ---- <anulekha-font> ----
   const hbCache = new WeakMap();
   async function loadHarfBuzz(el) {
     const mod = el.getAttribute('harfbuzz'), src = el.getAttribute('src');
-    if (!mod || !src) throw new Error('anulekha-font: give src (the font file) and harfbuzz (harfbuzzjs index.mjs), or set its harfbuzz property');
+    if (!mod || !(src || el.hasAttribute('package'))) throw new Error('anulekha-font: give harfbuzz (harfbuzzjs index.mjs) and src (the font file) or a package, or set its harfbuzz property');
     const hb = await import(new URL(mod, document.baseURI).href);
-    const bytes = new Uint8Array(await (await fetch(new URL(src, document.baseURI).href)).arrayBuffer());
+    const bytes = await el.fontBytes();
     return { hb, font: new hb.Font(new hb.Face(new hb.Blob(bytes), 0)) };
   }
   class AnulekhaFont extends HTMLElement {
+    connectedCallback() { if (this.hasAttribute('package')) this.ready().catch(err => console.error('anulekha-font: package', err)); }
+    // the package: its font, pen paths, hands and default hand, once
+    loadPackage() {
+      if (!this._pkgP) {
+        this._pkgP = (async () => {
+          const src = this.getAttribute('package');
+          let buf;
+          if (src.startsWith('#')) { const el = document.getElementById(src.slice(1)); if (!el) throw new Error(`no element ${src}`); buf = b64bytes(el.textContent); }
+          else { const r = await fetch(new URL(src, document.baseURI).href); if (!r.ok) throw new Error(`${src}: ${r.status}`); buf = await r.arrayBuffer(); }
+          const files = await unzip(buf), td = new TextDecoder(), json = n => JSON.parse(td.decode(files.get(n)));
+          const manifest = json('manifest.json');
+          if (manifest.format !== 'anulekha-package') throw new Error(`${src}: not an Anulekha package`);
+          this._manifest = manifest;
+          this._fontBytes = files.get(manifest.font);
+          this._default = manifest.default || {};
+          if (!this._data) this._data = json('ductus.json');
+          this._pkgHands = normHands(files.has('hands.json') ? json('hands.json') : []);
+          const fam = this.getAttribute('register');
+          if (fam && this._fontBytes) {
+            const ff = new FontFace(fam, this._fontBytes);
+            await ff.load(); document.fonts.add(ff);
+          }
+          this.dispatchEvent(new CustomEvent('anulekha-package', { bubbles: true, detail: { manifest } }));
+          return manifest;
+        })();
+      }
+      return this._pkgP;
+    }
+    get manifest() { return this._manifest || null; }
+    // the font file's bytes: the package's, or src's
+    async fontBytes() {
+      if (this.hasAttribute('package')) { await this.loadPackage(); return this._fontBytes; }
+      if (!this._srcBytes) { const src = this.getAttribute('src'); this._srcBytes = fetch(new URL(src, document.baseURI).href).then(r => r.arrayBuffer()).then(b => new Uint8Array(b)); }
+      return this._srcBytes;
+    }
     set harfbuzz(f) { this._hb = f; }
     get harfbuzz() { return this._hb; }
     set data(d) { this._data = d; this._w = null; }
@@ -108,9 +174,10 @@ body.anulekha-pen-mode anulekha-text[pen] :is(input[type="text"], textarea) { cu
       }
       return this._data || null;
     }
-    // the data from a URL (data="ductus.json"): fetched once
+    // the data from a URL (data="ductus.json") or the package: fetched once
     load() {
       if (this.data) return Promise.resolve(this.data);
+      if (this.hasAttribute('package')) return this.loadPackage().then(() => this._data);
       if (!this._loadP) {
         const src = this.getAttribute('data');
         this._loadP = src ? fetch(new URL(src, document.baseURI).href).then(r => r.json()).then(d => { this._data = d; return d; })
@@ -130,11 +197,12 @@ body.anulekha-pen-mode anulekha-text[pen] :is(input[type="text"], textarea) { cu
     async ready() { await this.load(); await this.loadHands(); return this.writer; }
     // hands: [{name, settings}], from the hands attribute (a URL or #id) or set by script
     set hands(list) { this._hands = normHands(list); this._handsP = Promise.resolve(this._hands); this.handsChanged(); }
-    get hands() { return this._hands || []; }
+    get hands() { return (this._pkgHands || []).concat(this._hands || []); }
     loadHands() {
       if (!this._handsP) {
         const src = this.getAttribute('hands');
-        if (!src) this._handsP = Promise.resolve([]);
+        if (this.hasAttribute('package') && !src) this._handsP = this.loadPackage().then(() => []).catch(() => []);
+        else if (!src) this._handsP = Promise.resolve([]);
         else if (src.startsWith('#')) { const el = document.getElementById(src.slice(1)); this._handsP = Promise.resolve(el ? JSON.parse(el.textContent) : []); }
         else this._handsP = fetch(new URL(src, document.baseURI).href).then(r => (r.ok ? r.json() : [])).catch(() => []);
         this._handsP = this._handsP.then(d => { if (!this._hands) this._hands = normHands(d); this.handsChanged(); return this._hands; });
@@ -143,7 +211,7 @@ body.anulekha-pen-mode anulekha-text[pen] :is(input[type="text"], textarea) { cu
     }
     // every hand on offer: the writer's own (Default), the library's presets (presets), the page's
     get handList() {
-      const own = [{ name: 'Default', settings: {} }];
+      const own = [{ name: 'Default', settings: this._default || {} }];
       const pre = this.hasAttribute('presets') ? Object.entries(A.PRESETS || {}).map(([name, settings]) => ({ name, settings })) : [];
       return own.concat(pre, this.hands);
     }
@@ -387,6 +455,7 @@ body.anulekha-pen-mode anulekha-text[pen] :is(input[type="text"], textarea) { cu
   // controls whose font has no data (a page built without pen paths) stay hidden
   const hideEmpty = () => allControls().forEach(c => {
     const t = c.textEl, f = t && t.fontEl, src = f && f.getAttribute('data');
+    if (f && f.hasAttribute('package')) return;
     if (!f || (src && src.startsWith('#') && !(f.data && f.data.glyphs))) c.hidden = true;
   });
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', hideEmpty); else hideEmpty();

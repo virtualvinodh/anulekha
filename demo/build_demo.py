@@ -1,18 +1,17 @@
 """
-Build the demo's data: python3 demo/build_demo.py FONT DUCTUS_JSON [--hands HANDS_JSON]
+Build the demo's package: python3 demo/build_demo.py FONT DUCTUS_JSON [--hands HANDS_JSON]
   FONT         the font file the page shows (the same one the ductus was built from)
   DUCTUS_JSON  its ductus.json (e.g. Ikshu's tools/ductus.json)
   HANDS_JSON   hands for the page's hand menu: the editor's Export hands file (optional)
-Writes demo/out/font.<ext>, demo/out/data.json and demo/out/hands.json (demo/out/ is not in the
-repository).
+Writes demo/out/demo.anulekha (anulekha.package: the font, its pen paths and hands in one zip;
+demo/out/ is not in the repository). The editor's Export package gives the same kind of file.
 Then serve the repository root (python3 -m http.server 8790) and open /demo/.
 """
 import json
 import os
-import shutil
 import sys
 
-from anulekha import page_data
+from anulekha import package
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 
@@ -29,22 +28,15 @@ if len(args) != 2:
 font_path, ductus_path = args
 out = os.path.join(HERE, "out")
 os.makedirs(out, exist_ok=True)
-ext = os.path.splitext(font_path)[1].lower() or ".ttf"
-shutil.copyfile(font_path, os.path.join(out, "font" + ext))
 with open(ductus_path, encoding="utf-8") as f:
     d = json.load(f)
-data = page_data(font_path, d)
-# the characters the page may write: every one that has a pen path
-cps = sorted({g["cp"] for g in d["glyphs"].values() if g.get("cp") and g["cp"] > 0x7F})
-script = "".join("\\u{%X}" % cp for cp in cps)
-letters = "".join(chr(cp) for cp in cps)
-with open(os.path.join(out, "data.json"), "w", encoding="utf-8") as f:
-    json.dump(dict(data, fontFile="font" + ext, script=script, letters=letters), f, ensure_ascii=False, separators=(",", ":"))
 hands = []
 if hands_path:
     with open(hands_path, encoding="utf-8") as f:
-        h = json.load(f)
-    hands = h if isinstance(h, list) else h.get("hands", [])
-with open(os.path.join(out, "hands.json"), "w", encoding="utf-8") as f:
-    json.dump(dict(anulekha="hands", version=1, hands=hands), f, ensure_ascii=False, indent=1)
-print(f"{len(data['glyphs'])} glyphs, {len(data['units'])} joined units, {len(hands)} hands -> demo/out/")
+        hands = json.load(f)
+m = package.build(font_path, d, os.path.join(out, "demo.anulekha"), hands=hands, name="demo")
+for old in ("data.json", "hands.json") + tuple(n for n in os.listdir(out) if n.startswith("font.")):
+    p = os.path.join(out, old)
+    if os.path.exists(p):
+        os.remove(p)                              # the package replaces them
+print(f"{m['glyphs']} glyphs, {m['units']} joined units, {len(m['hands'])} hands -> demo/out/demo.anulekha")

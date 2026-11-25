@@ -32,11 +32,11 @@
 <body>
 <main>
   <h1>Anulekha <small>font ductus · demo</small></h1>
-  <p class="sub">The library's elements (<code>&lt;anulekha-font&gt;</code>, <code>&lt;anulekha-text&gt;</code>, <code>&lt;anulekha-controls&gt;</code>) with the font and data from <code>demo/build_demo.py</code>.
+  <p class="sub">The library's elements (<code>&lt;anulekha-font&gt;</code>, <code>&lt;anulekha-text&gt;</code>, <code>&lt;anulekha-controls&gt;</code>) with one package, <code>out/demo.anulekha</code> (from <code>demo/build_demo.py</code> or the editor's Export package): the font, its pen paths and hands.
     <b>Write</b> writes the text below where it stands; with <b>✎</b> on, click a syllable to see it written enlarged.</p>
 
-  <anulekha-font name="demo" data="out/data.json" src="out/font.ttf" harfbuzz="vendor/harfbuzzjs/index.mjs" family="DemoFont"
-                 hands="out/hands.json" presets></anulekha-font>
+  <!-- one package: the font, its pen paths and hands (demo/build_demo.py, or the editor's Export package) -->
+  <anulekha-font name="demo" package="out/demo.anulekha" harfbuzz="vendor/harfbuzzjs/index.mjs" family="DemoFont" register="DemoFont" presets></anulekha-font>
 
   <div class="row">
     <anulekha-controls for="demo-text" free></anulekha-controls>
@@ -74,9 +74,7 @@
   const fontEl = document.querySelector('anulekha-font');
   let data;
   try { data = await fontEl.load(); } catch (e) { data = null; }
-  if (!data) { $('status').textContent = 'No demo data: run  python3 demo/build_demo.py FONT DUCTUS_JSON  first.'; throw new Error('no data'); }
-  document.fonts.add(await new FontFace('DemoFont', 'url(out/' + data.fontFile + ')').load());
-  fontEl.setAttribute('src', 'out/' + data.fontFile);
+  if (!data) { $('status').textContent = 'No demo package: run  python3 demo/build_demo.py FONT DUCTUS_JSON  first.'; throw new Error('no data'); }
   const sample = [...data.letters].slice(0, 12).join('');
   let saved = null; try { saved = localStorage.getItem('anulekha-demo-text'); } catch (e) {}
   $('input').value = saved || sample;
@@ -84,7 +82,8 @@
   $('input').addEventListener('input', () => { render(); try { localStorage.setItem('anulekha-demo-text', $('input').value); } catch (e) {} });
   render();
   $('letters').innerHTML = [...data.letters].map(ch => `<div>${ch}</div>`).join('');
-  $('status').textContent = `${Object.keys(data.glyphs).length} glyphs with a pen path, ${Object.keys(data.units).length} joined units.`;
+  const mf = fontEl.manifest;
+  $('status').textContent = `${mf.name}.anulekha (${mf.created}): ${Object.keys(data.glyphs).length} glyphs with a pen path, ${Object.keys(data.units).length} joined units, ${mf.hands.length} hand${mf.hands.length === 1 ? '' : 's'}.`;
   // hands from a file (the editor's Export hands), remembered in this browser
   const useHands = (list, from) => {
     fontEl.hands = list;
