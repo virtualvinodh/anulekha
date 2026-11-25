@@ -111,8 +111,9 @@
   //   ovSmooth  overlap of the next movement where the path carries on smoothly (0..0.9; low: the pen
   //             slows at every join, a learner; high: it carries through, fluent)
   //   ovSharp   the same at a corner (120° or sharper)
-  //   sigma     σ, the width of each lognormal pulse (small: sharp, quick acceleration; large: sluggish)
-  //   peak      e^μ: where in its time a pulse peaks (μ = ln peak)
+  //   sigma     σ, each lognormal pulse's spread (small: brisk, it stops as quickly as it starts;
+  //             large: sluggish, a long slow ending)
+  //   peak      e^μ, the system's delay (μ = ln peak): larger, every movement slower
   //   cutDeg    a turn sharper than this starts a new movement (180: only at up / down strokes)
   //   split     each movement made of this many smaller ones (1..4: broken, hesitant writing)
   //   lift      pen-up moves take this many times as long
@@ -120,18 +121,28 @@
   //   variation 0..1: each movement's tempo, overlap and shape vary at random (seeded by where it is
   //             written, so the same text comes out the same), as no two letters by hand are alike
   //   free      free hand: the parameters draw the letter (see motion), it no longer follows the font
-  //   curve     free hand: each movement turns this many times as much (loops tighten or open)
+  //   curve     free hand: above 1 the bends get tighter, below 1 rounder and wider
+  //   joinSmooth free hand, 0..1: how strictly two movements meeting at a smooth join share their
+  //             direction there (the fit's second aim, beside following the font; 1: fully)
+  //   cornerDeg free hand: where the font turns more than this, a join is a corner and keeps it
+  //   shake     free hand, 0..1: a fresh random turn at every join (shared by both movements there,
+  //             so the line wobbles without breaking), unlike variation's slow drift
   const STYLE = Object.freeze({ tempo: 380, sizeLaw: 0.5, ovSmooth: 0.65, ovSharp: 0.35, sigma: 0.45, peak: 0.55,
-                                cutDeg: 50, split: 1, lift: 1, pauses: 1, variation: 0, free: false, curve: 1 });
+                                cutDeg: 50, split: 1, lift: 1, pauses: 1, variation: 0, free: false, curve: 1,
+                                joinSmooth: 0.3, cornerDeg: 100, shake: 0 });
   const styleOf = st => (st && st !== STYLE ? Object.assign({}, STYLE, st) : STYLE);
-  // one lognormal pulse: progress(u) for u = 0..1 of its time, and where it is fastest. The pulse
-  // runs to x = span on the lognormal's own scale (wider for a large σ, so it is not cut off).
-  const LOGN_SPAN = 1.6;
+  // one lognormal pulse: progress(u) for u = 0..1 of its time, where it is fastest (uPeak), and how
+  // much longer than the default pulse it lasts (tm). It runs to x = span on the lognormal's own
+  // scale, about 99 % of it (2.33 σ above μ). As in the model, σ is the pulse's spread in log time:
+  // the rise to the peak takes as long whatever σ is, a larger σ draws out the ending (sluggish);
+  // μ is a time scale (the system's delay): a larger μ makes every movement slower.
+  const LOGN_SPAN = 1.6, MU0 = Math.log(0.55), SIG0 = 0.45, SPAN_K = LOGN_SPAN / Math.exp(MU0 + 2.33 * SIG0);
   function pulseShape(sigma, peak) {
-    const mu = Math.log(peak), span = Math.max(LOGN_SPAN, Math.exp(mu + 2.3 * sigma)), end = PHI((Math.log(span) - mu) / sigma);
-    return { prog: u => u <= 0 ? 0 : u >= 1 ? 1 : PHI((Math.log(u * span) - mu) / sigma) / end, uPeak: Math.exp(mu - sigma * sigma) / span };
+    const mu = Math.log(peak), span = sigma === SIG0 && peak === 0.55 ? LOGN_SPAN : SPAN_K * Math.exp(mu + 2.33 * sigma), end = PHI((Math.log(span) - mu) / sigma);
+    const tm = Math.exp(2.33 * (sigma - SIG0) + sigma * sigma - SIG0 * SIG0 + (mu - MU0));
+    return { prog: u => u <= 0 ? 0 : u >= 1 ? 1 : PHI((Math.log(u * span) - mu) / sigma) / end, uPeak: Math.exp(mu - sigma * sigma) / span, tm };
   }
-  const SHAPE = pulseShape(STYLE.sigma, STYLE.peak);
+  const SHAPE = Object.assign(pulseShape(STYLE.sigma, STYLE.peak), { tm: 1 });
   const progress = SHAPE.prog;
   // how long a movement of length L (font units) takes, ms; the pen in the air between two strokes:
   // a lift, a movement as long as the distance, a landing
@@ -268,21 +279,25 @@
         sh = pulseShape(Math.min(1.2, Math.max(0.1, st.sigma * Math.exp(0.2 * vary * gauss()))), Math.min(0.95, Math.max(0.2, st.peak * Math.exp(0.1 * vary * gauss()))));
         ovJ = 0.1 * vary * gauss();
       }
+      T *= sh.tm;
       let t0 = 0;
       if (i) {
         const q = pulses[i - 1], turn = turnAt(P, c, b[i], h);
         const ov = Math.min(0.9, Math.max(0, st.ovSmooth - (st.ovSmooth - st.ovSharp) * Math.min(1, turn / SHARP_DEG) + ovJ));
         t0 = q.t0 + q.T - ov * Math.min(q.T, T);
+        // never peak before the movement before it has (else there is no moment where they meet)
+        t0 = Math.max(t0, q.t0 + q.uPeak * q.T + 0.1 * Math.min(q.T, T) - sh.uPeak * T);
       }
       pulses.push({ s0: b[i], L, t0, T, prog: sh.prog, uPeak: sh.uPeak });
     }
     return pulses;
   }
   // each pulse's share of its movement at each step: [k, Δprogress, mid progress]
-  function steps(q, K) {
+  function steps(q, K, dt = DT) {
     const out = [];
-    for (let k = 1; k <= K; k++) {
-      const u0 = ((k - 1) * DT - q.t0) / q.T, u1 = (k * DT - q.t0) / q.T;
+    for (let k = Math.max(1, Math.floor(q.t0 / dt)); k <= K; k++) {
+      const u0 = ((k - 1) * dt - q.t0) / q.T, u1 = (k * dt - q.t0) / q.T;
+      if (u0 >= 1) break;
       if (u1 <= 0 || u0 >= 1) continue;
       const g0 = q.prog(u0), g1 = q.prog(u1);
       if (g1 > g0) out.push([k, g1 - g0, (g0 + g1) / 2]);
@@ -290,12 +305,12 @@
     return out;
   }
   // where two pulses meet: the slowest moment between their peaks
-  function meetings(pulses, V, K) {
+  function meetings(pulses, V, K, dt = DT) {
     const pins = [[0, 0]];
     for (let i = 0; i + 1 < pulses.length; i++) {
       const q = pulses[i], n = pulses[i + 1];
-      const k0 = Math.max(pins[pins.length - 1][0] + 1, Math.round((q.t0 + q.uPeak * q.T) / DT));
-      const k1 = Math.min(K - 1, Math.round((n.t0 + n.uPeak * n.T) / DT));
+      const k0 = Math.max(pins[pins.length - 1][0] + 1, Math.round((q.t0 + q.uPeak * q.T) / dt));
+      const k1 = Math.min(K - 1, Math.round((n.t0 + n.uPeak * n.T) / dt));
       if (k0 > k1) continue;
       let km = k0;
       for (let k = k0 + 1; k <= k1; k++) if (V[k] < V[km]) km = k;
@@ -318,7 +333,7 @@
       return { T, total, pulses: 1, at: t => (t >= T ? total : 0), free: st.free === true ? { at: () => [0, 0], points: () => [[0, 0]], end: [0, 0] } : null,
                profile: () => ({ dt: T, speed: [0, 0], joins: [], pulses: [] }) };
     }
-    if (st.free === true) return freeMotion(prims, P, c, w, h, st, gauss, vary);
+    if (st.free === true) return freeMotion(prims, P, c, w, h, st, gauss, vary, seed);
     let b = [0];
     [...cuts, ...sharpTurns(P, c, h, st.cutDeg)].sort((x, y) => x - y)
       .forEach(s => { if (s - b[b.length - 1] > h && total - s > h) b.push(s); });
@@ -333,7 +348,7 @@
     }
     if (st.free === 'ref') {                  // the free hand's reference: each movement one arc
       const nb = [0];
-      for (let i = 0; i + 1 < b.length; i++) { arcCuts(P, c, b[i], b[i + 1], h, Math.max(0.33 * w, 3), 0, nb); nb.push(b[i + 1]); }
+      for (let i = 0; i + 1 < b.length; i++) { arcCuts(P, c, b[i], b[i + 1], h, Math.max(ARC_TOL * w, 3), 0, nb); nb.push(b[i + 1]); }
       b = nb;
     }
     const pulses = timing(P, c, b, h, st, gauss, vary);
@@ -346,17 +361,16 @@
       return out;
     });
     const D = pulses.map(q => q.L);
-    let pins;
-    for (let pass = 0; ; pass++) {
+    const integrate = () => {
       for (let k = 1; k <= K; k++) {
         let vx = 0, vy = 0;
         pulses.forEach((q, i) => { const e = dirs[i][k]; if (e) { vx += D[i] * e[0] * e[1][0]; vy += D[i] * e[0] * e[1][1]; } });
         V[k] = Math.hypot(vx, vy); S[k] = S[k - 1] + V[k];
       }
-      // pin the slowest moment between two pulses' peaks to the point where they meet
-      pins = meetings(pulses, V, K);
-      pins.push([K, total]);
-      if (pass === 6 || pins.length !== pulses.length + 1) break;
+    };
+    // each stretch between two meeting points should come out at its length: D[j] *= want / got
+    // (damped by the exponent; a pass may change a pulse by 3× at most); worst: how far off
+    const correct = (pins, damp) => {
       let worst = 0;
       const r = pulses.map((q, j) => {
         const got = S[pins[j + 1][0]] - S[pins[j][0]], want = pins[j + 1][1] - pins[j][1];
@@ -364,8 +378,38 @@
         worst = Math.max(worst, Math.abs(x - 1));
         return x;
       });
-      if (worst < 0.005) break;
-      r.forEach((x, i) => { D[i] *= x; });
+      return [worst, () => r.forEach((x, i) => { D[i] *= Math.pow(x, damp); })];
+    };
+    let pins, first = null, off = 0;
+    for (let pass = 0; ; pass++) {
+      integrate();
+      // pin the slowest moment between two pulses' peaks to the point where they meet
+      pins = meetings(pulses, V, K);
+      pins.push([K, total]);
+      if (!first) first = pins.slice();
+      if (pins.length !== pulses.length + 1) { off = 1; break; }
+      const [worst, apply] = correct(pins, 1);
+      off = worst;
+      if (pass === 6 || worst < 0.005) break;
+      apply();
+    }
+    // with much overlap the meeting points move as the pulses change and the plain fit swings back
+    // and forth: then hold them where they were first found and damp each correction
+    if (off > 0.05 && first.length === pulses.length + 1) {
+      D.forEach((_, i) => { D[i] = pulses[i].L; });
+      pins = first;
+      let worst = 1;
+      for (let pass = 0; pass < 24; pass++) {
+        integrate();
+        const [w, apply] = correct(pins, 0.5);
+        worst = w;
+        if (worst < 0.005) break;
+        apply();
+      }
+      integrate();
+      // still off: pinning would stretch time in steps (the speed would jump); one even stretch for
+      // the whole stroke instead (where the pulses overlap this much, the pen hardly slows anyway)
+      if (worst > 0.05) pins = [[0, 0], [K, total]];
     }
     const A = new Float64Array(K + 1);
     for (let j = 0; j + 1 < pins.length; j++) {
@@ -400,8 +444,13 @@
   // A different hand then changes only the timing (tempo, flow, σ, μ, variation) and the turn
   // (curve), and the shape follows from the model: more overlap rounds corners, and so on.
   const FITS = new Map();
-  function fitArcs(prims, P, c, w, h) {
-    const key = w + '|' + P.length + '|' + P[0] + '|' + P[P.length - 1] + '|' + P[P.length >> 1];
+  const ARC_TOL = 0.6;          // a movement is one arc within this many stroke widths (the fit does the rest)
+  const FDT = 1;                // free hand: the line drawn every this many ms (fine enough for fast curves)
+  // the joins' weight in the fit (per stroke width, per √step), from joinSmooth 0..1 on a log scale:
+  // 0.2 → 0.03 (joins a median 28° apart), 0.4 → 0.1 (11°), 0.6 → 0.3 (2°), 1 → 3 (shared)
+  const joinWeight = s => (s > 0 ? Math.pow(10, -2 + 2.5 * s) : 0);
+  function fitArcs(prims, P, c, w, h, smooth = 0, cornerDeg = 180) {
+    const key = w + '|' + P.length + '|' + P[0] + '|' + P[P.length - 1] + '|' + P[P.length >> 1] + '|' + smooth + '|' + cornerDeg;
     if (FITS.has(key)) return FITS.get(key);
     const ref = motion(prims, w, Object.assign({}, STYLE, { free: 'ref' })).ref;
     const { pulses, A, K, b, D } = ref, n = pulses.length, m = 3 * n;
@@ -409,14 +458,20 @@
     for (let k = 0; k <= K; k++) { const p = pointAt(P, c, A[k]); tx[k] = p[0] - P[0][0]; ty[k] = p[1] - P[0][1]; }
     const act = pulses.map(q => steps(q, K));
     let par = pulses.map((q, i) => { const a = arcOf(P, c, q.s0, q.s0 + q.L, h); return [a.th0, a.dth, D[i]]; });
+    // smooth joins: movement j starts heading where movement j - 1 ends (up to whole turns); not
+    // where the font turns by cornerDeg or more (a corner)
+    const lam = joinWeight(smooth) * w * Math.sqrt(K);
+    const joins = lam > 0 ? b.slice(1, -1).map((s, i) => [i + 1, turnAt(P, c, s, h)]).filter(([, t]) => t < cornerDeg)
+      .map(([j]) => { const off = par[j][0] - par[j - 1][0] - par[j - 1][1]; return [j, Math.round(off / (2 * Math.PI)) * 2 * Math.PI]; }) : [];
+    const joinRes = pr => joins.map(([j, k2]) => lam * (pr[j][0] - pr[j - 1][0] - pr[j - 1][1] - k2));
     const positions = pr => {
       const vx = new Float64Array(K + 1), vy = new Float64Array(K + 1);
       act.forEach((st, i) => st.forEach(([k, dg, gm]) => { const th = pr[i][0] + pr[i][1] * gm; vx[k] += pr[i][2] * dg * Math.cos(th); vy[k] += pr[i][2] * dg * Math.sin(th); }));
       for (let k = 1; k <= K; k++) { vx[k] += vx[k - 1]; vy[k] += vy[k - 1]; }
       return [vx, vy];
     };
-    const cost = ([X, Y]) => { let e = 0; for (let k = 1; k <= K; k++) e += (X[k] - tx[k]) ** 2 + (Y[k] - ty[k]) ** 2; return e; };
-    let XY = positions(par), E = cost(XY), lambda = 1e-3;
+    const cost = ([X, Y], pr) => { let e = 0; for (let k = 1; k <= K; k++) e += (X[k] - tx[k]) ** 2 + (Y[k] - ty[k]) ** 2; joinRes(pr).forEach(r => { e += r * r; }); return e; };
+    let XY = positions(par), E = cost(XY, par), lambda = 1e-3;
     for (let it = 0; it < 12; it++) {
       // the Jacobian of the positions: column j = d(position)/d(parameter j), cumulative in time
       const Jx = [], Jy = [];
@@ -436,21 +491,29 @@
         for (let k = 1; k <= K; k++) Jr[a] += Jx[a][k] * (X[k] - tx[k]) + Jy[a][k] * (Y[k] - ty[k]);
         for (let bb = a; bb < m; bb++) { let v = 0; for (let k = 1; k <= K; k++) v += Jx[a][k] * Jx[bb][k] + Jy[a][k] * Jy[bb][k]; JJ[a][bb] = JJ[bb][a] = v; }
       }
+      const jr = joinRes(par);
+      joins.forEach(([j], q) => {                // d r / d (θs of j, θs of j - 1, Δθ of j - 1) = λ, −λ, −λ
+        const g = [[3 * j, lam], [3 * (j - 1), -lam], [3 * (j - 1) + 1, -lam]];
+        g.forEach(([a, ga]) => { Jr[a] += ga * jr[q]; g.forEach(([bb, gb]) => { JJ[a][bb] += ga * gb; }); });
+      });
       let improved = false;
       for (let tries = 0; tries < 6 && !improved; tries++) {
         const M = JJ.map((row, a) => { const r = Array.from(row); r[a] += lambda * (row[a] || 1); r.push(-Jr[a]); return r; });
         const delta = solve(M, m);
         if (!delta) { lambda *= 10; continue; }
         const cand = par.map((pp, i) => [pp[0] + delta[3 * i], pp[1] + delta[3 * i + 1], Math.max(0.2 * pulses[i].L, pp[2] + delta[3 * i + 2])]);
-        const XY2 = positions(cand), E2 = cost(XY2);
+        const XY2 = positions(cand), E2 = cost(XY2, cand);
         if (E2 < E) { par = cand; XY = XY2; E = E2; lambda = Math.max(1e-7, lambda / 10); improved = true; }
         else lambda *= 10;
       }
-      if (!improved || Math.sqrt(E / K) < 0.02 * w) break;
+      if (!improved || (!joins.length && Math.sqrt(E / K) < 0.02 * w)) break;
     }
     let worst = 0;
     for (let k = 1; k <= K; k++) worst = Math.max(worst, Math.hypot(XY[0][k] - tx[k], XY[1][k] - ty[k]));
-    const fit = { b, par, err: worst / w, turns: b.slice(1, -1).map(s => turnAt(P, c, s, h)) };
+    // how far apart the directions still are at the smooth joins (degrees), all joins but corners
+    const smoothJoins = b.slice(1, -1).map((s, i) => [i + 1, turnAt(P, c, s, h)]).filter(([, t]) => t < cornerDeg);
+    const joinOff = smoothJoins.reduce((mx, [j]) => { let d = par[j][0] - par[j - 1][0] - par[j - 1][1]; d -= Math.round(d / (2 * Math.PI)) * 2 * Math.PI; return Math.max(mx, Math.abs(d) * 180 / Math.PI); }, 0);
+    const fit = { b, par, err: worst / w, joinOff, turns: b.slice(1, -1).map(s => turnAt(P, c, s, h)) };
     if (FITS.size > 3000) FITS.clear();
     FITS.set(key, fit);
     return fit;
@@ -471,27 +534,68 @@
     for (let r = n - 1; r >= 0; r--) { let v = M[r][n]; for (let k = r + 1; k < n; k++) v -= M[r][k] * x[k]; x[r] = v / M[r][r]; }
     return x;
   }
-  function freeMotion(prims, P, c, w, h, st, gauss, vary) {
-    const fit = fitArcs(prims, P, c, w, h), total = c[c.length - 1];
-    const pulses = timing(P, c, fit.b, h, st, gauss, vary);
-    const K = Math.ceil(Math.max(...pulses.map(q => q.t0 + q.T)) / DT);
-    // a movement's turn is scaled (curve) and varied about its middle direction, so it bends more or
-    // less without turning everything written after it
-    const arcs = fit.par.map(([th0, dth, d]) => {
-      let mid = th0 + dth / 2, turn = dth * st.curve;
-      if (gauss) { d *= Math.exp(0.08 * vary * gauss()); mid += 0.05 * vary * gauss(); turn = turn * Math.exp(0.12 * vary * gauss()) + 0.05 * vary * gauss(); }
-      return { th0: mid - turn / 2, dth: turn, d };
+  // The free hand's movements, changed by the hand. Each turns steadily from its start to its end
+  // direction; two movements meet at a join. Nothing here may put a kink in the line or turn the rest
+  // of the letter, so:
+  //   curvature   a bend's movements get shorter (tighter, above 1) or longer (wider, below 1), by
+  //               how much each turns, and the straighter ones make up the difference, so the stroke
+  //               keeps its length; the headings stay
+  //   variation   a slow random turn added at each join (shared by both movements there) and slow
+  //               changes in length, more on the bends: AR(1) series, as a hand wanders rather than jerks
+  // A corner (a cusp, a sharp turn) stays as it is: the drift only adds to the headings on both sides.
+  function freeHeadings(par, st, gauss, vary, shaky) {
+    const n = par.length;
+    const ar = () => { let x = gauss ? gauss() : 0; const rho = 0.75; return () => (x = gauss ? rho * x + Math.sqrt(1 - rho * rho) * gauss() : 0); };
+    const oN = ar(), dN = ar(), cN = ar();
+    // variation: a slow drift; shakiness: a fresh turn at every join (and length), on top. Both are
+    // returned: arcs without the shaking (base) and with it (freeMotion keeps only its wobble)
+    const drift = [], shakeT = [];
+    for (let j = 0; j <= n; j++) { drift.push(0.08 * vary * oN()); shakeT.push(shaky ? 0.35 * st.shake * shaky() : 0); }
+    const base = par.map(([th0, dth, d], i) => {
+      const bend = Math.min(1, Math.abs(dth) / (Math.PI / 2));
+      const tight = Math.pow(Math.max(0.05, st.curve) * Math.exp(0.2 * vary * cN()), bend);
+      return { th0: th0 + drift[i], dth: dth + drift[i + 1] - drift[i], d: d / tight, dv: Math.exp(0.06 * vary * dN()), sv: shaky ? Math.exp(0.2 * st.shake * shaky()) : 1 };
     });
+    // the stroke keeps its length: what the bends gain or lose, the rest gives back
+    const before = par.reduce((a, q) => a + q[2], 0), after = base.reduce((a, q) => a + q.d, 0);
+    base.forEach(q => { q.d *= (after > 0 ? before / after : 1) * q.dv; });
+    const shaken = base.map((q, i) => ({ th0: q.th0 + shakeT[i], dth: q.dth + shakeT[i + 1] - shakeT[i], d: q.d * q.sv }));
+    return { base, shaken: shaky ? shaken : null };
+  }
+  function freeMotion(prims, P, c, w, h, st, gauss, vary, seed) {
+    const fit = fitArcs(prims, P, c, w, h, st.joinSmooth, st.cornerDeg), total = c[c.length - 1];
+    const pulses = timing(P, c, fit.b, h, st, gauss, vary);
+    const heads = freeHeadings(fit.par, st, gauss, vary, st.shake > 0 ? rng((seed || 1) ^ 0x5bd1e995) : null);
+    const arcs = heads.shaken || heads.base;
+    const K = Math.ceil(Math.max(...pulses.map(q => q.t0 + q.T)) / FDT);
     const X = new Float64Array(K + 1), Y = new Float64Array(K + 1), V = new Float64Array(K + 1), S = new Float64Array(K + 1);
-    const act = pulses.map(q => steps(q, K)), vx = new Float64Array(K + 1), vy = new Float64Array(K + 1);
-    act.forEach((stp, i) => stp.forEach(([k, dg, gm]) => { const a = arcs[i], th = a.th0 + a.dth * gm; vx[k] += a.d * dg * Math.cos(th); vy[k] += a.d * dg * Math.sin(th); }));
-    for (let k = 1; k <= K; k++) { X[k] = X[k - 1] + vx[k]; Y[k] = Y[k - 1] + vy[k]; V[k] = Math.hypot(vx[k], vy[k]); S[k] = S[k - 1] + V[k]; }
-    const pins = meetings(pulses, V, K);
+    const act = pulses.map(q => steps(q, K, FDT));
+    const trace = set => {
+      const vx = new Float64Array(K + 1), vy = new Float64Array(K + 1), x = new Float64Array(K + 1), y = new Float64Array(K + 1);
+      act.forEach((stp, i) => stp.forEach(([k, dg, gm]) => { const a = set[i], th = a.th0 + a.dth * gm; vx[k] += a.d * dg * Math.cos(th); vy[k] += a.d * dg * Math.sin(th); }));
+      for (let k = 1; k <= K; k++) { x[k] = x[k - 1] + vx[k]; y[k] = y[k - 1] + vy[k]; }
+      return [x, y];
+    };
+    const [x1, y1] = trace(arcs);
+    if (heads.shaken) {
+      // shaking: keep its wobble, not its wander. The shaken line minus the plain one, averaged over
+      // about one movement's time, is how far the shaking has walked the pen off; take that away
+      const [x0, y0] = trace(heads.base), win = Math.max(1, Math.round(pulses.reduce((a, q) => a + q.T, 0) / pulses.length / FDT / 2));
+      const dx = new Float64Array(K + 2), dy = new Float64Array(K + 2);
+      for (let k = 0; k <= K; k++) { dx[k + 1] = dx[k] + (x1[k] - x0[k]); dy[k + 1] = dy[k] + (y1[k] - y0[k]); }
+      for (let k = 0; k <= K; k++) {
+        const a = Math.max(0, k - win), b = Math.min(K, k + win), n = b - a + 1;
+        X[k] = x1[k] - (dx[b + 1] - dx[a]) / n; Y[k] = y1[k] - (dy[b + 1] - dy[a]) / n;
+      }
+    } else { X.set(x1); Y.set(y1); }
+    for (let k = 1; k <= K; k++) { V[k] = Math.hypot(X[k] - X[k - 1], Y[k] - Y[k - 1]); S[k] = S[k - 1] + V[k]; }
+    const pins = meetings(pulses, V, K, FDT);
     return {
-      T: K * DT, total, pulses: pulses.length, fitError: fit.err,
+      T: K * FDT, total, pulses: pulses.length, fitError: fit.err, joinOff: fit.joinOff,
       free: {
+        dt: FDT,
         at(t) {
-          const x = Math.max(0, Math.min(K, t / DT)), k = Math.min(K - 1, Math.floor(x)), u = x - k;
+          const x = Math.max(0, Math.min(K, t / FDT)), k = Math.min(K - 1, Math.floor(x)), u = x - k;
           return [X[k] + (X[k + 1] - X[k]) * u, Y[k] + (Y[k + 1] - Y[k]) * u];
         },
         points: () => Array.from(X, (x, k) => [x, Y[k]]),
@@ -499,18 +603,18 @@
       },
       at(t) {                                   // how far the pen has gone (its own path), for callers that ask
         if (t <= 0) return 0;
-        if (t >= K * DT) return S[K];
-        const x = t / DT, k = Math.floor(x);
+        if (t >= K * FDT) return S[K];
+        const x = t / FDT, k = Math.floor(x);
         return S[k] + (S[k + 1] - S[k]) * (x - k);
       },
-      profile() {
-        const speed = [0];
-        for (let k = 1; k <= K; k++) speed.push(V[k] / DT * 1000);
+      profile() {                               // every DT ms, as the held hand's
+        const speed = [0], step = Math.round(DT / FDT), KK = Math.floor(K / step);
+        for (let kk = 1; kk <= KK; kk++) speed.push((S[kk * step] - S[(kk - 1) * step]) / DT * 1000);
         return {
-          dt: DT, speed, joins: pins.slice(1).map(([k]) => k * DT),
+          dt: DT, speed, joins: pins.slice(1).map(([k]) => k * FDT),
           pulses: pulses.map((q, i) => {
-            const v = new Array(K + 1).fill(0);
-            act[i].forEach(([k, dg]) => { v[k] = arcs[i].d * dg / DT * 1000; });
+            const v = new Array(KK + 1).fill(0);
+            act[i].forEach(([k, dg]) => { const kk = Math.ceil(k / step); if (kk <= KK) v[kk] += arcs[i].d * dg / DT * 1000; });
             return { t0: q.t0, T: q.T, L: q.L, D: arcs[i].d, v };
           }),
         };

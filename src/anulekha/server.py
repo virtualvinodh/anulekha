@@ -118,7 +118,7 @@ class Store:
     # the handwriting: how the pen moves (writer.js STYLE); no recompute, the paths stay
     HANDWRITING = {"tempo": (80, 1500), "sizeLaw": (0, 1), "ovSmooth": (0, 0.9), "ovSharp": (0, 0.9), "sigma": (0.1, 1.2),
                    "peak": (0.2, 0.95), "cutDeg": (10, 180), "split": (1, 4), "lift": (0.2, 4), "pauses": (0, 4), "variation": (0, 1),
-                   "curve": (0, 2), "free": bool}
+                   "curve": (0, 2), "free": bool, "joinSmooth": (0, 1), "cornerDeg": (30, 180), "shake": (0, 1)}
 
     def set_handwriting(self, pid, h):
         if not isinstance(h, dict): raise ValueError("handwriting is a map of settings")

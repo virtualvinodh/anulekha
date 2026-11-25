@@ -21,8 +21,11 @@ writer as `Anulekha.create({ style })` (defaults: `Anulekha.STYLE`).
 **Free hand** (the switch at the top of Handwriting): the model draws the letter itself instead of
 following the font. Its parameters are fitted to each stroke once (the default hand gives the font
 back, within a fraction of a stroke width); change the hand and see how the letter would look:
-more flow rounds corners, Curvature bends each movement more or less, Variation makes every
-attempt its own (four are shown side by side). A plain pen line for now; other pens later.
+more flow rounds corners, Curvature makes the bends tighter or wider (the stroke keeps its length),
+Variation makes every attempt its own, wandering slowly rather than jerking, Shakiness makes the
+line wobble movement by movement without leaving its course (four attempts are shown side by
+side). Smooth joins sets how strictly two movements share their direction where they meet (against
+following the font as closely as possible), Corners from the angle at which a join stays a corner. A plain pen line for now; other pens later.
 
 ## Status
 
