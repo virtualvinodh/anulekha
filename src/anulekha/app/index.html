@@ -289,6 +289,13 @@
         <div class="du-note">The thin line is the centreline, the dots its junctions and ends. Double-click the line where the pen lifts: the stroke splits there (◆). Double-click a junction dot to lift the pen there (a ring). Double-click a ◆ or ring again to take it away.</div>
         <div class="du-note" id="du-split-status"></div>
       </div>
+      <div id="du-skel">
+        <div class="lab">Skeleton</div>
+        <div class="du-note">Edit the centreline itself: choose a mode, then use its dots (the nodes). <b>Delete</b>: click a node (an end takes its spur with it, a junction its edges, a dot the dot). <b>Merge</b>: click one node, then the other (a crossing found as two junctions, a gap between two ends). <b>Move</b>: drag a node; its edges bend near it. With no mode on, drawing traces as before. A traced path or a picked guess refers to the old edges, so an edit takes the path back to guess #1 (split points stay).</div>
+        <div class="du-row"><button data-skel="move" title="Drag a node">Move</button><button data-skel="merge" title="Click two nodes">Merge</button><button data-skel="delete" title="Click a node">Delete</button>
+          <button id="du-skel-undo" title="Take the last skeleton edit back">Undo skeleton edit</button><button id="du-skel-reset" title="The centreline as found, no edits">Reset skeleton</button></div>
+        <div class="du-note" id="du-skel-status"></div>
+      </div>
       <div>
         <div class="lab">Or pick a guess</div>
         <table class="gtable" id="du-guesses"></table>
@@ -616,7 +623,8 @@ function cardSVG(g) {
 }
 function cardHTML(g) {
   const fixed = isFixed(g.name), unsaved = JSON.stringify(duFixes[g.name] || null) !== JSON.stringify(duSaved[g.name] || null);
-  const badge = unsaved ? '<span class="badge unsaved" title="Fix not saved">✎•</span>' : fixed ? '<span class="badge fix" title="Hand-fixed">✎</span>'
+  const ops = ((duFixes[g.name] || {}).graph || []).length, sk = ops ? ` (skeleton: ${ops} edit${ops > 1 ? 's' : ''})` : '';
+  const badge = unsaved ? `<span class="badge unsaved" title="Fix not saved${sk}">✎${ops ? '⋔' : ''}•</span>` : fixed ? `<span class="badge fix" title="Hand-fixed${sk}">✎${ops ? '⋔' : ''}</span>`
     : isCheck(g.name) ? `<span class="badge check" title="Worth checking: ${esc(DU[g.name].f.filter(f => REVIEW_FLAGS.includes(f)).join(', '))}">?</span>` : '';
   return `${g.empty ? '' : cardSVG(g)}<span class="cp">${esc(uplus(g))}</span>${badge}<span class="nm" title="${esc(g.name)}">${esc(g.name)}</span>`;
 }
@@ -1434,6 +1442,7 @@ function duStrokePoints(g, stroke) {
 }
 function duPathOf(g, entry) {
   if (!entry) return g.k[0][1];
+  if (!entry.candidate && !entry.path) return g.lifts && g.lifts.size ? duBreak(g, g.k[0][1]) : g.k[0][1];   // splits / skeleton edits only: guess #1
   if (entry.candidate) return (g.k[entry.candidate - 1] || g.k[0])[1];
   return entry.path;
 }
@@ -1555,7 +1564,7 @@ function duAddSplit(q) {
     const E2 = duEdges(g2), Y = Object.keys(E2).find(id => E2[id].a === N), Z = Object.keys(E2).find(id => E2[id].b === N && id !== Y);
     path = path.map(st => st.flatMap(r => r === Z + '+' ? [Z + '+', Y + '+'] : r === Z + '-' ? [Y + '-', Z + '-'] : [r]));
   }
-  duFixes[duName] = { path: duBreak(g2, path), splits };
+  duFixes[duName] = duWithGraph({ path: duBreak(g2, path), splits });
   duSplitStatus(g2.splitNodes.has(N) ? 'Split the stroke there. Save to keep it.' : 'The pen lifts at that junction now. Save to keep it.', 'good');
   duAfterSplit();
 }
@@ -1589,7 +1598,7 @@ function duRemoveSplit(k) {
     path = duBreak(g2, g2.k[0][1]);
     note = `Took that ${what} away; your path needed it, so this is guess #1 again: trace it if that is wrong.`; cls = 'bad';
   }
-  const entry = duEntryFor(g2, path, splits);
+  const entry = duWithGraph(duEntryFor(g2, path, splits));
   if (entry) duFixes[duName] = entry; else delete duFixes[duName];
   duSplitStatus(note, cls);
   duAfterSplit();
@@ -1746,11 +1755,131 @@ function duSnap(g) {
   });
   return duBreak(g, duFillTiny(g, strokes));
 }
+// ---- the skeleton: the centreline edited by hand (the fix's "graph", applied by the server:
+// anulekha.graph.edit, then ranked again). A node is named by where it is.
+const SK = { mode: null, first: null, drag: null, live: null, undo: {}, busy: false };
+const duOps = (name = duName) => ((duFixes[name] || {}).graph) || [];
+const duWithGraph = (entry, name = duName) => { const ops = duOps(name); return ops.length ? Object.assign({}, entry || {}, { graph: ops }) : entry; };
+function duSkelStatus(text, cls) { const el = $('du-skel-status'); el.textContent = text; el.className = 'du-note' + (cls ? ' ' + cls : ''); }
+// the centreline's node nearest p, within 0.8 stroke widths (not a split point: those are the fix's)
+function duNodeAt(p) {
+  const g = DU[duName];
+  let best = null;
+  Object.entries(g.nd).forEach(([nid, xy]) => { const d = Math.hypot(p[0] - xy[0], p[1] - xy[1]); if (!best || d < best.d) best = { d, nid, xy }; });
+  return best && best.d <= 0.8 * g.w ? best : null;
+}
+// one end of an edge moved by d, the points near it following (anulekha.graph._bend_end: keep the two the same)
+function duBendEnd(P, atStart, d, w) {
+  const Q = atStart ? P : P.slice().reverse();
+  let L = 0;
+  for (let i = 1; i < Q.length; i++) L += Math.hypot(Q[i][0] - Q[i - 1][0], Q[i][1] - Q[i - 1][1]);
+  const span = Math.min(0.5 * L, 3 * w), step = Math.max(0.25 * w, 1), out = [Q[0].slice()];
+  let s = 0;
+  for (let i = 1; i < Q.length; i++) {
+    const a = Q[i - 1], b = Q[i], seg = Math.hypot(b[0] - a[0], b[1] - a[1]);
+    if (s < span && seg > step) for (let j = 1; j * step < seg; j++) { const u = j * step / seg; out.push([a[0] + u * (b[0] - a[0]), a[1] + u * (b[1] - a[1])]); }
+    out.push(b.slice()); s += seg;
+  }
+  s = 0;
+  const res = out.map((p, i) => {
+    if (i) s += Math.hypot(p[0] - out[i - 1][0], p[1] - out[i - 1][1]);
+    const t = span > 0 ? s / span : 1, f = i === 0 ? 1 : t >= 1 ? 0 : 1 - (3 * t * t - 2 * t * t * t);
+    return [p[0] + f * d[0], p[1] + f * d[1]];
+  });
+  return atStart ? res : res.reverse();
+}
+// the glyph as it would be with node nid at `to` (shown while it is dragged)
+function duSkelLive(nid, to) {
+  const g = duG(), E = duEdges(g), from = g.nd[nid], d = [to[0] - from[0], to[1] - from[1]], nd = Object.assign({}, g.nd), E2 = {};
+  Object.entries(E).forEach(([k, e]) => {
+    let pts = e.points;
+    if (e.dot && (e.a === nid || e.b === nid)) {
+      pts = pts.map(p => [p[0] + d[0], p[1] + d[1]]);
+      const o = e.a === nid ? e.b : e.a; nd[o] = [nd[o][0] + d[0], nd[o][1] + d[1]];
+    } else {
+      if (e.a === nid) pts = duBendEnd(pts, true, d, g.w);
+      if (e.b === nid) pts = duBendEnd(pts, false, d, g.w);
+    }
+    E2[k] = Object.assign({}, e, { points: pts });
+  });
+  nd[nid] = to;
+  return Object.assign({}, g, { nd, _edges: E2 });
+}
+function duSkelDown(ev) {
+  ev.preventDefault();
+  if (SK.busy) return;
+  const p = duToFont(ev), hit = duNodeAt(p);
+  if (!hit) { duSkelStatus('No node there: click one of the dots on the thin line.', 'bad'); return; }
+  const at = hit.xy.slice();
+  if (SK.mode === 'delete') { duSkelApply(duOps().concat([{ op: 'delete', at }]), `Deleted ${hit.nid}.`); return; }
+  if (SK.mode === 'merge') {
+    if (!SK.first) { SK.first = { nid: hit.nid, at }; duSkelStatus(`${hit.nid}: now click the node to merge it with (or ${hit.nid} again to let go).`); duDraw(); return; }
+    const f = SK.first; SK.first = null;
+    if (f.nid === hit.nid) { duSkelStatus(''); duDraw(); return; }
+    duSkelApply(duOps().concat([{ op: 'merge', at: f.at, with: at }]), `Merged ${f.nid} and ${hit.nid}.`);
+    return;
+  }
+  duSvg.setPointerCapture(ev.pointerId);
+  SK.drag = { nid: hit.nid, at, to: at };
+}
+function duSkelDrag(ev) {
+  SK.drag.to = duToFont(ev);
+  cancelAnimationFrame(SK.raf);
+  SK.raf = requestAnimationFrame(() => { if (SK.drag) { SK.live = duSkelLive(SK.drag.nid, SK.drag.to); duDraw(); } });
+}
+function duSkelDrop() {
+  const { nid, at, to } = SK.drag, w = DU[duName].w;
+  SK.drag = null; SK.live = null; cancelAnimationFrame(SK.raf);
+  if (Math.hypot(to[0] - at[0], to[1] - at[1]) < 0.1 * w) { duDraw(); return; }
+  duSkelApply(duOps().concat([{ op: 'move', at, to: [duRnd(to[0]), duRnd(to[1])] }]), `Moved ${nid}.`);
+}
+// the edits so far (ops) applied by the server to the centreline as found; the fix keeps its split
+// points, its path or guess goes (it named the old edges)
+async function duSkelApply(ops, note) {
+  const name = duName, prevFix = duFixes[name], prevEntry = DU[name];
+  SK.busy = true; duSkelStatus('Ranking the edited centreline…');
+  try {
+    const r = await api(`/${enc(view.pid)}/fonts/${enc(view.fid)}/graph`, { method: 'POST', body: JSON.stringify({ glyph: name, graph: ops }) });
+    (SK.undo[name] = SK.undo[name] || []).push({ fix: prevFix, entry: prevEntry });
+    DU[name] = r.entry;
+    const old = prevFix || {}, fx = {};
+    if (old.splits && old.splits.length) fx.splits = old.splits;
+    if (ops.length) fx.graph = ops;
+    if (Object.keys(fx).length) duFixes[name] = fx; else delete duFixes[name];
+    const dropped = !!(old.path || old.candidate);
+    if (duName === name) {
+      duTrace = []; duMissing = []; SK.first = null;
+      duSkelStatus(note + (dropped ? ' The path you had traced or picked named the old edges, so it is guess #1 again (the split points stay).' : '')
+        + (r.problems.length ? ' ' + r.problems.join('; ') + '.' : '') + ' Save to keep it.', r.problems.length || dropped ? 'bad' : 'good');
+      duTraceStatus(''); duDraw(); duInfo(); duPlay();
+    }
+    refreshCard(name); updateSaveAll();
+  } catch (e) { if (duName === name) { duSkelStatus('Not applied: ' + e.message, 'bad'); duDraw(); } }
+  finally { SK.busy = false; }
+}
+function duSkelUndo() {
+  const st = SK.undo[duName];
+  if (!st || !st.length || SK.busy) return;
+  const { fix, entry } = st.pop();
+  DU[duName] = entry;
+  if (fix) duFixes[duName] = fix; else delete duFixes[duName];
+  SK.first = null; duTrace = []; duMissing = [];
+  duSkelStatus('Took the last skeleton edit back. Save to keep it.', 'good');
+  duDraw(); duInfo(); duPlay(); refreshCard(duName); updateSaveAll();
+}
+document.querySelectorAll('[data-skel]').forEach(b => b.onclick = () => {
+  SK.mode = SK.mode === b.dataset.skel ? null : b.dataset.skel; SK.first = null;
+  duSkelStatus(SK.mode ? { move: 'Move: drag a node.', merge: 'Merge: click a node, then the other.', delete: 'Delete: click a node.' }[SK.mode] : '');
+  duDraw(); duInfo();
+});
+$('du-skel-undo').onclick = duSkelUndo;
+$('du-skel-reset').onclick = () => { if (!SK.busy) duSkelApply([], 'Back to the skeleton as found.'); };
+
 // drawing the editor
 function duCurrentPath(g) { return duPathOf(g, duFixes[duName]); }
 function duDraw() {
   cancelAnimationFrame(duRaf);
-  const g = duG(), w = g.w, [x0, y0, x1, y1] = g.b, pad = 1.6 * w;
+  const g = SK.live || duG(), w = g.w, [x0, y0, x1, y1] = g.b, pad = 1.6 * w;
   duSvg.setAttribute('viewBox', `${x0 - pad} ${-(y1 + pad)} ${x1 - x0 + 2 * pad} ${y1 - y0 + 2 * pad}`);
   duSvg.textContent = '';
   const flip = duFlip = duEl('g', { transform: 'scale(1,-1)' }, duSvg);
@@ -1804,6 +1933,14 @@ function duDraw() {
     t.textContent = String(si + 1);
   });
   duTrace.forEach(tr => duEl('polyline', { points: duPts(tr), fill: 'none', stroke: 'var(--trace)', 'stroke-opacity': 0.45, 'stroke-width': 0.55 * w, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }, flip));
+  if (SK.mode) {                                 // the nodes as targets (those of the centreline, not split points)
+    const nd = SK.live ? SK.live.nd : DU[duName].nd;
+    Object.entries(DU[duName].nd).forEach(([nid]) => {
+      const [x, y] = nd[nid] || DU[duName].nd[nid], first = SK.first && SK.first.nid === nid;
+      duEl('circle', { cx: x, cy: y, r: (first ? 0.55 : 0.32) * w, fill: first ? 'var(--accent)' : 'var(--paper)', 'fill-opacity': first ? 0.5 : 0.85,
+                       stroke: 'var(--accent)', 'stroke-width': 2, 'vector-effect': 'non-scaling-stroke' }, flip);
+    });
+  }
   duDrawing = null;
   duSpeedDraw();
 }
@@ -1839,7 +1976,14 @@ function duInfo() {
   const st = $('du-fix-state');
   st.className = 'du-note' + (now !== saved ? ' bad' : '');
   const flags = (g.f || []).filter(f => !/^\d+ pen strokes?$/.test(f));
-  st.textContent = (entry ? 'Hand fix ' + now + '. ' : 'No hand fix: the automatic guess. ') + (now !== saved ? 'Not saved yet.' : entry ? 'Saved.' : '')
+  const ops = duOps(duName), rest = entry ? Object.fromEntries(Object.entries(entry).filter(([k]) => k !== 'graph')) : null;
+  const fixText = rest && Object.keys(rest).length ? 'Hand fix ' + JSON.stringify(rest) + (ops.length ? ` and ${ops.length} skeleton edit${ops.length > 1 ? 's' : ''}` : '') + '. '
+    : ops.length ? `${ops.length} skeleton edit${ops.length > 1 ? 's' : ''}, guess #1. ` : 'No hand fix: the automatic guess. ';
+  $('du-skel').hidden = !!g.pt;
+  $('du-skel-undo').disabled = !(SK.undo[duName] || []).length; $('du-skel-reset').disabled = !ops.length && !(DU[duName].ge);
+  document.querySelectorAll('[data-skel]').forEach(b => b.classList.toggle('active', SK.mode === b.dataset.skel));
+  st.textContent = fixText + (now !== saved ? 'Not saved yet.' : entry ? 'Saved.' : '')
+    + (DU[duName].gx ? ` Skeleton: ${DU[duName].gx.join('; ')}.` : '')
     + (g.x ? ` The saved fix was not applied: ${g.x}` : '') + (flags.length ? ` Flags: ${flags.join(', ')}.` : '');
   const unsaved = duUnsavedCount();
   $('du-save').textContent = unsaved ? `Save fixes (${unsaved})` : 'Save fixes';
@@ -1851,7 +1995,7 @@ async function duPreview() {
   box.hidden = false; note.textContent = 'Ranking with the panel\'s settings…'; note.className = 'du-note'; tb.innerHTML = '';
   const name = duName;
   try {
-    const r = await api(`/${enc(view.pid)}/fonts/${enc(view.fid)}/preview`, { method: 'POST', body: JSON.stringify({ glyph: name, profile: HAB.draft }) });
+    const r = await api(`/${enc(view.pid)}/fonts/${enc(view.fid)}/preview`, { method: 'POST', body: JSON.stringify({ glyph: name, profile: HAB.draft, graph: duOps(name) }) });
     if (duName !== name) return;
     const g = duG(), cur = JSON.stringify(duCurrentPath(g)), first = JSON.stringify(DU[name].k[0][1]);
     note.textContent = `With the panel's settings (${describe(HAB.draft)}), not applied: ` +
@@ -1881,6 +2025,7 @@ function duUnsavedCount() {
   return n;
 }
 function duSet(entry) {
+  entry = duWithGraph(entry);                    // a path or guess keeps the skeleton's edits
   if (entry) duFixes[duName] = entry; else delete duFixes[duName];
   duDraw(); duInfo(); refreshCard(duName); updateSaveAll();
 }
@@ -1909,6 +2054,7 @@ function duToFont(ev) {
 }
 duSvg.addEventListener('pointerdown', ev => {
   if (!duName || ev.button > 0) return;
+  if (SK.mode && !DU[duName].pt) { cancelAnimationFrame(duRaf); duSkelDown(ev); return; }
   cancelAnimationFrame(duRaf);
   duSvg.setPointerCapture(ev.pointerId);
   const p = duToFont(ev);
@@ -1918,6 +2064,7 @@ duSvg.addEventListener('pointerdown', ev => {
   ev.preventDefault();
 });
 duSvg.addEventListener('pointermove', ev => {
+  if (SK.drag) { duSkelDrag(ev); return; }
   if (!duDrawing) return;
   const tr = duTrace[duTrace.length - 1], p = duToFont(ev), q = tr[tr.length - 1];
   if (Math.hypot(p[0] - q[0], p[1] - q[1]) < 3) return;
@@ -1925,6 +2072,7 @@ duSvg.addEventListener('pointermove', ev => {
 });
 let duLastTap = null;
 const duEnd = () => {
+  if (SK.drag) { duSkelDrop(); return; }
   if (!duDrawing) return;
   duDrawing = null;
   const tr = duTrace[duTrace.length - 1], w = DU[duName].w;
@@ -2210,10 +2358,10 @@ function openWin(name) {
     $('cmsg').textContent = `${name}: no pen path, ${why}.`; $('cmsg').className = 'note';
     return;
   }
-  duName = name; duTrace = []; duMissing = []; duLastTap = null;
+  duName = name; duTrace = []; duMissing = []; duLastTap = null; SK.first = null; SK.drag = null; SK.live = null;
   HAND.preview = name;
   $('win').classList.add('open');
-  duTraceStatus(''); duSplitStatus(''); $('du-save-status').textContent = '';
+  duTraceStatus(''); duSplitStatus(''); duSkelStatus(''); $('du-save-status').textContent = '';
   $('du-preview-box').hidden = true;
   requestAnimationFrame(() => { duDraw(); duInfo(); duPlay(); });
 }

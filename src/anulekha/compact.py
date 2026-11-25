@@ -10,7 +10,8 @@ segments a path with the same rule as paths.segment).
 Entry fields: n (name), cp, w (stroke width), b (bounds), nd (nodes: id -> [x, y]),
 e (edges: id -> [from, to, level, [x0, y0, dx1, dy1, ...]], a dot's radius 5th: a tap, not a line), k (guesses: [cost, path, extra
 travel, turning, direction]), p (chosen path), s ("fix" when a hand fix chose it), x (why a
-hand fix was ignored), f (flags), bf (built from: chain of names), sp (split points).
+hand fix was ignored), f (flags), bf (built from: chain of names), sp (split points), ge (how many
+hand edits of the centreline the entry has), gx (those edits' problems).
 """
 from .graph import split, rewrite
 
@@ -38,6 +39,8 @@ def entry(name, g, cut=True):
     if g["chosen"].get("fixError"): out["x"] = g["chosen"]["fixError"]
     if g.get("builtFrom"): out["bf"] = g["builtFrom"]
     if sp: out["sp"] = sp
+    if g.get("graphEdits"): out["ge"] = g["graphEdits"]
+    if g.get("graphProblems"): out["gx"] = g["graphProblems"]
     return out
 
 

@@ -22,7 +22,7 @@ import math
 import numpy as np
 
 from .geometry import IDENT, PX, SHARP_DEG, build_graph, plen, smooth, at_len, tangent_out, t_apply
-from .graph import split, rewrite
+from .graph import split, rewrite, lift_breaks
 from .profile import INDIC
 
 REVIEW_FLAGS = ('close call', 'closed loop (start guessed)')   # a page may mark these with "?"
@@ -354,18 +354,24 @@ def segment(P, w):
 
 def finalize(res, fix, profile=INDIC):
     """Apply a hand fix (if any) and segment the chosen path. A fix's split points cut the
-    edges first (graph.split); the path then uses the cut edges' ids."""
+    edges first (graph.split); the path then uses the cut edges' ids. Split points with no path
+    or guess: guess #1, the pen lifting at them. (A fix's "graph", the centreline's own edits, is
+    applied before this: res is the edited analysis.)"""
     cands = res['candidates']
     chosen, source, err, edges, splits = cands[0]['path'], 'auto', None, res['edges'], None
+    fix = {k: v for k, v in (fix or {}).items() if k != 'graph'}
     if fix:
         try:
+            lifts = []
             if fix.get('splits'):
                 splits = fix['splits']
-                _, edges, parts, _ = split(res['nodes'], res['edges'], splits, res['strokeWidth'])
+                _, edges, parts, lifts = split(res['nodes'], res['edges'], splits, res['strokeWidth'])
             if 'candidate' in fix:
                 k = int(fix['candidate'])
                 if not 1 <= k <= len(cands): raise ValueError(f'there are {len(cands)} guesses')
                 chosen = cands[k - 1]['path'] if not splits else rewrite(cands[k - 1]['path'], parts)
+            elif 'path' not in fix and splits:
+                chosen = lift_breaks(rewrite(cands[0]['path'], parts), edges, lifts)
             elif 'path' in fix:
                 chosen = fix['path']
             else:

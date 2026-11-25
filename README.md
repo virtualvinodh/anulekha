@@ -99,6 +99,14 @@ bar (Ikshu's 1,500 glyphs: about 15 s; again after a change: only what changed).
 show each glyph's path and start, `?` on the ones worth checking; filter by those, by hand-fixed,
 by no path. A glyph opens the tracing window (from Ikshu's glyph viewer): Play, the ranked
 guesses, trace by hand (fitted onto the centreline), split points (pen lifts), ← → to step.
+**Skeleton** (in the window): edit the centreline itself, in three modes: Delete a node (an end
+takes its spur, a junction its edges, a dot the dot), Merge two (a crossing found as two junctions,
+a gap between two ends closed), Move one (drag it; its edges bend near it); Undo skeleton edit,
+Reset skeleton. The edits are part of the glyph's fix (`"graph": [{"op": "delete" | "merge" |
+"move", "at": [x, y], "with" | "to": [x, y]}]`, nodes named by where they are), applied to the
+centreline as found before split points and the choice of path, and the glyph is ranked again; a
+traced path or picked guess named the old edges, so an edit takes it back to guess #1 (split points
+stay). The card shows ✎⋔ for a glyph with skeleton edits.
 **Dots** (a full stop, the dot of i or !, a colon, an ellipsis, a nukta, the dots of a dotted circle)
 are written as taps: the pen comes down at the dot's centre and the ink grows to its size in one
 short pulse (`DOT_TIME` × a short movement's time, about 0.1 s). They come after the strokes of
@@ -158,7 +166,7 @@ chosen, strokes, flags = finalize(res, fix=None, profile=INDIC)
 |---|---|
 | `anulekha.geometry` | outline → raster → skeleton → centreline graph (nodes, edges, stroke width; dots: a piece of ink with no centreline, or one shorter than a stroke width, round enough, is a dot, a tiny edge carrying its radius); affine transforms |
 | `anulekha.paths` | every walk of the graph (Euler walks + retraces), ranked by the thesis cost, top guesses; hand fixes; up/down segmentation |
-| `anulekha.graph` | split points (pen lifts) and joining two glyphs' centrelines where they touch |
+| `anulekha.graph` | split points (pen lifts), joining two glyphs' centrelines where they touch, and the centreline edited by hand (`edit`: delete, merge, move nodes) |
 | `anulekha.compact` | the compact format a page loads |
 | `anulekha.profile` | a script's writing habits: direction (`ltr` / `rtl`, `ttb` / `btt`), cost weights, guesses kept; preset `INDIC` |
 | `writer.js` (`anulekha.writer_js()`) | writes text stroke by stroke in a web page with HarfBuzz and the font: `Anulekha.create({data, harfbuzz, script})` |

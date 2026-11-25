@@ -48,7 +48,7 @@ where things stand** (written 2026-11-25 from a long session that built most of 
 src/anulekha/
   geometry.py   outline -> raster -> Zhang-Suen skeleton -> centreline graph; dots
   paths.py      search (branch and bound over Euler walks + retraces), rank, analyse, finalize
-  graph.py      split points, join (a mark's centreline onto its base), rewrite
+  graph.py      split points, join (a mark's centreline onto its base), rewrite, edit (skeleton edits)
   profile.py    writing habits (Profile: weights, direction, top_n, close, step_budget)
   compact.py    ductus.json -> the compact page format; page_data(font, d)
   build.py      the editor's Compute (parallel, cached by ALGO + profile + outline)
@@ -173,12 +173,30 @@ keep the rise time); stretching time per segment made speed jump.
   ~3.5 s, first words ~0.1 s, back to a drawn hand ~0.6–0.9 s, longest stall ~0.4 s (one long
   syllable's first fit).
 
+## Skeleton edits (2026-11-25)
+
+A glyph fix may carry `"graph": [{op: delete|merge|move, at, with|to}]`, applied by `graph.edit`
+to the centreline as found, then `rank(as_graph(...))` again (`build.edited`). Nodes are named by
+position (nearest within 1 stroke width; the editor hits within 0.8), never by id. An edited glyph's
+ductus.json entry keeps the original in `base` (nodes, edges, candidates, searchFlags) plus
+`graphEdits` / `graphProblems` (compact: `ge`, `gx`); refinalize and Compute always edit the base.
+A fix of splits and/or graph without a path means guess #1, broken at the split points
+(`graph.lift_breaks`). Editing drops the fix's path/candidate (they name edge ids). Merge removes
+an edge between the two nodes if shorter than 1.5 widths **or no longer than 1.2 × their distance**
+(the analysis already joins junctions closer than BRIDGE 1.5, so the spec's 1.5 alone never fired);
+a curve stays as a loop. Move bends each edge with a smoothstep falloff over min(half the edge,
+3 widths) (`_bend_end`, mirrored in the editor's `duBendEnd` for the live drag). No edits: output
+identical (checked: refinalize over the Ikshu project, Ikshu's own ductus.json byte-identical).
+`POST …/fonts/F/graph {glyph, graph}` previews (not saved); `…/preview` takes `graph` too. Not
+for units (they pick glyph edits up at Compute). ALGO not bumped: the cache holds the unedited
+analysis.
+
 ## The editor (anulekha serve)
 
 Projects (folders with `anulekha.json`, `fonts/`, `fixes/<font>.json`, `texts/`, `categories/`,
 `build/<font>/`). Drop TTF / OTF / zipped UFO; Compute (parallel, cached); grid with one shared
 scale per font (5th-95th percentile frame) and a Size slider; categories (drag selected glyphs);
-glyph window (trace, splits, guesses with costs, Play, playback speed ½×–4× or any, edge/node ids,
+glyph window (trace, splits, Skeleton: delete / merge / move nodes, guesses with costs, Play, playback speed ½×–4× or any, edge/node ids,
 speed profile with a per-movement table t0 / lasts / D / μ / σ / θs / θe); Writing habits panel;
 Handwriting panel (tabs Font form / Hand variants, each with its presets and saved hands, ★ on
 font form only, keep the start times on variants, preview with attempts); Written as one (texts -> joins); Export package. Monochrome

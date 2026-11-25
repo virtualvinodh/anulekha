@@ -8,8 +8,17 @@ Computing a font's pen paths (the editor's Compute button) and applying hand fix
         ({ductus, joins, together, apart, paths}).
     refinalize(out_dir, doc, names, profile) -> {name: glyph or unit entry}
         the fixes for these glyphs / units applied again to the stored analysis (instant; no recompute).
+    edited(base, fix, profile) -> the analysis with the fix's centreline edits ("graph") applied
+                         and ranked again, or base when there are none
     check_fix(entry)  -> raises ValueError if a fix entry is not {"candidate": n} or
                          {"path": [["e1+", ...], ...]}, either optionally with "splits": [[x, y], ...]
+                         and "graph": [{"op": "delete" | "merge" | "move", "at": [x, y], ...}]
+                         (the centreline edited by hand: graph.edit); splits or graph alone: guess #1
+
+A glyph whose fix edits its centreline keeps the analysis as found in its entry's "base" (nodes,
+edges, candidates, searchFlags), so the edits are always applied to the original, never to an
+already edited graph; "graphEdits" (how many) and "graphProblems" (edits that found no node) say
+what was done.
 
 ductus.json: {"version", "profile", "glyphs": {name: {glyph, cp, bounds, strokeWidth, nodes,
 edges, candidates, chosen, strokes, flags, searchFlags}}}, the format anulekha.compact reads.
@@ -24,7 +33,8 @@ import time
 
 from .fontfile import is_ufo, open_glyphset
 from .geometry import IDENT
-from .paths import analyse, finalize
+from .graph import edit
+from .paths import analyse, as_graph, finalize, rank
 from .profile import INDIC
 
 ALGO = 9          # same as anulekha.ALGO
@@ -64,12 +74,38 @@ def _write(p, data, compact=True):
     os.replace(tmp, p)
 
 
+BASE = ("nodes", "edges", "candidates", "searchFlags")
+
+
+def edited(base, fix, profile=INDIC):
+    """base (an analysis: strokeWidth, nodes, edges, candidates, searchFlags) with the fix's
+    centreline edits applied and ranked again: a new dict with base (the original's BASE fields),
+    graphEdits and graphProblems; base itself when the fix has no edits."""
+    ops = (fix or {}).get("graph")
+    if not ops:
+        return base
+    w = base["strokeWidth"]
+    nodes, edges, problems = edit(base["nodes"], base["edges"], ops, w)
+    r = rank(as_graph(dict(nodes=nodes, edges=edges), w), None, profile=profile) if edges else None
+    keep = {k: base[k] for k in BASE}
+    if r is None:
+        return dict(base, base=keep, graphEdits=len(ops),
+                    graphProblems=problems + ["the edited centreline can't be written (edits not applied)"])
+    flags = r["searchFlags"] + [f for f in base["searchFlags"] if f == "crossing merged"]
+    return dict(base, nodes=r["nodes"], edges=r["edges"], candidates=r["candidates"], searchFlags=flags,
+                base=keep, graphEdits=len(ops), graphProblems=problems)
+
+
 def _entry(g, res, fix, profile):
+    res = edited(res, fix, profile)
     chosen, strokes, flags = finalize(res, fix, profile=profile)
-    return dict(glyph=g["name"], cp=(g["unicodes"] or [None])[0], bounds=g["bounds"],
-                strokeWidth=res["strokeWidth"], nodes=res["nodes"], edges=res["edges"],
-                candidates=res["candidates"], chosen=chosen, strokes=strokes, flags=flags,
-                searchFlags=res["searchFlags"])
+    out = dict(glyph=g["name"], cp=(g["unicodes"] or [None])[0], bounds=g["bounds"],
+               strokeWidth=res["strokeWidth"], nodes=res["nodes"], edges=res["edges"],
+               candidates=res["candidates"], chosen=chosen, strokes=strokes, flags=flags,
+               searchFlags=res["searchFlags"])
+    if "base" in res:
+        out.update(base=res["base"], graphEdits=res["graphEdits"], graphProblems=res["graphProblems"])
+    return out
 
 
 def compute(font_path, glyphs, out_dir, doc, profile=INDIC, progress=None, cancelled=None, workers=None, texts=None):
@@ -152,6 +188,14 @@ def refinalize(out_dir, doc, names, profile=INDIC):
         e = d["glyphs"].get(n)
         if e:
             fix = doc.get("ductus", {}).get(n)
+            # the centreline edits, applied to the analysis as found (never to an edited one)
+            base = dict(e, **e["base"]) if "base" in e else e
+            for k in ("base", "graphEdits", "graphProblems"): e.pop(k, None)
+            e.update({k: base[k] for k in BASE})
+            res = edited(dict(e), fix, profile)
+            e.update({k: res[k] for k in BASE})
+            if "base" in res:
+                e.update(base=res["base"], graphEdits=res["graphEdits"], graphProblems=res["graphProblems"])
         else:
             e = d.get("units", {}).get(n)
             if not e or "searchFlags" not in e: continue
@@ -165,9 +209,9 @@ def refinalize(out_dir, doc, names, profile=INDIC):
 
 
 def check_fix(e):
-    if not isinstance(e, dict) or not ({"candidate", "path"} & set(e)) or set(e) - {"candidate", "path", "splits"} \
+    if not isinstance(e, dict) or not e or set(e) - {"candidate", "path", "splits", "graph"} \
             or ("candidate" in e and "path" in e):
-        raise ValueError("a fix is {candidate} or {path}, optionally with splits")
+        raise ValueError("a fix is {candidate} or {path}, optionally with splits and graph (or those alone)")
     if "candidate" in e and (not isinstance(e["candidate"], int) or isinstance(e["candidate"], bool) or e["candidate"] < 1):
         raise ValueError("candidate is a number from 1")
     if "path" in e:
@@ -180,4 +224,15 @@ def check_fix(e):
         if not (isinstance(sp, list) and sp and all(isinstance(q, list) and len(q) == 2 and
                 all(isinstance(v, (int, float)) and not isinstance(v, bool) for v in q) for q in sp)):
             raise ValueError("splits is a list of [x, y] points")
+    if "graph" in e:
+        pt = lambda q: isinstance(q, list) and len(q) == 2 and all(isinstance(v, (int, float)) and not isinstance(v, bool) for v in q)
+        g = e["graph"]
+        if not isinstance(g, list) or not g:
+            raise ValueError("graph is a list of edits")
+        for op in g:
+            if not (isinstance(op, dict) and op.get("op") in ("delete", "merge", "move") and pt(op.get("at"))):
+                raise ValueError('a graph edit is {"op": "delete" | "merge" | "move", "at": [x, y], ...}')
+            need = {"delete": set(), "merge": {"with"}, "move": {"to"}}[op["op"]]
+            if set(op) != {"op", "at"} | need or not all(pt(op[k]) for k in need):
+                raise ValueError(f'{op["op"]}: {{"op", "at"' + "".join(f', "{k}"' for k in need) + "}, points as [x, y]")
     return e

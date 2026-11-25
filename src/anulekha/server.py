@@ -17,6 +17,8 @@ API (JSON): GET/POST /api/projects; GET /api/projects/P; POST /api/projects/P/fo
 the body, its name in X-Filename: a .ttf / .otf, or a .zip holding a .ufo); DELETE …/fonts/F;
 GET …/fonts/F/glyphs; POST / GET / DELETE …/fonts/F/compute (start, progress, cancel);
 GET …/fonts/F/ductus; POST …/fonts/F/fixes {ductus, paths, joins, together, apart}; POST …/profile;
+POST …/fonts/F/graph {glyph, graph}: the glyph's centreline with those edits, ranked again (not saved):
+{entry (compact, uncut), problems};
 POST …/fonts/F/preview; GET …/fonts/F/package (the .anulekha for pages); POST …/handwriting {handwriting}; POST …/hands {hands: [{name, settings}]}; GET / POST …/fonts/F/categories {categories: [...]} (the whole list);
 GET / POST /api/projects/P/texts, DELETE …/texts/NAME. The page is app/index.html.
 """
@@ -33,8 +35,9 @@ import zipfile
 from importlib import resources
 from urllib.parse import unquote, urlparse
 
-from .build import check_fix, compute, refinalize
-from .compact import compact, compact_units
+from .build import check_fix, compute, edited, refinalize
+from .paths import finalize
+from .compact import compact, compact_units, entry as compact_entry
 from .fontfile import read_glyphs
 from .profile import INDIC, Profile
 
@@ -242,6 +245,17 @@ class Store:
             json.dump(out, f, indent=2, ensure_ascii=False)
             f.write("\n")
 
+    def base_entry(self, pid, fid, name):
+        """A glyph's analysis as found (before any centreline edits) from the font's ductus.json."""
+        p = os.path.join(self.bdir(pid, fid), "ductus.json")
+        if not os.path.exists(p): raise ValueError("pen paths are not computed yet")
+        with open(p, encoding="utf-8") as f:
+            e = json.load(f)["glyphs"].get(name)
+        if not e: raise KeyError(f"{name}: no pen path")
+        e = dict(e, **e["base"]) if "base" in e else dict(e)
+        for k in ("base", "graphEdits", "graphProblems"): e.pop(k, None)
+        return e
+
     def fixes(self, pid, fid):
         return self.doc(pid, fid)["ductus"]
 
@@ -262,6 +276,7 @@ class Store:
             for n, e in out[sec].items():
                 try: check_fix(e)
                 except ValueError as err: raise ValueError(f"{n}: {err}")
+                if sec == "paths" and "graph" in e: raise ValueError(f"{n}: a syllable's centreline comes from its glyphs (edit theirs)")
         for sign, rule in out["joins"].items():
             ex = (rule or {}).get("except", [])
             if not isinstance(rule, dict) or set(rule) - {"except"} or not all(isinstance(b, str) and b for b in ex):
@@ -568,6 +583,16 @@ def make_handler(store):
                                                    joinReport=d.get("joinReport", {}), unitsSkipped=d.get("unitsSkipped", {}),
                                                    unitsProblems=d.get("unitsProblems", []), unitsNote=d.get("unitsNote"),
                                                    doc=store.doc(pid, fid), computed=os.path.exists(p)))
+                    if rest == ["graph"] and method == "POST":
+                        # a glyph's centreline edited (not saved): from the analysis as found
+                        req = json.loads(self.body() or b"{}")
+                        name, ops = req.get("glyph"), req.get("graph") or []
+                        if ops: check_fix({"graph": ops})
+                        base = store.base_entry(pid, fid, name)
+                        res = edited(base, {"graph": ops}, store.profile(pid))
+                        chosen, strokes, flags = finalize(res, None, profile=store.profile(pid))
+                        e = dict(res, chosen=chosen, strokes=strokes, flags=flags)
+                        return self.send_json(dict(entry=compact_entry(name, e, cut=False), problems=res.get("graphProblems", [])))
                     if rest == ["preview"] and method == "POST":
                         req = json.loads(self.body() or b"{}")
                         pr = store.to_profile(req.get("profile"))
@@ -575,7 +600,11 @@ def make_handler(store):
                         from .geometry import IDENT
                         from .paths import analyse
                         t0 = time.time()
-                        res = analyse(store.glyphset(pid, fid), name, [(name, IDENT)], None, profile=pr)
+                        if req.get("graph"):           # an edited centreline: those edits, ranked with these settings
+                            check_fix({"graph": req["graph"]})
+                            res = edited(store.base_entry(pid, fid, name), {"graph": req["graph"]}, pr)
+                        else:
+                            res = analyse(store.glyphset(pid, fid), name, [(name, IDENT)], None, profile=pr)
                         if not res:
                             raise ValueError(f"{name}: no centreline")
                         k = [[c["cost"], c["path"], c["length"], c["turning_deg"], c["direction"]] for c in res["candidates"]]

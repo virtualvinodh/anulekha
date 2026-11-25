@@ -7,6 +7,10 @@ level, length, points}}).
     join(U, wu, S, ws, dx, dy, level) -> (unit, joint | None): S placed at (dx, dy) joined to U where
                                          their centrelines touch (one graph, written as one)
 
+    edit(nodes, edges, ops, w)        -> (nodes, edges, problems): the centreline edited by hand (delete,
+                                         merge, move nodes; a glyph fix's "graph")
+    lift_breaks(path, edges, lifts)   -> a path broken where it reaches a lift point
+
 split() is the one rule for split points: a viewer that cuts edges itself must do the same.
 """
 import math
@@ -154,3 +158,196 @@ def rewrite(path, parts):
             else: s += [i + "-" for i in reversed(ids)]
         out.append(s)
     return out
+
+
+def lift_breaks(path, edges, lifts):
+    """The path's pen strokes broken where the pen reaches a lift point (a node in lifts) in the
+    middle of a stroke: the pen lifts there."""
+    lifts, out = set(lifts), []
+    for stroke in path:
+        cur = []
+        for i, ref in enumerate(stroke):
+            cur.append(ref)
+            e = edges[ref[:-1]]
+            if i < len(stroke) - 1 and (e["b"] if ref[-1] == "+" else e["a"]) in lifts:
+                out.append(cur); cur = []
+        if cur: out.append(cur)
+    return out
+
+
+# ---------------------------------------------------------------- editing the centreline by hand
+# A glyph fix's "graph": [{"op": "delete", "at": [x, y]}, {"op": "merge", "at": [x, y], "with":
+# [x2, y2]}, {"op": "move", "at": [x, y], "to": [x2, y2]}], applied in order to the analysed
+# centreline (before split points and the choice of path). A node is named by where it is (the
+# nearest within NODE_HIT stroke widths), not by its id: ids change when the analysis does.
+NODE_HIT = 1.0          # stroke widths: how near "at" must be to a node
+MERGE_SHORT = 1.5       # stroke widths: an edge between merged nodes shorter than this goes,
+MERGE_STRAIGHT = 1.2    # and one no longer than this x the distance between them (the gap itself:
+                        # the analysis already joins junctions closer than geometry.BRIDGE = 1.5
+                        # widths, so a pair merged by hand is further apart); a real curve stays
+BEND_MAX = 3.0          # stroke widths: a move bends an edge over at most this (or half of it)
+OPS = ("delete", "merge", "move")
+
+
+def _deg(nodes, edges):
+    d = {n: 0 for n in nodes}
+    for e in edges.values():
+        d[e["a"]] = d.get(e["a"], 0) + 1
+        d[e["b"]] = d.get(e["b"], 0) + 1
+    return d
+
+
+def _nearest(nodes, at, w, skip=None):
+    best = None
+    for nid, n in nodes.items():
+        if nid == skip: continue
+        d = math.hypot(n["x"] - at[0], n["y"] - at[1])
+        if best is None or d < best[0]: best = (d, nid)
+    return best[1] if best and best[0] <= NODE_HIT * w else None
+
+
+def _bend_end(P, at_start, d, w):
+    """P (a list of points, from the end that moves if at_start, else from the other) with that end
+    moved by d: the points near it follow with a smooth falloff (1 at the end, 0 from the bend's
+    length on, smoothstep), over half the edge or BEND_MAX stroke widths, whichever is shorter;
+    the stretch bent is first filled in (a point every quarter width) so it bends smoothly."""
+    Q = P if at_start else P[::-1]
+    L = sum(math.hypot(Q[i][0] - Q[i - 1][0], Q[i][1] - Q[i - 1][1]) for i in range(1, len(Q)))
+    span = min(0.5 * L, BEND_MAX * w)
+    out, s = [list(Q[0])], 0.0
+    step = max(0.25 * w, 1.0)
+    for i in range(1, len(Q)):
+        a, b = Q[i - 1], Q[i]
+        seg = math.hypot(b[0] - a[0], b[1] - a[1])
+        if s < span and seg > step:            # fill in the part that bends
+            k = int(seg // step)
+            for j in range(1, k + 1):
+                u = j * step / seg
+                if u >= 1: break
+                out.append([a[0] + u * (b[0] - a[0]), a[1] + u * (b[1] - a[1])])
+        out.append(list(b))
+        s += seg
+    res, s = [], 0.0
+    for i, p in enumerate(out):
+        if i: s += math.hypot(p[0] - out[i - 1][0], p[1] - out[i - 1][1])
+        t = s / span if span > 0 else 1.0
+        f = 1.0 if i == 0 else 0.0 if t >= 1 else 1 - (3 * t * t - 2 * t * t * t)
+        res.append([p[0] + f * d[0], p[1] + f * d[1]])
+    res = [[_rnd(x), _rnd(y)] for x, y in res]
+    res = [p for i, p in enumerate(res) if i == 0 or p != res[i - 1]] or res[:1]
+    return res if at_start else res[::-1]
+
+
+def _move(nodes, edges, nid, to, w):
+    n = nodes[nid]
+    d = (to[0] - n["x"], to[1] - n["y"])
+    if d == (0, 0): return
+    for e in edges.values():
+        if e.get("dot") and nid in (e["a"], e["b"]):          # a dot moves as a whole
+            other = e["b"] if e["a"] == nid else e["a"]
+            nodes[other] = dict(nodes[other], x=_rnd(nodes[other]["x"] + d[0]), y=_rnd(nodes[other]["y"] + d[1]))
+            e["points"] = [[_rnd(x + d[0]), _rnd(y + d[1])] for x, y in e["points"]]
+            continue
+        if e["a"] == nid: e["points"] = _bend_end(e["points"], True, d, w)
+        if e["b"] == nid: e["points"] = _bend_end(e["points"], False, d, w)
+        if nid in (e["a"], e["b"]): e["length"] = _plen(e["points"])
+    nodes[nid] = dict(n, x=_rnd(to[0]), y=_rnd(to[1]))
+
+
+def _join_at(nodes, edges, nid, new_id):
+    """Dissolve a node with exactly two edge ends on two different edges: the edges become one
+    (new_id). Returns True if it did."""
+    inc = [k for k, e in edges.items() if nid in (e["a"], e["b"])]
+    if len(inc) != 2 or any(edges[k]["a"] == edges[k]["b"] for k in inc): return False
+    f, h = edges[inc[0]], edges[inc[1]]
+    P = f["points"] if f["b"] == nid else f["points"][::-1]
+    Q = h["points"] if h["a"] == nid else h["points"][::-1]
+    fa = f["a"] if f["b"] == nid else f["b"]
+    hb = h["b"] if h["a"] == nid else h["a"]
+    pts = P + Q[1:]
+    for k in inc: del edges[k]
+    edges[new_id] = dict(a=fa, b=hb, length=_plen(pts), level=min(f["level"], h["level"]), points=pts)
+    del nodes[nid]
+    return True
+
+
+def edit(nodes, edges, ops, w):
+    """The centreline (ductus.json format, not changed: copies come back) edited by hand, ops in
+    order (see above). delete: an end node takes its edge (a spur) with it; a node with two edges is
+    dissolved (the two become one); a junction goes with all its edges; either node of a dot takes
+    the dot. merge: the two nodes become one at their midpoint, an edge between them shorter than
+    MERGE_SHORT stroke widths or nearly straight (MERGE_STRAIGHT) goes (a curve stays, as a loop),
+    the other's edges come along
+    (two ends merged: a gap closed, one continuous edge). move: the node goes there and its edges
+    bend near it. Afterwards nodes left with no edge go, nodes left with two are dissolved, and the
+    kinds are set again (end, junction; dots and a loop's own node keep theirs). New edges get new
+    ids (e<largest + 1>). Returns (nodes, edges, problems): an operation that finds no node where
+    it says is skipped, with a note."""
+    nodes = {k: dict(v) for k, v in nodes.items()}
+    edges = {k: dict(v, points=[list(p) for p in v["points"]]) for k, v in edges.items()}
+    ne = [max(map(_num, edges), default=0)]
+    problems = []
+
+    def new_edge():
+        ne[0] += 1
+        return f"e{ne[0]}"
+
+    for op in ops:
+        kind, at = op.get("op"), op.get("at")
+        where = f"{kind} at ({_rnd(at[0])}, {_rnd(at[1])})" if at else str(kind)
+        nid = _nearest(nodes, at, w) if at else None
+        if nid is None:
+            problems.append(f"{where}: no node there (skipped)"); continue
+        touched = set()
+        if kind == "delete":
+            dot = next((k for k, e in edges.items() if e.get("dot") and nid in (e["a"], e["b"])), None)
+            inc = [k for k, e in edges.items() if nid in (e["a"], e["b"])]
+            if dot:
+                e = edges.pop(dot); touched |= {e["a"], e["b"]}
+            elif len(inc) == 2 and not any(edges[k]["a"] == edges[k]["b"] for k in inc):
+                _join_at(nodes, edges, nid, new_edge())
+            elif len(inc) == 1 and edges[inc[0]]["a"] == edges[inc[0]]["b"]:
+                problems.append(f"{where}: the only node of a loop (move it instead; skipped)"); continue
+            else:                              # an end (its spur) or a junction (all its edges)
+                for k in inc:
+                    e = edges.pop(k); touched |= {e["a"], e["b"]}
+            touched.discard(nid)
+            if nid in nodes and not any(nid in (e["a"], e["b"]) for e in edges.values()): del nodes[nid]
+        elif kind == "merge":
+            other = _nearest(nodes, op.get("with") or at, w, skip=nid)
+            if other is None:
+                problems.append(f"{where}: no second node near ({_rnd(op['with'][0])}, {_rnd(op['with'][1])}) (skipped)"); continue
+            if any(e.get("dot") and (nid in (e["a"], e["b"]) or other in (e["a"], e["b"])) for e in edges.values()):
+                problems.append(f"{where}: a dot can't be merged (skipped)"); continue
+            a, b = nodes[nid], nodes[other]
+            mid = ((a["x"] + b["x"]) / 2, (a["y"] + b["y"]) / 2)
+            between = [k for k, e in edges.items() if {e["a"], e["b"]} == {nid, other}]
+            gap = math.hypot(a["x"] - b["x"], a["y"] - b["y"])
+            short = [k for k in between if edges[k]["length"] < max(MERGE_SHORT * w, MERGE_STRAIGHT * gap)]
+            for k in short: del edges[k]
+            _move(nodes, edges, nid, mid, w)
+            _move(nodes, edges, other, mid, w)
+            for e in edges.values():
+                if e["a"] == other: e["a"] = nid
+                if e["b"] == other: e["b"] = nid
+            del nodes[other]
+            touched.add(nid)
+        elif kind == "move":
+            to = op.get("to")
+            _move(nodes, edges, nid, to, w)
+        else:
+            problems.append(f"{where}: not an operation (skipped)"); continue
+        # afterwards: nodes left with no edge go, with two (on two edges) are dissolved
+        for t in sorted(touched):
+            if t not in nodes: continue
+            inc = [k for k, e in edges.items() if t in (e["a"], e["b"])]
+            if not inc: del nodes[t]
+            elif len(inc) == 2: _join_at(nodes, edges, t, new_edge())
+    deg = _deg(nodes, edges)
+    loops = {e["a"] for e in edges.values() if e["a"] == e["b"]}
+    for k, n in nodes.items():
+        if n.get("kind") == "dot": continue
+        if deg.get(k, 0) == 2 and k in loops: n["kind"] = "pseudo"        # a loop's own node
+        elif deg.get(k, 0) <= 1: n["kind"] = "end"
+        else: n["kind"] = "junction"
+    return nodes, edges, problems
