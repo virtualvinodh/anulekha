@@ -1107,12 +1107,7 @@ const HAND_PARAMS = [
 const HAND_FREE_ONLY = ['curve', 'shake', 'joinSmooth', 'cornerDeg', 'tilt', 'slant'], HAND_PINNED_ONLY = ['cutDeg', 'split'];
 // the main controls; the rest under Advanced
 const HAND_MAIN = ['tempo', 'ovSmooth', 'ovSharp', 'sigma', 'peak', 'variation', 'shake', 'curve', 'tilt', 'slant'];
-const HAND_PRESETS = {
-  Default: {},
-  Fluent: { tempo: 150, sizeLaw: 0.2, ovSmooth: 0.85, ovSharp: 0.55, cutDeg: 70, lift: 0.6, pauses: 0.6, variation: 0.3 },
-  Careful: { tempo: 600, ovSmooth: 0.25, ovSharp: 0.05, sigma: 0.5, cutDeg: 30, split: 2, lift: 1.6, pauses: 2, shake: 0.15 },
-  Unsteady: { tempo: 620, sigma: 0.6, peak: 0.5, split: 3, ovSmooth: 0.25, ovSharp: 0, lift: 1.5, pauses: 1.5, variation: 0.8, shake: 0.5 },
-};
+const HAND_PRESETS = Object.assign({ Default: {} }, Anulekha.PRESETS);     // the library's ready-made hands
 const handIs = pr => HAND_PARAMS.filter(([k]) => HAND.draft.free || !HAND_FREE_ONLY.includes(k)).every(([k]) => Math.abs(HAND.draft[k] - Object.assign({}, Anulekha.STYLE, pr)[k]) < 1e-9);
 const handPreset = name => Object.assign({}, Anulekha.STYLE, HAND_PRESETS[name], { free: HAND.draft.free, response: HAND.draft.response });
 // saved hands: the project's own named settings; a hand is the sliders, not the view (free hand) or
@@ -1299,7 +1294,7 @@ function handPreview(play) {
 }
 // a timeline's ink at rest: the free-hand line, or the font's path drawn thin
 function handInk(parent, tl, w) {
-  tl.items.forEach(it => duEl('polyline', { points: duPts(it.F || it.P), fill: 'none', stroke: 'var(--ink)', 'stroke-width': (it.F ? 1 : 0.35) * w,
+  tl.items.forEach(it => duEl('polyline', { points: duPts(it.F || it.P), fill: 'none', stroke: 'var(--ink)', 'stroke-width': (it.F ? Anulekha.HAND_PEN : 0.35) * w,
     'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'stroke-opacity': it.F ? 1 : 0.85 }, parent));
 }
 
@@ -1983,7 +1978,7 @@ renderSpeeds();
 // air. setRaf(id) receives each frame's request (to cancel it); onTick(ms) each frame
 function animate(group, g, tl, setRaf, onTick) {
   const layer = duEl('g', {}, group);
-  const trails = tl.items.map(() => duEl('polyline', { points: '', fill: 'none', stroke: 'var(--ink)', 'stroke-width': (tl.free ? 1 : 0.35) * g.w, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }, layer));
+  const trails = tl.items.map(() => duEl('polyline', { points: '', fill: 'none', stroke: 'var(--ink)', 'stroke-width': (tl.free ? Anulekha.HAND_PEN : 0.35) * g.w, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }, layer));
   const dot = duEl('circle', { r: 0.3 * g.w, fill: 'var(--warn)', stroke: 'var(--card)', 'stroke-width': 0.08 * g.w }, layer);
   const start = performance.now(), rate = PLAY_SPEED;
   const tick = now => {

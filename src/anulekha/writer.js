@@ -29,6 +29,14 @@
                                         no longer uses it: its pen mode uses syllableAt + popover)
      W.syllableAt(x, y, opts)           the syllable under a point: { text, range } (after ready())
      W.textOf(element)                  the text of an element in the script, annotations left out
+     W.showHand(root, opts)             the text of root shown in the hand, still, in place of the font
+                                        (the text stays underneath, invisible); { remove(), refresh() }
+     W.hideHand(root)                   take it away
+     W.setStyle(hand), W.style          the handwriting (Anulekha.STYLE's keys; Anulekha.PRESETS: the
+                                        ready-made hands). With free: true the model draws the letters
+                                        as a pen line (Anulekha.HAND_PEN × the stroke width) and the
+                                        font is not shown while writing; opts.keepHand (playInline)
+                                        leaves the text in the hand when it is done
    A player: { done (Promise), stop(), pause(), resume(), speed, paused }.
    Helpers (the Ductus tab used them; kept for other pages): glyph, edgesOf, strokePoints, cumLen, segmentStroke,
    strokesFor, checkPath, outlineOf, GAP. Also Anulekha.motion(segmentStroke(points, w), w): how fast the
@@ -141,6 +149,12 @@
                                 joinSmooth: 0.3, cornerDeg: 100, shake: 0, response: true,
                                 downSigma: 1, downMu: 1, tilt: 0, slant: 0 });
   const styleOf = st => (st && st !== STYLE ? Object.assign({}, STYLE, st) : STYLE);
+  // ready-made hands (the editor shows them beside the project's own); differences from STYLE
+  const PRESETS = Object.freeze({
+    Fluent: { tempo: 150, sizeLaw: 0.2, ovSmooth: 0.85, ovSharp: 0.55, cutDeg: 70, lift: 0.6, pauses: 0.6, variation: 0.3 },
+    Careful: { tempo: 600, ovSmooth: 0.25, ovSharp: 0.05, sigma: 0.5, cutDeg: 30, split: 2, lift: 1.6, pauses: 2, shake: 0.15 },
+    Unsteady: { tempo: 620, sigma: 0.6, peak: 0.5, split: 3, ovSmooth: 0.25, ovSharp: 0, lift: 1.5, pauses: 1.5, variation: 0.8, shake: 0.5 },
+  });
   // one lognormal pulse: progress(u) for u = 0..1 of its time, where it is fastest (uPeak), and how
   // much longer than the default pulse it lasts (tm). It runs to x = span on the lognormal's own
   // scale, about 99 % of it (2.33 σ above μ). As in the model, σ is the pulse's spread in log time:
@@ -466,6 +480,9 @@
       : [q.s0 + Math.min(h / 2, q.L / 4), q.s0 + q.L - Math.min(h / 2, q.L / 4)].map(s => { const d = tangentAt(P, c, s, Math.min(h / 2, q.L / 4)); return Math.atan2(d[1], d[0]); });
     return { t0: q.t0, T: q.T, planned: q.Tc, s0: q.s0, L: q.L, D, mu, sigma: q.sigma, thS: deg(th[0]), thE: deg(th[1]), down: q.down };
   }
+  // the free hand's pen: this many times the glyph's stroke width (the centreline's estimate), which
+  // gives as much ink as the font (Ikshu: the font 15 % more than the width alone)
+  const HAND_PEN = 1.15;
   const lean = (p, slant) => (slant ? [p[0] + p[1] * Math.tan(slant * Math.PI / 180), p[1]] : p);
 
   // ---- free hand: the letter drawn by the model itself, not held to the font.
@@ -847,13 +864,17 @@
 
     // ---- the animation of some placements: a time -> drawing function. One mask line per pen
     // stroke; an attribute is only written when it changes (each write redraws that mask). ----
+    // Free hand (hand.free): the model draws each glyph itself, as a pen line the glyph's stroke
+    // width wide, and the font is not shown (no ghost, no outline): within a glyph each stroke starts
+    // where the pen got to plus the font's move to it (turned by the tilt); the slant leans it.
     function reveal(parent, placements, opts = {}) {
       const strokes = [], fades = [], prims = [], groups = [], airs = [];
+      const free = hand.free === true, tilt = (hand.tilt || 0) * Math.PI / 180, slant = hand.slant || 0;
       let t = 0, penAt = null;                 // where the pen last left the paper (this svg's units)
       placements.forEach(pl => {
         let pending = (pl.gap || 0) * hand.pauses;
         const grp = el('g', { transform: `translate(${pl.gx},${pl.gy}) scale(1,-1)` }, parent);
-        if (opts.ghost) outlineInto(grp, pl, opts.ghostClass || 'ikd-ghost');
+        if (opts.ghost && !free) outlineInto(grp, pl, opts.ghostClass || 'ikd-ghost');
         if (!pl.strokes) {
           const ink = el('path', { d: pl.d, class: opts.inkClass || 'ikd-ink', opacity: 0 }, grp);
           t += pending;
@@ -861,11 +882,15 @@
           penAt = null;
           return;
         }
-        const id = 'ikd-mask-' + (++maskSeq), w = pl.unit ? pl.unit.w : data.glyphs[pl.key].w;
-        const mask = el('mask', { id }, grp);
-        const ink = outlineInto(grp, pl, opts.inkClass || 'ikd-ink');
-        ink.setAttribute('mask', `url(#${id})`);
-        groups.push({ mask, ink });
+        const w = pl.unit ? pl.unit.w : data.glyphs[pl.key].w;
+        let mask = null, freeAt = null, fontAt = null;
+        if (!free) {
+          const id = 'ikd-mask-' + (++maskSeq);
+          mask = el('mask', { id }, grp);
+          const ink = outlineInto(grp, pl, opts.inkClass || 'ikd-ink');
+          ink.setAttribute('mask', `url(#${id})`);
+          groups.push({ mask, ink });
+        }
         pl.strokes.forEach(primList => {
           const P = [], parts = [];
           let s0 = 0;
@@ -875,9 +900,22 @@
             parts.push({ s0, L, down: pr.down });
             s0 += L;
           });
+          // free hand: the model's own line (glyph units); it starts at the font's start, or where the
+          // pen got to plus the font's move to here
+          const seed0 = (Math.round(pl.gx) * 73856093) ^ (Math.round(pl.gy) * 19349663) ^ (P[0][0] * 83492791 | 0) ^ (P[0][1] * 2654435761 | 0);
+          let F = null, mFree = null;
+          if (free) {
+            mFree = motion(primList, w, hand, seed0);
+            let O = P[0];
+            if (freeAt) { const dx = P[0][0] - fontAt[0], dy = P[0][1] - fontAt[1]; O = [freeAt[0] + dx * Math.cos(tilt) - dy * Math.sin(tilt), freeAt[1] + dx * Math.sin(tilt) + dy * Math.cos(tilt)]; }
+            const raw = mFree.free.points().map(([x, y]) => [x + O[0], y + O[1]]);
+            freeAt = raw[raw.length - 1]; fontAt = P[P.length - 1];
+            F = slant ? raw.map(q => lean(q, slant)) : raw;
+          }
+          const S0 = F ? F[0] : P[0];
           // to the start: the pen moves through the air, taking as long as the distance needs (at
           // least the pause asked for between glyphs and syllables)
-          const from = [pl.gx + P[0][0], pl.gy - P[0][1]];
+          const from = [pl.gx + S0[0], pl.gy - S0[1]];
           if (penAt) {
             const air = airTime(Math.hypot(from[0] - penAt[0], from[1] - penAt[1]), hand), wait = Math.max(pending, air);
             airs.push({ a: penAt, b: from, t0: t + wait - air, T: air });
@@ -886,15 +924,19 @@
           pending = 0;
           // the seed: where it is written, so the same text varies the same way every time
           const seed = (Math.round(pl.gx) * 73856093) ^ (Math.round(pl.gy) * 19349663) ^ (from[0] * 83492791 | 0) ^ (from[1] * 2654435761 | 0);
-          const m = motion(primList, w, hand, seed), end = t + m.T;
-          const c = cumLen(P), total = c[c.length - 1];
-          const line = el('polyline', { points: ptsAttr(P), fill: 'none', stroke: '#fff', 'stroke-width': 1.45 * w,
-                                        'stroke-linecap': 'round', 'stroke-linejoin': 'round', visibility: 'hidden' }, mask);
-          const item = { line, P, c, total, parts, m, t0: t, t1: end, gx: pl.gx, gy: pl.gy, w, shown: 0 };
+          const m = mFree || motion(primList, w, hand, seed), end = t + m.T;
+          const Q = F || P, c = cumLen(Q), total = c[c.length - 1];
+          const line = free
+            ? el('polyline', { points: ptsAttr(Q), fill: 'none', stroke: 'currentColor', 'stroke-width': HAND_PEN * w, class: 'ikd-hand',
+                               'stroke-linecap': 'round', 'stroke-linejoin': 'round', visibility: 'hidden' }, grp)
+            : el('polyline', { points: ptsAttr(P), fill: 'none', stroke: '#fff', 'stroke-width': 1.45 * w,
+                               'stroke-linecap': 'round', 'stroke-linejoin': 'round', visibility: 'hidden' }, mask);
+          const item = { line, P: Q, c, total, parts, m, t0: t, t1: end, gx: pl.gx, gy: pl.gy, w, shown: 0,
+                         free: !!F, own: F ? m.at(m.T) : 0, fontTotal: s0 };
           strokes.push(item);
           parts.forEach((pa, k) => prims.push({ item, k, down: pa.down }));
           t = end;
-          penAt = [pl.gx + P[P.length - 1][0], pl.gy - P[P.length - 1][1]];
+          penAt = [pl.gx + Q[Q.length - 1][0], pl.gy - Q[Q.length - 1][1]];
         });
       });
       // the pen's dot: at least as wide as twice the stroke it is on, so it stands out of the ink at
@@ -931,6 +973,7 @@
       function lengthAt(it, elapsed) {
         if (elapsed <= it.t0) return 0;
         if (elapsed >= it.t1) return it.total;
+        if (it.free) return it.own > 0 ? it.total * Math.min(1, it.m.at(elapsed - it.t0) / it.own) : 0;   // its own line, slanted or not
         return Math.min(it.m.at(elapsed - it.t0), it.total);
       }
       function update(elapsed) {
@@ -952,7 +995,7 @@
         const target = prims[k];
         let after = false;
         for (const it of strokes) {
-          if (it === target.item) { const pa = it.parts[target.k]; show(it, pa.s0 + pa.L); movePen(it, pa.s0 + pa.L); after = true; }
+          if (it === target.item) { const pa = it.parts[target.k], s = it.free ? it.total * (pa.s0 + pa.L) / it.fontTotal : pa.s0 + pa.L; show(it, s); movePen(it, s); after = true; }
           else show(it, after ? 0 : it.total);
         }
         for (const f of fades) f.ink.setAttribute('opacity', 1);
@@ -960,6 +1003,7 @@
       // finished: plain ink, no masks left to redraw
       function settle() {
         groups.forEach(({ mask, ink }) => { ink.removeAttribute('mask'); mask.remove(); });
+        strokes.forEach(it => { if (it.free) show(it, it.total); });
         fades.forEach(f => f.ink.setAttribute('opacity', 1));
         pen.remove();
       }
@@ -1314,9 +1358,99 @@
       const end = ce === undefined ? text.length : ce;
       return { text: text.slice(cs, end), range: range(node, w0 + cs, w0 + end), node, start: w0 + cs, end: w0 + end };
     }
+    // ---- the text shown in the hand (still): each word drawn as the hand writes it, finished, in
+    // place of the font; the text itself stays underneath, invisible (select, copy, search and screen
+    // readers still have it). Redrawn when the page's layout changes. With a free hand this is the
+    // hand's own letters; else the font's outlines along the path, i.e. the font.
+    //   showHand(root, opts) -> { remove(), refresh() }    opts: exclude, unit, family (as playInline)
+    const handViews = new Map();
+    function showHand(root, opts = {}) {
+      if (handViews.has(root)) handViews.get(root).remove();
+      const layer = html('div', 'ikd-layer ikd-handview');
+      const skipSel = DROP_SEL + ', .ikd-layer' + (opts.exclude ? ', ' + opts.exclude : '');
+      const prevPos = root.style.position;
+      if (getComputedStyle(root).position === 'static') root.style.position = 'relative';
+      root.appendChild(layer);
+      const hl = HL ? new Highlight() : null, hiddenEls = [];
+      const hideName = 'ikd-hand-' + (++maskSeq);
+      const style = html('style', '', document.head);
+      style.textContent = `::highlight(${hideName}) { color: transparent; }`;
+      let done = false, t = 0, drawing = false;
+      const view = { remove, refresh: () => schedule(0) };
+      handViews.set(root, view);
+      function hideAll(runs) {
+        if (hl) { hl.clear(); runs.forEach(r => r.pieces.forEach(pc => hl.add(range(pc.node, pc.start, pc.end)))); HLR.set(hideName, hl); return; }
+        runs.forEach(r => r.pieces.forEach(pc => { const p = pc.node.parentElement; if (!hiddenEls.some(h => h[0] === p)) { hiddenEls.push([p, p.style.color]); p.style.color = 'transparent'; } }));
+      }
+      async function draw() {
+        if (done || drawing) return;
+        drawing = true;
+        try {
+          await ready();
+          if (done) return;
+          // a page that rebuilds its content (e.g. a live preview) takes the layer out with it
+          if (!root.contains(layer)) { if (getComputedStyle(root).position === 'static') root.style.position = 'relative'; root.appendChild(layer); }
+          layer.textContent = '';
+          const runs = textRuns(root, opts).filter(r => !r.plain);
+          hideAll(runs);
+          const o = layer.getBoundingClientRect();
+          for (const run of runs) {
+            for (const s of segmentsOf(run)) {
+              if (s.plain) continue;
+              s.ranges = s.pieces.map(pc => range(pc.node, pc.start, pc.end));
+              const r = rectsOf(s.ranges[0])[0];
+              if (!r) continue;
+              const el0 = s.pieces[0].node.parentElement, cs = getComputedStyle(el0);
+              const k = (parseFloat(cs.fontSize) || 16) / upem;
+              const rects = s.ranges.flatMap(rectsOf), wPage = Math.max(...rects.map(x => x.right)) - Math.min(...rects.map(x => x.left));
+              const ctx = textAround(s, root, skipSel);
+              let shaped = null;
+              for (const [b, a] of [[ctx.before, ctx.after], ['', ctx.after], [ctx.before, ''], ['', '']]) {
+                const sh = shapeInContext(b, s.text, a);
+                if (!shaped) shaped = sh;
+                if (Math.abs(sh.width * k - wPage) < 0.75) { shaped = sh; break; }
+              }
+              if (!shaped || !shaped.pls.length) continue;
+              const x = r.left - o.left, y = r.top + r.height * asc / (asc + desc) - o.top;
+              const svg = el('svg', { width: 1, height: 1, 'aria-hidden': 'true' }, layer);
+              svg.style.cssText = `position:absolute;left:${x}px;top:${y}px;overflow:visible;color:${cs.color}`;
+              const g = el('g', { transform: `scale(${k})` }, svg);
+              shaped.pls[0].gap = 0;
+              const rv = reveal(g, shaped.pls, { ghost: false });
+              rv.update(rv.total + 1); rv.settle();
+            }
+          }
+        } finally { drawing = false; }
+      }
+      function schedule(ms) { clearTimeout(t); t = setTimeout(draw, ms); }
+      const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(() => schedule(150)) : null;
+      if (ro) ro.observe(root);
+      const mo = new MutationObserver(recs => {
+        const ours = r => r.target === layer || layer.contains(r.target) || (r.target === root && [...r.addedNodes, ...r.removedNodes].every(n => n === layer));
+        if (!recs.every(ours)) schedule(150);
+      });
+      mo.observe(root, { childList: true, subtree: true, characterData: true });
+      function remove() {
+        if (done) return;
+        done = true;
+        clearTimeout(t);
+        if (ro) ro.disconnect();
+        mo.disconnect();
+        if (hl) HLR.delete(hideName);
+        while (hiddenEls.length) { const [p, c] = hiddenEls.pop(); p.style.color = c; }
+        style.remove(); layer.remove();
+        root.style.position = prevPos;
+        if (handViews.get(root) === view) handViews.delete(root);
+      }
+      draw();
+      return view;
+    }
+    const hideHand = root => { if (handViews.has(root)) handViews.get(root).remove(); };
+
     let inline = null;                          // one inline player at a time
     function playInline(root, opts = {}) {
       if (inline) inline.stop();
+      hideHand(root);                            // the still hand makes way for the writing
       if (active) active.close();
       closePopover();
       const player = { speed: opts.speed || 1, paused: false, stopped: false,
@@ -1334,8 +1468,11 @@
       const wait = HL ? new Highlight() : null, now = HL ? new Highlight() : null;
       const col = getComputedStyle(runs.length ? runs[0].el : root).color;
       const m = /rgba?\(([^)]+)\)/.exec(col), rgb = m ? m[1].split(',').slice(0, 3).join(',') : '0,0,0';
+      // free hand: the font is not shown, neither the words to come (no faint preview) nor the
+      // written ones (they stay in the hand until the end)
+      const free = hand.free === true, kept = [];
       const style = html('style', '', document.head);
-      style.textContent = `::highlight(ikd-wait) { color: rgba(${rgb},0.16); } ::highlight(ikd-now) { color: transparent; }`;
+      style.textContent = `::highlight(ikd-wait) { color: ${free ? 'transparent' : `rgba(${rgb},0.16)`}; } ::highlight(ikd-now) { color: transparent; }`;
       if (HL) {
         runs.forEach(r => { r.ranges = r.pieces.map(pc => range(pc.node, pc.start, pc.end)); r.ranges.forEach(x => wait.add(x)); });
         HLR.set('ikd-wait', wait); HLR.set('ikd-now', now);
@@ -1409,8 +1546,8 @@
       }
       function endSeg(s) {
         if (s.plain) return;
-        if (s.svg) s.svg.remove();
-        unhide(s);
+        if (free && s.svg) { s.rv.settle(); kept.push(s); }   // the hand stays, the font stays hidden
+        else { if (s.svg) s.svg.remove(); unhide(s); }
         player.stats.written++;
       }
       function next() {
@@ -1433,6 +1570,7 @@
       // a click on a word jumps the pen there (back or on): the words before it are the page's
       // text again, it and the ones after it faint
       function seek(target) {
+        while (kept.length) { const k = kept.pop(); if (k.svg) k.svg.remove(); unhide(k); }
         if (cur && !cur.plain) { if (cur.svg) cur.svg.remove(); unhide(cur); }
         cur = null;
         if (HL) { wait.clear(); now.clear(); runs.slice(target).forEach(run => run.ranges.forEach(x => wait.add(x))); }
@@ -1474,6 +1612,8 @@
         style.remove(); layer.remove();
         root.style.position = prevPos;
         if (inline === player) inline = null;
+        // free hand, keepHand: the text stays in the hand when the writing is done
+        if (free && ok && opts.keepHand) player.handView = showHand(root, opts);
         resolveDone(ok);
         if (opts.onEnd) opts.onEnd(ok, player);
       }
@@ -1618,12 +1758,12 @@
     return {
       data, upem, GAP, ready, glyph, outlineOf, edgesOf, strokePoints, cumLen, segmentStroke, strokesFor, checkPath,
       layout, reveal, write, playOver, playInline, popover, closePopover, attachHover, textOf, hasScript, hasTigalari: hasScript,
-      units, joinUnits, syllableAt,
+      units, joinUnits, syllableAt, showHand, hideHand,
       get style() { return hand; },
       setStyle(st) { hand = styleOf(st); },
     };
   }
 
-  global.Anulekha = { create, GAP, SPEEDS, STYLE, segmentStroke, cumLen, motion, airTime, pulse: progress, lean };
+  global.Anulekha = { create, GAP, SPEEDS, STYLE, PRESETS, HAND_PEN, segmentStroke, cumLen, motion, airTime, pulse: progress, lean };
   global.IkshuDuctus = global.Anulekha;      // the name the Ikshu pages first used
 })(typeof window !== 'undefined' ? window : this);

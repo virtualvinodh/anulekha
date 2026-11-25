@@ -7,6 +7,10 @@
          written). HarfBuzz: either set the element's `harfbuzz` property to a function returning a
          Promise of {hb, font} (a page that already loads HarfBuzz), or give src (the font file)
          and harfbuzz (harfbuzzjs's index.mjs) and the element loads them.
+         hands="hands.json | #json-script-id": hands to offer (the editor's Export hands file, or a
+         list of {name, settings}); presets: offer the library's ready-made hands too. Script:
+         .hands (the list), .hand (the one in use, by name; "Default" is the writer's own),
+         .setHand(name), .free (free hand: the model draws the letters, the font is not shown).
 
      <anulekha-text font="f" pen write="selector" exclude="selector" unit="selector" pen-exclude="selector">
          …any content…
@@ -19,9 +23,12 @@
          pen-exclude: parts the pen ignores. font: an anulekha-font's name (default: the first).
          Events (bubbling): anulekha-start, anulekha-progress {written, runs}, anulekha-end {ok}.
 
-     <anulekha-controls for="text-id" label="Write"></anulekha-controls>
-         the control panel [▶ Write | 1× | ✎] for an anulekha-text (by id; default: the one it is
-         in). ▶ turns into ■ Stop with how far it is; the speed part cycles ½× … 8×; ✎ the pen.
+     <anulekha-controls for="text-id" label="Write" free></anulekha-controls>
+         the control panel [▶ Write | 1× | hand ▾ | ✎] for an anulekha-text (by id; default: the one
+         it is in). ▶ turns into ■ Stop with how far it is; the speed part cycles ½× … 8×; the hand
+         menu shows when the font offers more than its default hand; ✎ the pen. With free: also
+         [Free hand] (the model draws the letters, the font is hidden while writing) and [Show in
+         hand] (the text shown in the hand, still; writing with it on leaves the hand at the end).
          Keys: W writes / stops, E toggles the pen, on the controls that are visible (not while
          typing); Esc turns the pen off. Theme: --anulekha-controls-bg, --anulekha-controls-fg,
          --anulekha-controls-font, --anulekha-radius. Placement and margins are the page's.
@@ -52,7 +59,15 @@
 .anulekha-group .anulekha-speed { min-width: 3em; justify-content: center; font-variant-numeric: tabular-nums; }
 .anulekha-group .anulekha-pen { padding-right: 15px; }
 .anulekha-group .anulekha-speed, .anulekha-group .anulekha-pen { border-left: 1px solid color-mix(in srgb, ${FG} 28%, transparent); }
-.anulekha-group .anulekha-pen[aria-pressed="true"] { background: ${FG}; color: ${BG}; box-shadow: inset 0 0 0 2px ${BG}; }
+.anulekha-group .anulekha-pen[aria-pressed="true"], .anulekha-group .anulekha-free[aria-pressed="true"], .anulekha-group .anulekha-show[aria-pressed="true"] { background: ${FG}; color: ${BG}; box-shadow: inset 0 0 0 2px ${BG}; }
+.anulekha-group .anulekha-free, .anulekha-group .anulekha-show, .anulekha-group .anulekha-handwrap { border-left: 1px solid color-mix(in srgb, ${FG} 28%, transparent); }
+.anulekha-group .anulekha-show[disabled] { opacity: 0.45; cursor: default; }
+.anulekha-group .anulekha-handwrap { display: inline-flex; align-items: center; padding: 0 6px 0 10px; }
+.anulekha-group [hidden] { display: none !important; }
+.anulekha-group select.anulekha-hand { all: unset; box-sizing: border-box; cursor: pointer; padding: 8px 18px 8px 0; color: inherit; font: inherit; font-weight: 500;
+  background: linear-gradient(45deg, transparent 50%, currentColor 50%) right 6px center / 5px 5px no-repeat, linear-gradient(-45deg, transparent 50%, currentColor 50%) right 1px center / 5px 5px no-repeat; }
+.anulekha-group select.anulekha-hand option { color: #111; background: #fff; }
+.anulekha-group select.anulekha-hand:focus-visible { outline: 2px solid ${FG}; outline-offset: 2px; }
 body.anulekha-pen-mode anulekha-text[pen] { cursor: ${PEN_CURSOR}; }
 body.anulekha-pen-mode anulekha-text[pen] :is(button, input, select, textarea, label, summary, a) { cursor: pointer; }
 body.anulekha-pen-mode anulekha-text[pen] :is(input[type="text"], textarea) { cursor: text; }
@@ -109,10 +124,56 @@ body.anulekha-pen-mode anulekha-text[pen] :is(input[type="text"], textarea) { cu
       const data = this.data;
       if (!data || !data.glyphs) return null;
       const hb = this._hb || (() => { if (!hbCache.has(this)) hbCache.set(this, loadHarfBuzz(this)); return hbCache.get(this); });
-      this._w = A.create({ data, harfbuzz: hb, script: this.getAttribute('script') || data.script || undefined });
+      this._w = A.create({ data, harfbuzz: hb, script: this.getAttribute('script') || data.script || undefined, style: this.styleNow() });
       return this._w;
     }
-    async ready() { await this.load(); return this.writer; }
+    async ready() { await this.load(); await this.loadHands(); return this.writer; }
+    // hands: [{name, settings}], from the hands attribute (a URL or #id) or set by script
+    set hands(list) { this._hands = normHands(list); this._handsP = Promise.resolve(this._hands); this.handsChanged(); }
+    get hands() { return this._hands || []; }
+    loadHands() {
+      if (!this._handsP) {
+        const src = this.getAttribute('hands');
+        if (!src) this._handsP = Promise.resolve([]);
+        else if (src.startsWith('#')) { const el = document.getElementById(src.slice(1)); this._handsP = Promise.resolve(el ? JSON.parse(el.textContent) : []); }
+        else this._handsP = fetch(new URL(src, document.baseURI).href).then(r => (r.ok ? r.json() : [])).catch(() => []);
+        this._handsP = this._handsP.then(d => { if (!this._hands) this._hands = normHands(d); this.handsChanged(); return this._hands; });
+      }
+      return this._handsP;
+    }
+    // every hand on offer: the writer's own (Default), the library's presets (presets), the page's
+    get handList() {
+      const own = [{ name: 'Default', settings: {} }];
+      const pre = this.hasAttribute('presets') ? Object.entries(A.PRESETS || {}).map(([name, settings]) => ({ name, settings })) : [];
+      return own.concat(pre, this.hands);
+    }
+    get hand() { return this._hand || 'Default'; }
+    set hand(name) { this.setHand(name); }
+    setHand(name) {
+      const h = this.handList.find(x => x.name === name);
+      this._hand = h ? h.name : 'Default';
+      this.apply();
+    }
+    get free() { return !!this._free; }
+    set free(on) { this._free = !!on; this.apply(); }
+    styleNow() {
+      const h = this.handList.find(x => x.name === this.hand) || { settings: {} };
+      return Object.assign({}, A.STYLE, h.settings, { free: this.free });
+    }
+    apply() {
+      if (this._w) this._w.setStyle(this.styleNow());
+      this.dispatchEvent(new CustomEvent('anulekha-hand', { bubbles: true, detail: { hand: this.hand, free: this.free } }));
+    }
+    handsChanged() {
+      if (!this.handList.some(h => h.name === this.hand)) this._hand = 'Default';
+      this.apply();
+    }
+  }
+  // a hands list from the editor's export ({anulekha: "hands", hands: [...]}) or a plain list
+  function normHands(d) {
+    const list = Array.isArray(d) ? d : d && Array.isArray(d.hands) ? d.hands : [];
+    return list.filter(h => h && typeof h.name === 'string' && h.name.trim() && h.settings && typeof h.settings === 'object')
+      .map(h => ({ name: h.name.trim(), settings: Object.fromEntries(Object.entries(h.settings).filter(([k]) => k in A.STYLE && k !== 'free')) }));
   }
   const fontFor = el => {
     const n = el.getAttribute('font');
@@ -136,6 +197,18 @@ body.anulekha-pen-mode anulekha-text[pen] :is(input[type="text"], textarea) { cu
     write() { return write(this); }
     stop() { if (state.playing && state.current === this) state.playing.stop(); }
     get writing() { return !!state.playing && state.current === this; }
+    // the text shown in the hand (still), in place of the font
+    get shown() { return !!this._shown; }
+    async showHand(on = true) {
+      this._shown = !!on;
+      const f = this.fontEl, W = f && (f.writer || await f.ready());
+      if (!W) return;
+      const root = this.writeRoot();
+      if (!root) return;
+      if (this._shown && !this.writing) this._view = W.showHand(root, this.options());
+      else { W.hideHand(root); this._view = null; }
+      refresh();
+    }
   }
 
   // ---- writing ----
@@ -153,10 +226,11 @@ body.anulekha-pen-mode anulekha-text[pen] :is(input[type="text"], textarea) { cu
     if (!root) return;
     const emit = (type, detail) => textEl.dispatchEvent(new CustomEvent(type, { bubbles: true, detail }));
     const p = W.playInline(root, Object.assign({
-      speed: SPEEDS[state.speedIdx][1], canSeek: () => !state.pen,
+      speed: SPEEDS[state.speedIdx][1], canSeek: () => !state.pen, keepHand: textEl.shown && f.free,
       onEnd: ok => {
         clearInterval(state.progT);
         if (state.playing === p) { state.playing = null; state.current = null; }
+        if (textEl.shown && !(ok && f.free)) textEl.showHand(true);       // stopped early: show it again
         refresh(); emit('anulekha-end', { ok });
       },
       onError: err => { allControls().forEach(c => c.showError && c.showError(err)); },
@@ -240,6 +314,9 @@ body.anulekha-pen-mode anulekha-text[pen] :is(input[type="text"], textarea) { cu
       this.innerHTML = '<span class="anulekha-group" role="group" aria-label="Writing">' +
         '<button type="button" class="anulekha-play" title="Watch this being written, stroke by stroke (W). Click a word while it writes to jump there."><span class="ico">▶</span><span class="lbl"></span><span class="prog"></span></button>' +
         '<button type="button" class="anulekha-speed" title="Writing speed (click to change)"></button>' +
+        '<span class="anulekha-handwrap" hidden><select class="anulekha-hand" title="The hand that writes" aria-label="Hand"></select></span>' +
+        (this.hasAttribute('free') ? '<button type="button" class="anulekha-free" aria-pressed="false" title="Free hand: the model draws the letters itself; the font is not shown while it writes">Free hand</button>' +
+          '<button type="button" class="anulekha-show" aria-pressed="false" title="Show the text in the hand, still, in place of the font (free hand)">Show in hand</button>' : '') +
         '<button type="button" class="anulekha-pen" aria-pressed="false" title="Pen: click any syllable to watch just that one written, enlarged (E; Esc to stop)">✎</button></span>';
       this.querySelector('.anulekha-play').addEventListener('click', () => write(this.textEl));
       this.querySelector('.anulekha-speed').addEventListener('click', () => {
@@ -248,8 +325,24 @@ body.anulekha-pen-mode anulekha-text[pen] :is(input[type="text"], textarea) { cu
         refresh();
       });
       this.querySelector('.anulekha-pen').addEventListener('click', () => setPen(!state.pen));
+      const sel = this.querySelector('.anulekha-hand');
+      sel.addEventListener('change', () => { const f = this.fontEl; if (f) { f.setHand(sel.value); try { localStorage.setItem('anulekha.hand.' + (f.getAttribute('name') || ''), sel.value); } catch (e) { } } });
+      const fb = this.querySelector('.anulekha-free'), sb = this.querySelector('.anulekha-show');
+      if (fb) fb.addEventListener('click', () => { const f = this.fontEl; if (!f) return; f.free = !f.free; const t = this.textEl; if (t && t.shown && !f.free) t.showHand(false); });
+      if (sb) sb.addEventListener('click', () => { const t = this.textEl, f = this.fontEl; if (t && f && f.free) t.showHand(!t.shown); });
+      // the font's hands: the menu, once known; a change of hand redraws a text shown in the hand
+      const f = this.fontEl;
+      if (f) {
+        f.addEventListener('anulekha-hand', () => { this.refresh(); const t = this.textEl; if (t && t.shown && t._view) t._view.refresh(); });
+        f.loadHands().then(() => {
+          let want = null; try { want = localStorage.getItem('anulekha.hand.' + (f.getAttribute('name') || '')); } catch (e) { }
+          if (want && f.handList.some(h => h.name === want)) f.setHand(want);
+          this.refresh();
+        });
+      }
       this.refresh();
     }
+    get fontEl() { const t = this.textEl; return t ? t.fontEl : fontFor(this); }
     get textEl() {
       const id = this.getAttribute('for');
       return id ? document.getElementById(id) : this.closest('anulekha-text');
@@ -264,6 +357,17 @@ body.anulekha-pen-mode anulekha-text[pen] :is(input[type="text"], textarea) { cu
       play.querySelector('.prog').textContent = on && pct ? pct : '';
       this.querySelector('.anulekha-speed').textContent = SPEEDS[state.speedIdx][0];
       this.querySelector('.anulekha-pen').setAttribute('aria-pressed', String(state.pen));
+      const f = this.fontEl, t = this.textEl, list = f ? f.handList : [];
+      const wrap = this.querySelector('.anulekha-handwrap'), sel = this.querySelector('.anulekha-hand');
+      wrap.hidden = list.length < 2;
+      if (!wrap.hidden) {
+        const names = list.map(h => h.name).join('|');
+        if (sel.dataset.names !== names) { sel.innerHTML = list.map(h => `<option>${h.name.replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]))}</option>`).join(''); sel.dataset.names = names; }
+        sel.value = f.hand;
+      }
+      const fb = this.querySelector('.anulekha-free'), sb = this.querySelector('.anulekha-show');
+      if (fb) fb.setAttribute('aria-pressed', String(!!(f && f.free)));
+      if (sb) { sb.disabled = !(f && f.free); sb.setAttribute('aria-pressed', String(!!(t && t.shown))); }
     }
     showError(err) {
       const play = this.querySelector('.anulekha-play');

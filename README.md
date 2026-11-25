@@ -24,7 +24,15 @@ back, within a fraction of a stroke width); change the hand and see how the lett
 more flow rounds corners, Curvature makes the bends tighter or wider (the stroke keeps its length),
 Variation makes every attempt its own, wandering slowly rather than jerking, Shakiness makes the
 line wobble movement by movement without leaving its course (four attempts are shown side by
-side). **Saved hands**: Save as… keeps the current settings under a name of your own, beside the presets;
+side). **On a page** (the elements): `<anulekha-font … hands="hands.json" presets>` offers hands (the
+editor's Export hands file; `presets`: the library's Fluent, Careful, Unsteady too), and
+`<anulekha-controls>` then has a hand menu beside the speed. With `<anulekha-controls free>`: **Free
+hand** (the model draws the letters as a pen line, the font hidden while it writes: no faint preview,
+no outlines) and **Show in hand** (the text shown in the hand, still, in place of the font; the text
+stays underneath for selecting and copying; writing with it on leaves the hand at the end). The demo
+(`demo/`) has both, and Load hands… for a file; `build_demo.py … --hands FILE` builds one in.
+
+**Saved hands**: Save as… keeps the current settings under a name of your own, beside the presets;
 click one to use it, ✎ to rename, × to delete; Export hands / Import… move them between projects as
 a file. A hand is the sliders; Free hand and Keep the start times stay as they are. Saved in
 `anulekha.json` (`hands`).

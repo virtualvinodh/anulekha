@@ -26,6 +26,7 @@
   .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(64px, 1fr)); gap: 8px; }
   .grid div { border: 1px solid var(--line); border-radius: 8px; text-align: center; font-family: "DemoFont", system-ui, sans-serif; font-size: 2rem; line-height: 1.9; }
   #status { margin-top: 30px; }
+  .load { font: inherit; font-size: 0.85rem; padding: 6px 11px; border-radius: 6px; border: 1px solid var(--line); background: transparent; color: inherit; cursor: pointer; }
 </style>
 </head>
 <body>
@@ -34,12 +35,18 @@
   <p class="sub">The library's elements (<code>&lt;anulekha-font&gt;</code>, <code>&lt;anulekha-text&gt;</code>, <code>&lt;anulekha-controls&gt;</code>) with the font and data from <code>demo/build_demo.py</code>.
     <b>Write</b> writes the text below where it stands; with <b>✎</b> on, click a syllable to see it written enlarged.</p>
 
-  <anulekha-font name="demo" data="out/data.json" src="out/font.ttf" harfbuzz="vendor/harfbuzzjs/index.mjs" family="DemoFont"></anulekha-font>
+  <anulekha-font name="demo" data="out/data.json" src="out/font.ttf" harfbuzz="vendor/harfbuzzjs/index.mjs" family="DemoFont"
+                 hands="out/hands.json" presets></anulekha-font>
 
   <div class="row">
-    <anulekha-controls for="demo-text"></anulekha-controls>
-    <span class="note">keys: W writes / stops, E pen</span>
+    <anulekha-controls for="demo-text" free></anulekha-controls>
+    <button type="button" class="load" id="load-hands" title="Hands exported from the Anulekha editor (Export hands)">Load hands…</button>
+    <input type="file" id="hands-file" accept=".json,application/json" hidden>
+    <span class="note" id="hands-note"></span>
   </div>
+  <p class="note">The hand menu: the writer's own (Default), the library's presets, and the hands of <code>out/hands.json</code> or a loaded file.
+    <b>Free hand</b>: the model draws the letters itself, and the font is not shown while it writes. <b>Show in hand</b>: the text shown in the hand,
+    still, in place of the font (the text is still underneath: select and copy work). Keys: W writes / stops, E pen.</p>
 
   <anulekha-text id="demo-text" pen exclude="textarea, h2" unit=".grid div, .out" pen-exclude="h2">
     <h2>Your text</h2>
@@ -53,12 +60,17 @@
   <p class="note" id="status">Loading…</p>
 </main>
 
-<script src="../src/anulekha/writer.js"></script>
-<script src="../src/anulekha/elements.js"></script>
+<script type="module">
+  // the library, fresh every time (a plain file server lets the browser keep an old copy)
+  const load = src => new Promise((ok, no) => { const s = document.createElement('script'); s.src = src + '?v=' + Date.now(); s.onload = ok; s.onerror = no; document.head.appendChild(s); });
+  await load('../src/anulekha/writer.js');
+  await load('../src/anulekha/elements.js');
+</script>
 <script type="module">
   // the page's own part: the font for its text, the text box, the letter grid. Writing, the
   // controls and the pen are the elements' (anulekha-font / anulekha-text / anulekha-controls).
   const $ = id => document.getElementById(id);
+  await customElements.whenDefined('anulekha-font');
   const fontEl = document.querySelector('anulekha-font');
   let data;
   try { data = await fontEl.load(); } catch (e) { data = null; }
@@ -73,6 +85,27 @@
   render();
   $('letters').innerHTML = [...data.letters].map(ch => `<div>${ch}</div>`).join('');
   $('status').textContent = `${Object.keys(data.glyphs).length} glyphs with a pen path, ${Object.keys(data.units).length} joined units.`;
+  // hands from a file (the editor's Export hands), remembered in this browser
+  const useHands = (list, from) => {
+    fontEl.hands = list;
+    const n = fontEl.hands.length, skipped = list.length - n;
+    $('hands-note').textContent = !list.length
+      ? `${from}: no hands in it. Make some in the Anulekha editor (Handwriting › Save as…), then Export hands.`
+      : `${n} hand${n === 1 ? '' : 's'} from ${from} in the menu: ${fontEl.hands.map(h => h.name).join(', ')}` +
+        (skipped ? ` (${skipped} skipped: not a hand)` : '');
+  };
+  try { const kept = JSON.parse(localStorage.getItem('anulekha-demo-hands') || 'null'); if (kept) useHands(kept.hands, kept.from); } catch (e) {}
+  $('load-hands').onclick = () => $('hands-file').click();
+  $('hands-file').onchange = async () => {
+    const f = $('hands-file').files[0]; $('hands-file').value = '';
+    if (!f) return;
+    try {
+      const d = JSON.parse(await f.text()), list = Array.isArray(d) ? d : d.hands;
+      if (!Array.isArray(list)) throw new Error('not a hands file');
+      useHands(list, f.name);
+      try { localStorage.setItem('anulekha-demo-hands', JSON.stringify({ hands: list, from: f.name })); } catch (e) {}
+    } catch (e) { $('hands-note').textContent = `${f.name}: ${e.message}`; }
+  };
 </script>
 </body>
 </html>
