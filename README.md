@@ -12,6 +12,12 @@ speed pulse, overlapping pulses added as vectors, so the pen slows at turns, sto
 moves through the air between strokes (`writer.js`, `motion()`; Ikshu's tools/DUCTUS.md §8). In the editor's
 glyph window, tick **speed profile** to see it under the glyph: the pen's speed over time, each
 pulse, where they meet, the pen-up moves; hover the chart to see where the pen is.
+The side panel's **Handwriting** section sets how the pen moves, for the whole project: tempo, how
+much longer bigger movements take, flow (how early the next movement starts, on smooth joins and
+at corners), σ and μ of the pulses, the turn that starts a new movement, pieces per movement,
+pen-up time, pauses, variation; presets Default, Fluent, Careful, Unsteady; a preview with its
+speed profile. Saved in `anulekha.json` (`handwriting`); a page passes the same settings to the
+writer as `Anulekha.create({ style })` (defaults: `Anulekha.STYLE`).
 
 ## Status
 

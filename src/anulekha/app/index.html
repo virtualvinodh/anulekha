@@ -123,6 +123,20 @@
     display: flex; flex-direction: column; gap: 10px; max-height: calc(100vh - 90px); overflow-y: auto; font-size: 0.85rem; }
   #habits h2 { margin: 0; }
   #habits > * { flex-shrink: 0; }
+  #rank, #hand { display: flex; flex-direction: column; gap: 10px; }
+  #rank > *, #hand > * { flex-shrink: 0; }
+  #hand { border-top: 1px solid var(--line); padding-top: 14px; margin-top: 4px; }
+  .hrow { display: grid; grid-template-columns: 104px 1fr 52px; gap: 8px; align-items: center; }
+  .hrow input { width: 100%; accent-color: var(--accent); }
+  .hrow .val { text-align: right; font-variant-numeric: tabular-nums; font-size: 0.8rem; }
+  .hpresets { display: flex; flex-wrap: wrap; gap: 5px; }
+  .hpresets button { padding: 3px 9px; border-radius: 999px; border: 1px solid var(--line); background: var(--card); cursor: pointer; font-size: 0.78rem; }
+  .hpresets button.on { background: var(--ink); color: var(--paper); border-color: var(--ink); }
+  #hp-glyph { width: 100%; height: 150px; display: block; background: var(--paper); border-radius: 8px; }
+  #hp-speed { width: 100%; height: 130px; display: block; cursor: crosshair; }
+  #hp-speed text { font: 10px system-ui, sans-serif; fill: var(--dim); }
+  #hp-speed text.lbl { fill: var(--ink); }
+  #hand dl { margin: 0; } #hand dt { font-weight: 600; margin-top: 6px; } #hand dd { margin: 0; color: var(--dim); }
   .seg { display: inline-flex; border: 1px solid var(--line); border-radius: 7px; overflow: hidden; }
   .seg button { border: none; background: transparent; padding: 5px 10px; cursor: pointer; font-size: 0.8rem; }
   .seg button + button { border-left: 1px solid var(--line); }
@@ -444,6 +458,7 @@ async function showFont(pid, fid) {
   const [p, f] = await Promise.all([api('/' + enc(pid)), api(`/${enc(pid)}/fonts/${enc(fid)}`)]);
   crumbs([[`#/p/${enc(pid)}`, p.name], [`#/p/${enc(pid)}/f/${enc(fid)}`, fid]]);
   HAB.saved = normProfile(p.profile); HAB.draft = JSON.parse(JSON.stringify(HAB.saved)); HAB.stale = !!f.stale;
+  HAND.draft = Object.assign({}, Anulekha.STYLE, p.handwriting || {}); HAND.preview = null;
   app.innerHTML = `<div class="fontpage"><div class="fmain"><div class="toolbar">
       <button class="btn primary" id="compute"></button>
       <div id="progress" hidden><div class="bar"><i></i></div><span class="note" id="ptext"></span><button class="btn" id="pcancel">Cancel</button></div>
@@ -457,7 +472,7 @@ async function showFont(pid, fid) {
     <div class="toolbar" id="gtools"><input type="search" id="q" placeholder="Search name or character" size="26"><div class="chips" id="chips"></div>
       <label class="zoom" title="Every glyph is drawn at the same scale, so small signs stay small">Size <input type="range" id="zoom" min="0.8" max="2.6" step="0.1"></label></div>
     <div id="grid"></div><div id="empty" hidden>Nothing matches.</div></div>
-    <aside id="habits" aria-label="Writing habits"></aside></div>`;
+    <aside id="habits" aria-label="Writing habits and handwriting"><div id="rank"></div><div id="hand"></div></aside></div>`;
   GLYPHS = await (await fetch(`/api/projects/${enc(pid)}/fonts/${enc(fid)}/glyphs`)).json();
   GLYPH = {}; GLYPHS.forEach(g => { GLYPH[g.name] = g; });
   makeFrame();
@@ -476,7 +491,7 @@ async function showFont(pid, fid) {
   $('q').value = QUERY;
   $('q').oninput = () => { QUERY = $('q').value; renderGrid(); };
   loadFontFace();
-  renderTabs(); renderCats(); renderChips(); renderGrid(); computeState(f.job || null); renderHabits();
+  renderTabs(); renderCats(); renderChips(); renderGrid(); computeState(f.job || null); renderHabits(); renderHand();
   if (f.job && f.job.running) poll();
 }
 let UNITS = [], JR = {}, WAO = { joins: {}, together: [], apart: [] }, WAO_SAVED = null, WAO_INFO = {}, FTAB = 'glyphs', TEXTS = [];
@@ -961,7 +976,7 @@ function describe(p) {
 const sameProfile = (a, b) => JSON.stringify(Object.assign({}, a, { weights: shares(a.weights).map(v => +v.toFixed(4)) })) ===
                               JSON.stringify(Object.assign({}, b, { weights: shares(b.weights).map(v => +v.toFixed(4)) }));
 function renderHabits() {
-  const box = $('habits');
+  const box = $('rank');
   if (!box) return;
   const d = HAB.draft, changed = !sameProfile(d, HAB.saved), w = shares(d.weights);
   const state = changed ? ['Changed, not applied yet.', 'stale'] : HAB.stale ? ['The pen paths were computed with other settings: Apply to recompute.', 'stale']
@@ -1034,6 +1049,102 @@ async function applyHabits() {
   } catch (e) { $('hmsg').textContent = 'Not applied: ' + e.message; $('hmsg').className = 'note bad'; }
 }
 
+// ---------------------------------------------------------------- Handwriting: how the pen moves
+// Anulekha.motion's parameters (writer.js STYLE), for the whole project; saved as they change (no
+// recompute: the paths stay). Used by Play, the speed profile and the preview here.
+const HAND = { draft: null, preview: null, saveT: 0, raf: 0, chart: null };
+const pctf = v => Math.round(v * 100) + '%';
+const HAND_PARAMS = [
+  ['tempo', 'Tempo', 120, 900, 10, v => v + ' ms', 'How long a movement of 300 font units takes. Lower: a faster writer.'],
+  ['sizeLaw', 'Bigger takes longer', 0, 1, 0.05, v => v.toFixed(2), 'Time grows as length to this power. 0: every movement takes about the same time, big or small (isochrony, a practised hand); 0.5: the square root; 1: constant speed.'],
+  ['ovSmooth', 'Flow (smooth)', 0, 0.9, 0.05, pctf, 'How early the next movement starts where the path carries on smoothly. Low: the pen slows at every join (a learner); high: it carries through (fluent).'],
+  ['ovSharp', 'Flow (corners)', 0, 0.9, 0.05, pctf, 'The same at a corner of 120° or more. Low: the pen nearly stops at every corner.'],
+  ['sigma', 'σ, pulse width', 0.15, 0.9, 0.01, v => v.toFixed(2), 'The width of each movement\'s lognormal speed pulse. Small: a sharp, quick acceleration (practised); large: broad and sluggish (tired, older).'],
+  ['peak', 'μ, pulse peak', 0.3, 0.9, 0.01, v => 'ln ' + v.toFixed(2), 'μ = ln of this: where in its time a pulse is fastest. Lower: early, with a long tail.'],
+  ['cutDeg', 'New movement at', 20, 180, 5, v => v >= 180 ? 'off' : v + '°', 'A turn sharper than this starts a new movement (one always starts where the path turns from up to down). Lower: more, smaller movements.'],
+  ['split', 'Pieces', 1, 4, 1, v => '× ' + v, 'Each movement made of this many smaller ones: broken, hesitant writing.'],
+  ['lift', 'Pen-up time', 0.3, 3, 0.1, v => v.toFixed(1) + '×', 'Lifting the pen and moving it through the air to the next stroke.'],
+  ['pauses', 'Pauses', 0, 3, 0.1, v => v.toFixed(1) + '×', 'Between glyphs, syllables, words and lines, when text is written.'],
+  ['variation', 'Variation', 0, 1, 0.05, pctf, 'Each movement\'s tempo, shape and flow vary at random, so no two letters come out alike. Play again for another attempt.'],
+];
+const HAND_PRESETS = {
+  Default: {},
+  Fluent: { tempo: 220, sizeLaw: 0.2, ovSmooth: 0.85, ovSharp: 0.55, sigma: 0.3, cutDeg: 70, lift: 0.6, pauses: 0.6, variation: 0.3 },
+  Careful: { tempo: 600, ovSmooth: 0.25, ovSharp: 0.05, sigma: 0.5, cutDeg: 30, split: 2, lift: 1.6, pauses: 2 },
+  Unsteady: { tempo: 520, sigma: 0.8, peak: 0.4, split: 3, ovSmooth: 0.4, ovSharp: 0.1, lift: 1.5, pauses: 1.5, variation: 0.8 },
+};
+const handIs = pr => HAND_PARAMS.every(([k]) => Math.abs(HAND.draft[k] - Object.assign({}, Anulekha.STYLE, pr)[k]) < 1e-9);
+function renderHand() {
+  const box = $('hand');
+  if (!box) return;
+  const d = HAND.draft;
+  box.innerHTML = `<h2>Handwriting</h2>
+    <div class="note">How the pen moves (Play, the speed profile, written text): Plamondon's sigma-lognormal model. The path stays the font's. Saved for the project as you change it.</div>
+    <div class="hpresets">${Object.keys(HAND_PRESETS).map(n => `<button type="button" data-p="${n}" class="${handIs(HAND_PRESETS[n]) ? 'on' : ''}">${n}</button>`).join('')}</div>
+    ${HAND_PARAMS.map(([k, label, lo, hi, step, fmt, tip]) => `<div class="hrow" title="${esc(tip)}"><span>${label}</span>
+      <input type="range" min="${lo}" max="${hi}" step="${step}" value="${d[k]}" data-h="${k}" aria-label="${esc(label)}"><span class="val" data-v="${k}">${fmt(d[k])}</span></div>`).join('')}
+    <div class="lab" style="margin-top:4px">Preview</div>
+    <div class="row" style="justify-content:space-between"><span class="note" id="hp-name"></span><button class="btn" id="hp-play">▶ Play</button></div>
+    <svg id="hp-glyph" role="img" aria-label="Preview glyph"></svg>
+    <svg id="hp-speed" role="img" aria-label="The preview glyph's speed over time"></svg>
+    <div class="note" id="hp-note"></div>
+    <details class="explain"><summary>What each does</summary><dl>${HAND_PARAMS.map(([, label, , , , , tip]) => `<dt>${label}</dt><dd>${tip}</dd>`).join('')}</dl>
+      <p class="note" style="margin-top:8px">Each movement is a lognormal speed pulse; the next starts before it ends, and the pulses add as vectors along the path, so the pen slows at turns and stops at cusps. Fast real handwriting also rounds corners; here the path stays the font's, only the speed changes.</p></details>
+    <div class="note" id="hand-msg"></div>`;
+  box.querySelectorAll('input[data-h]').forEach(r => {
+    const k = r.dataset.h, fmt = HAND_PARAMS.find(x => x[0] === k)[5];
+    r.oninput = () => {
+      HAND.draft[k] = +r.value;
+      box.querySelector(`[data-v="${k}"]`).textContent = fmt(+r.value);
+      box.querySelectorAll('.hpresets button').forEach(b => b.classList.toggle('on', handIs(HAND_PRESETS[b.dataset.p])));
+      handPreview();
+    };
+    r.onchange = () => handSave();
+  });
+  box.querySelectorAll('.hpresets button').forEach(b => b.onclick = () => {
+    HAND.draft = Object.assign({}, Anulekha.STYLE, HAND_PRESETS[b.dataset.p]);
+    renderHand(); handSave();
+  });
+  $('hp-play').onclick = () => handPreview(true);
+  speedHover($('hp-speed'), () => HAND.chart, () => $('hp-glyph').querySelector('g'), () => (HAND.chart ? HAND.chart.w : 10));
+  handPreview();
+}
+function handSave() {
+  clearTimeout(HAND.saveT);
+  HAND.saveT = setTimeout(async () => {
+    try {
+      const r = await api(`/${enc(view.pid)}/handwriting`, { method: 'POST', body: JSON.stringify({ handwriting: HAND.draft }) });
+      HAND.draft = Object.assign({}, Anulekha.STYLE, r.handwriting);
+      $('hand-msg').textContent = 'Saved.'; $('hand-msg').className = 'note good';
+    } catch (e) { $('hand-msg').textContent = 'Not saved: ' + e.message; $('hand-msg').className = 'note bad'; }
+  }, 350);
+}
+let handPlays = 0;
+// the preview: the glyph last opened (or the first shown with a pen path), its speed; play = write it
+function handPreview(play) {
+  const svg = $('hp-glyph');
+  if (!svg) return;
+  cancelAnimationFrame(HAND.raf);
+  const name = HAND.preview && DU[HAND.preview] ? HAND.preview : shown.find(n => DU[n]) || Object.keys(DU).find(n => GLYPH[n]);
+  svg.textContent = ''; $('hp-speed').textContent = ''; HAND.chart = null;
+  if (!name) { $('hp-name').textContent = 'Compute pen paths first.'; $('hp-play').disabled = true; return; }
+  $('hp-play').disabled = false;
+  $('hp-name').textContent = (DU[name].pt ? unitLabel(name) : name) + (HAND.preview ? '' : ' (open a glyph to preview it)');
+  const g = duGraph(name, (duFixes[name] && duFixes[name].splits) || []), w = g.w, [x0, y0, x1, y1] = g.b, pad = 1.2 * w;
+  svg.setAttribute('viewBox', `${x0 - pad} ${-(y1 + pad)} ${x1 - x0 + 2 * pad} ${y1 - y0 + 2 * pad}`);
+  const flip = duEl('g', { transform: 'scale(1,-1)' }, svg);
+  if (g.pt) g.pt.forEach(([n, dx, dy]) => { if (GLYPH[n]) duEl('path', { d: GLYPH[n].d, transform: `translate(${dx},${dy})`, fill: 'var(--glyph)', 'fill-opacity': 0.14 }, flip); });
+  else duEl('path', { d: GLYPH[name].d, fill: 'var(--glyph)', 'fill-opacity': 0.14 }, flip);
+  if (play && HAND.draft.variation > 0) handPlays++;
+  let tl;
+  try { tl = timeline(g, duPathOf(g, duFixes[name]), HAND.draft, hashStr(name) + handPlays); } catch (e) { tl = null; }
+  if (!tl || !tl.total) { $('hp-note').textContent = 'Its path is not complete.'; return; }
+  HAND.chart = Object.assign(drawSpeed($('hp-speed'), tl, 130), { w });
+  $('hp-note').textContent = `${tl.items.length} stroke${tl.items.length === 1 ? '' : 's'}, ${HAND.chart.pulses} pulses, ${(tl.total / 1000).toFixed(2)} s; fastest ${Math.round(HAND.chart.fastest).toLocaleString()} units/s.`;
+  if (play) animate(flip, g, tl, r => { HAND.raf = r; }, t => speedHead(HAND.chart, t));
+  else tl.items.forEach(it => duEl('polyline', { points: duPts(it.P), fill: 'none', stroke: 'var(--ink)', 'stroke-width': 0.35 * w, 'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'stroke-opacity': 0.85 }, flip));
+}
+
 // ---------------------------------------------------------------- Compute
 function computeState(job) {
   const running = job && job.running;
@@ -1071,7 +1182,7 @@ async function poll() {
   await loadDuctus();
   if (view !== v) return;
   if (job.result && !job.result.cancelled) HAB.stale = false;
-  computeState(job); loadFontFace(); renderTabs(); renderChips(); renderGrid(); renderHabits();
+  computeState(job); loadFontFace(); renderTabs(); renderChips(); renderGrid(); renderHabits(); handPreview();
 }
 
 // ---------------------------------------------------------------- the glyph window: Ikshu's glyph viewer's
@@ -1634,15 +1745,18 @@ duSvg.addEventListener('pointercancel', duEnd);
 $('du-undo').onclick = () => { duTrace.pop(); duAfterTrace(); };
 $('du-clear').onclick = () => { duTrace = []; duAfterTrace(); };
 $('du-edges').onchange = () => duDraw();
-// Play: the pen's speed as on the page (Anulekha.motion, sigma-lognormal: slowing at turns, stopping
-// at cusps), and between strokes it moves through the air, fainter
-function duTimeline(g) {
+// ---- how the pen moves: Anulekha.motion with the project's Handwriting (the panel), shared by the
+// glyph window (Play, the speed profile) and the panel's preview
+const hashStr = s => { let h = 2166136261; for (const ch of String(s)) h = Math.imul(h ^ ch.codePointAt(0), 16777619); return h >>> 0; };
+// a glyph's (or unit's) timeline: each pen stroke's motion, the pen-up move before it
+function timeline(g, path, style, seed) {
   const items = []; let t = 0, prev = null;
-  duCurrentPath(g).forEach(stroke => {
-    const P = duStrokePoints(g, stroke), c = duCum(P), m = Anulekha.motion(Anulekha.segmentStroke(P, g.w), g.w);
+  path.forEach((stroke, i) => {
+    const P = duStrokePoints(g, stroke), c = duCum(P);
+    const m = Anulekha.motion(Anulekha.segmentStroke(P, g.w), g.w, style, (seed + 7919 * (i + 1)) | 0);
     let air = null;
     if (prev) {
-      const d = Math.hypot(P[0][0] - prev[0], P[0][1] - prev[1]), T = Anulekha.airTime(d);
+      const d = Math.hypot(P[0][0] - prev[0], P[0][1] - prev[1]), T = Anulekha.airTime(d, style);
       air = { a: prev, b: P[0], d, t0: t, T }; t += T;
     }
     items.push({ P, c, m, air, t0: t, T: m.T }); t += m.T;
@@ -1650,8 +1764,10 @@ function duTimeline(g) {
   });
   return { items, total: t };
 }
-// where the pen is at time t of the timeline: [x, y, in the air?]
-function duPenAt(tl, t) {
+let duPlays = 0;                        // with Variation on, every Play is another attempt
+const duTimeline = g => timeline(g, duCurrentPath(g), HAND.draft, hashStr(duName) + duPlays);
+// where the pen is at time t: [x, y, in the air?]
+function penAt(tl, t) {
   for (const it of tl.items) {
     if (it.air && t >= it.air.t0 && t < it.t0) {
       const u = Anulekha.pulse((t - it.air.t0) / it.air.T), a = it.air.a, b = it.air.b;
@@ -1666,21 +1782,16 @@ function duPenAt(tl, t) {
   }
   return null;
 }
-function duPlay() {
-  duDraw();
-  const g = duG(), { items, total: t } = duTimeline(g);
-  const layer = duEl('g', {}, duFlip);
-  const trails = items.map(() => duEl('polyline', { points: '', fill: 'none', stroke: 'var(--ink)', 'stroke-width': 0.35 * g.w, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }, layer));
-  const dot = duEl('circle', { r: 0.3 * g.w, fill: 'var(--warn)' }, layer);
+// write a timeline into an svg group (font units, y up): the ink trail and the pen, fainter in the
+// air. setRaf(id) receives each frame's request (to cancel it); onTick(ms) each frame
+function animate(group, g, tl, setRaf, onTick) {
+  const layer = duEl('g', {}, group);
+  const trails = tl.items.map(() => duEl('polyline', { points: '', fill: 'none', stroke: 'var(--ink)', 'stroke-width': 0.35 * g.w, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }, layer));
+  const dot = duEl('circle', { r: 0.3 * g.w, fill: 'var(--warn)', stroke: 'var(--card)', 'stroke-width': 0.08 * g.w }, layer);
   const start = performance.now();
   const tick = now => {
     const el = now - start;
-    let pen = null, inAir = false;
-    items.forEach((it, k) => {
-      if (it.air && el > it.air.t0 && el <= it.t0) {
-        const u = Anulekha.pulse((el - it.air.t0) / it.air.T);
-        pen = [it.air.a[0] + u * (it.air.b[0] - it.air.a[0]), it.air.a[1] + u * (it.air.b[1] - it.air.a[1])]; inAir = true;
-      }
+    tl.items.forEach((it, k) => {
       if (el <= it.t0) return;
       const target = it.m.at(el - it.t0), out = [it.P[0]];
       for (let i = 1; i < it.P.length; i++) {
@@ -1689,63 +1800,52 @@ function duPlay() {
         out.push([a[0] + u * (b[0] - a[0]), a[1] + u * (b[1] - a[1])]); break;
       }
       trails[k].setAttribute('points', duPts(out));
-      pen = out[out.length - 1]; inAir = false;
     });
-    if (pen) { dot.setAttribute('cx', pen[0]); dot.setAttribute('cy', pen[1]); dot.setAttribute('opacity', inAir ? 0.4 : 1); }
-    duSpeedHead(el < t ? el : null);
-    if (el < t + 300) duRaf = requestAnimationFrame(tick); else layer.remove();
+    const pen = penAt(tl, Math.min(el, tl.total));
+    if (pen) { dot.setAttribute('cx', pen[0]); dot.setAttribute('cy', pen[1]); dot.setAttribute('opacity', pen[2] ? 0.4 : 1); }
+    if (onTick) onTick(el < tl.total ? el : null);
+    if (el < tl.total + 300) setRaf(requestAnimationFrame(tick)); else { layer.remove(); setRaf(0); }
   };
-  duRaf = requestAnimationFrame(tick);
+  setRaf(requestAnimationFrame(tick));
+}
+function duPlay() {
+  if (HAND.draft.variation > 0) duPlays++;
+  duDraw();
+  const g = duG();
+  animate(duFlip, g, duTimeline(g), r => { duRaf = r; }, duSpeedHead);
 }
 $('du-play').onclick = () => { if (duName) duPlay(); };
 
-// ---- the speed profile (Anulekha.motion): the pen's speed along the path over time, each
-// lognormal pulse under it, the pen-up moves between strokes shaded; hover to see where the pen is
-let duSpeedState = null;
-const DU_SPEED_KEY = 'anulekha.speedProfile';
-try { $('du-speed-on').checked = localStorage.getItem(DU_SPEED_KEY) === '1'; } catch (e) { }
-$('du-speed-on').onchange = () => {
-  try { localStorage.setItem(DU_SPEED_KEY, $('du-speed-on').checked ? '1' : '0'); } catch (e) { }
-  duSpeedDraw();
-};
-window.addEventListener('resize', () => { if (duName && $('du-speed-on').checked) duSpeedDraw(); });
-function duSpeedDraw() {
-  const box = $('du-speed'), svg = $('du-speed-svg'), note = $('du-speed-note');
-  box.hidden = !duName || !$('du-speed-on').checked;
-  duSpeedState = null;
-  if (box.hidden) return;
+// ---- the speed profile: the pen's speed along the path over time, each lognormal pulse under it,
+// the pen-up moves between strokes shaded; hover to see where the pen is
+function drawSpeed(svg, tl, H) {
   svg.textContent = '';
-  let tl;
-  try { tl = duTimeline(duG()); } catch (e) { tl = null; }
-  if (!tl || !tl.items.length || !tl.total) { note.textContent = 'No pen path to time yet.'; return; }
-  const W = Math.max(320, svg.clientWidth || box.clientWidth || 600), H = 190, ml = 46, mr = 10, mt = 20, mb = 26;
+  const W = Math.max(240, svg.clientWidth || svg.parentElement.clientWidth || 600), ml = 40, mr = 8, mt = 20, mb = 24;
   svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
   const profs = tl.items.map(it => it.m.profile());
   const airV = it => { const a = it.air, out = []; for (let t = 0; t <= a.T; t += 5) out.push([a.t0 + t, a.d * (Anulekha.pulse((t + 5) / a.T) - Anulekha.pulse(t / a.T)) / 5 * 1000]); return out; };
   let vmax = 1;
   profs.forEach(p => { p.speed.forEach(v => { vmax = Math.max(vmax, v); }); p.pulses.forEach(q => q.v.forEach(v => { vmax = Math.max(vmax, v); })); });
   tl.items.forEach(it => { if (it.air) airV(it).forEach(([, v]) => { vmax = Math.max(vmax, v); }); });
-  const step = [100, 200, 250, 500, 1000, 2000, 2500, 5000, 10000].find(s => vmax / s <= 5) || 20000;
+  const rows = Math.max(2, Math.floor((H - mt - mb) / 30));
+  const step = [100, 200, 250, 500, 1000, 2000, 2500, 5000, 10000, 20000].find(s => vmax / s <= rows) || 50000;
   const top = Math.ceil(vmax / step) * step;
   const X = t => ml + t / tl.total * (W - ml - mr), Y = v => H - mb - v / top * (H - mt - mb);
   const line = (pts, attrs) => duEl('polyline', Object.assign({ points: pts.map(([t, v]) => `${X(t).toFixed(1)},${Y(v).toFixed(1)}`).join(' '), fill: 'none' }, attrs), svg);
   const text = (x, y, str, attrs) => { const e = duEl('text', Object.assign({ x, y }, attrs || {}), svg); e.textContent = str; return e; };
-  // pen up: shaded, its own (straight-line) speed dashed
   tl.items.forEach(it => {
     if (!it.air) return;
     duEl('rect', { x: X(it.air.t0), y: mt, width: Math.max(1, X(it.air.t0 + it.air.T) - X(it.air.t0)), height: H - mt - mb, fill: 'var(--hover)' }, svg);
     line(airV(it), { stroke: 'var(--trace)', 'stroke-width': 1.2, 'stroke-dasharray': '4 3' });
     if (X(it.air.t0 + it.air.T) - X(it.air.t0) > 44) text((X(it.air.t0) + X(it.air.t0 + it.air.T)) / 2, mt + 12, 'pen up', { 'text-anchor': 'middle' });
   });
-  // axes
   for (let v = 0; v <= top; v += step) {
     duEl('line', { x1: ml, x2: W - mr, y1: Y(v), y2: Y(v), stroke: 'var(--line)', 'stroke-width': 1 }, svg);
-    text(ml - 6, Y(v) + 4, v >= 1000 ? (v / 1000) + 'k' : String(v), { 'text-anchor': 'end' });
+    text(ml - 5, Y(v) + 4, v >= 1000 ? (v / 1000) + 'k' : String(v), { 'text-anchor': 'end' });
   }
-  const ts = [50, 100, 200, 250, 500, 1000, 2000].find(s => tl.total / s <= Math.max(4, (W - ml) / 70)) || 5000;
+  const ts = [50, 100, 200, 250, 500, 1000, 2000, 5000].find(s => tl.total / s <= Math.max(3, (W - ml) / 70)) || 10000;
   for (let t = 0; t <= tl.total + 1; t += ts) text(X(t), H - mb + 15, t >= 1000 || ts >= 500 ? (t / 1000).toFixed(ts >= 1000 ? 0 : 1) + ' s' : t + ' ms', { 'text-anchor': 'middle' });
-  text(4, mt - 8, 'speed (font units / s)', { 'text-anchor': 'start' });
-  // each stroke: its pulses thin, the pen's speed bold, the joins marked
+  text(4, mt - 8, 'speed (units / s)', { 'text-anchor': 'start' });
   tl.items.forEach((it, i) => {
     const p = profs[i];
     p.pulses.forEach(q => line(q.v.map((v, k) => [it.t0 + k * p.dt, v]).filter(([t, v], k, a) => v > 0.5 || (a[k - 1] && a[k - 1][1] > 0.5) || (a[k + 1] && a[k + 1][1] > 0.5)),
@@ -1755,25 +1855,20 @@ function duSpeedDraw() {
       const k = Math.round(tj / p.dt), v = p.speed[Math.min(k, p.speed.length - 1)] || 0;
       duEl('circle', { cx: X(it.t0 + tj), cy: Y(v), r: 3, fill: 'var(--card)', stroke: 'var(--ink)', 'stroke-width': 1.3 }, svg);
     });
-    if (X(it.t0 + it.T) - X(it.t0) > 30) text((X(it.t0) + X(it.t0 + it.T)) / 2, mt - 8, 'stroke ' + (i + 1), { 'text-anchor': 'middle', class: 'lbl' });
+    if (tl.items.length > 1 && X(it.t0 + it.T) - X(it.t0) > 30) text((X(it.t0) + X(it.t0 + it.T)) / 2, mt - 8, 'stroke ' + (i + 1), { 'text-anchor': 'middle', class: 'lbl' });
   });
   const head = duEl('line', { y1: mt, y2: H - mb, stroke: 'var(--dim)', 'stroke-width': 1, visibility: 'hidden' }, svg);
   const hover = duEl('line', { y1: mt, y2: H - mb, stroke: 'var(--ink)', 'stroke-width': 1, 'stroke-dasharray': '3 3', visibility: 'hidden' }, svg);
   const read = text(W - mr, mt - 8, '', { 'text-anchor': 'end', class: 'lbl' });
-  duSpeedState = { tl, X, head, hover, read, ml, mr, W, profs };
-  const nP = profs.reduce((n, p) => n + p.pulses.length, 0), fast = Math.max(...profs.flatMap(p => p.speed));
-  note.textContent = `${tl.items.length} stroke${tl.items.length === 1 ? '' : 's'}, ${nP} pulse${nP === 1 ? '' : 's'}, ${(tl.total / 1000).toFixed(2)} s; fastest ${Math.round(fast).toLocaleString()} units/s. ` +
-    'Bold: the pen\'s speed along the path. Thin: each lognormal pulse (added as vectors, so they cancel where the path turns back). ○: where two pulses meet. Shaded: the pen in the air.';
+  const nP = profs.reduce((n, p) => n + p.pulses.length, 0), fast = Math.max(0, ...profs.flatMap(p => p.speed));
+  return { svg, tl, X, head, hover, read, ml, mr, W, profs, pulses: nP, fastest: fast };
 }
-function duSpeedHead(t) {
-  const st = duSpeedState;
+function speedHead(st, t) {
   if (!st) return;
   if (t === null) { st.head.setAttribute('visibility', 'hidden'); return; }
-  const x = st.X(t);
-  st.head.setAttribute('x1', x); st.head.setAttribute('x2', x); st.head.setAttribute('visibility', 'visible');
+  st.head.setAttribute('x1', st.X(t)); st.head.setAttribute('x2', st.X(t)); st.head.setAttribute('visibility', 'visible');
 }
-function duSpeedAt(t) {
-  const st = duSpeedState;
+function speedAt(st, t) {
   for (let i = 0; i < st.tl.items.length; i++) {
     const it = st.tl.items[i];
     if (it.air && t >= it.air.t0 && t < it.t0) return { v: it.air.d * (Anulekha.pulse((t - it.air.t0 + 5) / it.air.T) - Anulekha.pulse((t - it.air.t0) / it.air.T)) / 5 * 1000, air: true };
@@ -1781,24 +1876,50 @@ function duSpeedAt(t) {
   }
   return null;
 }
-$('du-speed-svg').addEventListener('pointermove', ev => {
-  const st = duSpeedState;
-  if (!st || !duFlip) return;
-  const r = $('du-speed-svg').getBoundingClientRect(), x = (ev.clientX - r.left) / r.width * st.W;
-  const t = Math.max(0, Math.min(st.tl.total, (x - st.ml) / (st.W - st.ml - st.mr) * st.tl.total));
-  st.hover.setAttribute('x1', st.X(t)); st.hover.setAttribute('x2', st.X(t)); st.hover.setAttribute('visibility', 'visible');
-  const sp = duSpeedAt(t), pen = duPenAt(st.tl, t);
-  st.read.textContent = `${(t / 1000).toFixed(2)} s · ${sp ? Math.round(sp.v).toLocaleString() + ' units/s' : ''}${sp && sp.air ? ' (pen up)' : sp ? ' (stroke ' + sp.stroke + ')' : ''}`;
-  let m = duSvg.querySelector('#du-hover-pen');
-  if (!m) m = duEl('circle', { id: 'du-hover-pen', r: 0.42 * duG().w, fill: 'none', stroke: 'var(--ink)', 'stroke-width': 2.5, 'vector-effect': 'non-scaling-stroke' }, duFlip);
-  if (pen) { m.setAttribute('cx', pen[0]); m.setAttribute('cy', pen[1]); m.setAttribute('stroke-dasharray', pen[2] ? '3 3' : 'none'); m.setAttribute('visibility', 'visible'); }
-});
-$('du-speed-svg').addEventListener('pointerleave', () => {
-  const st = duSpeedState;
-  if (st) { st.hover.setAttribute('visibility', 'hidden'); st.read.textContent = ''; }
-  const m = duSvg.querySelector('#du-hover-pen');
-  if (m) m.remove();
-});
+// hovering a chart: the time and speed, and a ring where the pen is in ringParent()
+function speedHover(svg, state, ringParent, w) {
+  svg.addEventListener('pointermove', ev => {
+    const st = state(), parent = ringParent();
+    if (!st || !parent) return;
+    const r = svg.getBoundingClientRect(), x = (ev.clientX - r.left) / r.width * st.W;
+    const t = Math.max(0, Math.min(st.tl.total, (x - st.ml) / (st.W - st.ml - st.mr) * st.tl.total));
+    st.hover.setAttribute('x1', st.X(t)); st.hover.setAttribute('x2', st.X(t)); st.hover.setAttribute('visibility', 'visible');
+    const sp = speedAt(st, t), pen = penAt(st.tl, t);
+    st.read.textContent = `${(t / 1000).toFixed(2)} s · ${sp ? Math.round(sp.v).toLocaleString() + ' units/s' : ''}${sp && sp.air ? ' (pen up)' : sp && st.tl.items.length > 1 ? ' (stroke ' + sp.stroke + ')' : ''}`;
+    let m = parent.querySelector('.hover-pen');
+    if (!m) m = duEl('circle', { class: 'hover-pen', r: 0.42 * w(), fill: 'none', stroke: 'var(--ink)', 'stroke-width': 2.5, 'vector-effect': 'non-scaling-stroke' }, parent);
+    if (pen) { m.setAttribute('cx', pen[0]); m.setAttribute('cy', pen[1]); m.setAttribute('stroke-dasharray', pen[2] ? '3 3' : 'none'); }
+  });
+  svg.addEventListener('pointerleave', () => {
+    const st = state(), parent = ringParent();
+    if (st) { st.hover.setAttribute('visibility', 'hidden'); st.read.textContent = ''; }
+    const m = parent && parent.querySelector('.hover-pen');
+    if (m) m.remove();
+  });
+}
+// in the glyph window, under the glyph (the "speed profile" tick box)
+let duSpeedState = null;
+const DU_SPEED_KEY = 'anulekha.speedProfile';
+try { $('du-speed-on').checked = localStorage.getItem(DU_SPEED_KEY) === '1'; } catch (e) { }
+$('du-speed-on').onchange = () => {
+  try { localStorage.setItem(DU_SPEED_KEY, $('du-speed-on').checked ? '1' : '0'); } catch (e) { }
+  duSpeedDraw();
+};
+window.addEventListener('resize', () => { if (duName && $('du-speed-on').checked) duSpeedDraw(); });
+function duSpeedDraw() {
+  const box = $('du-speed'), note = $('du-speed-note');
+  box.hidden = !duName || !$('du-speed-on').checked;
+  duSpeedState = null;
+  if (box.hidden) return;
+  let tl;
+  try { tl = duTimeline(duG()); } catch (e) { tl = null; }
+  if (!tl || !tl.items.length || !tl.total) { $('du-speed-svg').textContent = ''; note.textContent = 'No pen path to time yet.'; return; }
+  const st = duSpeedState = drawSpeed($('du-speed-svg'), tl, 190);
+  note.textContent = `${tl.items.length} stroke${tl.items.length === 1 ? '' : 's'}, ${st.pulses} pulse${st.pulses === 1 ? '' : 's'}, ${(tl.total / 1000).toFixed(2)} s; fastest ${Math.round(st.fastest).toLocaleString()} units/s (the panel's Handwriting). ` +
+    'Bold: the pen\'s speed along the path. Thin: each lognormal pulse (added as vectors, so they cancel where the path turns back). ○: where two pulses meet. Shaded: the pen in the air.';
+}
+const duSpeedHead = t => speedHead(duSpeedState, t);
+speedHover($('du-speed-svg'), () => duSpeedState, () => duFlip, () => duG().w);
 
 // open / close / step
 function openWin(name) {
@@ -1810,6 +1931,7 @@ function openWin(name) {
     return;
   }
   duName = name; duTrace = []; duMissing = []; duLastTap = null;
+  HAND.preview = name;
   $('win').classList.add('open');
   duTraceStatus(''); duSplitStatus(''); $('du-save-status').textContent = '';
   $('du-preview-box').hidden = true;
@@ -1825,6 +1947,7 @@ function closeWin(quiet) {
   cancelAnimationFrame(duRaf);
   $('win').classList.remove('open');
   duName = null;
+  if (view.kind === 'font') handPreview();
 }
 $('win-close').onclick = () => closeWin();
 $('win').addEventListener('click', e => { if (e.target === $('win')) closeWin(); });

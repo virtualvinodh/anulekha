@@ -32,7 +32,8 @@
    A player: { done (Promise), stop(), pause(), resume(), speed, paused }.
    Helpers (the Ductus tab used them; kept for other pages): glyph, edgesOf, strokePoints, cumLen, segmentStroke,
    strokesFor, checkPath, outlineOf, GAP. Also Anulekha.motion(segmentStroke(points, w), w): how fast the
-   pen moves along one pen stroke (sigma-lognormal; at(t) -> length written), Anulekha.airTime(distance), Anulekha.pulse(u): how far
+   pen moves along one pen stroke (sigma-lognormal; at(t) -> length written; motion(prims, w, style, seed)
+   for a handwriting style, Anulekha.STYLE the defaults), Anulekha.airTime(distance, style), Anulekha.pulse(u): how far
    through one lognormal pulse (0..1) at u = 0..1 of its time.
 
    Colours: ink and pen are currentColor, the ghost (the text still to be written) is
@@ -102,14 +103,44 @@
     return s * (1 - (((((1.061405429 * t - 1.453152027) * t) + 1.421413741) * t - 0.284496736) * t + 0.254829592) * t * Math.exp(-x * x));
   }
   const PHI = x => 0.5 * (1 + erf(x / Math.SQRT2));
-  const LOGN_MU = Math.log(0.55), LOGN_SIGMA = 0.45, LOGN_SPAN = 1.6;
-  const LOGN_END = PHI((Math.log(LOGN_SPAN) - LOGN_MU) / LOGN_SIGMA);
-  const progress = u => u <= 0 ? 0 : u >= 1 ? 1 : PHI((Math.log(u * LOGN_SPAN) - LOGN_MU) / LOGN_SIGMA) / LOGN_END;
-  // how long a pulse of length L (font units) takes, ms: longer movements are faster (isochrony)
-  const PULSE_MS = 380;
-  const primTime = L => PULSE_MS * Math.sqrt(Math.max(L, 40) / 300);
-  // the pen in the air between two strokes: a lift, a movement as long as the distance, a landing
-  const airTime = d => 80 + 0.6 * primTime(d);
+  // The handwriting: how the pen moves (the path is the font's). Anulekha.STYLE has the defaults;
+  // a page passes its own as create({ style }) or W.setStyle(), the editor's Handwriting panel sets them.
+  //   tempo     ms a 300-unit movement takes (lower: a faster writer)
+  //   sizeLaw   how duration grows with length: time ∝ length^sizeLaw (0: all the same time, isochrony;
+  //             0.5: square root; 1: constant speed)
+  //   ovSmooth  overlap of the next movement where the path carries on smoothly (0..0.9; low: the pen
+  //             slows at every join, a learner; high: it carries through, fluent)
+  //   ovSharp   the same at a corner (120° or sharper)
+  //   sigma     σ, the width of each lognormal pulse (small: sharp, quick acceleration; large: sluggish)
+  //   peak      e^μ: where in its time a pulse peaks (μ = ln peak)
+  //   cutDeg    a turn sharper than this starts a new movement (180: only at up / down strokes)
+  //   split     each movement made of this many smaller ones (1..4: broken, hesitant writing)
+  //   lift      pen-up moves take this many times as long
+  //   pauses    the pauses between glyphs, syllables, words and lines, times this
+  //   variation 0..1: each movement's tempo, overlap and shape vary at random (seeded by where it is
+  //             written, so the same text comes out the same), as no two letters by hand are alike
+  const STYLE = Object.freeze({ tempo: 380, sizeLaw: 0.5, ovSmooth: 0.65, ovSharp: 0.35, sigma: 0.45, peak: 0.55,
+                                cutDeg: 50, split: 1, lift: 1, pauses: 1, variation: 0 });
+  const styleOf = st => (st && st !== STYLE ? Object.assign({}, STYLE, st) : STYLE);
+  // one lognormal pulse: progress(u) for u = 0..1 of its time, and where it is fastest. The pulse
+  // runs to x = span on the lognormal's own scale (wider for a large σ, so it is not cut off).
+  const LOGN_SPAN = 1.6;
+  function pulseShape(sigma, peak) {
+    const mu = Math.log(peak), span = Math.max(LOGN_SPAN, Math.exp(mu + 2.3 * sigma)), end = PHI((Math.log(span) - mu) / sigma);
+    return { prog: u => u <= 0 ? 0 : u >= 1 ? 1 : PHI((Math.log(u * span) - mu) / sigma) / end, uPeak: Math.exp(mu - sigma * sigma) / span };
+  }
+  const SHAPE = pulseShape(STYLE.sigma, STYLE.peak);
+  const progress = SHAPE.prog;
+  // how long a movement of length L (font units) takes, ms; the pen in the air between two strokes:
+  // a lift, a movement as long as the distance, a landing
+  const primTime = (L, st = STYLE) => st.tempo * (st.sizeLaw === 0.5 ? Math.sqrt(Math.max(L, 40) / 300) : Math.pow(Math.max(L, 40) / 300, st.sizeLaw));
+  const airTime = (d, style) => { const st = styleOf(style); return st.lift * (80 + 0.6 * primTime(d, st)); };
+  // a small seeded random number generator (mulberry32) and a normal deviate from it
+  function rng(seed) {
+    let a = seed >>> 0;
+    const u = () => { a = (a + 0x6D2B79F5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+    return () => Math.sqrt(-2 * Math.log(u() || 1e-12)) * Math.cos(2 * Math.PI * u());
+  }
   let maskSeq = 0;
 
   function cumLen(P) {
@@ -163,11 +194,10 @@
   // Added as vectors, pulses lose some distance where they overlap at an angle; so each pulse's
   // amplitude D is fitted (a few passes) until the stretch between two meeting points comes out at
   // its length, and only what is left (a percent or so) is taken up by stretching time.
-  //   motion(prims, w) -> { T (ms), total (length), pulses, at(t) -> length written by time t,
+  //   motion(prims, w, style, seed) -> { T (ms), total (length), pulses, at(t) -> length written by time t,
   //                         profile() -> { dt, speed: [units/s every dt ms], joins: [ms],
   //                                        pulses: [{ t0, T, L, v: [that pulse's own speed] }] } }
-  const OV_SMOOTH = 0.65, OV_SHARP = 0.35, SHARP_DEG = 120, CUT_DEG = 50, DT = 5;
-  const U_PEAK = Math.exp(LOGN_MU - LOGN_SIGMA * LOGN_SIGMA) / LOGN_SPAN;     // where a pulse is fastest
+  const SHARP_DEG = 120, DT = 5;
   function tangentAt(P, c, s, h) {
     const total = c[c.length - 1];
     const a = pointAt(P, c, Math.max(0, s - h)), b = pointAt(P, c, Math.min(total, s + h));
@@ -179,17 +209,18 @@
     return Math.acos(Math.max(-1, Math.min(1, a[0] * b[0] + a[1] * b[1]))) * 180 / Math.PI;
   };
   // the sharpest points of turns of more than CUT_DEG (over about a stroke width): arc lengths
-  function sharpTurns(P, c, h) {
+  function sharpTurns(P, c, h, cutDeg) {
     const total = c[c.length - 1], out = [], samples = [];
-    if (total < 3 * h) return out;
+    if (total < 3 * h || cutDeg >= 180) return out;
     for (let s = h; s <= total - h; s += Math.max(3, h / 4)) samples.push([s, turnAt(P, c, s, h)]);
     samples.forEach(([s, d], i) => {
-      if (d < CUT_DEG || (i && samples[i - 1][1] > d) || (i + 1 < samples.length && samples[i + 1][1] >= d)) return;
+      if (d < cutDeg || (i && samples[i - 1][1] > d) || (i + 1 < samples.length && samples[i + 1][1] >= d)) return;
       if (!out.length || s - out[out.length - 1] >= 2 * h) out.push(s);
     });
     return out;
   }
-  function motion(prims, w) {
+  function motion(prims, w, style, seed) {
+    const st = styleOf(style), gauss = st.variation > 0 ? rng(seed || 1) : null, vary = st.variation;
     const P = [], cuts = [];
     let acc = 0;
     prims.forEach((pr, i) => {
@@ -199,23 +230,38 @@
     });
     const c = cumLen(P), total = c[c.length - 1], h = Math.max(0.75 * w, 8);
     if (P.length < 2 || total < 1) {
-      const T = primTime(0);
+      const T = primTime(0, st);
       return { T, total, pulses: 1, at: t => (t >= T ? total : 0), profile: () => ({ dt: T, speed: [0, 0], joins: [], pulses: [] }) };
     }
-    const b = [0];
-    [...cuts, ...sharpTurns(P, c, h)].sort((x, y) => x - y)
+    let b = [0];
+    [...cuts, ...sharpTurns(P, c, h, st.cutDeg)].sort((x, y) => x - y)
       .forEach(s => { if (s - b[b.length - 1] > h && total - s > h) b.push(s); });
     b.push(total);
+    if (st.split > 1) {                       // each movement made of smaller ones
+      const nb = [0];
+      for (let i = 0; i + 1 < b.length; i++) {
+        const L = b[i + 1] - b[i], n = Math.max(1, Math.min(Math.round(st.split), Math.floor(L / (2 * h))));
+        for (let k = 1; k <= n; k++) nb.push(b[i] + L * k / n);
+      }
+      b = nb;
+    }
+    const shape = st.sigma === STYLE.sigma && st.peak === STYLE.peak ? SHAPE : pulseShape(st.sigma, st.peak);
     const pulses = [];
     for (let i = 0; i + 1 < b.length; i++) {
-      const L = b[i + 1] - b[i], T = primTime(L);
+      const L = b[i + 1] - b[i];
+      let T = primTime(L, st), sh = shape, ovJ = 0;
+      if (gauss) {                              // this movement's own tempo, shape and overlap
+        T *= Math.exp(0.2 * vary * gauss());
+        sh = pulseShape(Math.min(1.2, Math.max(0.1, st.sigma * Math.exp(0.2 * vary * gauss()))), Math.min(0.95, Math.max(0.2, st.peak * Math.exp(0.1 * vary * gauss()))));
+        ovJ = 0.1 * vary * gauss();
+      }
       let t0 = 0;
       if (i) {
         const q = pulses[i - 1], turn = turnAt(P, c, b[i], h);
-        const ov = OV_SMOOTH - (OV_SMOOTH - OV_SHARP) * Math.min(1, turn / SHARP_DEG);
+        const ov = Math.min(0.9, Math.max(0, st.ovSmooth - (st.ovSmooth - st.ovSharp) * Math.min(1, turn / SHARP_DEG) + ovJ));
         t0 = q.t0 + q.T - ov * Math.min(q.T, T);
       }
-      pulses.push({ s0: b[i], L, t0, T });
+      pulses.push({ s0: b[i], L, t0, T, prog: sh.prog, uPeak: sh.uPeak });
     }
     const K = Math.ceil(Math.max(...pulses.map(q => q.t0 + q.T)) / DT);
     const S = new Float64Array(K + 1), V = new Float64Array(K + 1);
@@ -225,7 +271,7 @@
       for (let k = 1; k <= K; k++) {
         const u0 = ((k - 1) * DT - q.t0) / q.T, u1 = (k * DT - q.t0) / q.T;
         if (u1 <= 0 || u0 >= 1) continue;
-        const g0 = progress(u0), g1 = progress(u1);
+        const g0 = q.prog(u0), g1 = q.prog(u1);
         if (g1 > g0) out[k] = [g1 - g0, tangentAt(P, c, q.s0 + q.L * (g0 + g1) / 2, h / 2)];
       }
       return out;
@@ -242,8 +288,8 @@
       pins = [[0, 0]];
       for (let i = 0; i + 1 < pulses.length; i++) {
         const q = pulses[i], n = pulses[i + 1];
-        const k0 = Math.max(pins[pins.length - 1][0] + 1, Math.round((q.t0 + U_PEAK * q.T) / DT));
-        const k1 = Math.min(K - 1, Math.round((n.t0 + U_PEAK * n.T) / DT));
+        const k0 = Math.max(pins[pins.length - 1][0] + 1, Math.round((q.t0 + q.uPeak * q.T) / DT));
+        const k1 = Math.min(K - 1, Math.round((n.t0 + n.uPeak * n.T) / DT));
         if (k0 > k1) continue;
         let km = k0;
         for (let k = k0 + 1; k <= k1; k++) if (V[k] < V[km]) km = k;
@@ -289,8 +335,9 @@
   const DEFAULT_SCRIPT = '\\p{L}\\p{M}\\p{N}';
   const DROP_SEL = '.ann, .tex-ann, .tex-lbl, .tex-guide, .label, .seq, script, style, button, .ikd-hover';
 
-  function create({ data, harfbuzz, script }) {
+  function create({ data, harfbuzz, script, style: style0 }) {
     injectCss();
+    let hand = styleOf(style0);           // the handwriting (not `style`: playInline has a <style> of that name)
     // the script's characters; worth writing: those, joiners, variation selectors, the dotted
     // circle and white space
     const SCRIPT = script || DEFAULT_SCRIPT;
@@ -481,7 +528,7 @@
       const strokes = [], fades = [], prims = [], groups = [], airs = [];
       let t = 0, penAt = null;                 // where the pen last left the paper (this svg's units)
       placements.forEach(pl => {
-        let pending = pl.gap || 0;
+        let pending = (pl.gap || 0) * hand.pauses;
         const grp = el('g', { transform: `translate(${pl.gx},${pl.gy}) scale(1,-1)` }, parent);
         if (opts.ghost) outlineInto(grp, pl, opts.ghostClass || 'ikd-ghost');
         if (!pl.strokes) {
@@ -509,12 +556,14 @@
           // least the pause asked for between glyphs and syllables)
           const from = [pl.gx + P[0][0], pl.gy - P[0][1]];
           if (penAt) {
-            const air = airTime(Math.hypot(from[0] - penAt[0], from[1] - penAt[1])), wait = Math.max(pending, air);
+            const air = airTime(Math.hypot(from[0] - penAt[0], from[1] - penAt[1]), hand), wait = Math.max(pending, air);
             airs.push({ a: penAt, b: from, t0: t + wait - air, T: air });
             t += wait;
           } else t += pending;
           pending = 0;
-          const m = motion(primList, w), end = t + m.T;
+          // the seed: where it is written, so the same text varies the same way every time
+          const seed = (Math.round(pl.gx) * 73856093) ^ (Math.round(pl.gy) * 19349663) ^ (from[0] * 83492791 | 0) ^ (from[1] * 2654435761 | 0);
+          const m = motion(primList, w, hand, seed), end = t + m.T;
           const c = cumLen(P), total = c[c.length - 1];
           const line = el('polyline', { points: ptsAttr(P), fill: 'none', stroke: '#fff', 'stroke-width': 1.45 * w,
                                         'stroke-linecap': 'round', 'stroke-linejoin': 'round', visibility: 'hidden' }, mask);
@@ -1030,7 +1079,7 @@
         pls[0].gap = 0;
         hide(s);
         s.rv = reveal(g, pls, { ghost: true, penR: Math.max(0.035 * upem, 2.2 / k) });
-        const gap = prevY === null ? 0 : Math.abs(s.rect.top - prevY) > 2 ? GAP.line : GAP.space;
+        const gap = (prevY === null ? 0 : Math.abs(s.rect.top - prevY) > 2 ? GAP.line : GAP.space) * hand.pauses;
         prevY = s.rect.top;
         elapsed = -gap;
         return true;
@@ -1247,9 +1296,11 @@
       data, upem, GAP, ready, glyph, outlineOf, edgesOf, strokePoints, cumLen, segmentStroke, strokesFor, checkPath,
       layout, reveal, write, playOver, playInline, popover, closePopover, attachHover, textOf, hasScript, hasTigalari: hasScript,
       units, joinUnits, syllableAt,
+      get style() { return hand; },
+      setStyle(st) { hand = styleOf(st); },
     };
   }
 
-  global.Anulekha = { create, GAP, SPEEDS, segmentStroke, cumLen, motion, airTime, pulse: progress };
+  global.Anulekha = { create, GAP, SPEEDS, STYLE, segmentStroke, cumLen, motion, airTime, pulse: progress };
   global.IkshuDuctus = global.Anulekha;      // the name the Ikshu pages first used
 })(typeof window !== 'undefined' ? window : this);

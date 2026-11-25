@@ -1,7 +1,7 @@
 """
 anulekha serve: the editor as a local app. Projects are folders under one directory:
 
-    <projects>/<project>/anulekha.json        {"name", "fonts": [{"id", "file"}], "profile": {...}}
+    <projects>/<project>/anulekha.json        {"name", "fonts": [{"id", "file"}], "profile": {...}, "handwriting": {...}}
     <projects>/<project>/fonts/<font file or .ufo folder>
     <projects>/<project>/fixes/<font id>.json  hand fixes and what is written as one:
                                                {"version": 1, "ductus": {glyph or "base+mark": fix},
@@ -16,7 +16,7 @@ API (JSON): GET/POST /api/projects; GET /api/projects/P; POST /api/projects/P/fo
 the body, its name in X-Filename: a .ttf / .otf, or a .zip holding a .ufo); DELETE …/fonts/F;
 GET …/fonts/F/glyphs; POST / GET / DELETE …/fonts/F/compute (start, progress, cancel);
 GET …/fonts/F/ductus; POST …/fonts/F/fixes {ductus, paths, joins, together, apart}; POST …/profile;
-POST …/fonts/F/preview; GET / POST …/fonts/F/categories {categories: [...]} (the whole list);
+POST …/fonts/F/preview; POST …/handwriting {handwriting}; GET / POST …/fonts/F/categories {categories: [...]} (the whole list);
 GET / POST /api/projects/P/texts, DELETE …/texts/NAME. The page is app/index.html.
 """
 import http.server
@@ -114,6 +114,23 @@ class Store:
             return self.to_profile(self.meta(pid).get("profile"))
         except ValueError:
             return INDIC
+
+    # the handwriting: how the pen moves (writer.js STYLE); no recompute, the paths stay
+    HANDWRITING = {"tempo": (80, 1500), "sizeLaw": (0, 1), "ovSmooth": (0, 0.9), "ovSharp": (0, 0.9), "sigma": (0.1, 1.2),
+                   "peak": (0.2, 0.95), "cutDeg": (10, 180), "split": (1, 4), "lift": (0.2, 4), "pauses": (0, 4), "variation": (0, 1)}
+
+    def set_handwriting(self, pid, h):
+        if not isinstance(h, dict): raise ValueError("handwriting is a map of settings")
+        out = {}
+        for k, v in h.items():
+            if k not in self.HANDWRITING: raise ValueError(f"no handwriting setting {k!r}")
+            lo, hi = self.HANDWRITING[k]
+            if not isinstance(v, (int, float)) or isinstance(v, bool) or not lo <= v <= hi: raise ValueError(f"{k}: {lo} to {hi}")
+            out[k] = round(v) if k == "split" else v
+        m = self.meta(pid)
+        m["handwriting"] = out
+        self.save_meta(pid, m)
+        return out
 
     def set_profile(self, pid, p):
         """Save the project's writing habits. Fixes naming a guess ("candidate": n) are first turned into
@@ -438,7 +455,7 @@ def make_handler(store):
                 pid = parts[0]
                 if len(parts) == 1 and method == "GET":
                     m = store.meta(pid)
-                    return self.send_json(dict(id=pid, name=m.get("name", pid), profile=m.get("profile"),
+                    return self.send_json(dict(id=pid, name=m.get("name", pid), profile=m.get("profile"), handwriting=m.get("handwriting", {}),
                                                fonts=[store.font_info(pid, f) for f in m.get("fonts", [])]))
                 if parts[1:] == ["texts"]:
                     if method == "GET": return self.send_json(store.texts(pid))
@@ -449,6 +466,8 @@ def make_handler(store):
                         return self.send_json({"name": store.add_text(pid, text, req.get("name"))})
                 if len(parts) == 3 and parts[1] == "texts" and method == "DELETE":
                     store.remove_text(pid, parts[2]); return self.send_json({"ok": True})
+                if parts[1:] == ["handwriting"] and method == "POST":
+                    return self.send_json(dict(handwriting=store.set_handwriting(pid, json.loads(self.body() or b"{}").get("handwriting"))))
                 if parts[1:] == ["profile"] and method == "POST":
                     pr, frozen = store.set_profile(pid, json.loads(self.body() or b"{}").get("profile"))
                     return self.send_json(dict(profile=store.profile_json(pr), frozen=frozen))
