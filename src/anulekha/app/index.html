@@ -214,37 +214,78 @@
   .gtable tr.on td { background: var(--hover); font-weight: 600; }
   .gtable tr.on td:first-child { box-shadow: inset 3px 0 0 var(--ink); }
   /* the glyph window (from Ikshu's glyph viewer, Ductus tab) */
-  #win { position: fixed; inset: 0; background: var(--backdrop); display: none; align-items: center; justify-content: center; padding: 20px; z-index: 20; }
-  #win.open { display: flex; }
-  #win-panel { position: relative; background: var(--card); border: 1px solid var(--line); border-radius: 14px; width: 100%; max-width: 1120px; max-height: 94vh;
-    overflow-y: auto; display: grid; grid-template-columns: minmax(0, 1fr) 320px; box-shadow: var(--shadow); }
-  @media (max-width: 780px) { #win-panel { grid-template-columns: 1fr; } }
-  #du-canvas-wrap { background: var(--paper); border-radius: 14px 0 0 14px; padding: 14px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; min-height: 380px; position: relative; }
-  #du-skel-banner { position: absolute; top: 10px; left: 50%; transform: translateX(-50%); z-index: 2; padding: 5px 12px; border-radius: 999px; background: var(--accent); color: var(--accent-ink); font-size: 0.78rem; white-space: nowrap; }
+  /* the glyph workspace: in place of the grid, under the header; the canvas always fits */
+  #win { position: fixed; left: 0; right: 0; bottom: 0; top: var(--hdr-h, 57px); background: var(--paper); display: none; z-index: 20; }
+  #win.open { display: block; }
+  #win-panel { height: 100%; display: grid; grid-template-columns: 54px minmax(0, 1fr) 300px; grid-template-rows: auto minmax(0, 1fr); }
+  @media (max-width: 900px) { #win-panel { grid-template-columns: 48px minmax(0, 1fr) 240px; } }
+  #ws-bar { grid-column: 1 / -1; display: flex; align-items: center; gap: 6px; padding: 7px 12px; border-bottom: 1px solid var(--line); background: var(--card); flex-wrap: wrap; }
+  .wsb { padding: 5px 10px; border-radius: 7px; border: 1px solid var(--line); background: var(--paper); color: var(--ink); font: inherit; font-size: 0.82rem; cursor: pointer; }
+  .wsb:hover { border-color: var(--ink); }
+  .wsb:disabled { opacity: 0.4; cursor: default; border-color: var(--line); }
+  .ws-q { display: inline-flex; align-items: center; gap: 6px; }
+  #du-pos { font-size: 0.82rem; color: var(--dim); font-variant-numeric: tabular-nums; }
+  #du-pos b { color: var(--ink); font-weight: 600; }
+  .ws-sep { width: 1px; align-self: stretch; background: var(--line); margin: 0 4px; }
+  .ws-popwrap { position: relative; }
+  .ws-pop { position: absolute; top: calc(100% + 6px); left: 0; z-index: 40; background: var(--card); border: 1px solid var(--line); border-radius: 10px; box-shadow: var(--shadow); padding: 8px; min-width: 190px; }
+  .ws-pop[hidden] { display: none; }
+  .ws-pop label { display: flex; align-items: center; gap: 8px; padding: 5px 6px; font-size: 0.82rem; cursor: pointer; border-radius: 6px; }
+  .ws-pop label:hover { background: var(--hover); }
+  .ws-pop label kbd { margin-left: auto; }
+  .ws-help { left: auto; right: 0; width: min(440px, 80vw); max-height: 70vh; overflow-y: auto; padding: 14px 16px; font-size: 0.82rem; line-height: 1.45; }
+  .ws-help h4 { margin: 10px 0 4px; font-size: 0.72rem; letter-spacing: 0.06em; text-transform: uppercase; color: var(--dim); }
+  .ws-help h4:first-child { margin-top: 0; }
+  .ws-help dl { margin: 0; } .ws-help dt { font-weight: 600; margin-top: 6px; } .ws-help dd { margin: 0; color: var(--dim); } .ws-help p { margin: 4px 0; color: var(--dim); }
+  kbd { font: 0.7rem ui-monospace, Menlo, monospace; border: 1px solid var(--line); border-bottom-width: 2px; border-radius: 4px; padding: 0 4px; color: var(--dim); }
+  #ws-tools { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 10px 6px; border-right: 1px solid var(--line); background: var(--card); }
+  #ws-tools button { width: 40px; height: 44px; border-radius: 8px; border: 1px solid transparent; background: none; color: var(--ink); cursor: pointer; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; }
+  #ws-tools button .ic { font-size: 1.05rem; line-height: 1; }
+  #ws-tools button kbd { border: none; padding: 0; font-size: 0.6rem; }
+  #ws-tools button:hover { background: var(--hover); }
+  #ws-tools button[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); }
+  #ws-tools button[aria-pressed="true"] kbd { color: var(--accent-ink); }
+  #ws-tools button.locked { box-shadow: inset 0 0 0 2px var(--paper), 0 0 0 2px var(--accent); }
+  #ws-tools button:disabled { opacity: 0.3; cursor: default; }
+  .ws-tsep { width: 24px; height: 1px; background: var(--line); margin: 4px 0; }
+  #du-canvas-wrap { min-height: 0; display: flex; flex-direction: column; gap: 6px; padding: 12px 14px 8px; position: relative; }
+  #du-canvas-wrap.tool-on::after { content: ""; position: absolute; inset: 6px; border: 2px dashed var(--ink); border-radius: 10px; pointer-events: none; opacity: 0.55; }
+  #du-skel-banner { position: absolute; top: 14px; left: 50%; transform: translateX(-50%); z-index: 2; padding: 5px 12px; border-radius: 999px; border: none; background: var(--accent); color: var(--accent-ink); font: inherit; font-size: 0.78rem; white-space: nowrap; cursor: pointer; }
   #du-skel-banner[hidden] { display: none; }
+  #du-svg { flex: 1 1 auto; min-height: 0; width: 100%; height: 100%; touch-action: none; cursor: crosshair; user-select: none; }
   #du-svg.skel { cursor: pointer; }
-  /* the speed profile under the glyph */
-  #du-speed { width: 100%; border-top: 1px solid var(--line); padding-top: 8px; }
-  #du-speed-svg { width: 100%; height: 190px; display: block; cursor: crosshair; touch-action: none; }
+  #du-status { min-height: 1.4em; text-align: center; }
+  #du-status.bad { color: var(--ink); font-weight: 600; }
+  #du-canvas-wrap:focus { outline: none; }
+  #du-speed { width: 100%; flex: 0 1 auto; max-height: 48%; overflow-y: auto; border-top: 1px solid var(--line); padding-top: 8px; }
+  #du-speed-svg { width: 100%; height: 170px; display: block; cursor: crosshair; touch-action: none; }
   #du-speed-svg text { font: 11px system-ui, sans-serif; fill: var(--dim); }
   #du-speed-svg text.lbl { fill: var(--ink); }
   #du-speed-note { margin-top: 4px; }
-  #du-svg { width: 100%; max-height: 76vh; touch-action: none; cursor: crosshair; user-select: none; }
-  #du-info { padding: 20px; display: flex; flex-direction: column; gap: 13px; font-size: 0.84rem; }
-  #du-info h3 { font: 600 1rem/1.3 ui-monospace, "SF Mono", Menlo, monospace; margin: 0; word-break: break-all; padding-right: 30px; }
-  .lab { font-size: 0.68rem; letter-spacing: 0.07em; text-transform: uppercase; color: var(--dim); margin-bottom: 4px; }
+  #du-moves { max-height: 140px !important; }
+  #du-info { min-height: 0; overflow-y: auto; border-left: 1px solid var(--line); background: var(--card); padding: 16px 16px 0; display: flex; flex-direction: column; gap: 14px; font-size: 0.84rem; }
+  #du-info h3 { font: 600 1rem/1.3 ui-monospace, "SF Mono", Menlo, monospace; margin: 0; word-break: break-all; }
+  #du-chars { color: var(--dim); font-size: 0.8rem; margin-top: 3px; }
+  #du-chars .ch { font-family: var(--projfont, inherit); font-size: 1.6rem; color: var(--ink); vertical-align: middle; margin-right: 6px; }
+  #du-fix-state { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 8px; }
+  .chip { font-size: 0.72rem; padding: 2px 8px; border-radius: 999px; border: 1px solid var(--line); color: var(--ink); white-space: nowrap; }
+  .chip.solid { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+  .chip.dash { border-style: dashed; }
+  .chip.dim { color: var(--dim); }
+  .ws-foot { position: sticky; bottom: 0; margin-top: auto; background: var(--card); padding: 10px 0 14px; border-top: 1px solid var(--line); display: flex; flex-direction: column; gap: 6px; }
+  .ws-foot button { width: 100%; padding: 8px; border-radius: 8px; border: 1px solid var(--accent); background: var(--accent); color: var(--accent-ink); font: inherit; font-weight: 600; cursor: pointer; }
+  .ws-foot button:disabled { background: var(--paper); color: var(--dim); border-color: var(--line); cursor: default; font-weight: 500; }
+  #du-guesses td:first-child { white-space: nowrap; }
   .du-note { color: var(--dim); font-size: 0.78rem; line-height: 1.4; }
   .du-note.bad { color: var(--warn); }
   .du-note.good { color: var(--good); }
   .du-row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: 6px; }
-  .du-row button { padding: 4px 9px; border-radius: 6px; border: 1px solid var(--line); background: var(--paper); font-size: 0.78rem; cursor: pointer; }
+  .du-row button { padding: 4px 9px; border-radius: 6px; border: 1px solid var(--line); background: var(--paper); color: var(--ink); font-size: 0.78rem; cursor: pointer; }
   .du-row button:hover { border-color: var(--accent); }
   .du-row button.active { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
   .du-row button.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); font-weight: 600; }
   .du-row label { color: var(--dim); font-size: 0.76rem; }
   .du-path { font: 0.78rem ui-monospace, Menlo, monospace; word-break: break-word; }
-  #win-close { position: absolute; top: 10px; right: 12px; border: none; background: none; font-size: 1.5rem; line-height: 1; cursor: pointer; color: var(--dim); z-index: 2; }
-  #win-close:hover { color: var(--ink); }
   .nav { display: flex; gap: 6px; }
 </style>
 </head>
@@ -266,57 +307,70 @@
   </form>
 </dialog>
 
-<div id="win" role="dialog" aria-label="Glyph">
+<div id="win" role="dialog" aria-modal="true" aria-label="Glyph workspace">
   <div id="win-panel">
-    <button id="win-close" aria-label="Close" title="Close (Esc)">&times;</button>
-    <div id="du-canvas-wrap"><div id="du-skel-banner" hidden></div><svg id="du-svg" role="img" aria-label="Glyph to trace"></svg>
-      <div id="du-speed" hidden><svg id="du-speed-svg" role="img" aria-label="The pen's speed over time"></svg><div class="du-note" id="du-speed-note"></div><div id="du-moves"></div></div></div>
-    <div id="du-info">
-      <div class="row" style="justify-content: space-between;">
-        <div class="nav"><button class="btn" id="du-prev" title="Previous glyph (←)">←</button><button class="btn" id="du-next" title="Next glyph (→)">→</button></div>
-        <span class="note" id="du-pos"></span>
-      </div>
-      <h3 id="du-name"></h3>
-      <div class="du-note" id="du-chars"></div>
+    <div id="ws-bar" role="toolbar" aria-label="Glyph">
+      <button type="button" class="wsb" id="win-close" title="Back to the grid (Esc)">‹ Grid</button>
+      <span class="ws-q"><button type="button" class="wsb" id="du-prev" title="Previous in this list (←)">‹</button><span id="du-pos"></span><button type="button" class="wsb" id="du-next" title="Next in this list (→)">›</button></span>
+      <span class="ws-sep"></span>
+      <button type="button" class="wsb" id="du-play" title="Play (Space)">▶ Play</button><span class="pspeed" title="Playback speed"></span>
+      <span class="ws-sep"></span>
+      <button type="button" class="wsb" id="du-undo" title="Undo (⌘Z)" aria-label="Undo">↶</button><button type="button" class="wsb" id="du-redo" title="Redo (⇧⌘Z)" aria-label="Redo">↷</button>
+      <span class="ws-sep"></span>
+      <span class="ws-popwrap"><button type="button" class="wsb" id="du-view" aria-haspopup="true" aria-expanded="false">View ▾</button>
+        <div class="ws-pop" id="du-view-pop" hidden>
+          <label><input type="checkbox" id="du-edges"> Edge ids <kbd>E</kbd></label>
+          <label><input type="checkbox" id="du-nodes"> Node ids <kbd>N</kbd></label>
+          <label><input type="checkbox" id="du-speed-on"> Speed profile <kbd>P</kbd></label>
+          <label><input type="checkbox" id="du-path-on"> Path as text</label>
+        </div></span>
+      <span style="flex:1"></span>
+      <span class="ws-popwrap"><button type="button" class="wsb" id="du-help" title="How it works (?)" aria-haspopup="true" aria-expanded="false">?</button>
+        <div class="ws-pop ws-help" id="du-help-pop" hidden>
+          <h4>Tools</h4>
+          <dl>
+            <dt>Trace <kbd>T</kbd></dt><dd>Draw over the glyph the way it is written; releasing lifts the pen; start the next stroke where you stopped to carry on. A rough line is fitted onto the centreline (the thin line). Double-click the line to split it there.</dd>
+            <dt>Split <kbd>S</kbd></dt><dd>Click the line where the pen lifts (◆), a junction dot to lift the pen there (ring), a ◆ or ring again to take it away.</dd>
+            <dt>Move <kbd>V</kbd></dt><dd>Drag a node; its edges bend near it. Drop it on another node to merge the two there.</dd>
+            <dt>Merge <kbd>M</kbd></dt><dd>Click two nodes: a crossing found as two junctions (halfway), an end with its junction (the corner goes to the end), a gap between two ends.</dd>
+            <dt>Delete <kbd>X</kbd></dt><dd>Click a node: an end takes its spur, a junction all its edges, a dot the dot.</dd>
+          </dl>
+          <p>Move, Merge, Delete and Split act once, then it is Trace again; Shift-click a tool (or Shift with its key) to keep it. Where an edit leaves two edges meeting at a turn, the node stays, a corner. A skeleton edit takes a traced or picked path back to guess #1 (it named the old edges); split points stay.</p>
+          <h4>Guesses</h4>
+          <p>Every way to walk the centreline, ranked by cost = w₁·extra travel + w₂·turning + w₃·direction (the weights: the side panel's Writing habits). Click one, or press 1–5.</p>
+          <h4>Keys</h4>
+          <p><kbd>Space</kbd> play · <kbd>←</kbd> <kbd>→</kbd> previous / next · <kbd>⌘Z</kbd> <kbd>⇧⌘Z</kbd> undo / redo · <kbd>⌘S</kbd> save · <kbd>Esc</kbd> back to Trace, drop an unfinished trace, then back to the grid</p>
+        </div></span>
+    </div>
+    <div id="ws-tools" role="toolbar" aria-orientation="vertical" aria-label="Tools">
+      <button type="button" data-tool="trace" title="Trace: draw it as written (T)" aria-pressed="true"><span class="ic">✎</span><kbd>T</kbd></button>
+      <button type="button" data-tool="split" title="Split: click where the pen lifts (S)" aria-pressed="false"><span class="ic">◆</span><kbd>S</kbd></button>
+      <span class="ws-tsep"></span>
+      <button type="button" data-tool="move" title="Move a node: drag it (V)" aria-pressed="false"><span class="ic">✥</span><kbd>V</kbd></button>
+      <button type="button" data-tool="merge" title="Merge two nodes: click both (M)" aria-pressed="false"><span class="ic">⋈</span><kbd>M</kbd></button>
+      <button type="button" data-tool="delete" title="Delete a node (X)" aria-pressed="false"><span class="ic">✕</span><kbd>X</kbd></button>
+    </div>
+    <div id="du-canvas-wrap" tabindex="-1">
+      <button type="button" id="du-skel-banner" hidden title="Back to Trace (Esc)"></button>
+      <svg id="du-svg" role="img" aria-label="The glyph and its pen path"></svg>
+      <div id="du-status" class="du-note" aria-live="polite"></div>
+      <div id="du-speed" hidden><svg id="du-speed-svg" role="img" aria-label="The pen's speed over time"></svg><div class="du-note" id="du-speed-note"></div><div id="du-moves"></div></div>
+    </div>
+    <aside id="du-info" aria-label="This glyph">
+      <div class="ws-head"><h3 id="du-name"></h3><div id="du-chars"></div><div id="du-fix-state"></div></div>
       <div>
-        <div class="lab">Trace it</div>
-        <div class="du-note">Draw over the glyph the way it is written: press, draw, release. Releasing lifts the pen; start the next stroke where you stopped to carry on. A rough line is fine: it is fitted onto the glyph's centreline.</div>
-        <div class="du-row"><button id="du-undo">Undo stroke</button><button id="du-clear">Clear trace</button><button id="du-play">Play</button><span class="pspeed" title="Playback speed: how fast Play runs (the hand itself is the Handwriting panel's)"></span>
-          <label><input type="checkbox" id="du-edges"> edge ids</label>
-          <label><input type="checkbox" id="du-nodes"> node ids</label>
-          <label title="The pen's speed over time, under the glyph (sigma-lognormal: one pulse per stroke piece)"><input type="checkbox" id="du-speed-on"> speed profile</label></div>
-        <div class="du-note" id="du-trace-status"></div>
-      </div>
-      <div>
-        <div class="lab">Split a stroke</div>
-        <div class="du-note">The thin line is the centreline, the dots its junctions and ends. Double-click the line where the pen lifts: the stroke splits there (◆). Double-click a junction dot to lift the pen there (a ring). Double-click a ◆ or ring again to take it away.</div>
-        <div class="du-note" id="du-split-status"></div>
-      </div>
-      <div id="du-skel">
-        <div class="lab">Skeleton</div>
-        <div class="du-note">Edit the centreline itself: switch a mode on, then use its dots (the nodes); while one is on, a press on a node edits it (drawing and double-clicking elsewhere work as always; Esc, or the mode again, switches it off, and another glyph starts with none). <b>Delete</b>: click a node (an end takes its spur with it, a junction all its edges, a dot the dot). <b>Merge</b>: click one node, then the other (a crossing found as two junctions: halfway; an end with a junction: the corner goes to the end; a gap between two ends), or drop a node on another in Move. <b>Move</b>: drag a node; its edges bend near it. Where an edit leaves two edges meeting at a turn, the node stays as a corner. A traced path or a picked guess refers to the old edges, so an edit takes the path back to guess #1 (split points stay).</div>
-        <div class="du-row"><button data-skel="move" title="Drag a node">Move</button><button data-skel="merge" title="Click two nodes">Merge</button><button data-skel="delete" title="Click a node">Delete</button>
-          <button id="du-skel-undo" title="Take the last skeleton edit back">Undo skeleton edit</button><button id="du-skel-reset" title="The centreline as found, no edits">Reset skeleton</button></div>
-        <div class="du-note" id="du-skel-status"></div>
-      </div>
-      <div>
-        <div class="lab">Or pick a guess</div>
+        <div class="lab">Guesses</div>
         <table class="gtable" id="du-guesses"></table>
-        <div class="du-note">cost = w₁·extra travel + w₂·turning + w₃·direction (the panel's "How it's calculated").</div>
-        <div class="du-row"><button id="du-preview" title="Rank this glyph again with the writing-habits panel's settings, without applying them">Preview with the panel's settings</button></div>
+        <div class="du-row"><button type="button" id="du-preview" title="Rank this glyph with the side panel's Writing habits as they are now, without applying them">Rank with the panel's settings</button></div>
         <div id="du-preview-box" hidden>
           <div class="du-note" id="du-preview-note"></div>
           <table class="gtable" id="du-preview-table"></table>
         </div>
       </div>
-      <div>
-        <div class="lab">Path</div>
-        <div class="du-path" id="du-path"></div>
-        <div class="du-note" id="du-fix-state"></div>
-      </div>
-      <div class="du-row"><button id="du-save" class="primary">Save fixes</button></div>
-      <div class="du-note" id="du-save-status"></div>
-    </div>
+      <div class="du-path" id="du-path" hidden></div>
+      <div class="du-row"><button type="button" id="du-revert" title="Take this glyph's fix away: its traced path or guess, split points and skeleton edits">Revert to Auto</button></div>
+      <div class="ws-foot"><button type="button" id="du-save" class="primary" title="Save every fix of this font (⌘S)">Save fixes</button><div class="du-note" id="du-save-status"></div></div>
+    </aside>
   </div>
 </div>
 
@@ -403,6 +457,14 @@ const REVIEW_FLAGS = ['close call', 'closed loop (start guessed)'];
 // ---------------------------------------------------------------- routing: #/  #/p/ID  #/p/ID/f/FONT
 let view = {}, lastHash = location.hash;
 async function route() {
+  const gm = location.hash.match(/^#\/p\/([^/]+)\/f\/([^/]+)(?:\/g\/(.+))?$/);
+  const glyph = gm && gm[3] ? decodeURIComponent(gm[3]) : null;
+  if (gm && view.kind === 'font' && view.pid === decodeURIComponent(gm[1]) && view.fid === decodeURIComponent(gm[2])) {
+    lastHash = location.hash;                     // the same font: only the workspace opens or closes
+    if (glyph && glyph !== duName) openWin(glyph, 'route');
+    else if (!glyph && duName) closeWin(true);
+    return;
+  }
   if (view.kind === 'font' && location.hash !== lastHash && duUnsavedCount()) {
     const to = location.hash, n = duUnsavedCount();
     history.replaceState(null, '', lastHash);
@@ -416,7 +478,8 @@ async function route() {
   stopPolling();
   if (!m) return showProjects();
   if (!m[2]) return showProject(decodeURIComponent(m[1]));
-  return showFont(decodeURIComponent(m[1]), decodeURIComponent(m[2]));
+  await showFont(decodeURIComponent(m[1]), decodeURIComponent(m[2]));
+  if (glyph) openWin(glyph, 'route');
 }
 window.addEventListener('hashchange', route);
 function crumbs(items) {
@@ -524,6 +587,10 @@ async function showFont(pid, fid) {
   CAT = 'all';
   try { const c = localStorage.getItem(`anulekha.cat.${pid}/${fid}`); if (c && CATS.some(x => x.name === c)) CAT = c; } catch (e) { }
   await loadDuctus();
+  // the font itself, for its characters in the workspace (a UFO: its compiled copy, if any)
+  const fam = 'anulekha-' + fid.replace(/[^A-Za-z0-9_-]/g, '_');
+  new FontFace(fam, `url(/api/projects/${enc(pid)}/fonts/${enc(fid)}/file)`).load()
+    .then(ff => { document.fonts.add(ff); document.documentElement.style.setProperty('--projfont', `"${fam}"`); }).catch(() => {});
   $('compute').onclick = () => startCompute();
   $('export-pkg').href = `/api/projects/${enc(pid)}/fonts/${enc(fid)}/package`;
   $('export-pkg').setAttribute('download', `${fid}.anulekha`);
@@ -1529,7 +1596,10 @@ function duBreak(g, path) {
   });
   return out;
 }
-function duSplitStatus(text, cls) { const el = $('du-split-status'); el.textContent = text; el.className = 'du-note' + (cls ? ' ' + cls : ''); }
+// one status line under the canvas for every message (read out: aria-live); a problem shows with ⚠ and
+// stays until the next message. (The section-named helpers below all write it; '' leaves it as it is.)
+function duMsg(text, cls) { const el = $('du-status'); el.textContent = text ? (cls === 'bad' ? '⚠ ' : '') + text : ''; el.className = 'du-note' + (cls ? ' ' + cls : ''); }
+function duSplitStatus(text, cls) { if (text) duMsg(text, cls); }
 function duSplitAt(p) {
   const g = duG(), w = g.w, E = duEdges(g);
   let best = null;
@@ -1549,7 +1619,7 @@ function duSplitAt(p) {
   };
   let nid = nodeNear(p);
   if (!nid) {
-    if (!best || best.d > w) { duSplitStatus('Double-click on the centreline (the thin line) or one of its dots.', 'bad'); return; }
+    if (!best || best.d > w) { duSplitStatus('Click on the centreline (the thin line) or one of its dots.', 'bad'); return; }
     nid = nodeNear(best.q);
     if (!nid) { duAddSplit([duRnd(best.q[0]), duRnd(best.q[1])]); return; }
   }
@@ -1567,6 +1637,7 @@ function duAddSplit(q) {
     const E2 = duEdges(g2), Y = Object.keys(E2).find(id => E2[id].a === N), Z = Object.keys(E2).find(id => E2[id].b === N && id !== Y);
     path = path.map(st => st.flatMap(r => r === Z + '+' ? [Z + '+', Y + '+'] : r === Z + '-' ? [Y + '-', Z + '-'] : [r]));
   }
+  duRecord();
   duFixes[duName] = duWithGraph({ path: duBreak(g2, path), splits });
   duSplitStatus(g2.splitNodes.has(N) ? 'Split the stroke there. Save to keep it.' : 'The pen lifts at that junction now. Save to keep it.', 'good');
   duAfterSplit();
@@ -1602,6 +1673,7 @@ function duRemoveSplit(k) {
     note = `Took that ${what} away; your path needed it, so this is guess #1 again: trace it if that is wrong.`; cls = 'bad';
   }
   const entry = duWithGraph(duEntryFor(g2, path, splits));
+  duRecord();
   if (entry) duFixes[duName] = entry; else delete duFixes[duName];
   duSplitStatus(note, cls);
   duAfterSplit();
@@ -1763,7 +1835,7 @@ function duSnap(g) {
 const SK = { mode: null, first: null, drag: null, live: null, undo: {}, busy: false };
 const duOps = (name = duName) => ((duFixes[name] || {}).graph) || [];
 const duWithGraph = (entry, name = duName) => { const ops = duOps(name); return ops.length ? Object.assign({}, entry || {}, { graph: ops }) : entry; };
-function duSkelStatus(text, cls) { const el = $('du-skel-status'); el.textContent = text; el.className = 'du-note' + (cls ? ' ' + cls : ''); }
+function duSkelStatus(text, cls) { if (text) duMsg(text, cls); }
 // the centreline's node nearest p, within 0.8 stroke widths (not a split point: those are the fix's)
 function duNodeAt(p) {
   const g = DU[duName];
@@ -1812,7 +1884,7 @@ function duSkelDown(ev) {
   ev.preventDefault();
   if (SK.busy) return;
   const p = duToFont(ev), hit = duNodeAt(p);
-  if (!hit) return;
+  if (!hit) { duMsg('Click a node: one of the dots on the thin line.', 'bad'); return; }
   const at = hit.xy.slice();
   if (SK.mode === 'delete') { duSkelApply(duOps().concat([{ op: 'delete', at }]), `Deleted ${hit.nid}.`); return; }
   if (SK.mode === 'merge') {
@@ -1856,7 +1928,7 @@ async function duSkelApply(ops, note) {
   SK.busy = true; duSkelStatus('Ranking the edited centreline…');
   try {
     const r = await api(`/${enc(view.pid)}/fonts/${enc(view.fid)}/graph`, { method: 'POST', body: JSON.stringify({ glyph: name, graph: ops }) });
-    (SK.undo[name] = SK.undo[name] || []).push({ fix: prevFix, entry: prevEntry });
+    duRecord(name);
     DU[name] = r.entry;
     const before = Object.keys(prevEntry.e), after = Object.keys(r.entry.e);
     const gone = before.filter(k => !after.includes(k)), made = after.filter(k => !before.includes(k));
@@ -1870,36 +1942,36 @@ async function duSkelApply(ops, note) {
       duTrace = []; duMissing = []; SK.first = null;
       duSkelStatus(note + (dropped ? ' The path you had traced or picked named the old edges, so it is guess #1 again (the split points stay).' : '')
         + (r.problems.length ? ' ' + r.problems.join('; ') + '.' : '') + ' Save to keep it.', r.problems.length || dropped ? 'bad' : 'good');
-      duTraceStatus(''); duDraw(); duInfo(); duPlay();
+      duToolDone(); duDraw(); duInfo(); duPlay();
     }
     refreshCard(name); updateSaveAll();
   } catch (e) { if (duName === name) { duSkelStatus('Not applied: ' + e.message, 'bad'); duDraw(); } }
   finally { SK.busy = false; }
 }
-function duSkelUndo() {
-  const st = SK.undo[duName];
-  if (!st || !st.length || SK.busy) return;
-  const { fix, entry } = st.pop();
-  DU[duName] = entry;
-  if (fix) duFixes[duName] = fix; else delete duFixes[duName];
-  SK.first = null; duTrace = []; duMissing = [];
-  duSkelStatus('Took the last skeleton edit back. Save to keep it.', 'good');
-  duDraw(); duInfo(); duPlay(); refreshCard(duName); updateSaveAll();
-}
-// a skeleton mode on or off (null): while one is on, the glyph's nodes are edited and nothing is traced
-function duSkelMode(m) {
-  SK.mode = m || null; SK.first = null; SK.drag = null; SK.live = null; SK.dropOn = null;
-  const names = { move: 'Move: drag a node (drop it on another to merge them)', merge: 'Merge: click a node, then the other', delete: 'Delete: click a node' };
-  duSkelStatus(SK.mode ? names[SK.mode] + '.' : '');
+// ---- tools: Trace (the default) · Split · Move · Merge · Delete. The others act once and then it is Trace
+// again, unless kept (Shift-click the tool, or Shift with its key); while one is on, the canvas is framed
+// and a pill names it (click it, or Esc, for Trace)
+let TOOL = 'trace', TOOL_KEEP = false;
+const TOOL_HINT = { split: 'Split: click the line where the pen lifts, or a junction dot', move: 'Move: drag a node (drop it on another to merge)',
+                    merge: 'Merge: click a node, then the other', delete: 'Delete: click a node' };
+function setTool(t, keep) {
+  t = t || 'trace';
+  if (t !== 'trace' && duName && DU[duName] && DU[duName].pt) t = 'trace';     // a unit's centreline is its glyphs'
+  TOOL = t; TOOL_KEEP = t !== 'trace' && !!keep;
+  SK.mode = ['move', 'merge', 'delete'].includes(t) ? t : null;
+  SK.first = null; SK.drag = null; SK.live = null; SK.dropOn = null;
+  document.querySelectorAll('#ws-tools [data-tool]').forEach(b => { const on = b.dataset.tool === t; b.setAttribute('aria-pressed', String(on)); b.classList.toggle('locked', on && TOOL_KEEP); });
   const ban = $('du-skel-banner');
-  ban.hidden = !SK.mode;
-  ban.textContent = SK.mode ? `Skeleton: ${names[SK.mode]}. Presses on a node edit it; Esc to stop.` : '';
-  duSvg.classList.toggle('skel', !!SK.mode);
-  if (duName) { duDraw(); duInfo(); }
+  ban.hidden = t === 'trace';
+  ban.textContent = t === 'trace' ? '' : `${TOOL_HINT[t]}${TOOL_KEEP ? ' (kept)' : ''} · Esc`;
+  $('du-canvas-wrap').classList.toggle('tool-on', t !== 'trace');
+  duSvg.classList.toggle('skel', t !== 'trace');
+  if (duName) duDraw();
 }
-document.querySelectorAll('[data-skel]').forEach(b => b.onclick = () => duSkelMode(SK.mode === b.dataset.skel ? null : b.dataset.skel));
-$('du-skel-undo').onclick = duSkelUndo;
-$('du-skel-reset').onclick = () => { if (!SK.busy) duSkelApply([], 'Back to the skeleton as found.'); };
+const duSkelMode = m => setTool(m || 'trace');
+const duToolDone = () => { if (!TOOL_KEEP) setTool('trace'); };
+document.querySelectorAll('#ws-tools [data-tool]').forEach(b => b.onclick = e => setTool(TOOL === b.dataset.tool && !e.shiftKey ? 'trace' : b.dataset.tool, e.shiftKey));
+$('du-skel-banner').onclick = () => setTool('trace');
 
 // drawing the editor
 function duCurrentPath(g) { return duPathOf(g, duFixes[duName]); }
@@ -1968,51 +2040,69 @@ function duDraw() {
     });
   }
   duDrawing = null;
+  duUndoState();
   duSpeedDraw();
 }
 function duInfo() {
-  const g = duG(), entry = duFixes[duName] || null, gl = GLYPH[duName];
+  const g = duG(), entry = duFixes[duName] || null, gl = GLYPH[duName], hex = cp => cp.toString(16).toUpperCase().padStart(4, '0');
   $('du-name').textContent = g.pt ? unitLabel(duName) : duName;
-  $('du-chars').classList.toggle('syl', !!g.pt);
-  $('du-chars').textContent = g.pt
-    ? (g.kd === 'syllable' ? `${duName}: a syllable written as one. ` : `Written as one${g.ex ? `, as in ${g.ex}` : ''}. `) +
-      ((g.j || []).some(Boolean) ? 'Joined where the strokes touch.' : '') + ((g.j || []).some(x => !x) ? ' Some of its glyphs touch nothing: a pen lift there.' : '')
-    : gl.unicodes.length ? gl.unicodes.map(cp => `${String.fromCodePoint(cp)}  U+${cp.toString(16).toUpperCase().padStart(4, '0')}`).join(' · ') : 'not mapped to a character';
+  $('du-chars').innerHTML = g.pt ? esc(g.kd === 'syllable' ? 'A syllable written as one' : `Written as one${g.ex ? ', as in ' + g.ex : ''}`)
+    : gl.unicodes.length ? gl.unicodes.map(cp => `<span class="ch">${esc(String.fromCodePoint(cp))}</span>U+${hex(cp)}`).join(' · ') : 'Not mapped to a character';
+  document.querySelectorAll('#ws-tools [data-tool]').forEach(b => { if (b.dataset.tool !== 'trace') b.disabled = !!g.pt; });
   $('du-preview').hidden = !!g.pt;
+  // the list being walked (the grid's filter, category and search)
   const i = shown.indexOf(duName);
-  $('du-pos').textContent = i >= 0 ? `${i + 1} / ${shown.length}` : '';
+  $('du-pos').innerHTML = `${esc(queueName())} <b>${i >= 0 ? i + 1 : '–'}</b> / ${shown.length}`;
   $('du-prev').disabled = i <= 0; $('du-next').disabled = i < 0 || i >= shown.length - 1;
-  const box = $('du-guesses');
-  const cur = JSON.stringify(duCurrentPath(g));
-  box.innerHTML = '<tr><th>guess</th><th>cost</th><th>travel</th><th>turning</th><th>direction</th></tr>';
+  // the guesses: cost, the rest in the tooltip; 1–9 picks
+  const box = $('du-guesses'), cur = JSON.stringify(duCurrentPath(g));
+  box.innerHTML = '<tr><th>guess</th><th>cost</th><th></th></tr>';
   g.k.forEach((c, i) => {
     const tr = document.createElement('tr');
-    const on = JSON.stringify(c[1]) === cur;
-    tr.className = 'pick' + (on ? ' on' : '');
-    tr.innerHTML = `<td>#${i + 1}${i === 0 ? ' (automatic)' : ''}</td><td>${fmt(c[0], 3)}</td><td>${fmt(c[2], 3)}</td><td>${Math.round(c[3])}°</td><td>${fmt(c[4], 3)}</td>`;
-    tr.title = 'Use this guess' + (g.liftOf.length ? ' (picking a guess takes the split points away)' : '');
-    tr.onclick = () => { duTrace = []; duMissing = []; duSet(i === 0 ? null : { candidate: i + 1 }); duTraceStatus(''); duSplitStatus(''); duPlay(); };
+    tr.className = 'pick' + (JSON.stringify(c[1]) === cur ? ' on' : '');
+    tr.innerHTML = `<td>#${i + 1}</td><td>${fmt(c[0], 3)}</td><td class="du-note">${i === 0 ? 'auto' : ''}</td>`;
+    tr.title = `Extra travel ${fmt(c[2], 3)} · turning ${Math.round(c[3])}° · direction ${fmt(c[4], 3)}. Click or press ${i + 1}` + (g.liftOf.length ? ' (a guess takes the split points away)' : '');
+    tr.onclick = () => duPickGuess(i);
     box.appendChild(tr);
   });
   $('du-path').textContent = duCurrentPath(g).map(s => s.join(' ')).join(' | ');
-  const cuts = g.liftOf.filter(n => g.splitNodes.has(n)).length, rings = g.liftOf.length - cuts;
-  if (!$('du-split-status').textContent)
-    duSplitStatus(g.liftOf.length ? [cuts ? `${cuts} split point${cuts > 1 ? 's' : ''}` : '', rings ? `${rings} lift point${rings > 1 ? 's' : ''} at junctions` : ''].filter(Boolean).join(', ') + '.' : '');
-  const saved = JSON.stringify(duSaved[duName] || null), now = JSON.stringify(entry);
-  const st = $('du-fix-state');
-  st.className = 'du-note' + (now !== saved ? ' bad' : '');
-  const flags = (g.f || []).filter(f => !/^\d+ pen strokes?$/.test(f));
-  const ops = duOps(duName), rest = entry ? Object.fromEntries(Object.entries(entry).filter(([k]) => k !== 'graph')) : null;
-  const fixText = rest && Object.keys(rest).length ? 'Hand fix ' + JSON.stringify(rest) + (ops.length ? ` and ${ops.length} skeleton edit${ops.length > 1 ? 's' : ''}` : '') + '. '
-    : ops.length ? `${ops.length} skeleton edit${ops.length > 1 ? 's' : ''}, guess #1. ` : 'No hand fix: the automatic guess. ';
-  $('du-skel').hidden = !!g.pt;
-  $('du-skel-undo').disabled = !(SK.undo[duName] || []).length; $('du-skel-reset').disabled = !ops.length && !(DU[duName].ge);
-  document.querySelectorAll('[data-skel]').forEach(b => b.classList.toggle('active', SK.mode === b.dataset.skel));
-  st.textContent = fixText + (now !== saved ? 'Not saved yet.' : entry ? 'Saved.' : '')
-    + (DU[duName].gx ? ` Skeleton: ${DU[duName].gx.join('; ')}.` : '')
-    + (g.x ? ` The saved fix was not applied: ${g.x}` : '') + (flags.length ? ` Flags: ${flags.join(', ')}.` : '');
+  // what this glyph's fix is, in a few chips
+  const saved = JSON.stringify(duSaved[duName] || null), now = JSON.stringify(entry), ops = duOps(duName), chips = [];
+  if (!entry) chips.push(['Auto', 'dim']);
+  else {
+    if (entry.path) chips.push(['Traced', 'solid']);
+    else if (entry.candidate) chips.push([`Guess #${entry.candidate}`, 'solid']);
+    const cuts = g.liftOf.filter(n => g.splitNodes.has(n)).length, rings = g.liftOf.length - cuts;
+    if (cuts) chips.push([`${cuts} split${cuts > 1 ? 's' : ''}`, '']);
+    if (rings) chips.push([`${rings} lift${rings > 1 ? 's' : ''}`, '']);
+    if (ops.length) chips.push([`${ops.length} skeleton edit${ops.length > 1 ? 's' : ''}`, '']);
+  }
+  if (now !== saved) chips.push(['not saved', 'dash']);
+  (g.f || []).filter(f => !/^\d+ pen strokes?$/.test(f)).forEach(f => chips.push([f, 'dim']));
+  if (g.x) chips.push(['⚠ saved fix not applied', 'dash', g.x]);
+  if (DU[duName].gx) chips.push(['⚠ skeleton', 'dash', DU[duName].gx.join('; ')]);
+  $('du-fix-state').innerHTML = chips.map(([t, c, tip]) => `<span class="chip ${c}"${tip ? ` title="${esc(tip)}"` : ''}>${esc(t)}</span>`).join('');
+  $('du-revert').disabled = !entry && !DU[duName].ge;
+  duUndoState();
   const unsaved = duUnsavedCount();
-  $('du-save').textContent = unsaved ? `Save fixes (${unsaved})` : 'Save fixes';
+  $('du-save').textContent = unsaved ? `Save ${unsaved} fix${unsaved === 1 ? '' : 'es'}` : 'All saved';
+  $('du-save').disabled = !unsaved;
+}
+// the name of the list the workspace walks: the grid's filter, category, search
+function queueName() {
+  if (FTAB === 'wao') return 'Written as one';
+  const f = FILTERS.find(x => x[0] === FILTER), parts = [];
+  if (CAT !== 'all') parts.push(CAT);
+  parts.push(f ? f[1].replace(/\s*[?✎]$/, '') : 'All');
+  if (QUERY) parts.push(`“${QUERY}”`);
+  return parts.join(' · ');
+}
+function duPickGuess(i) {
+  const g = duG();
+  if (!g.k[i]) return;
+  duTrace = []; duMissing = [];
+  duSet(i === 0 ? null : { candidate: i + 1 });
+  duMsg(`Guess #${i + 1}${i ? '' : ' (automatic)'}.`, 'good'); duPlay();
 }
 const fmt = (v, d) => (typeof v === 'number' ? v.toFixed(d) : '');
 // re-rank the open glyph with the panel's (unapplied) settings
@@ -2035,7 +2125,7 @@ async function duPreview() {
       tr.onclick = () => {
         // the same centreline (the settings only change the ranking): this path as a fix
         const g0 = duGraph(duName, []), entry = duEntryFor(g0, c[1], []);
-        duTrace = []; duMissing = []; duSet(entry); duTraceStatus('Took the previewed path. Save to keep it.', 'good'); duPlay();
+        duTrace = []; duMissing = []; duSet(entry); duMsg('Took the previewed path. Save to keep it.', 'good'); duPlay();
         duPreview();
       };
       tb.appendChild(tr);
@@ -2050,12 +2140,55 @@ function duUnsavedCount() {
   if (WAO_SAVED) ['joins', 'together', 'apart'].forEach(k => { if (JSON.stringify(WAO[k]) !== JSON.stringify(WAO_SAVED[k])) n++; });
   return n;
 }
+// one undo / redo per glyph, for every change of its fix (a trace, a guess, a split, a skeleton edit,
+// Revert) and of its centreline; an unfinished trace is undone stroke by stroke first
+const HIST = {};
+const hist = (n = duName) => HIST[n] || (HIST[n] = { u: [], r: [] });
+const duState = n => ({ fix: duFixes[n] ? JSON.parse(JSON.stringify(duFixes[n])) : null, entry: DU[n] });
+function duRecord(n = duName) { const h = hist(n); h.u.push(duState(n)); h.r = []; }
+function duRestore(st, n = duName) { DU[n] = st.entry; if (st.fix) duFixes[n] = st.fix; else delete duFixes[n]; }
+function duUndoState() {
+  if (!duName) return;
+  const h = hist();
+  $('du-undo').disabled = !duTrace.length && !h.u.length; $('du-redo').disabled = !h.r.length;
+}
+function duHistDone(msg) { SK.first = null; duMissing = []; duTrace = []; duMsg(msg, 'good'); duDraw(); duInfo(); duPlay(); refreshCard(duName); updateSaveAll(); }
+function duUndo() {
+  if (!duName || SK.busy) return;
+  if (duTrace.length) { duTrace.pop(); duAfterTrace(); duUndoState(); return; }
+  const h = hist();
+  if (!h.u.length) { duMsg('Nothing to undo.'); return; }
+  h.r.push(duState(duName)); duRestore(h.u.pop());
+  duHistDone('Undone.');
+}
+function duRedo() {
+  if (!duName || SK.busy) return;
+  const h = hist();
+  if (!h.r.length) return;
+  h.u.push(duState(duName)); duRestore(h.r.pop());
+  duHistDone('Redone.');
+}
+// back to the automatic guess: no traced path or guess, no split points, the centreline as found
+async function duRevert() {
+  const name = duName, fix = duFixes[name];
+  if (!fix && !DU[name].ge) return;
+  try {
+    let entry = DU[name];
+    if ((fix && fix.graph) || DU[name].ge) entry = (await api(`/${enc(view.pid)}/fonts/${enc(view.fid)}/graph`, { method: 'POST', body: JSON.stringify({ glyph: name, graph: [] }) })).entry;
+    duRecord(name); DU[name] = entry; delete duFixes[name];
+    if (duName === name) duHistDone('Back to the automatic guess. Save to keep it.');
+    refreshCard(name); updateSaveAll();
+  } catch (e) { duMsg('Not reverted: ' + e.message, 'bad'); }
+}
+$('du-revert').onclick = duRevert;
+$('du-redo').onclick = duRedo;
 function duSet(entry) {
+  duRecord();
   entry = duWithGraph(entry);                    // a path or guess keeps the skeleton's edits
   if (entry) duFixes[duName] = entry; else delete duFixes[duName];
   duDraw(); duInfo(); refreshCard(duName); updateSaveAll();
 }
-function duTraceStatus(text, cls) { const el = $('du-trace-status'); el.textContent = text; el.className = 'du-note' + (cls ? ' ' + cls : ''); }
+function duTraceStatus(text, cls) { if (text) duMsg(text, cls); }
 function duAfterTrace() {
   const g = duG();
   if (!duTrace.length) { duMissing = []; duDraw(); duTraceStatus(''); return; }
@@ -2063,7 +2196,7 @@ function duAfterTrace() {
   duMissing = chk.missing;
   if (chk.err) {
     duDraw();
-    duTraceStatus(chk.err + (path.length ? ' So far: ' + path.map(s => s.join(' ')).join(' | ') + '.' : '') + ' Keep drawing, or Undo / Clear.', 'bad');
+    duTraceStatus(chk.err + (path.length ? ' So far: ' + path.map(s => s.join(' ')).join(' | ') + '.' : '') + ' Keep drawing, or Undo (Esc drops it).', 'bad');
     return;
   }
   const entry = duEntryFor(g, path, duSplitsOf(duName));
@@ -2081,7 +2214,14 @@ function duToFont(ev) {
 duSvg.addEventListener('pointerdown', ev => {
   if (!duName || ev.button > 0) return;
   // a skeleton mode takes presses on a node; anywhere else the glyph is traced (and double-clicked) as always
-  if (SK.mode && !DU[duName].pt && (duNodeAt(duToFont(ev)) || SK.busy)) { cancelAnimationFrame(duRaf); duSkelDown(ev); return; }
+  if (TOOL === 'split') {                        // a tap: a split point, a lift point, or one taken away
+    cancelAnimationFrame(duRaf); ev.preventDefault();
+    const before = JSON.stringify(duFixes[duName] || null);
+    duSplitAt(duToFont(ev));
+    if (JSON.stringify(duFixes[duName] || null) !== before) duToolDone();
+    return;
+  }
+  if (SK.mode && !DU[duName].pt) { cancelAnimationFrame(duRaf); duSkelDown(ev); return; }
   cancelAnimationFrame(duRaf);
   duSvg.setPointerCapture(ev.pointerId);
   const p = duToFont(ev);
@@ -2116,8 +2256,7 @@ const duEnd = () => {
 };
 duSvg.addEventListener('pointerup', duEnd);
 duSvg.addEventListener('pointercancel', duEnd);
-$('du-undo').onclick = () => { duTrace.pop(); duAfterTrace(); };
-$('du-clear').onclick = () => { duTrace = []; duAfterTrace(); };
+$('du-undo').onclick = duUndo;
 $('du-edges').onchange = () => duDraw();
 $('du-nodes').onchange = () => duDraw();
 // ---- how the pen moves: Anulekha.motion with the project's Handwriting (the panel), shared by the
@@ -2377,7 +2516,11 @@ const duSpeedHead = t => speedHead(duSpeedState, t);
 speedHover($('du-speed-svg'), () => duSpeedState, () => duFlip, () => duG().w);
 
 // open / close / step
-function openWin(name) {
+// ---- the glyph workspace: in place of the grid. The glyph is in the address (#/p/…/f/…/g/NAME):
+// Back returns to the grid, a reload reopens it. ←/→ walk the grid's list as it is filtered.
+let WS_PUSHED = false, duLeaveWarn = 0;
+const fontHash = () => `#/p/${enc(view.pid)}/f/${enc(view.fid)}`;
+function openWin(name, how) {
   const g = GLYPH[name] || (DU[name] && DU[name].pt ? { empty: false } : null);
   if (!g) return;
   if (!DU[name]) {
@@ -2385,37 +2528,91 @@ function openWin(name) {
     $('cmsg').textContent = `${name}: no pen path, ${why}.`; $('cmsg').className = 'note';
     return;
   }
-  duName = name; duTrace = []; duMissing = []; duLastTap = null; duSkelMode(null);
+  const wasOpen = $('win').classList.contains('open');
+  duName = name; duTrace = []; duMissing = []; duLastTap = null; duLeaveWarn = 0; setTool('trace');
   HAND.preview = name;
+  document.documentElement.style.setProperty('--hdr-h', document.querySelector('header').offsetHeight + 'px');
   $('win').classList.add('open');
-  duTraceStatus(''); duSplitStatus(''); duSkelStatus(''); $('du-save-status').textContent = '';
-  $('du-preview-box').hidden = true;
+  const h = fontHash() + '/g/' + enc(name);
+  if (how !== 'route' && location.hash !== h) {
+    if (wasOpen) history.replaceState(null, '', h); else { history.pushState(null, '', h); WS_PUSHED = true; }
+  }
+  lastHash = location.hash;
+  duMsg(''); $('du-save-status').textContent = '';
+  $('du-preview-box').hidden = true; closePops();
   requestAnimationFrame(() => { duDraw(); duInfo(); duPlay(); });
+  if (!wasOpen) $('du-canvas-wrap').focus({ preventScroll: true });
+}
+// leaving the glyph (another one, the grid) with a trace not finished: say so first, go on a second time
+function duMayLeave() {
+  if (!duTrace.length || performance.now() - duLeaveWarn < 4000) return true;
+  duLeaveWarn = performance.now();
+  duMsg('The trace is not finished: do it again to leave it, or keep drawing.', 'bad');
+  return false;
 }
 function stepWin(d) {
+  if (!duMayLeave()) return;
   let i = shown.indexOf(duName) + d;
   while (i >= 0 && i < shown.length && !DU[shown[i]]) i += d;
   if (i >= 0 && i < shown.length) openWin(shown[i]);
 }
 function closeWin(quiet) {
   if (!$('win').classList.contains('open')) return;
-  cancelAnimationFrame(duRaf);
+  cancelAnimationFrame(duRaf); closePops();
+  const name = duName;
   $('win').classList.remove('open');
-  duName = null; duSkelMode(null);
-  if (view.kind === 'font') handPreview();
+  duName = null; setTool('trace');
+  if (!quiet) {
+    if (WS_PUSHED) { WS_PUSHED = false; history.back(); }
+    else history.replaceState(null, '', fontHash());
+    lastHash = fontHash();
+  } else WS_PUSHED = false;
+  if (view.kind === 'font') {
+    handPreview();
+    const c = name && $('grid') && $('grid').querySelector(`.gcard[data-name="${CSS.escape(name)}"]`);
+    if (c) { c.scrollIntoView({ block: 'nearest' }); c.focus({ preventScroll: true }); }
+  }
 }
-$('win-close').onclick = () => closeWin();
-$('win').addEventListener('click', e => { if (e.target === $('win')) closeWin(); });
+$('win-close').onclick = () => { if (duMayLeave()) closeWin(); };
 $('du-prev').onclick = () => stepWin(-1);
 $('du-next').onclick = () => stepWin(1);
+// the View menu and the help: small pop-overs of the workspace's own
+function closePops() {
+  document.querySelectorAll('.ws-pop').forEach(p => { p.hidden = true; });
+  ['du-view', 'du-help'].forEach(id => $(id).setAttribute('aria-expanded', 'false'));
+}
+function togglePop(btn, pop) { const open = pop.hidden; closePops(); pop.hidden = !open; btn.setAttribute('aria-expanded', String(open)); }
+$('du-view').onclick = () => togglePop($('du-view'), $('du-view-pop'));
+$('du-help').onclick = () => togglePop($('du-help'), $('du-help-pop'));
+document.addEventListener('mousedown', e => { if (!e.target.closest('.ws-popwrap')) closePops(); });
+$('du-path-on').onchange = () => { $('du-path').hidden = !$('du-path-on').checked; };
+const duToggle = id => { const b = $(id); b.checked = !b.checked; b.dispatchEvent(new Event('change')); };
+// keys (not while typing in a field)
 document.addEventListener('keydown', e => {
-  // keys are the window's unless one is typing (a tick box or a slider keeps them)
   const typing = e.target.tagName === 'TEXTAREA' || (e.target.tagName === 'INPUT' && /^(text|number|search)$/.test(e.target.type));
   if (!$('win').classList.contains('open') || dlgOpen() || typing) return;
-  if (e.key === 'Escape') { if (SK.mode) duSkelMode(null); else closeWin(); }
-  else if (e.key === 'ArrowLeft') stepWin(-1);
-  else if (e.key === 'ArrowRight') stepWin(1);
+  const k = e.key, mod = e.metaKey || e.ctrlKey;
+  if (mod && k.toLowerCase() === 'z') { e.preventDefault(); if (e.shiftKey) duRedo(); else duUndo(); return; }
+  if (mod && k.toLowerCase() === 's') { e.preventDefault(); duSave(); return; }
+  if (mod || e.altKey) return;
+  if (k === 'Escape') {
+    e.preventDefault();
+    if (!$('du-view-pop').hidden || !$('du-help-pop').hidden) closePops();
+    else if (TOOL !== 'trace' || SK.first) setTool('trace');
+    else if (duTrace.length) { duTrace = []; duAfterTrace(); duMsg('Dropped the unfinished trace.'); }
+    else closeWin();
+    return;
+  }
+  if (k === 'ArrowLeft' || k === 'ArrowRight') { e.preventDefault(); stepWin(k === 'ArrowLeft' ? -1 : 1); return; }
+  if (k === ' ') { e.preventDefault(); if (document.activeElement && document.activeElement.blur) document.activeElement.blur(); duPlay(); return; }
+  if (k === '?') { e.preventDefault(); togglePop($('du-help'), $('du-help-pop')); return; }
+  const tool = { t: 'trace', s: 'split', v: 'move', m: 'merge', x: 'delete' }[k.toLowerCase()];
+  if (tool) { e.preventDefault(); setTool(tool === TOOL && !e.shiftKey ? 'trace' : tool, e.shiftKey); return; }
+  if (/^[1-9]$/.test(k)) { e.preventDefault(); duPickGuess(+k - 1); return; }
+  const v = { e: 'du-edges', n: 'du-nodes', p: 'du-speed-on' }[k.toLowerCase()];
+  if (v) { e.preventDefault(); duToggle(v); }
 });
+
 // save: every fix of this font; the server applies the changed ones at once
 async function duSave(status) {
   status = status || $('du-save-status');

@@ -100,16 +100,23 @@ an `.otf`, or a `.zip` of a `.ufo` into a project: the glyph grid appears at onc
 characters they map to). **Compute pen paths** analyses every glyph in parallel with a progress
 bar (Ikshu's 1,500 glyphs: about 15 s; again after a change: only what changed). The cards then
 show each glyph's path and start, `?` on the ones worth checking; filter by those, by hand-fixed,
-by no path. A glyph opens the tracing window (from Ikshu's glyph viewer): Play, the ranked
-guesses, trace by hand (fitted onto the centreline), split points (pen lifts), ← → to step.
-**Skeleton** (in the window): edit the centreline itself, in three modes, off unless switched on
-(Esc or another glyph switches a mode off; a banner shows it; only presses on a node are the mode's,
-drawing and double-clicking elsewhere work as always): Delete a node (an end takes its spur, a
+by no path. A glyph opens the **glyph workspace** in place of the grid (its address,
+`#/p/…/f/…/g/NAME`, reopens it; Back returns to the grid): the canvas always fits the glyph; a bar
+with the list being walked ("Worth checking 12 / 393", ← →), Play and its speed, Undo / Redo (one
+history per glyph: strokes, guesses, splits, skeleton edits), View (edge ids, node ids, the speed
+profile, the path as text) and "?" (the rules); tools down the side: **Trace** (the default: draw
+it as written, fitted onto the centreline; double-click the line to split it), **Split** (a tap),
+**Move**, **Merge**, **Delete**; one status line under the canvas; on the right the glyph's name and
+character, chips for its state (Auto, Guess #2, Traced, splits, skeleton edits, not saved, flags),
+the guesses (1–9 pick), Revert to Auto and "Save n fixes" (⌘S). Keys: T S V M X tools (Shift keeps
+one), Space play, Esc (back to Trace, drop an unfinished trace, then to the grid), ⌘Z / ⇧⌘Z.
+**Skeleton** (the Move, Merge, Delete tools; each acts once, then it is Trace again, unless kept;
+the canvas is framed and a pill names the tool): Delete a node (an end takes its spur, a
 junction all its edges, a dot the dot), Merge two (a crossing found as two junctions: halfway; an
 end with a junction: the corner goes to the end; a gap between two ends), Move one (drag it; its
 edges bend near it; dropped on another node, the two merge there). Where an edit leaves two edges
 meeting at a turn (45° or more) the node stays, a corner; a smooth run-on becomes one edge. The
-status line names the edges an edit took away or made. Undo skeleton edit, Reset skeleton. The edits are part of the glyph's fix (`"graph": [{"op": "delete" | "merge" |
+status line names the edges an edit took away or made. The edits are part of the glyph's fix (`"graph": [{"op": "delete" | "merge" |
 "move", "at": [x, y], "with" | "to": [x, y]}]`, nodes named by where they are), applied to the
 centreline as found before split points and the choice of path, and the glyph is ranked again; a
 traced path or picked guess named the old edges, so an edit takes it back to guess #1 (split points
