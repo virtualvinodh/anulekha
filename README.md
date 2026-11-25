@@ -108,7 +108,9 @@ profile, the path as text) and "?" (the rules); tools down the side: **Trace** (
 it as written, fitted onto the centreline; double-click the line to split it), **Split** (a tap),
 **Move**, **Merge**, **Delete**; one status line under the canvas; on the right the glyph's name and
 character, chips for its state (Auto, Guess #2, Traced, splits, skeleton edits, not saved, flags),
-the guesses (1–9 pick), Revert to Auto and "Save n fixes" (⌘S). Keys: T S V M X tools (Shift keeps
+the guesses (1–9 pick), Revert to Auto, **✓ Looks right** (Enter: marks the glyph reviewed and goes
+to the next; the grid's "To check" lists those worth checking that are neither reviewed nor fixed,
+"Reviewed ✓" the others; saved with the fixes as `reviewed`) and "Save n changes" (⌘S). Keys: T S V M X tools (Shift keeps
 one), Space play, Esc (back to Trace, drop an unfinished trace, then to the grid), ⌘Z / ⇧⌘Z.
 **Skeleton** (the Move, Merge, Delete tools; each acts once, then it is Trace again, unless kept;
 the canvas is framed and a pill names the tool): Delete a node (an end takes its spur, a

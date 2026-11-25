@@ -225,7 +225,8 @@ class Store:
     def bdir(self, pid, fid):
         return os.path.join(self.pdir(pid), "build", fid)
 
-    SECTIONS = {"ductus": dict, "joins": dict, "together": list, "apart": list, "paths": dict}
+    # reviewed: the glyphs looked at and found right as they are (the editor's "Looks right")
+    SECTIONS = {"ductus": dict, "joins": dict, "together": list, "apart": list, "paths": dict, "reviewed": list}
 
     def doc(self, pid, fid):
         """The font's fixes file, every section present."""
@@ -283,6 +284,8 @@ class Store:
                 raise ValueError(f'joins: {sign}: a rule is {{}} or {{"except": [base, ...]}}')
         for k in ("together", "apart"):
             if not all(isinstance(t, str) and t.strip() for t in out[k]): raise ValueError(f"{k}: a list of syllables")
+        if not all(isinstance(t, str) and t for t in out["reviewed"]): raise ValueError("reviewed: a list of glyph names")
+        out["reviewed"] = sorted(set(out["reviewed"]))
         both = set(out["together"]) & set(out["apart"])
         if both: raise ValueError(f"{', '.join(sorted(both))}: both written as one and kept separate")
         return out

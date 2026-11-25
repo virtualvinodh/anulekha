@@ -79,6 +79,9 @@
   .gcard .badge.fix { color: var(--accent); }
   .gcard .badge.check { color: var(--warn); font-weight: 700; }
   .gcard .badge.unsaved { color: var(--warn); }
+  .gcard .badge.rev { color: var(--dim); }
+  .ws-foot .looks { background: var(--paper); color: var(--ink); border-color: var(--ink); }
+  .ws-foot .looks[aria-pressed="true"] { border-style: dashed; color: var(--dim); border-color: var(--line); font-weight: 500; }
   .gcard .cp { position: absolute; top: 4px; left: 6px; font: 0.6rem ui-monospace, Menlo, monospace; color: var(--dim); }
   #empty { color: var(--dim); padding: 30px 0; }
   /* categories: the user's own groups; the bar stays in view so glyphs can be dragged onto it */
@@ -338,6 +341,8 @@
           <p>Move, Merge, Delete and Split act once, then it is Trace again; Shift-click a tool (or Shift with its key) to keep it. Where an edit leaves two edges meeting at a turn, the node stays, a corner. A skeleton edit takes a traced or picked path back to guess #1 (it named the old edges); split points stay.</p>
           <h4>Guesses</h4>
           <p>Every way to walk the centreline, ranked by cost = w₁·extra travel + w₂·turning + w₃·direction (the weights: the side panel's Writing habits). Click one, or press 1–5.</p>
+          <h4>Reviewing</h4>
+          <p>✓ Looks right (<kbd>Enter</kbd>) marks a glyph reviewed and goes to the next; the grid's "To check" lists the ones worth checking that are neither reviewed nor fixed. Saved with the fixes.</p>
           <h4>Keys</h4>
           <p><kbd>Space</kbd> play · <kbd>←</kbd> <kbd>→</kbd> previous / next · <kbd>⌘Z</kbd> <kbd>⇧⌘Z</kbd> undo / redo · <kbd>⌘S</kbd> save · <kbd>Esc</kbd> back to Trace, drop an unfinished trace, then back to the grid</p>
         </div></span>
@@ -369,7 +374,8 @@
       </div>
       <div class="du-path" id="du-path" hidden></div>
       <div class="du-row"><button type="button" id="du-revert" title="Take this glyph's fix away: its traced path or guess, split points and skeleton edits">Revert to Auto</button></div>
-      <div class="ws-foot"><button type="button" id="du-save" class="primary" title="Save every fix of this font (⌘S)">Save fixes</button><div class="du-note" id="du-save-status"></div></div>
+      <div class="ws-foot"><button type="button" id="du-looks" class="looks" aria-pressed="false" title="This glyph is right as it is: mark it reviewed and go to the next (Enter)">✓ Looks right</button>
+        <button type="button" id="du-save" class="primary" title="Save every fix of this font (⌘S)">Save fixes</button><div class="du-note" id="du-save-status"></div></div>
     </aside>
   </div>
 </div>
@@ -469,7 +475,7 @@ async function route() {
     const to = location.hash, n = duUnsavedCount();
     history.replaceState(null, '', lastHash);
     if (!await ask({ title: 'Leave without saving?', text: `${n} fix${n === 1 ? ' is' : 'es are'} not saved.`, ok: 'Leave' })) return;
-    duFixes = JSON.parse(JSON.stringify(duSaved));
+    duFixes = JSON.parse(JSON.stringify(duSaved)); REVIEWED = new Set(REVIEWED_SAVED);
     history.replaceState(null, '', to);
   }
   lastHash = location.hash;
@@ -556,6 +562,8 @@ async function showProject(pid) {
 
 // ---------------------------------------------------------------- one font: the grid
 let GLYPHS = [], GLYPH = {}, DU = {}, duFixes = {}, duSaved = {}, FILTER = 'all', QUERY = '', shown = [];
+// the glyphs looked at and found right as they are ("Looks right"; saved with the fixes)
+let REVIEWED = new Set(), REVIEWED_SAVED = new Set();
 let pollT = 0;
 function stopPolling() { clearTimeout(pollT); pollT = 0; }
 async function showFont(pid, fid) {
@@ -611,6 +619,7 @@ async function loadDuctus() {
   const d = await api(`/${enc(view.pid)}/fonts/${enc(view.fid)}/ductus`);
   DU = Object.assign({}, d.glyphs, d.units); UNITS = Object.keys(d.units || {});
   duFixes = Object.assign({}, d.doc.ductus, d.doc.paths); duSaved = JSON.parse(JSON.stringify(duFixes));
+  REVIEWED = new Set(d.doc.reviewed || []); REVIEWED_SAVED = new Set(REVIEWED);
   WAO = { joins: d.doc.joins || {}, together: d.doc.together || [], apart: d.doc.apart || [] }; WAO_SAVED = JSON.parse(JSON.stringify(WAO));
   JR = d.joinReport || {}; WAO_INFO = { skipped: d.unitsSkipped || {}, problems: d.unitsProblems || [], note: d.unitsNote };
   view.computed = d.computed;
@@ -628,10 +637,13 @@ async function loadFontFace() {
 }
 const isCheck = n => DU[n] && (DU[n].f || []).some(f => REVIEW_FLAGS.includes(f));
 const isFixed = n => !!duFixes[n];
+const isReviewed = n => REVIEWED.has(n);
 const FILTERS = [
   ['all', 'All', g => true],
   ['path', 'With a pen path', g => !!DU[g.name]],
   ['check', 'Worth checking ?', g => isCheck(g.name)],
+  ['todo', 'To check', g => isCheck(g.name) && !isReviewed(g.name) && !isFixed(g.name)],
+  ['reviewed', 'Reviewed ✓', g => isReviewed(g.name)],
   ['fixed', 'Hand-fixed ✎', g => isFixed(g.name)],
   ['nopath', 'No pen path', g => !g.empty && !DU[g.name]],
   ['empty', 'Empty', g => g.empty],
@@ -695,6 +707,7 @@ function cardHTML(g) {
   const fixed = isFixed(g.name), unsaved = JSON.stringify(duFixes[g.name] || null) !== JSON.stringify(duSaved[g.name] || null);
   const ops = ((duFixes[g.name] || {}).graph || []).length, sk = ops ? ` (skeleton: ${ops} edit${ops > 1 ? 's' : ''})` : '';
   const badge = unsaved ? `<span class="badge unsaved" title="Fix not saved${sk}">✎${ops ? '⋔' : ''}•</span>` : fixed ? `<span class="badge fix" title="Hand-fixed${sk}">✎${ops ? '⋔' : ''}</span>`
+    : isReviewed(g.name) ? '<span class="badge rev" title="Reviewed: looks right">✓</span>'
     : isCheck(g.name) ? `<span class="badge check" title="Worth checking: ${esc(DU[g.name].f.filter(f => REVIEW_FLAGS.includes(f)).join(', '))}">?</span>` : '';
   return `${g.empty ? '' : cardSVG(g)}<span class="cp">${esc(uplus(g))}</span>${badge}<span class="nm" title="${esc(g.name)}">${esc(g.name)}</span>`;
 }
@@ -2077,7 +2090,11 @@ function duInfo() {
     if (rings) chips.push([`${rings} lift${rings > 1 ? 's' : ''}`, '']);
     if (ops.length) chips.push([`${ops.length} skeleton edit${ops.length > 1 ? 's' : ''}`, '']);
   }
-  if (now !== saved) chips.push(['not saved', 'dash']);
+  if (isReviewed(duName)) chips.push(['Reviewed ✓', '']);
+  if (now !== saved || isReviewed(duName) !== REVIEWED_SAVED.has(duName)) chips.push(['not saved', 'dash']);
+  const lk = $('du-looks'), rev = isReviewed(duName);
+  lk.hidden = !!g.pt; lk.setAttribute('aria-pressed', String(rev));
+  lk.textContent = rev ? '✓ Reviewed (click to unmark)' : '✓ Looks right';
   (g.f || []).filter(f => !/^\d+ pen strokes?$/.test(f)).forEach(f => chips.push([f, 'dim']));
   if (g.x) chips.push(['⚠ saved fix not applied', 'dash', g.x]);
   if (DU[duName].gx) chips.push(['⚠ skeleton', 'dash', DU[duName].gx.join('; ')]);
@@ -2085,7 +2102,7 @@ function duInfo() {
   $('du-revert').disabled = !entry && !DU[duName].ge;
   duUndoState();
   const unsaved = duUnsavedCount();
-  $('du-save').textContent = unsaved ? `Save ${unsaved} fix${unsaved === 1 ? '' : 'es'}` : 'All saved';
+  $('du-save').textContent = unsaved ? `Save ${unsaved} change${unsaved === 1 ? '' : 's'}` : 'All saved';
   $('du-save').disabled = !unsaved;
 }
 // the name of the list the workspace walks: the grid's filter, category, search
@@ -2138,6 +2155,7 @@ function duUnsavedCount() {
   let n = 0;
   new Set([...Object.keys(duFixes), ...Object.keys(duSaved)]).forEach(k => { if (JSON.stringify(duFixes[k]) !== JSON.stringify(duSaved[k])) n++; });
   if (WAO_SAVED) ['joins', 'together', 'apart'].forEach(k => { if (JSON.stringify(WAO[k]) !== JSON.stringify(WAO_SAVED[k])) n++; });
+  new Set([...REVIEWED, ...REVIEWED_SAVED]).forEach(k => { if (REVIEWED.has(k) !== REVIEWED_SAVED.has(k)) n++; });
   return n;
 }
 // one undo / redo per glyph, for every change of its fix (a trace, a guess, a split, a skeleton edit,
@@ -2181,6 +2199,19 @@ async function duRevert() {
   } catch (e) { duMsg('Not reverted: ' + e.message, 'bad'); }
 }
 $('du-revert').onclick = duRevert;
+// looks right: mark it reviewed and go on to the next in the list (marked already: unmark, stay)
+function duLooksRight(toggle) {
+  if (!duName || (DU[duName] && DU[duName].pt)) return;
+  const name = duName;
+  if (REVIEWED.has(name)) { if (toggle) { REVIEWED.delete(name); duMsg('No longer marked reviewed.'); duInfo(); refreshCard(name); updateSaveAll(); return; } }
+  else REVIEWED.add(name);
+  refreshCard(name); updateSaveAll(); duReviewTouched = true;
+  const i = shown.indexOf(name);
+  if (i >= 0 && i < shown.length - 1) { stepWin(1); duMsg(`${name}: reviewed ✓`, 'good'); }
+  else { duInfo(); duMsg(`${name}: reviewed ✓ (the last in this list).`, 'good'); }
+}
+let duReviewTouched = false;
+$('du-looks').onclick = () => duLooksRight(true);
 $('du-redo').onclick = duRedo;
 function duSet(entry) {
   duRecord();
@@ -2569,6 +2600,7 @@ function closeWin(quiet) {
   } else WS_PUSHED = false;
   if (view.kind === 'font') {
     handPreview();
+    if (duReviewTouched) { duReviewTouched = false; renderChips(); renderGrid(); }
     const c = name && $('grid') && $('grid').querySelector(`.gcard[data-name="${CSS.escape(name)}"]`);
     if (c) { c.scrollIntoView({ block: 'nearest' }); c.focus({ preventScroll: true }); }
   }
@@ -2606,6 +2638,7 @@ document.addEventListener('keydown', e => {
   if (k === 'ArrowLeft' || k === 'ArrowRight') { e.preventDefault(); stepWin(k === 'ArrowLeft' ? -1 : 1); return; }
   if (k === ' ') { e.preventDefault(); if (document.activeElement && document.activeElement.blur) document.activeElement.blur(); duPlay(); return; }
   if (k === '?') { e.preventDefault(); togglePop($('du-help'), $('du-help-pop')); return; }
+  if (k === 'Enter' && !(e.target.closest && e.target.closest('button, a, input, select, textarea'))) { e.preventDefault(); duLooksRight(false); return; }
   const tool = { t: 'trace', s: 'split', v: 'move', m: 'merge', x: 'delete' }[k.toLowerCase()];
   if (tool) { e.preventDefault(); setTool(tool === TOOL && !e.shiftKey ? 'trace' : tool, e.shiftKey); return; }
   if (/^[1-9]$/.test(k)) { e.preventDefault(); duPickGuess(+k - 1); return; }
@@ -2622,10 +2655,10 @@ async function duSave(status) {
   Object.entries(duFixes).forEach(([k, v]) => { ((DU[k] && DU[k].kd === 'syllable') || (!GLYPH[k] && !DU[k]) ? paths : ductus)[k] = v; });
   try {
     const r = await api(`/${enc(view.pid)}/fonts/${enc(view.fid)}/fixes`, { method: 'POST',
-      body: JSON.stringify({ ductus, paths, joins: WAO.joins, together: WAO.together, apart: WAO.apart }) });
+      body: JSON.stringify({ ductus, paths, joins: WAO.joins, together: WAO.together, apart: WAO.apart, reviewed: [...REVIEWED] }) });
     Object.assign(DU, r.glyphs, r.units);
     Object.keys(r.glyphs).concat(Object.keys(r.units)).forEach(k => { if (DU[k]) delete DU[k]._cuts; });
-    duSaved = JSON.parse(JSON.stringify(duFixes)); WAO_SAVED = JSON.parse(JSON.stringify(WAO));
+    duSaved = JSON.parse(JSON.stringify(duFixes)); WAO_SAVED = JSON.parse(JSON.stringify(WAO)); REVIEWED_SAVED = new Set(REVIEWED);
     status.textContent = `Saved ${r.saved} fix${r.saved === 1 ? '' : 'es'} (${r.changed} changed, applied).` + (r.needsCompute ? ' What is written as one changed: Compute to rebuild it.' : '');
     status.className = base + ' good';
     Object.keys(r.glyphs).concat(Object.keys(r.units)).forEach(refreshCard);

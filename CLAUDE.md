@@ -209,7 +209,8 @@ Projects (folders with `anulekha.json`, `fonts/`, `fixes/<font>.json`, `texts/`,
 scale per font (5th-95th percentile frame) and a Size slider; categories (drag selected glyphs);
 glyph workspace (in place of the grid, `…/g/NAME` in the address; tools Trace / Split / Move / Merge /
 Delete, one-shot unless kept; one status line; one undo per glyph (`HIST`); chips; Save n fixes; "?"
-holds the rules: the UI/UX review (2026-11-26) asked for little text on screen), guesses with costs, Play, playback speed ½×–4× or any, edge/node ids,
+holds the rules: the UI/UX review (2026-11-26) asked for little text on screen; ✓ Looks right marks a
+glyph reviewed, fixes file `reviewed` list, filters "To check" / "Reviewed"), guesses with costs, Play, playback speed ½×–4× or any, edge/node ids,
 speed profile with a per-movement table t0 / lasts / D / μ / σ / θs / θe); Writing habits panel;
 Handwriting panel (tabs Font form / Hand variants, each with its presets and saved hands, ★ on
 font form only, keep the start times on variants, preview with attempts); Written as one (texts -> joins); Export package. Monochrome
