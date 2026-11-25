@@ -165,9 +165,13 @@ keep the rise time); stretching time per segment made speed jump.
   invisible underneath), drawn progressively: measure all, then on-screen words first, ~12 ms
   slices, each word replaced in place, a thin bar on the controls (`anulekha-show-progress`);
   drawings cached per hand (last 4, cloned `<g>`s; variants only: font form uses masks with ids);
-  hidden tabs skip and redraw when their size changes. The **Font form** button (`fontEl.fontForm`)
-  shows a variant in the font's form. `<anulekha-text guide="font|hand|off">`: faint font outline
-  (default; also under a variant's line), the hand's own line faint, or nothing. A variant's writing
+  hidden tabs skip and redraw when their size changes. The controls' **outline** menu (the writer's `guide`; replaced the
+  Font form button; `fontEl.fontForm` remains as script API only): font form hands Font form / None,
+  variants Font form / Hand / None; defaults auto (font form: font, variant: hand), picks kept per
+  kind on the anulekha-text (`pickGuide`). Menus are custom popups (`menu()` in elements.js), not
+  `<select>` (its list can't be themed). Controls attributes / properties: hand (the reader's
+  remembered pick wins), outline (`guide` still read), speed. Named outline, not guide: Ikshu's page
+  has its own unrelated "Guide: Word/Syllable". A variant's writing
   ends in the still view, the writing's layer kept until that view has drawn (`view.whenDone`).
   The old `free` attribute on controls is ignored. Measured on Ikshu's Sample Texts (120 words):
   ~3.5 s, first words ~0.1 s, back to a drawn hand ~0.6–0.9 s, longest stall ~0.4 s (one long

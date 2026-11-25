@@ -52,10 +52,13 @@ variants**. Picking a variant shows the text in the hand, still, in place of the
 underneath for selecting and copying), drawn a few words at a time, those on screen first, with a
 thin bar along the controls for how far it is (event `anulekha-show-progress`); a hand drawn once
 comes back quickly. Writing in a variant draws the model's pen line and leaves the text in the hand.
-**Font form** beside the menu shows and writes a variant in the font's form instead, at its speed, to
-compare. `<anulekha-text guide="font|hand|off">`: what shows faint under the pen and of the words to
-come: the font's outline (default), the hand's own line, or nothing. The demo (`demo/`) has all of
-it, a Guide menu, and Load hands… for a file; `build_demo.py … --hands FILE` builds one in.
+The **outline** menu beside it: what shows faint under the pen and of the words to come: Font form (the
+font's outline) or None, and with a hand variant also Hand (its own line); by default Font form for a
+font-form hand, Hand for a variant. Both menus are the controls' own, in their colours. Defaults from
+the page: `<anulekha-controls hand="Fluent" outline="auto|font|hand|off" speed="2">` (a hand the
+reader picked before wins, remembered), and from script `controls.hand`, `.outline`, `.speed`;
+`<anulekha-text outline>` sets a text's default too (`guide`, its older name, still works). The demo (`demo/`) has all of it, and Load hands…
+for a file; `build_demo.py … --hands FILE` builds one in.
 
 **Saved hands**: Save as… keeps the current settings under a name of your own, beside the presets;
 click one to use it, ✎ to rename, × to delete, ☆ / ★ to make it the Default of pages made from the
