@@ -1,0 +1,216 @@
+# Working on Anulekha
+
+Anulekha (अनुलेख, "tracing") reconstructs the **ductus** of a font (how each glyph is written:
+stroke order, direction, pen lifts) and writes text with it on web pages, with a model of how a
+hand moves. It began inside the Ikshu Tulu-Tigalari font repository
+(`~/personal/ikshu-tulu-tigalari`) and was moved out as its own package; Ikshu now uses it.
+The owner wrote the PhD thesis this is based on (Sampath 2016, ductus reconstruction); the
+method, the cost formula and the up / down stroke primitives come from it.
+
+`README.md` documents usage. This file is **how to work here, the decisions made and why, and
+where things stand** (written 2026-11-25 from a long session that built most of it).
+
+## Working conventions (from the owner)
+
+- **Never commit or push unless asked.** "commit" and "commit and push" are different requests.
+  Work is often left uncommitted across several turns on purpose.
+- **Commit before a major change** (refactor, restructure, large feature), or at least ask first.
+- **"report"** means: answer / propose, do not implement yet. "do it" / "yeah" means implement.
+- When proposing, give a clear recommendation; explain plainly (the owner prefers step-by-step
+  explanations with a concrete example when something is confusing).
+- Keep the owner's email and personal details out of anything sent to outside services.
+- Commit messages end with the attribution line the session gives.
+- **There is no git remote yet.** Ikshu's committed page depends on Anulekha, so Anulekha needs a
+  GitHub remote before Ikshu is useful to anyone else (not done; ask before creating one,
+  public or private).
+
+## Environment
+
+- Python: the venv at `~/personal/ikshu-tulu-tigalari/tools/.venv` has Anulekha installed
+  editable (`pip install -e ~/personal/anulekha`), plus fontTools, ufoLib2, ufo2ft, uharfbuzz,
+  numpy, scipy, playwright (chromium installed), Pillow. Use it:
+  `source ~/personal/ikshu-tulu-tigalari/tools/.venv/bin/activate`.
+- Node 22 is available (used for fast tests of `writer.js` outside a browser).
+- Servers the owner keeps running (do not kill them by pattern; kill by port/PID only):
+  - `anulekha serve --port 8791` — the editor, projects in `~/anulekha-projects`
+    (Ikshu, Ikshu-old, Grantha). Restart it after changing Python server code
+    (`server.py`, `package.py`, analysis modules); `app/index.html`, `writer.js` and
+    `elements.js` are read fresh per request.
+  - `python3 -m http.server 8790` in `~/personal/anulekha` — the demo at `/demo/`.
+  - Ikshu's build server on 8765 — not ours, leave it alone.
+- For tests: run a second editor on **8792** against a **scratch copy** of a project
+  (`cp -R ~/anulekha-projects/Ikshu <scratch>/projects/`), never the owner's real projects.
+  Scripts that use the process pool (Compute) must run from a `.py` file, not stdin (spawn).
+
+## Layout
+
+```
+src/anulekha/
+  geometry.py   outline -> raster -> Zhang-Suen skeleton -> centreline graph; dots
+  paths.py      search (branch and bound over Euler walks + retraces), rank, analyse, finalize
+  graph.py      split points, join (a mark's centreline onto its base), rewrite
+  profile.py    writing habits (Profile: weights, direction, top_n, close, step_budget)
+  compact.py    ductus.json -> the compact page format; page_data(font, d)
+  build.py      the editor's Compute (parallel, cached by ALGO + profile + outline)
+  units.py      "written as one": syllables from the project's texts, HarfBuzz clusters, GPOS
+  package.py    the .anulekha package (build, from_project, read)
+  server.py     anulekha serve: projects, fonts, fixes, texts, hands, package, API
+  cli.py        anulekha serve | anulekha package
+  app/index.html  the editor (one file)
+  writer.js     the page writer: layout with HarfBuzz, reveal, players, motion model
+  elements.js   <anulekha-font>, <anulekha-text>, <anulekha-controls>
+demo/           demo page + build_demo.py (makes demo/out/demo.anulekha)
+```
+
+`ALGO` (in `__init__.py` and `build.py`, now **9**) must be bumped whenever the analysis output
+changes, so caches recompute.
+
+## The method (analysis)
+
+Outline -> nonzero raster -> skeleton -> graph (nodes, edges, stroke width) -> every walk that
+covers every edge (Euler + retraces) ranked by **cost = w1·extra travel + w2·turning +
+w3·direction** (thesis eq. 3.3; Indic weights 0.4 / 0.4 / 0.2). Direction: half for the start
+corner, half for movement against the writing direction. Paths are cut into **primitives** where
+the vertical movement reverses (up / down strokes). Pieces: lower build level first, then longer.
+
+**Dots** (ALGO 9): a piece of ink with no centreline, or one shorter than DOT (1.0) × stroke
+width, with radius ≥ SPECK (0.3 × width) and filling ≥ ROUND (60 %) of its bounding box, becomes a
+tiny edge across its centre carrying `dot: radius`. Dots come after their glyph's strokes; ≥ 4
+dots round a common centre go round it from the top (dotted circle). In compact data the radius
+is the edge's 5th element. Known: ";" comes out comma first (fixable per font).
+
+## The motion model (how the pen moves)
+
+Every stroke is a **lognormal speed pulse**; pulses overlap and are **added as vectors** along
+the path (Plamondon's sigma-lognormal model). Two modes:
+
+- **Pinned** (default): the pen stays on the font's centreline; the model only sets speed.
+  Each pulse's amplitude D is fitted so each stretch between "meeting points" (the slowest moment
+  between two pulses' peaks) comes out at its length. If that fit oscillates (heavy overlap), it is
+  redone with held meeting points and damped (sqrt) steps; if still > 5 % off, one even time
+  stretch for the whole stroke (so speed never jumps). A pulse never peaks before the previous one.
+- **Free hand** (`free: true`): the model draws the letter. Each stroke is cut into movements that
+  one circular arc fits (ARC_TOL 0.6 × width); θs, Δθ and D per movement are fitted by
+  Levenberg-Marquardt to the stroke written in the default hand (cached per stroke), with a
+  second aim: **smooth joins** (weight `10^(-2 + 2.5·joinSmooth)`, default joinSmooth 0.3;
+  joins where the font turns ≥ `cornerDeg` (100°) are corners, left alone). Without it the fitted
+  directions at joins were a median 54° apart, hidden by overlap. Drawn every 1 ms; pen width
+  `HAND_PEN` 1.15 × stroke width (measured: same ink as the font).
+
+**What is the model and what is ours** (this confused us for a while; keep it straight):
+
+| Setting | From the model? |
+|---|---|
+| σ (pulse spread / shape), μ (delay, a time scale) | yes |
+| D, θs, θe per stroke (table) | yes (fitted from the font in free hand) |
+| overlap of pulses adding up | yes ("ligation") |
+| Tempo (480 ms × √(L/300)), "Bigger takes longer" (√L), Flow (overlap %) | **no: Anulekha's rules** for making start times (t0) and durations, which the model would fit from pen recordings |
+
+The model has isochrony built in (duration independent of D): sizeLaw 0 matches it.
+
+**Keep the start times** (`response`, default **on**): t0 comes from Tempo and Flow as if σ and μ
+were default; σ and μ then change only the strokes, so they change the **overlap** (slower ->
+more overlap, smoother, rounder; quicker -> pauses between strokes). Off: each start waits for the
+changed stroke, so overlap stays at Flow and μ acts like a second Tempo. At default σ and μ both
+are identical. It does not modify the model; it chooses how we generate its t0 input.
+
+σ: rise time is kept, larger σ draws out the ending (`pulseShape`, `tm`); μ scales time. In free
+hand with the box on, σ and μ are strong shape controls (σ 0.7 moves the letter a median 0.9
+stroke widths); with it off they barely change shape.
+
+Other hand settings (`writer.js` STYLE): sizeLaw, ovSmooth/ovSharp (Flow), cutDeg, split, lift,
+pauses, variation (slow AR(1) drift at joins, shared by both movements), shake (fresh turns,
+high-passed so the line wobbles without wandering), curve (bends tighter/wider, stroke keeps its
+length), tilt (every θ turned), slant (a shear, `Anulekha.lean`), downSigma/downMu (down-strokes'
+own σ, μ), joinSmooth, cornerDeg. Dots: a tap of `DOT_TIME` (0.55) × a short movement's time.
+
+Lessons from getting here (don't repeat): scaling every turn curls letters (headings integrate);
+independent per-movement jitter kinks joins; fixed pulse durations made large σ spiky (σ must
+keep the rise time); stretching time per segment made speed jump.
+
+## Hands
+
+- **Presets** live in the library (`Anulekha.PRESETS`: Fluent, Careful, Unsteady; retuned for the
+  start-times box on).
+- **Saved hands** are per project (`anulekha.json` `hands`), with save as / rename / delete /
+  export / import in the editor.
+- **The Default of pages** is the saved hand marked **★** (`defaultHand`), else the library's
+  own. The Handwriting panel's slider settings (`handwriting`) are the **workbench**: saved, never
+  published. (We first published the workbench as the Default, which silently made Ikshu's page
+  75 % slower; that is why ★ exists.)
+
+## Packages and pages
+
+- **`.anulekha`** = zip: `manifest.json` (name, project, font, family, script, letters, default,
+  defaultHand, hands, counts), `font.ttf`, `ductus.json` (page_data + script + letters),
+  `hands.json`. Every character with a pen path is in script/letters, Latin too (we once
+  excluded ≤ U+007F; that broke Latin fonts).
+- Made by the editor's **Export package**, `anulekha package --project DIR --font ID -o X`, or
+  `anulekha package FONT DUCTUS_JSON -o X [--hands F]`.
+- A page: `<anulekha-font package="X.anulekha" register="Family" family="Family"
+  harfbuzz=".../index.mjs" presets>`; the library unzips it with `DecompressionStream`. A page
+  opened from disk can't fetch, so it carries the zip inside: `package="#script-id"`.
+- `<anulekha-controls free>` adds **Free hand** (the font hidden while writing) and **Show in
+  hand** (`W.showHand(root)`: the text drawn in the hand, still, real text invisible underneath;
+  redraws on layout/text changes and re-attaches if the page rebuilds its content). The hand menu
+  appears when the font offers more than Default.
+
+## The editor (anulekha serve)
+
+Projects (folders with `anulekha.json`, `fonts/`, `fixes/<font>.json`, `texts/`, `categories/`,
+`build/<font>/`). Drop TTF / OTF / zipped UFO; Compute (parallel, cached); grid with one shared
+scale per font (5th-95th percentile frame) and a Size slider; categories (drag selected glyphs);
+glyph window (trace, splits, guesses with costs, Play, playback speed ½×–4× or any, edge/node ids,
+speed profile with a per-movement table t0 / lasts / D / μ / σ / θs / θe); Writing habits panel;
+Handwriting panel (Main + Advanced, presets, saved hands with ★, free hand, keep the start
+times, preview with attempts); Written as one (texts -> joins); Export package. Monochrome
+light/dark, own dialogs.
+
+## Ikshu (the first user)
+
+- `~/personal/ikshu-tulu-tigalari`; its own `CLAUDE.md` rules apply there. Its pen paths come from
+  **its own pipeline** (`tools/generate_ductus.py` -> `tools/ductus.json`, using Anulekha's
+  analysis); a change in Anulekha must keep Ikshu's `ductus.json` identical unless meant to
+  change it (diff it).
+- `tools/compile_test_page.py` builds `Ikshu.anulekha` + `ikshu.html` (served; loads the package)
+  + `ikshu-offline.html` (package inside). Hands and the ★ Default come from the editor's
+  **Ikshu** project (`~/anulekha-projects/Ikshu`, or `$ANULEKHA_PROJECT`), snapshotted to
+  `tools/hands.json`. `ikshu.html` no longer works from `file://`; use the offline one.
+- Baselines for regression checks: Sample Texts **12,541 syllables, 0 empty**; Basic tab at 8×
+  in the default hand **31.6 s**; Basic tab pixel-identical across builds.
+- The editor's Ikshu project computes its own paths too (1,500 glyphs, no joined units) — **two
+  sources of truth** for Ikshu's ductus; only hands are taken from the project so far.
+- The Input tab takes phonetic typing ("namaskaara"), not Tigalari directly.
+
+## How we verified things (reuse)
+
+- Node: load `writer.js` with `new Function(src).call(ctx)`; run `motion()` over all Ikshu
+  strokes (compact data from `anulekha.compact.compact(ductus, lambda n,g: n, cut=False)`);
+  compare with `git show HEAD:src/anulekha/writer.js` for identity of the default hand.
+- Metrics used: speed jumps at meeting points; kinks (turns > 35° within ¼ width beyond the
+  font's own); free-hand distance from the centreline in stroke widths; fit time.
+- Browser: Playwright (python, the venv) on the demo (8790), the editor (8792 scratch copy) and
+  Ikshu's offline page; check console errors; screenshot and look.
+- Pitfalls hit: a local `const style` in `playInline` shadowed the hand (now `hand`);
+  `[hidden]` overridden by `display` rules (add `[hidden]{display:none!important}`);
+  `Math.max(...bigArray)` overflows; Python classmethod using `self`; the demo's plain server
+  cached old scripts (scripts now load with `?v=`).
+
+## Open items / ideas (not started unless noted)
+
+1. **Glyphs plugin** (assessed as worthwhile, and new: no ductus plugin exists; Tegaki
+   (tegaki.ink) animates fonts but has no correcting, no motion model, no hands, no generation).
+   Plan: a "paths" input mode in the core (open paths -> graph directly, no scipy), a Reporter
+   showing order/direction on paths, Export package; then Play (web view with writer.js),
+   Handwriting palette, joins. RoboFont is an equally natural host.
+2. One source of truth for Ikshu's ductus (the project vs Ikshu's pipeline).
+3. Ductus variants per font (several stroke orders shipped in one package, a second menu).
+4. "Load hands…" inside the library's hand menu (the demo has its own button).
+5. Per-letter adjustments (a glyph slower / more upright) and per-movement editing in the table.
+6. Pens: ink thinner at speed, nib angle; slant/tilt exist.
+7. A font export of a hand (stroked free-hand paths -> OTF), skipped for now.
+8. Ikshu: add `uni25CC` (dotted circle) to its glyph list so it gets 16 taps; teach Ikshu's own
+   glyph viewer to draw dots; move Ikshu's page data (collisions 4.9 MB, sample texts 2.4 MB) out
+   of the served page.
+9. Joining letters (cursive), tremor (outside the model) — only if wanted.
+10. A test suite (there is none; checks so far were scripts in a scratch folder).
