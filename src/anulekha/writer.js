@@ -31,7 +31,9 @@
      W.textOf(element)                  the text of an element in the script, annotations left out
    A player: { done (Promise), stop(), pause(), resume(), speed, paused }.
    Helpers (the Ductus tab used them; kept for other pages): glyph, edgesOf, strokePoints, cumLen, segmentStroke,
-   strokesFor, checkPath, outlineOf, GAP.
+   strokesFor, checkPath, outlineOf, GAP. Also Anulekha.motion(segmentStroke(points, w), w): how fast the
+   pen moves along one pen stroke (sigma-lognormal; at(t) -> length written), Anulekha.airTime(distance), Anulekha.pulse(u): how far
+   through one lognormal pulse (0..1) at u = 0..1 of its time.
 
    Colours: ink and pen are currentColor, the ghost (the text still to be written) is
    currentColor at low opacity; the toolbar and card take --ikd-bg / --ikd-fg / --ikd-line
@@ -39,9 +41,10 @@
 (function (global) {
   'use strict';
   const NS = 'http://www.w3.org/2000/svg';
-  // pauses (ms): between pen strokes of one glyph, glyphs of one syllable, syllables, words;
-  // a glyph with no ductus (punctuation, a dotted circle's dashes) fades in instead
-  const GAP = { penLift: 300, glyph: 140, cluster: 260, space: 420, fade: 220, line: 500 };
+  // pauses (ms), at least: between glyphs of one syllable, syllables, words, lines (a pen lift takes
+  // airTime(distance), longer if it needs); a glyph with no ductus (punctuation, a dotted circle's
+  // dashes) fades in instead
+  const GAP = { glyph: 140, cluster: 260, space: 420, fade: 220, line: 500 };
   const SPEEDS = [['½×', 0.5], ['1×', 1], ['2×', 2], ['4×', 4], ['8×', 8]];
   const CSS = `
 .ikd-ghost { fill: currentColor; fill-opacity: 0.13; }
@@ -92,7 +95,7 @@
   }
   const ptsAttr = P => P.map(p => p[0] + ',' + p[1]).join(' ');
 
-  // ---- lognormal speed profile of one primitive stroke (thesis section 3.3) ----
+  // ---- lognormal speed pulse (thesis section 3.3): progress(u), u = 0..1 through the pulse ----
   function erf(x) {
     const s = Math.sign(x); x = Math.abs(x);
     const t = 1 / (1 + 0.3275911 * x);
@@ -102,11 +105,11 @@
   const LOGN_MU = Math.log(0.55), LOGN_SIGMA = 0.45, LOGN_SPAN = 1.6;
   const LOGN_END = PHI((Math.log(LOGN_SPAN) - LOGN_MU) / LOGN_SIGMA);
   const progress = u => u <= 0 ? 0 : u >= 1 ? 1 : PHI((Math.log(u * LOGN_SPAN) - LOGN_MU) / LOGN_SIGMA) / LOGN_END;
-  // The primitive strokes of one pen stroke overlap in time: the next starts when the current
-  // one is this far through, so the pen slows at a turn without stopping (the "ligation" of the
-  // sigma-lognormal model, DUCTUS.md section 8).
-  const OVERLAP = 0.4;
-  const primTime = L => 380 * Math.sqrt(Math.max(L, 40) / 300);
+  // how long a pulse of length L (font units) takes, ms: longer movements are faster (isochrony)
+  const PULSE_MS = 380;
+  const primTime = L => PULSE_MS * Math.sqrt(Math.max(L, 40) / 300);
+  // the pen in the air between two strokes: a lift, a movement as long as the distance, a landing
+  const airTime = d => 80 + 0.6 * primTime(d);
   let maskSeq = 0;
 
   function cumLen(P) {
@@ -115,8 +118,9 @@
     return c;
   }
   function pointAt(P, c, s) {
-    let i = 1;
-    while (i < P.length - 1 && c[i] < s) i++;
+    let lo = 1, hi = P.length - 1;                 // the first i with c[i] >= s (or the last)
+    while (lo < hi) { const m = (lo + hi) >> 1; if (c[m] < s) lo = m + 1; else hi = m; }
+    const i = lo;
     const t = c[i] > c[i - 1] ? Math.min(1, Math.max(0, (s - c[i - 1]) / (c[i] - c[i - 1]))) : 0;
     return [P[i - 1][0] + t * (P[i][0] - P[i - 1][0]), P[i - 1][1] + t * (P[i][1] - P[i - 1][1])];
   }
@@ -146,6 +150,140 @@
       prims.push({ points: seg, down: ang >= 210 && ang <= 330 });
     }
     return prims.length ? prims : [{ points: Q, down: false }];
+  }
+
+  // ---- the motion of one pen stroke: sigma-lognormal (Plamondon's kinematic theory, DUCTUS.md §8) ----
+  // The stroke is cut into pulses: its primitives (the up and down strokes above) and, inside them,
+  // sharp turns. Each pulse is a lognormal speed pulse over its own stretch of the path; the next
+  // starts before it ends, more so where the path carries on smoothly (overlap OV_SMOOTH) than at a
+  // corner (OV_SHARP, from SHARP_DEG on). The pulses are added as vectors, each pointing along the
+  // path where that pulse has got to: where two point opposite ways (a cusp) the pen stops, where
+  // they agree it carries on. The pen stays on the path: the summed speed only says how fast it moves
+  // along it, and the slowest moment between two pulses is pinned to the point where they meet.
+  // Added as vectors, pulses lose some distance where they overlap at an angle; so each pulse's
+  // amplitude D is fitted (a few passes) until the stretch between two meeting points comes out at
+  // its length, and only what is left (a percent or so) is taken up by stretching time.
+  //   motion(prims, w) -> { T (ms), total (length), pulses, at(t) -> length written by time t,
+  //                         profile() -> { dt, speed: [units/s every dt ms], joins: [ms],
+  //                                        pulses: [{ t0, T, L, v: [that pulse's own speed] }] } }
+  const OV_SMOOTH = 0.65, OV_SHARP = 0.35, SHARP_DEG = 120, CUT_DEG = 50, DT = 5;
+  const U_PEAK = Math.exp(LOGN_MU - LOGN_SIGMA * LOGN_SIGMA) / LOGN_SPAN;     // where a pulse is fastest
+  function tangentAt(P, c, s, h) {
+    const total = c[c.length - 1];
+    const a = pointAt(P, c, Math.max(0, s - h)), b = pointAt(P, c, Math.min(total, s + h));
+    const dx = b[0] - a[0], dy = b[1] - a[1], n = Math.hypot(dx, dy);
+    return n > 1e-9 ? [dx / n, dy / n] : [0, 0];
+  }
+  const turnAt = (P, c, s, h) => {
+    const a = tangentAt(P, c, s - h / 2, h / 2), b = tangentAt(P, c, s + h / 2, h / 2);
+    return Math.acos(Math.max(-1, Math.min(1, a[0] * b[0] + a[1] * b[1]))) * 180 / Math.PI;
+  };
+  // the sharpest points of turns of more than CUT_DEG (over about a stroke width): arc lengths
+  function sharpTurns(P, c, h) {
+    const total = c[c.length - 1], out = [], samples = [];
+    if (total < 3 * h) return out;
+    for (let s = h; s <= total - h; s += Math.max(3, h / 4)) samples.push([s, turnAt(P, c, s, h)]);
+    samples.forEach(([s, d], i) => {
+      if (d < CUT_DEG || (i && samples[i - 1][1] > d) || (i + 1 < samples.length && samples[i + 1][1] >= d)) return;
+      if (!out.length || s - out[out.length - 1] >= 2 * h) out.push(s);
+    });
+    return out;
+  }
+  function motion(prims, w) {
+    const P = [], cuts = [];
+    let acc = 0;
+    prims.forEach((pr, i) => {
+      pr.points.forEach((p, j) => { if (j || !P.length) P.push(p); });
+      acc += cumLen(pr.points)[pr.points.length - 1];
+      if (i < prims.length - 1) cuts.push(acc);
+    });
+    const c = cumLen(P), total = c[c.length - 1], h = Math.max(0.75 * w, 8);
+    if (P.length < 2 || total < 1) {
+      const T = primTime(0);
+      return { T, total, pulses: 1, at: t => (t >= T ? total : 0), profile: () => ({ dt: T, speed: [0, 0], joins: [], pulses: [] }) };
+    }
+    const b = [0];
+    [...cuts, ...sharpTurns(P, c, h)].sort((x, y) => x - y)
+      .forEach(s => { if (s - b[b.length - 1] > h && total - s > h) b.push(s); });
+    b.push(total);
+    const pulses = [];
+    for (let i = 0; i + 1 < b.length; i++) {
+      const L = b[i + 1] - b[i], T = primTime(L);
+      let t0 = 0;
+      if (i) {
+        const q = pulses[i - 1], turn = turnAt(P, c, b[i], h);
+        const ov = OV_SMOOTH - (OV_SMOOTH - OV_SHARP) * Math.min(1, turn / SHARP_DEG);
+        t0 = q.t0 + q.T - ov * Math.min(q.T, T);
+      }
+      pulses.push({ s0: b[i], L, t0, T });
+    }
+    const K = Math.ceil(Math.max(...pulses.map(q => q.t0 + q.T)) / DT);
+    const S = new Float64Array(K + 1), V = new Float64Array(K + 1);
+    // each pulse's direction at each step (where along the path it has got to): the same every pass
+    const dirs = pulses.map(q => {
+      const out = new Array(K + 1).fill(null);
+      for (let k = 1; k <= K; k++) {
+        const u0 = ((k - 1) * DT - q.t0) / q.T, u1 = (k * DT - q.t0) / q.T;
+        if (u1 <= 0 || u0 >= 1) continue;
+        const g0 = progress(u0), g1 = progress(u1);
+        if (g1 > g0) out[k] = [g1 - g0, tangentAt(P, c, q.s0 + q.L * (g0 + g1) / 2, h / 2)];
+      }
+      return out;
+    });
+    const D = pulses.map(q => q.L);
+    let pins;
+    for (let pass = 0; ; pass++) {
+      for (let k = 1; k <= K; k++) {
+        let vx = 0, vy = 0;
+        pulses.forEach((q, i) => { const e = dirs[i][k]; if (e) { vx += D[i] * e[0] * e[1][0]; vy += D[i] * e[0] * e[1][1]; } });
+        V[k] = Math.hypot(vx, vy); S[k] = S[k - 1] + V[k];
+      }
+      // pin the slowest moment between two pulses' peaks to the point where they meet
+      pins = [[0, 0]];
+      for (let i = 0; i + 1 < pulses.length; i++) {
+        const q = pulses[i], n = pulses[i + 1];
+        const k0 = Math.max(pins[pins.length - 1][0] + 1, Math.round((q.t0 + U_PEAK * q.T) / DT));
+        const k1 = Math.min(K - 1, Math.round((n.t0 + U_PEAK * n.T) / DT));
+        if (k0 > k1) continue;
+        let km = k0;
+        for (let k = k0 + 1; k <= k1; k++) if (V[k] < V[km]) km = k;
+        pins.push([km, n.s0]);
+      }
+      pins.push([K, total]);
+      if (pass === 6 || pins.length !== pulses.length + 1) break;
+      let worst = 0;
+      const r = pulses.map((q, j) => {
+        const got = S[pins[j + 1][0]] - S[pins[j][0]], want = pins[j + 1][1] - pins[j][1];
+        const x = got > 1e-6 ? Math.min(3, Math.max(1 / 3, want / got)) : 1;
+        worst = Math.max(worst, Math.abs(x - 1));
+        return x;
+      });
+      if (worst < 0.005) break;
+      r.forEach((x, i) => { D[i] *= x; });
+    }
+    const A = new Float64Array(K + 1);
+    for (let j = 0; j + 1 < pins.length; j++) {
+      const [ka, sa] = pins[j], [kb, sb] = pins[j + 1], d = S[kb] - S[ka];
+      for (let k = ka; k <= kb; k++) A[k] = sa + (sb - sa) * (d > 1e-9 ? (S[k] - S[ka]) / d : (k - ka) / Math.max(1, kb - ka));
+    }
+    return {
+      T: K * DT, total, pulses: pulses.length,
+      at(t) {
+        if (t <= 0) return 0;
+        if (t >= K * DT) return total;
+        const x = t / DT, k = Math.floor(x);
+        return A[k] + (A[k + 1] - A[k]) * (x - k);
+      },
+      // for showing it: the pen's speed along the path, each pulse's own, where they meet
+      profile() {
+        const speed = [0], f = [1];          // f: the time stretch left over (about 1)
+        for (let k = 1; k <= K; k++) { speed.push((A[k] - A[k - 1]) / DT * 1000); f.push(V[k] > 1e-9 ? (A[k] - A[k - 1]) / V[k] : 1); }
+        return {
+          dt: DT, speed, joins: pins.slice(1, -1).map(([k]) => k * DT),
+          pulses: pulses.map((q, i) => ({ t0: q.t0, T: q.T, L: q.L, D: D[i], v: dirs[i].map((e, k) => e ? D[i] * e[0] * f[k] / DT * 1000 : 0) })),
+        };
+      },
+    };
   }
 
   const DEFAULT_SCRIPT = '\\p{L}\\p{M}\\p{N}';
@@ -340,15 +478,17 @@
     // ---- the animation of some placements: a time -> drawing function. One mask line per pen
     // stroke; an attribute is only written when it changes (each write redraws that mask). ----
     function reveal(parent, placements, opts = {}) {
-      const strokes = [], fades = [], prims = [], groups = [];
-      let t = 0;
+      const strokes = [], fades = [], prims = [], groups = [], airs = [];
+      let t = 0, penAt = null;                 // where the pen last left the paper (this svg's units)
       placements.forEach(pl => {
-        t += pl.gap || 0;
+        let pending = pl.gap || 0;
         const grp = el('g', { transform: `translate(${pl.gx},${pl.gy}) scale(1,-1)` }, parent);
         if (opts.ghost) outlineInto(grp, pl, opts.ghostClass || 'ikd-ghost');
         if (!pl.strokes) {
           const ink = el('path', { d: pl.d, class: opts.inkClass || 'ikd-ink', opacity: 0 }, grp);
+          t += pending;
           fades.push({ ink, t0: t, T: GAP.fade, op: 0 }); t += GAP.fade;
+          penAt = null;
           return;
         }
         const id = 'ikd-mask-' + (++maskSeq), w = pl.unit ? pl.unit.w : data.glyphs[pl.key].w;
@@ -356,31 +496,41 @@
         const ink = outlineInto(grp, pl, opts.inkClass || 'ikd-ink');
         ink.setAttribute('mask', `url(#${id})`);
         groups.push({ mask, ink });
-        pl.strokes.forEach((primList, si) => {
-          if (si) t += GAP.penLift;
+        pl.strokes.forEach(primList => {
           const P = [], parts = [];
-          let s0 = 0, cursor = t, end = t;
-          primList.forEach((pr, i) => {
-            const L = cumLen(pr.points)[pr.points.length - 1], T = primTime(L);
+          let s0 = 0;
+          primList.forEach(pr => {
+            const L = cumLen(pr.points)[pr.points.length - 1];
             pr.points.forEach((p, j) => { if (j || !P.length) P.push(p); });
-            parts.push({ s0, L, t0: cursor, T, down: pr.down });
-            s0 += L; end = Math.max(end, cursor + T);
-            cursor += i < primList.length - 1 ? T * (1 - OVERLAP) : T;
+            parts.push({ s0, L, down: pr.down });
+            s0 += L;
           });
+          // to the start: the pen moves through the air, taking as long as the distance needs (at
+          // least the pause asked for between glyphs and syllables)
+          const from = [pl.gx + P[0][0], pl.gy - P[0][1]];
+          if (penAt) {
+            const air = airTime(Math.hypot(from[0] - penAt[0], from[1] - penAt[1])), wait = Math.max(pending, air);
+            airs.push({ a: penAt, b: from, t0: t + wait - air, T: air });
+            t += wait;
+          } else t += pending;
+          pending = 0;
+          const m = motion(primList, w), end = t + m.T;
           const c = cumLen(P), total = c[c.length - 1];
           const line = el('polyline', { points: ptsAttr(P), fill: 'none', stroke: '#fff', 'stroke-width': 1.45 * w,
                                         'stroke-linecap': 'round', 'stroke-linejoin': 'round', visibility: 'hidden' }, mask);
-          const item = { line, P, c, total, parts, t0: t, t1: end, gx: pl.gx, gy: pl.gy, w, shown: 0 };
+          const item = { line, P, c, total, parts, m, t0: t, t1: end, gx: pl.gx, gy: pl.gy, w, shown: 0 };
           strokes.push(item);
-          parts.forEach((pa, k) => prims.push({ item, k, down: pa.down, si }));
+          parts.forEach((pa, k) => prims.push({ item, k, down: pa.down }));
           t = end;
+          penAt = [pl.gx + P[P.length - 1][0], pl.gy - P[P.length - 1][1]];
         });
       });
       // the pen's dot: at least as wide as twice the stroke it is on, so it stands out of the ink at
       // any size (opts.penR is the least, e.g. a couple of pixels for small text)
       const penMin = opts.penR || 0.03 * upem;
       const pen = el('circle', { r: penMin, class: opts.penClass || 'ikd-pen', visibility: 'hidden' }, parent);
-      let penShown = false, penR = penMin;
+      let penShown = false, penR = penMin, penAir = false;
+      const penLift = up => { if (up !== penAir) { pen.setAttribute('opacity', up ? 0.35 : 1); penAir = up; } };
       function show(it, s) {
         const q = Math.min(it.total, Math.round(s * 2) / 2);
         if (q === it.shown) return;
@@ -396,14 +546,20 @@
         const p = pointAt(it.P, it.c, s), r = Math.max(penMin, it.w || 0);
         if (r !== penR) { pen.setAttribute('r', r); penR = r; }
         pen.setAttribute('cx', it.gx + p[0]); pen.setAttribute('cy', it.gy - p[1]);
+        penLift(false);
+        if (!penShown) { pen.setAttribute('visibility', 'visible'); penShown = true; }
+      }
+      // the pen off the paper, on its way to the next stroke: fainter
+      function airPen(a, elapsed) {
+        const u = progress((elapsed - a.t0) / a.T);
+        pen.setAttribute('cx', a.a[0] + u * (a.b[0] - a.a[0])); pen.setAttribute('cy', a.a[1] + u * (a.b[1] - a.a[1]));
+        penLift(true);
         if (!penShown) { pen.setAttribute('visibility', 'visible'); penShown = true; }
       }
       function lengthAt(it, elapsed) {
         if (elapsed <= it.t0) return 0;
         if (elapsed >= it.t1) return it.total;
-        let s = 0;
-        for (const pa of it.parts) s += pa.L * progress((elapsed - pa.t0) / pa.T);
-        return Math.min(s, it.total);
+        return Math.min(it.m.at(elapsed - it.t0), it.total);
       }
       function update(elapsed) {
         for (const f of fades) {
@@ -416,7 +572,8 @@
           show(it, s);
           if (elapsed > it.t0 && elapsed < it.t1) { active = it; activeS = s; }
         }
-        movePen(active, activeS);
+        const air = !active && airs.find(a => elapsed > a.t0 && elapsed < a.t0 + a.T);
+        if (air) airPen(air, elapsed); else movePen(active, activeS);
       }
       // Step: everything up to the end of primitive stroke k
       function showUntil(k) {
@@ -1093,6 +1250,6 @@
     };
   }
 
-  global.Anulekha = { create, GAP, SPEEDS, segmentStroke, cumLen };
+  global.Anulekha = { create, GAP, SPEEDS, segmentStroke, cumLen, motion, airTime, pulse: progress };
   global.IkshuDuctus = global.Anulekha;      // the name the Ikshu pages first used
 })(typeof window !== 'undefined' ? window : this);

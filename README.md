@@ -7,6 +7,11 @@ glyph is written: the centreline of the outline, every way to walk it, ranked by
 the script's writing habits, the best guesses kept. Signs that the font places with GPOS
 (marks) can be written as one with the letter they touch. Any guess can be corrected by hand.
 The result can be played back: any text, written stroke by stroke in the font.
+The pen's speed follows Plamondon's sigma-lognormal model of handwriting: each stroke a lognormal
+speed pulse, overlapping pulses added as vectors, so the pen slows at turns, stops at cusps and
+moves through the air between strokes (`writer.js`, `motion()`; Ikshu's tools/DUCTUS.md §8). In the editor's
+glyph window, tick **speed profile** to see it under the glyph: the pen's speed over time, each
+pulse, where they meet, the pen-up moves; hover the chart to see where the pen is.
 
 ## Status
 
