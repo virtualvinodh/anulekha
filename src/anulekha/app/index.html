@@ -278,7 +278,13 @@
   .ws-foot { position: sticky; bottom: 0; margin-top: auto; background: var(--card); padding: 10px 0 14px; border-top: 1px solid var(--line); display: flex; flex-direction: column; gap: 6px; }
   .ws-foot button { width: 100%; padding: 8px; border-radius: 8px; border: 1px solid var(--accent); background: var(--accent); color: var(--accent-ink); font: inherit; font-weight: 600; cursor: pointer; }
   .ws-foot button:disabled { background: var(--paper); color: var(--dim); border-color: var(--line); cursor: default; font-weight: 500; }
-  #du-guesses td:first-child { white-space: nowrap; }
+  #du-guesses { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-top: 6px; }
+  #du-guesses button { all: unset; box-sizing: border-box; cursor: pointer; border: 1px solid var(--line); border-radius: 8px; padding: 4px 4px 3px; background: var(--paper); display: flex; flex-direction: column; align-items: stretch; }
+  #du-guesses button:hover, #du-guesses button:focus-visible { border-color: var(--ink); }
+  #du-guesses button[aria-selected="true"] { border: 2px solid var(--ink); padding: 3px 3px 2px; }
+  #du-guesses svg { width: 100%; aspect-ratio: 1; display: block; }
+  #du-guesses .gl { display: flex; justify-content: space-between; font-size: 0.7rem; color: var(--dim); font-variant-numeric: tabular-nums; padding: 2px 3px 0; }
+  #du-guesses .gl b { color: var(--ink); font-weight: 600; }
   .du-note { color: var(--dim); font-size: 0.78rem; line-height: 1.4; }
   .du-note.bad { color: var(--warn); }
   .du-note.good { color: var(--good); }
@@ -365,7 +371,7 @@
       <div class="ws-head"><h3 id="du-name"></h3><div id="du-chars"></div><div id="du-fix-state"></div></div>
       <div>
         <div class="lab">Guesses</div>
-        <table class="gtable" id="du-guesses"></table>
+        <div id="du-guesses" role="listbox" aria-label="Guesses"></div>
         <div class="du-row"><button type="button" id="du-preview" title="Rank this glyph with the side panel's Writing habits as they are now, without applying them">Rank with the panel's settings</button></div>
         <div id="du-preview-box" hidden>
           <div class="du-note" id="du-preview-note"></div>
@@ -1987,7 +1993,8 @@ document.querySelectorAll('#ws-tools [data-tool]').forEach(b => b.onclick = e =>
 $('du-skel-banner').onclick = () => setTool('trace');
 
 // drawing the editor
-function duCurrentPath(g) { return duPathOf(g, duFixes[duName]); }
+let duPeek = null;                          // a guess hovered in the list: shown on the canvas meanwhile
+function duCurrentPath(g) { return duPeek !== null && g.k[duPeek] ? g.k[duPeek][1] : duPathOf(g, duFixes[duName]); }
 function duDraw() {
   cancelAnimationFrame(duRaf);
   const g = SK.live || duG(), w = g.w, [x0, y0, x1, y1] = g.b, pad = 1.6 * w;
@@ -2067,16 +2074,19 @@ function duInfo() {
   const i = shown.indexOf(duName);
   $('du-pos').innerHTML = `${esc(queueName())} <b>${i >= 0 ? i + 1 : '–'}</b> / ${shown.length}`;
   $('du-prev').disabled = i <= 0; $('du-next').disabled = i < 0 || i >= shown.length - 1;
-  // the guesses: cost, the rest in the tooltip; 1–9 picks
-  const box = $('du-guesses'), cur = JSON.stringify(duCurrentPath(g));
-  box.innerHTML = '<tr><th>guess</th><th>cost</th><th></th></tr>';
+  // the guesses, drawn: where each stroke starts (a dot) and which way it goes; the cost under it, the
+  // rest in the tooltip. Hover: shown on the canvas; click or 1–9: picked
+  const box = $('du-guesses'), cur = JSON.stringify(duPathOf(g, entry));
+  box.innerHTML = '';
   g.k.forEach((c, i) => {
-    const tr = document.createElement('tr');
-    tr.className = 'pick' + (JSON.stringify(c[1]) === cur ? ' on' : '');
-    tr.innerHTML = `<td>#${i + 1}</td><td>${fmt(c[0], 3)}</td><td class="du-note">${i === 0 ? 'auto' : ''}</td>`;
-    tr.title = `Extra travel ${fmt(c[2], 3)} · turning ${Math.round(c[3])}° · direction ${fmt(c[4], 3)}. Click or press ${i + 1}` + (g.liftOf.length ? ' (a guess takes the split points away)' : '');
-    tr.onclick = () => duPickGuess(i);
-    box.appendChild(tr);
+    const b = document.createElement('button');
+    b.type = 'button'; b.setAttribute('role', 'option'); b.setAttribute('aria-selected', String(JSON.stringify(c[1]) === cur));
+    b.title = `Guess #${i + 1}${i ? '' : ' (automatic)'}: extra travel ${fmt(c[2], 3)} · turning ${Math.round(c[3])}° · direction ${fmt(c[4], 3)}. Click or press ${i + 1}` + (g.liftOf.length ? ' (a guess takes the split points away)' : '');
+    b.innerHTML = duThumb(g, c[1]) + `<span class="gl"><span>#${i + 1}</span><b>${fmt(c[0], 3)}</b></span>`;
+    b.onclick = () => { duPeek = null; duPickGuess(i); };
+    b.onmouseenter = () => { duPeek = i; cancelAnimationFrame(duRaf); duDraw(); };
+    b.onmouseleave = () => { if (duPeek === i) { duPeek = null; duDraw(); } };
+    box.appendChild(b);
   });
   $('du-path').textContent = duCurrentPath(g).map(s => s.join(' ')).join(' | ');
   // what this glyph's fix is, in a few chips
@@ -2104,6 +2114,32 @@ function duInfo() {
   const unsaved = duUnsavedCount();
   $('du-save').textContent = unsaved ? `Save ${unsaved} change${unsaved === 1 ? '' : 's'}` : 'All saved';
   $('du-save').disabled = !unsaved;
+}
+// a guess as a small drawing: the glyph faint, the path, a dot where each stroke starts and an arrow
+// on it (the way it goes); retraces show as a darker line
+function duThumb(g, path) {
+  const [x0, y0, x1, y1] = g.b, W = Math.max(x1 - x0, y1 - y0) * 1.12 + 2 * g.w, u = W / 100;   // u: 1 % of the drawing
+  const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2, E = duEdges(g);
+  const ink = g.pt ? g.pt.map(([n, dx, dy]) => GLYPH[n] ? `<path d="${GLYPH[n].d}" transform="translate(${dx},${dy})"/>` : '').join('') : `<path d="${GLYPH[duName].d}"/>`;
+  // edges walked twice (a retrace): heavier and dashed, the thing guesses most often differ in
+  const used = {};
+  path.forEach(st => st.forEach(r => { const id = r.slice(0, -1); used[id] = (used[id] || 0) + 1; }));
+  let lines = Object.entries(used).filter(([, n]) => n > 1).map(([id]) => E[id] ? `<polyline points="${duPts(E[id].points)}" fill="none" stroke="var(--ink)" stroke-width="${3.2 * u}" stroke-dasharray="${2.5 * u} ${2 * u}" stroke-linecap="round"/>` : '').join('');
+  const marks = [];
+  path.forEach((stroke, si) => {
+    const dt = duDotOf(g, stroke);
+    if (dt) { marks.push(`<circle cx="${dt.c[0]}" cy="${dt.c[1]}" r="${2.2 * u}" fill="var(--ink)"/>`); return; }
+    const P = duStrokePoints(g, stroke);
+    lines += `<polyline points="${duPts(P)}" fill="none" stroke="var(--ink)" stroke-opacity="0.75" stroke-width="${1.4 * u}" stroke-linecap="round" stroke-linejoin="round"/>`;
+    // an arrow a little way in: which way the pen goes
+    const c = duCum(P), L = c[c.length - 1], at = Math.min(0.3 * L, 14 * u);
+    let k = 1; while (k < P.length - 1 && c[k] < at) k++;
+    const a = P[Math.max(0, k - 1)], q = P[k], ang = Math.atan2(q[1] - a[1], q[0] - a[0]), sz = 6 * u;
+    marks.push(`<polygon points="${duPts([[q[0] - sz * Math.cos(ang - 0.45), q[1] - sz * Math.sin(ang - 0.45)], q, [q[0] - sz * Math.cos(ang + 0.45), q[1] - sz * Math.sin(ang + 0.45)]])}" fill="var(--ink)"/>`);
+    marks.push(`<circle cx="${P[0][0]}" cy="${P[0][1]}" r="${(path.length > 1 ? 4.2 : 3) * u}" fill="var(--paper)" stroke="var(--ink)" stroke-width="${1.1 * u}"/>`);
+    if (path.length > 1) marks.push(`<text x="${P[0][0]}" y="${-P[0][1]}" transform="scale(1,-1)" font-size="${5.6 * u}" text-anchor="middle" dominant-baseline="central" fill="var(--ink)" font-family="system-ui" font-weight="600">${si + 1}</text>`);
+  });
+  return `<svg viewBox="${cx - W / 2} ${-(cy + W / 2)} ${W} ${W}" aria-hidden="true"><g transform="scale(1,-1)"><g fill="var(--glyph)" fill-opacity="0.1">${ink}</g>${lines}${marks.join('')}</g></svg>`;
 }
 // the name of the list the workspace walks: the grid's filter, category, search
 function queueName() {

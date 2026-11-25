@@ -108,7 +108,8 @@ profile, the path as text) and "?" (the rules); tools down the side: **Trace** (
 it as written, fitted onto the centreline; double-click the line to split it), **Split** (a tap),
 **Move**, **Merge**, **Delete**; one status line under the canvas; on the right the glyph's name and
 character, chips for its state (Auto, Guess #2, Traced, splits, skeleton edits, not saved, flags),
-the guesses (1–9 pick), Revert to Auto, **✓ Looks right** (Enter: marks the glyph reviewed and goes
+the guesses as small drawings (where each stroke starts, which way it goes, what is walked twice,
+dashed; the cost under each; hover shows one on the canvas; click or 1–9 picks), Revert to Auto, **✓ Looks right** (Enter: marks the glyph reviewed and goes
 to the next; the grid's "To check" lists those worth checking that are neither reviewed nor fixed,
 "Reviewed ✓" the others; saved with the fixes as `reviewed`) and "Save n changes" (⌘S). Keys: T S V M X tools (Shift keeps
 one), Space play, Esc (back to Trace, drop an unfinished trace, then to the grid), ⌘Z / ⇧⌘Z.
