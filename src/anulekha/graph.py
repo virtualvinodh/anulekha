@@ -186,6 +186,8 @@ MERGE_STRAIGHT = 1.2    # and one no longer than this x the distance between the
                         # the analysis already joins junctions closer than geometry.BRIDGE = 1.5
                         # widths, so a pair merged by hand is further apart); a real curve stays
 BEND_MAX = 3.0          # stroke widths: a move bends an edge over at most this (or half of it)
+SMOOTH_DEG = 45         # a node an edit leaves with two edges is dissolved only if the line runs on
+                        # through it turning less than this; at a sharper turn it stays, a corner
 OPS = ("delete", "merge", "move")
 
 
@@ -254,6 +256,25 @@ def _move(nodes, edges, nid, to, w):
     nodes[nid] = dict(n, x=_rnd(to[0]), y=_rnd(to[1]))
 
 
+def _turn_at(nodes, edges, nid, w):
+    """How much the line turns (degrees) passing through a node with two edges: each edge's
+    heading away from the node, a stroke width along it (or half the edge)."""
+    n, heads = nodes[nid], []
+    for e in edges.values():
+        for end in ("a", "b"):
+            if e[end] != nid: continue
+            P = e["points"] if end == "a" else e["points"][::-1]
+            L = sum(math.hypot(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1]) for i in range(1, len(P)))
+            reach, s, q = min(w, 0.5 * L), 0.0, P[-1]
+            for i in range(1, len(P)):
+                s += math.hypot(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1])
+                if s >= reach: q = P[i]; break
+            heads.append(math.atan2(q[1] - n["y"], q[0] - n["x"]))
+    if len(heads) != 2: return 180.0
+    between = abs((math.degrees(heads[0] - heads[1]) + 180) % 360 - 180)    # 180: straight on
+    return 180.0 - between
+
+
 def _join_at(nodes, edges, nid, new_id):
     """Dissolve a node with exactly two edge ends on two different edges: the edges become one
     (new_id). Returns True if it did."""
@@ -275,12 +296,14 @@ def edit(nodes, edges, ops, w):
     """The centreline (ductus.json format, not changed: copies come back) edited by hand, ops in
     order (see above). delete: an end node takes its edge (a spur) with it; a node with two edges is
     dissolved (the two become one); a junction goes with all its edges; either node of a dot takes
-    the dot. merge: the two nodes become one at their midpoint, an edge between them shorter than
-    MERGE_SHORT stroke widths or nearly straight (MERGE_STRAIGHT) goes (a curve stays, as a loop),
-    the other's edges come along
-    (two ends merged: a gap closed, one continuous edge). move: the node goes there and its edges
-    bend near it. Afterwards nodes left with no edge go, nodes left with two are dissolved, and the
-    kinds are set again (end, junction; dots and a loop's own node keep theirs). New edges get new
+    the dot. merge: the two nodes become one: where "to" says (a node dropped on another), else an
+    end merged with a junction goes to the end's place (the stroke turns there; the junction keeps
+    its id), else halfway; an edge between them shorter than MERGE_SHORT stroke widths or nearly
+    straight (MERGE_STRAIGHT) goes (a curve stays, as a loop), the other's edges come along (two ends
+    merged: a gap closed, one continuous edge). move: the node goes there and its edges bend near
+    it. Afterwards nodes left with no edge go, nodes left with two are dissolved where the line runs
+    on through them (turning less than SMOOTH_DEG) and kept as corners where it turns, and the kinds
+    are set again (end, corner, junction; dots and a loop's own node keep theirs). New edges get new
     ids (e<largest + 1>). Returns (nodes, edges, problems): an operation that finds no node where
     it says is skipped, with a note."""
     nodes = {k: dict(v) for k, v in nodes.items()}
@@ -319,8 +342,17 @@ def edit(nodes, edges, ops, w):
                 problems.append(f"{where}: no second node near ({_rnd(op['with'][0])}, {_rnd(op['with'][1])}) (skipped)"); continue
             if any(e.get("dot") and (nid in (e["a"], e["b"]) or other in (e["a"], e["b"])) for e in edges.values()):
                 problems.append(f"{where}: a dot can't be merged (skipped)"); continue
+            dg = _deg(nodes, edges)
+            ends = [k for k in (nid, other) if dg.get(k, 0) == 1]
+            if len(ends) == 1 and ends[0] == nid:   # the junction keeps its id (its edges stay as they are)
+                nid, other = other, nid
             a, b = nodes[nid], nodes[other]
-            mid = ((a["x"] + b["x"]) / 2, (a["y"] + b["y"]) / 2)
+            if op.get("to"):                    # where it was dropped
+                mid = tuple(op["to"])
+            elif len(ends) == 1:                # an end with a junction: the stroke turns where the end is
+                mid = (b["x"], b["y"])
+            else:                               # a crossing found as two, a gap: halfway
+                mid = ((a["x"] + b["x"]) / 2, (a["y"] + b["y"]) / 2)
             between = [k for k, e in edges.items() if {e["a"], e["b"]} == {nid, other}]
             gap = math.hypot(a["x"] - b["x"], a["y"] - b["y"])
             short = [k for k in between if edges[k]["length"] < max(MERGE_SHORT * w, MERGE_STRAIGHT * gap)]
@@ -337,17 +369,19 @@ def edit(nodes, edges, ops, w):
             _move(nodes, edges, nid, to, w)
         else:
             problems.append(f"{where}: not an operation (skipped)"); continue
-        # afterwards: nodes left with no edge go, with two (on two edges) are dissolved
+        # afterwards: nodes left with no edge go; with two (on two edges) they are dissolved where the
+        # line runs on smoothly (a gap closed), kept where it turns (a corner)
         for t in sorted(touched):
             if t not in nodes: continue
             inc = [k for k, e in edges.items() if t in (e["a"], e["b"])]
             if not inc: del nodes[t]
-            elif len(inc) == 2: _join_at(nodes, edges, t, new_edge())
+            elif len(inc) == 2 and _turn_at(nodes, edges, t, w) < SMOOTH_DEG: _join_at(nodes, edges, t, new_edge())
     deg = _deg(nodes, edges)
     loops = {e["a"] for e in edges.values() if e["a"] == e["b"]}
     for k, n in nodes.items():
         if n.get("kind") == "dot": continue
         if deg.get(k, 0) == 2 and k in loops: n["kind"] = "pseudo"        # a loop's own node
         elif deg.get(k, 0) <= 1: n["kind"] = "end"
+        elif deg.get(k, 0) == 2: n["kind"] = "corner"                    # two edges meeting at a turn
         else: n["kind"] = "junction"
     return nodes, edges, problems

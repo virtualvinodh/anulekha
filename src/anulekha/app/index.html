@@ -219,7 +219,10 @@
   #win-panel { position: relative; background: var(--card); border: 1px solid var(--line); border-radius: 14px; width: 100%; max-width: 1120px; max-height: 94vh;
     overflow-y: auto; display: grid; grid-template-columns: minmax(0, 1fr) 320px; box-shadow: var(--shadow); }
   @media (max-width: 780px) { #win-panel { grid-template-columns: 1fr; } }
-  #du-canvas-wrap { background: var(--paper); border-radius: 14px 0 0 14px; padding: 14px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; min-height: 380px; }
+  #du-canvas-wrap { background: var(--paper); border-radius: 14px 0 0 14px; padding: 14px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; min-height: 380px; position: relative; }
+  #du-skel-banner { position: absolute; top: 10px; left: 50%; transform: translateX(-50%); z-index: 2; padding: 5px 12px; border-radius: 999px; background: var(--accent); color: var(--accent-ink); font-size: 0.78rem; white-space: nowrap; }
+  #du-skel-banner[hidden] { display: none; }
+  #du-svg.skel { cursor: pointer; }
   /* the speed profile under the glyph */
   #du-speed { width: 100%; border-top: 1px solid var(--line); padding-top: 8px; }
   #du-speed-svg { width: 100%; height: 190px; display: block; cursor: crosshair; touch-action: none; }
@@ -266,7 +269,7 @@
 <div id="win" role="dialog" aria-label="Glyph">
   <div id="win-panel">
     <button id="win-close" aria-label="Close" title="Close (Esc)">&times;</button>
-    <div id="du-canvas-wrap"><svg id="du-svg" role="img" aria-label="Glyph to trace"></svg>
+    <div id="du-canvas-wrap"><div id="du-skel-banner" hidden></div><svg id="du-svg" role="img" aria-label="Glyph to trace"></svg>
       <div id="du-speed" hidden><svg id="du-speed-svg" role="img" aria-label="The pen's speed over time"></svg><div class="du-note" id="du-speed-note"></div><div id="du-moves"></div></div></div>
     <div id="du-info">
       <div class="row" style="justify-content: space-between;">
@@ -291,7 +294,7 @@
       </div>
       <div id="du-skel">
         <div class="lab">Skeleton</div>
-        <div class="du-note">Edit the centreline itself: choose a mode, then use its dots (the nodes). <b>Delete</b>: click a node (an end takes its spur with it, a junction its edges, a dot the dot). <b>Merge</b>: click one node, then the other (a crossing found as two junctions, a gap between two ends). <b>Move</b>: drag a node; its edges bend near it. With no mode on, drawing traces as before. A traced path or a picked guess refers to the old edges, so an edit takes the path back to guess #1 (split points stay).</div>
+        <div class="du-note">Edit the centreline itself: switch a mode on, then use its dots (the nodes); while one is on, a press on a node edits it (drawing and double-clicking elsewhere work as always; Esc, or the mode again, switches it off, and another glyph starts with none). <b>Delete</b>: click a node (an end takes its spur with it, a junction all its edges, a dot the dot). <b>Merge</b>: click one node, then the other (a crossing found as two junctions: halfway; an end with a junction: the corner goes to the end; a gap between two ends), or drop a node on another in Move. <b>Move</b>: drag a node; its edges bend near it. Where an edit leaves two edges meeting at a turn, the node stays as a corner. A traced path or a picked guess refers to the old edges, so an edit takes the path back to guess #1 (split points stay).</div>
         <div class="du-row"><button data-skel="move" title="Drag a node">Move</button><button data-skel="merge" title="Click two nodes">Merge</button><button data-skel="delete" title="Click a node">Delete</button>
           <button id="du-skel-undo" title="Take the last skeleton edit back">Undo skeleton edit</button><button id="du-skel-reset" title="The centreline as found, no edits">Reset skeleton</button></div>
         <div class="du-note" id="du-skel-status"></div>
@@ -1809,7 +1812,7 @@ function duSkelDown(ev) {
   ev.preventDefault();
   if (SK.busy) return;
   const p = duToFont(ev), hit = duNodeAt(p);
-  if (!hit) { duSkelStatus('No node there: click one of the dots on the thin line.', 'bad'); return; }
+  if (!hit) return;
   const at = hit.xy.slice();
   if (SK.mode === 'delete') { duSkelApply(duOps().concat([{ op: 'delete', at }]), `Deleted ${hit.nid}.`); return; }
   if (SK.mode === 'merge') {
@@ -1822,14 +1825,27 @@ function duSkelDown(ev) {
   duSvg.setPointerCapture(ev.pointerId);
   SK.drag = { nid: hit.nid, at, to: at };
 }
+// the node a dragged node is over (another one, within the hit distance): dropped there, they merge
+function duDropTarget(nid, p) {
+  const g = DU[duName];
+  let best = null;
+  Object.entries(g.nd).forEach(([k, xy]) => { if (k === nid) return; const d = Math.hypot(p[0] - xy[0], p[1] - xy[1]); if (!best || d < best.d) best = { d, nid: k, xy }; });
+  return best && best.d <= 0.8 * g.w ? best : null;
+}
 function duSkelDrag(ev) {
   SK.drag.to = duToFont(ev);
   cancelAnimationFrame(SK.raf);
-  SK.raf = requestAnimationFrame(() => { if (SK.drag) { SK.live = duSkelLive(SK.drag.nid, SK.drag.to); duDraw(); } });
+  SK.raf = requestAnimationFrame(() => {
+    if (!SK.drag) return;
+    const t = duDropTarget(SK.drag.nid, SK.drag.to);
+    SK.dropOn = t ? t.nid : null;
+    SK.live = duSkelLive(SK.drag.nid, t ? t.xy : SK.drag.to); duDraw();
+  });
 }
 function duSkelDrop() {
-  const { nid, at, to } = SK.drag, w = DU[duName].w;
-  SK.drag = null; SK.live = null; cancelAnimationFrame(SK.raf);
+  const { nid, at, to } = SK.drag, w = DU[duName].w, t = duDropTarget(nid, to);
+  SK.drag = null; SK.live = null; SK.dropOn = null; cancelAnimationFrame(SK.raf);
+  if (t) { duSkelApply(duOps().concat([{ op: 'merge', at, with: t.xy.slice(), to: t.xy.slice() }]), `Merged ${nid} into ${t.nid}.`); return; }
   if (Math.hypot(to[0] - at[0], to[1] - at[1]) < 0.1 * w) { duDraw(); return; }
   duSkelApply(duOps().concat([{ op: 'move', at, to: [duRnd(to[0]), duRnd(to[1])] }]), `Moved ${nid}.`);
 }
@@ -1842,6 +1858,9 @@ async function duSkelApply(ops, note) {
     const r = await api(`/${enc(view.pid)}/fonts/${enc(view.fid)}/graph`, { method: 'POST', body: JSON.stringify({ glyph: name, graph: ops }) });
     (SK.undo[name] = SK.undo[name] || []).push({ fix: prevFix, entry: prevEntry });
     DU[name] = r.entry;
+    const before = Object.keys(prevEntry.e), after = Object.keys(r.entry.e);
+    const gone = before.filter(k => !after.includes(k)), made = after.filter(k => !before.includes(k));
+    note += (gone.length ? ` Gone: ${gone.join(', ')}.` : '') + (made.length ? ` New: ${made.join(', ')} (joined).` : '');
     const old = prevFix || {}, fx = {};
     if (old.splits && old.splits.length) fx.splits = old.splits;
     if (ops.length) fx.graph = ops;
@@ -1867,11 +1886,18 @@ function duSkelUndo() {
   duSkelStatus('Took the last skeleton edit back. Save to keep it.', 'good');
   duDraw(); duInfo(); duPlay(); refreshCard(duName); updateSaveAll();
 }
-document.querySelectorAll('[data-skel]').forEach(b => b.onclick = () => {
-  SK.mode = SK.mode === b.dataset.skel ? null : b.dataset.skel; SK.first = null;
-  duSkelStatus(SK.mode ? { move: 'Move: drag a node.', merge: 'Merge: click a node, then the other.', delete: 'Delete: click a node.' }[SK.mode] : '');
-  duDraw(); duInfo();
-});
+// a skeleton mode on or off (null): while one is on, the glyph's nodes are edited and nothing is traced
+function duSkelMode(m) {
+  SK.mode = m || null; SK.first = null; SK.drag = null; SK.live = null; SK.dropOn = null;
+  const names = { move: 'Move: drag a node (drop it on another to merge them)', merge: 'Merge: click a node, then the other', delete: 'Delete: click a node' };
+  duSkelStatus(SK.mode ? names[SK.mode] + '.' : '');
+  const ban = $('du-skel-banner');
+  ban.hidden = !SK.mode;
+  ban.textContent = SK.mode ? `Skeleton: ${names[SK.mode]}. Presses on a node edit it; Esc to stop.` : '';
+  duSvg.classList.toggle('skel', !!SK.mode);
+  if (duName) { duDraw(); duInfo(); }
+}
+document.querySelectorAll('[data-skel]').forEach(b => b.onclick = () => duSkelMode(SK.mode === b.dataset.skel ? null : b.dataset.skel));
 $('du-skel-undo').onclick = duSkelUndo;
 $('du-skel-reset').onclick = () => { if (!SK.busy) duSkelApply([], 'Back to the skeleton as found.'); };
 
@@ -1936,7 +1962,7 @@ function duDraw() {
   if (SK.mode) {                                 // the nodes as targets (those of the centreline, not split points)
     const nd = SK.live ? SK.live.nd : DU[duName].nd;
     Object.entries(DU[duName].nd).forEach(([nid]) => {
-      const [x, y] = nd[nid] || DU[duName].nd[nid], first = SK.first && SK.first.nid === nid;
+      const [x, y] = nd[nid] || DU[duName].nd[nid], first = (SK.first && SK.first.nid === nid) || SK.dropOn === nid;
       duEl('circle', { cx: x, cy: y, r: (first ? 0.55 : 0.32) * w, fill: first ? 'var(--accent)' : 'var(--paper)', 'fill-opacity': first ? 0.5 : 0.85,
                        stroke: 'var(--accent)', 'stroke-width': 2, 'vector-effect': 'non-scaling-stroke' }, flip);
     });
@@ -2054,7 +2080,8 @@ function duToFont(ev) {
 }
 duSvg.addEventListener('pointerdown', ev => {
   if (!duName || ev.button > 0) return;
-  if (SK.mode && !DU[duName].pt) { cancelAnimationFrame(duRaf); duSkelDown(ev); return; }
+  // a skeleton mode takes presses on a node; anywhere else the glyph is traced (and double-clicked) as always
+  if (SK.mode && !DU[duName].pt && (duNodeAt(duToFont(ev)) || SK.busy)) { cancelAnimationFrame(duRaf); duSkelDown(ev); return; }
   cancelAnimationFrame(duRaf);
   duSvg.setPointerCapture(ev.pointerId);
   const p = duToFont(ev);
@@ -2358,7 +2385,7 @@ function openWin(name) {
     $('cmsg').textContent = `${name}: no pen path, ${why}.`; $('cmsg').className = 'note';
     return;
   }
-  duName = name; duTrace = []; duMissing = []; duLastTap = null; SK.first = null; SK.drag = null; SK.live = null;
+  duName = name; duTrace = []; duMissing = []; duLastTap = null; duSkelMode(null);
   HAND.preview = name;
   $('win').classList.add('open');
   duTraceStatus(''); duSplitStatus(''); duSkelStatus(''); $('du-save-status').textContent = '';
@@ -2374,7 +2401,7 @@ function closeWin(quiet) {
   if (!$('win').classList.contains('open')) return;
   cancelAnimationFrame(duRaf);
   $('win').classList.remove('open');
-  duName = null;
+  duName = null; duSkelMode(null);
   if (view.kind === 'font') handPreview();
 }
 $('win-close').onclick = () => closeWin();
@@ -2385,7 +2412,7 @@ document.addEventListener('keydown', e => {
   // keys are the window's unless one is typing (a tick box or a slider keeps them)
   const typing = e.target.tagName === 'TEXTAREA' || (e.target.tagName === 'INPUT' && /^(text|number|search)$/.test(e.target.type));
   if (!$('win').classList.contains('open') || dlgOpen() || typing) return;
-  if (e.key === 'Escape') closeWin();
+  if (e.key === 'Escape') { if (SK.mode) duSkelMode(null); else closeWin(); }
   else if (e.key === 'ArrowLeft') stepWin(-1);
   else if (e.key === 'ArrowRight') stepWin(1);
 });

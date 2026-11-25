@@ -185,7 +185,14 @@ position (nearest within 1 stroke width; the editor hits within 0.8), never by i
 ductus.json entry keeps the original in `base` (nodes, edges, candidates, searchFlags) plus
 `graphEdits` / `graphProblems` (compact: `ge`, `gx`); refinalize and Compute always edit the base.
 A fix of splits and/or graph without a path means guess #1, broken at the split points
-(`graph.lift_breaks`). Editing drops the fix's path/candidate (they name edge ids). Merge removes
+(`graph.lift_breaks`). Editing drops the fix's path/candidate (they name edge ids). After an edit a
+node left with two edges is dissolved only if the line runs on through it (turn < SMOOTH_DEG 45°),
+else kept as kind `corner` (owner, eetutg.alt1: deleting a spur fused e1 into a new e6 and "lost"
+it); an explicit delete of a two-edge node still joins them. Merge of an end with a junction goes to
+the end's place (the junction keeps its id); `"to"` (optional) places a merge (a node dropped on
+another in Move). Modes are off by default, not sticky (Esc, another glyph), with a banner; only
+presses on a node go to the mode (the owner had lost tracing and double-click splits to a mode left
+on; two accidental saved moves in u11380 / u11392 came from that). Merge removes
 an edge between the two nodes if shorter than 1.5 widths **or no longer than 1.2 × their distance**
 (the analysis already joins junctions closer than BRIDGE 1.5, so the spec's 1.5 alone never fired);
 a curve stays as a loop. Move bends each edge with a smoothstep falloff over min(half the edge,
