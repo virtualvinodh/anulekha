@@ -127,13 +127,19 @@
   //   cornerDeg free hand: where the font turns more than this, a join is a corner and keeps it
   //   shake     free hand, 0..1: a fresh random turn at every join (shared by both movements there,
   //             so the line wobbles without breaking), unlike variation's slow drift
-  //   response  response timing, as in the model: the commands keep their rhythm (start times from
-  //             tempo and flow alone) and σ and μ stretch only each movement's response, so a slower
-  //             response runs further into the next movement (smoother, rounder). Off: the next
-  //             movement waits for the stretched one (σ and μ then act like a second tempo)
+  //   response  keep the start times (as in the model; on by default): the start times (t₀) come from
+  //             tempo and flow alone, and σ and μ change only the strokes, so a slower response runs
+  //             further into the next movement (smoother, rounder), a quicker one leaves a pause. Off:
+  //             each start waits for the stretched stroke before it (σ and μ then act like a second
+  //             tempo). Identical at the default σ and μ
+  //   downSigma, downMu   down-strokes' σ and e^μ, times these (1: as up-strokes)
+  //   tilt      free hand, degrees: every movement's direction turned by this (the whole letter tilts)
+  //   slant     free hand, degrees: the drawn letter leans by this (a shear, applied by the page with
+  //             Anulekha.lean(point, slant); uprights lean, the baseline stays)
   const STYLE = Object.freeze({ tempo: 480, sizeLaw: 0.5, ovSmooth: 0.65, ovSharp: 0.35, sigma: 0.45, peak: 0.55,
                                 cutDeg: 50, split: 1, lift: 1, pauses: 1, variation: 0, free: false, curve: 1,
-                                joinSmooth: 0.3, cornerDeg: 100, shake: 0, response: false });
+                                joinSmooth: 0.3, cornerDeg: 100, shake: 0, response: true,
+                                downSigma: 1, downMu: 1, tilt: 0, slant: 0 });
   const styleOf = st => (st && st !== STYLE ? Object.assign({}, STYLE, st) : STYLE);
   // one lognormal pulse: progress(u) for u = 0..1 of its time, where it is fastest (uPeak), and how
   // much longer than the default pulse it lasts (tm). It runs to x = span on the lognormal's own
@@ -144,7 +150,7 @@
   function pulseShape(sigma, peak) {
     const mu = Math.log(peak), span = sigma === SIG0 && peak === 0.55 ? LOGN_SPAN : SPAN_K * Math.exp(mu + 2.33 * sigma), end = PHI((Math.log(span) - mu) / sigma);
     const tm = Math.exp(2.33 * (sigma - SIG0) + sigma * sigma - SIG0 * SIG0 + (mu - MU0));
-    return { prog: u => u <= 0 ? 0 : u >= 1 ? 1 : PHI((Math.log(u * span) - mu) / sigma) / end, uPeak: Math.exp(mu - sigma * sigma) / span, tm };
+    return { prog: u => u <= 0 ? 0 : u >= 1 ? 1 : PHI((Math.log(u * span) - mu) / sigma) / end, uPeak: Math.exp(mu - sigma * sigma) / span, tm, span, sigma, peak };
   }
   const SHAPE = Object.assign(pulseShape(STYLE.sigma, STYLE.peak), { tm: 1 });
   const progress = SHAPE.prog;
@@ -273,14 +279,18 @@
   }
   // the movements of a stroke and their timing: lengths, start times, durations, pulse shapes
   function timing(P, c, b, h, st, gauss, vary) {
-    const shape = st.sigma === STYLE.sigma && st.peak === STYLE.peak ? SHAPE : pulseShape(st.sigma, st.peak);
+    const shapeOf = (sg, pk) => (sg === STYLE.sigma && pk === STYLE.peak ? SHAPE : pulseShape(sg, pk));
+    const up = { sigma: st.sigma, peak: st.peak }, down = { sigma: st.sigma * st.downSigma, peak: st.peak * st.downMu };
+    const shapeUp = shapeOf(up.sigma, up.peak), shapeDown = st.downSigma === 1 && st.downMu === 1 ? shapeUp : shapeOf(down.sigma, down.peak);
     const pulses = [];
     for (let i = 0; i + 1 < b.length; i++) {
       const L = b[i + 1] - b[i];
-      let T = primTime(L, st), sh = shape, ovJ = 0;
+      const pa = pointAt(P, c, b[i]), pb = pointAt(P, c, b[i + 1]), isDown = pb[1] < pa[1];
+      const base = isDown ? down : up;
+      let T = primTime(L, st), sh = isDown ? shapeDown : shapeUp, ovJ = 0;
       if (gauss) {                              // this movement's own tempo, shape and overlap
         T *= Math.exp(0.2 * vary * gauss());
-        sh = pulseShape(Math.min(1.2, Math.max(0.1, st.sigma * Math.exp(0.2 * vary * gauss()))), Math.min(0.95, Math.max(0.2, st.peak * Math.exp(0.1 * vary * gauss()))));
+        sh = pulseShape(Math.min(1.2, Math.max(0.1, base.sigma * Math.exp(0.2 * vary * gauss()))), Math.min(0.95, Math.max(0.2, base.peak * Math.exp(0.1 * vary * gauss()))));
         ovJ = 0.1 * vary * gauss();
       }
       // Tc: the command's time, as tempo and flow set it; T: the response, stretched by σ and μ.
@@ -295,7 +305,7 @@
         // never peak before the movement before it has (else there is no moment where they meet)
         t0 = Math.max(t0, q.t0 + q.uPeak * q.T + 0.1 * Math.min(q.T, T) - sh.uPeak * T);
       }
-      pulses.push({ s0: b[i], L, t0, T, Tc, prog: sh.prog, uPeak: sh.uPeak });
+      pulses.push({ s0: b[i], L, t0, T, Tc, prog: sh.prog, uPeak: sh.uPeak, span: sh.span, sigma: sh.sigma, peak: sh.peak, down: isDown });
     }
     return pulses;
   }
@@ -342,7 +352,9 @@
     }
     if (st.free === true) return freeMotion(prims, P, c, w, h, st, gauss, vary, seed);
     let b = [0];
-    [...cuts, ...sharpTurns(P, c, h, st.cutDeg)].sort((x, y) => x - y)
+    // a sharp turn within two half-widths of an up / down split is the same turn (else a sliver of a
+    // movement is left between them, e.g. just after the point of a V)
+    [...cuts, ...sharpTurns(P, c, h, st.cutDeg).filter(t => !cuts.some(x => Math.abs(x - t) < 2 * h))].sort((x, y) => x - y)
       .forEach(s => { if (s - b[b.length - 1] > h && total - s > h) b.push(s); });
     b.push(total);
     if (st.split > 1) {                       // each movement made of smaller ones
@@ -432,6 +444,7 @@
         const x = t / DT, k = Math.floor(x);
         return A[k] + (A[k + 1] - A[k]) * (x - k);
       },
+      movements: () => pulses.map((q, i) => movement(q, D[i], P, c, h)),
       // for showing it: the pen's speed along the path, each pulse's own, where they meet
       profile() {
         const speed = [0], f = [1];          // f: the time stretch left over (about 1)
@@ -443,6 +456,17 @@
       },
     };
   }
+
+  // a movement in the model's terms: t₀, how long, D, μ (seconds, as fitted in the literature), σ,
+  // its start and end directions (degrees; pinned: the font's path there; free hand: the arc's)
+  const deg = r => r * 180 / Math.PI;
+  function movement(q, D, P, c, h, arc) {
+    const mu = Math.log(q.peak * (q.T / 1000) / q.span);
+    const th = arc ? [arc.th0, arc.th0 + arc.dth]
+      : [q.s0 + Math.min(h / 2, q.L / 4), q.s0 + q.L - Math.min(h / 2, q.L / 4)].map(s => { const d = tangentAt(P, c, s, Math.min(h / 2, q.L / 4)); return Math.atan2(d[1], d[0]); });
+    return { t0: q.t0, T: q.T, planned: q.Tc, s0: q.s0, L: q.L, D, mu, sigma: q.sigma, thS: deg(th[0]), thE: deg(th[1]), down: q.down };
+  }
+  const lean = (p, slant) => (slant ? [p[0] + p[1] * Math.tan(slant * Math.PI / 180), p[1]] : p);
 
   // ---- free hand: the letter drawn by the model itself, not held to the font.
   // The parameters are fitted once per stroke (fitArcs: the font's stroke written in the default
@@ -558,10 +582,11 @@
     // returned: arcs without the shaking (base) and with it (freeMotion keeps only its wobble)
     const drift = [], shakeT = [];
     for (let j = 0; j <= n; j++) { drift.push(0.08 * vary * oN()); shakeT.push(shaky ? 0.35 * st.shake * shaky() : 0); }
+    const tilt = (st.tilt || 0) * Math.PI / 180;     // the whole letter tilts: every direction turned
     const base = par.map(([th0, dth, d], i) => {
       const bend = Math.min(1, Math.abs(dth) / (Math.PI / 2));
       const tight = Math.pow(Math.max(0.05, st.curve) * Math.exp(0.2 * vary * cN()), bend);
-      return { th0: th0 + drift[i], dth: dth + drift[i + 1] - drift[i], d: d / tight, dv: Math.exp(0.06 * vary * dN()), sv: shaky ? Math.exp(0.2 * st.shake * shaky()) : 1 };
+      return { th0: th0 + tilt + drift[i], dth: dth + drift[i + 1] - drift[i], d: d / tight, dv: Math.exp(0.06 * vary * dN()), sv: shaky ? Math.exp(0.2 * st.shake * shaky()) : 1 };
     });
     // the stroke keeps its length: what the bends gain or lose, the rest gives back
     const before = par.reduce((a, q) => a + q[2], 0), after = base.reduce((a, q) => a + q.d, 0);
@@ -599,6 +624,7 @@
     const pins = meetings(pulses, V, K, FDT);
     return {
       T: K * FDT, total, pulses: pulses.length, fitError: fit.err, joinOff: fit.joinOff,
+      movements: () => pulses.map((q, i) => movement(q, arcs[i].d, P, c, h, arcs[i])),
       free: {
         dt: FDT,
         at(t) {
@@ -1598,6 +1624,6 @@
     };
   }
 
-  global.Anulekha = { create, GAP, SPEEDS, STYLE, segmentStroke, cumLen, motion, airTime, pulse: progress };
+  global.Anulekha = { create, GAP, SPEEDS, STYLE, segmentStroke, cumLen, motion, airTime, pulse: progress, lean };
   global.IkshuDuctus = global.Anulekha;      // the name the Ikshu pages first used
 })(typeof window !== 'undefined' ? window : this);

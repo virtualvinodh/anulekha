@@ -1,7 +1,8 @@
 """
 anulekha serve: the editor as a local app. Projects are folders under one directory:
 
-    <projects>/<project>/anulekha.json        {"name", "fonts": [{"id", "file"}], "profile": {...}, "handwriting": {...}}
+    <projects>/<project>/anulekha.json        {"name", "fonts": [{"id", "file"}], "profile": {...}, "handwriting": {...},
+                                               "hands": [{"name", "settings": {...}}]}
     <projects>/<project>/fonts/<font file or .ufo folder>
     <projects>/<project>/fixes/<font id>.json  hand fixes and what is written as one:
                                                {"version": 1, "ductus": {glyph or "base+mark": fix},
@@ -16,7 +17,7 @@ API (JSON): GET/POST /api/projects; GET /api/projects/P; POST /api/projects/P/fo
 the body, its name in X-Filename: a .ttf / .otf, or a .zip holding a .ufo); DELETE …/fonts/F;
 GET …/fonts/F/glyphs; POST / GET / DELETE …/fonts/F/compute (start, progress, cancel);
 GET …/fonts/F/ductus; POST …/fonts/F/fixes {ductus, paths, joins, together, apart}; POST …/profile;
-POST …/fonts/F/preview; POST …/handwriting {handwriting}; GET / POST …/fonts/F/categories {categories: [...]} (the whole list);
+POST …/fonts/F/preview; POST …/handwriting {handwriting}; POST …/hands {hands: [{name, settings}]}; GET / POST …/fonts/F/categories {categories: [...]} (the whole list);
 GET / POST /api/projects/P/texts, DELETE …/texts/NAME. The page is app/index.html.
 """
 import http.server
@@ -118,22 +119,46 @@ class Store:
     # the handwriting: how the pen moves (writer.js STYLE); no recompute, the paths stay
     HANDWRITING = {"tempo": (80, 1500), "sizeLaw": (0, 1), "ovSmooth": (0, 0.9), "ovSharp": (0, 0.9), "sigma": (0.1, 1.2),
                    "peak": (0.2, 0.95), "cutDeg": (10, 180), "split": (1, 4), "lift": (0.2, 4), "pauses": (0, 4), "variation": (0, 1),
-                   "curve": (0, 2), "free": bool, "joinSmooth": (0, 1), "cornerDeg": (30, 180), "shake": (0, 1), "response": bool}
+                   "curve": (0, 2), "free": bool, "joinSmooth": (0, 1), "cornerDeg": (30, 180), "shake": (0, 1), "response": bool,
+                   "downSigma": (0.3, 3), "downMu": (0.3, 3), "tilt": (-45, 45), "slant": (-45, 45)}
 
-    def set_handwriting(self, pid, h):
+    @classmethod
+    def check_handwriting(cls, h):
         if not isinstance(h, dict): raise ValueError("handwriting is a map of settings")
         out = {}
         for k, v in h.items():
-            if k not in self.HANDWRITING: raise ValueError(f"no handwriting setting {k!r}")
-            if self.HANDWRITING[k] is bool:
+            if k not in cls.HANDWRITING: raise ValueError(f"no handwriting setting {k!r}")
+            if cls.HANDWRITING[k] is bool:
                 if not isinstance(v, bool): raise ValueError(f"{k}: true or false")
                 out[k] = v
                 continue
-            lo, hi = self.HANDWRITING[k]
+            lo, hi = cls.HANDWRITING[k]
             if not isinstance(v, (int, float)) or isinstance(v, bool) or not lo <= v <= hi: raise ValueError(f"{k}: {lo} to {hi}")
             out[k] = round(v) if k == "split" else v
+        return out
+
+    def set_handwriting(self, pid, h):
+        out = self.check_handwriting(h)
         m = self.meta(pid)
         m["handwriting"] = out
+        self.save_meta(pid, m)
+        return out
+
+    # saved hands: named handwriting settings of the project ({"name", "settings"}); the view (free
+    # hand) and the timing rule (keep the start times) are not part of a hand
+    def set_hands(self, pid, hands):
+        if not isinstance(hands, list): raise ValueError("hands is a list")
+        out, seen = [], set()
+        for hd in hands:
+            name = hd.get("name") if isinstance(hd, dict) else None
+            if not isinstance(name, str) or not name.strip(): raise ValueError("a hand needs a name")
+            name = name.strip()[:60]
+            if name.casefold() in seen: raise ValueError(f"two hands named {name!r}")
+            seen.add(name.casefold())
+            st = self.check_handwriting({k: v for k, v in (hd.get("settings") or {}).items() if k not in ("free", "response")})
+            out.append(dict(name=name, settings=st))
+        m = self.meta(pid)
+        m["hands"] = out
         self.save_meta(pid, m)
         return out
 
@@ -460,7 +485,7 @@ def make_handler(store):
                 pid = parts[0]
                 if len(parts) == 1 and method == "GET":
                     m = store.meta(pid)
-                    return self.send_json(dict(id=pid, name=m.get("name", pid), profile=m.get("profile"), handwriting=m.get("handwriting", {}),
+                    return self.send_json(dict(id=pid, name=m.get("name", pid), profile=m.get("profile"), handwriting=m.get("handwriting", {}), hands=m.get("hands", []),
                                                fonts=[store.font_info(pid, f) for f in m.get("fonts", [])]))
                 if parts[1:] == ["texts"]:
                     if method == "GET": return self.send_json(store.texts(pid))
@@ -471,6 +496,8 @@ def make_handler(store):
                         return self.send_json({"name": store.add_text(pid, text, req.get("name"))})
                 if len(parts) == 3 and parts[1] == "texts" and method == "DELETE":
                     store.remove_text(pid, parts[2]); return self.send_json({"ok": True})
+                if parts[1:] == ["hands"] and method == "POST":
+                    return self.send_json(dict(hands=store.set_hands(pid, json.loads(self.body() or b"{}").get("hands"))))
                 if parts[1:] == ["handwriting"] and method == "POST":
                     return self.send_json(dict(handwriting=store.set_handwriting(pid, json.loads(self.body() or b"{}").get("handwriting"))))
                 if parts[1:] == ["profile"] and method == "POST":
@@ -550,6 +577,10 @@ def make_handler(store):
                 return self.send_json({"error": str(e).strip("'\"")}, 404)
             except ValueError as e:
                 return self.send_json({"error": str(e)}, 400)
+            except Exception as e:                # say what went wrong rather than drop the connection
+                import traceback
+                traceback.print_exc()
+                return self.send_json({"error": f"{type(e).__name__}: {e} (a bug: see the server's output)"}, 500)
 
         def do_GET(self): self.route("GET")
         def do_POST(self): self.route("POST")

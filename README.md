@@ -24,9 +24,19 @@ back, within a fraction of a stroke width); change the hand and see how the lett
 more flow rounds corners, Curvature makes the bends tighter or wider (the stroke keeps its length),
 Variation makes every attempt its own, wandering slowly rather than jerking, Shakiness makes the
 line wobble movement by movement without leaving its course (four attempts are shown side by
-side). **Response timing** (a tick box): as in the model, the commands keep their rhythm and σ and μ
-stretch only each movement's response, so a slower response runs into the next movement
-(off: σ and μ act like a second tempo; the default hand is the same either way). Smooth joins sets how strictly two movements share their direction where they meet (against
+side). **Saved hands**: Save as… keeps the current settings under a name of your own, beside the presets;
+click one to use it, ✎ to rename, × to delete; Export hands / Import… move them between projects as
+a file. A hand is the sliders; Free hand and Keep the start times stay as they are. Saved in
+`anulekha.json` (`hands`).
+
+**Keep the start times** (a tick box, on by default): as in the model, when each stroke starts
+comes from Tempo and Flow, and σ and μ change only the strokes, so they change how much the strokes
+overlap (off: each start waits for the changed stroke before it, and σ and μ act like a second
+tempo; the default hand is the same either way). The panel shows the main settings; the rest
+(size law, cuts, pen-up time, pauses, down-strokes' own σ and μ, the free-hand fit's joins and
+corners) are under Advanced. Free hand adds Tilt (every direction turned) and Slant (a lean, like
+italics). Under the speed profile, the glyph window lists every movement in the model's terms:
+t₀, duration, D, μ, σ, θs, θe. Smooth joins sets how strictly two movements share their direction where they meet (against
 following the font as closely as possible), Corners from the angle at which a join stays a corner. A plain pen line for now; other pens later.
 
 ## Status

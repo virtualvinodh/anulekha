@@ -132,6 +132,13 @@
   .hpresets { display: flex; flex-wrap: wrap; gap: 5px; }
   .hpresets button { padding: 3px 9px; border-radius: 999px; border: 1px solid var(--line); background: var(--card); cursor: pointer; font-size: 0.78rem; }
   .hpresets button.on { background: var(--ink); color: var(--paper); border-color: var(--ink); }
+  .hpresets button.mine { border-style: dashed; }
+  .hpresets button.mine.on { border-style: solid; }
+  .hpresets button .cx { margin-left: 6px; opacity: 0.6; }
+  .hpresets button .cx:hover { opacity: 1; }
+  .hpresets button.add { color: var(--dim); }
+  .hands-io { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+  .hands-io .btn { padding: 3px 9px; font-size: 0.76rem; }
   /* playback speed (½× … 4×, or any): only how fast Play runs, not the hand */
   .pspeed { display: inline-flex; align-items: center; border: 1px solid var(--line); border-radius: 7px; overflow: hidden; font-size: 0.76rem; vertical-align: middle; }
   .pspeed button { border: none; background: transparent; padding: 4px 7px; cursor: pointer; font-size: 0.76rem; color: inherit; }
@@ -146,7 +153,18 @@
   #hp-attempts svg { width: 100%; height: 64px; background: var(--paper); border-radius: 6px; }
   #hp-speed text { font: 10px system-ui, sans-serif; fill: var(--dim); }
   #hp-speed text.lbl { fill: var(--ink); }
-  #hand dl { margin: 0; } #hand dt { font-weight: 600; margin-top: 6px; } #hand dd { margin: 0; color: var(--dim); }
+  #h-adv { display: flex; flex-direction: column; gap: 10px; }
+  #h-adv[open] > summary { margin-bottom: 8px; }
+  #h-adv > summary { cursor: pointer; color: var(--dim); }
+  #h-adv .hrow + .hrow { margin-top: 10px; }
+  #hand dl { margin: 0; }
+  /* the movement table under the speed profile */
+  #du-moves { margin-top: 8px; max-height: 220px; overflow-y: auto; }
+  #du-moves table { width: 100%; border-collapse: collapse; font-size: 0.74rem; font-variant-numeric: tabular-nums; }
+  #du-moves th { text-align: right; font-weight: 500; color: var(--dim); padding: 2px 5px; position: sticky; top: 0; background: var(--paper); }
+  #du-moves td { text-align: right; padding: 3px 5px; border-top: 1px solid var(--line); }
+  #du-moves th:nth-child(-n+2), #du-moves td:nth-child(-n+2) { text-align: left; }
+  #du-moves tr.mv:hover td { background: var(--hover); cursor: default; } #hand dt { font-weight: 600; margin-top: 6px; } #hand dd { margin: 0; color: var(--dim); }
   .seg { display: inline-flex; border: 1px solid var(--line); border-radius: 7px; overflow: hidden; }
   .seg button { border: none; background: transparent; padding: 5px 10px; cursor: pointer; font-size: 0.8rem; }
   .seg button + button { border-left: 1px solid var(--line); }
@@ -246,7 +264,7 @@
   <div id="win-panel">
     <button id="win-close" aria-label="Close" title="Close (Esc)">&times;</button>
     <div id="du-canvas-wrap"><svg id="du-svg" role="img" aria-label="Glyph to trace"></svg>
-      <div id="du-speed" hidden><svg id="du-speed-svg" role="img" aria-label="The pen's speed over time"></svg><div class="du-note" id="du-speed-note"></div></div></div>
+      <div id="du-speed" hidden><svg id="du-speed-svg" role="img" aria-label="The pen's speed over time"></svg><div class="du-note" id="du-speed-note"></div><div id="du-moves"></div></div></div>
     <div id="du-info">
       <div class="row" style="justify-content: space-between;">
         <div class="nav"><button class="btn" id="du-prev" title="Previous glyph (←)">←</button><button class="btn" id="du-next" title="Next glyph (→)">→</button></div>
@@ -469,7 +487,7 @@ async function showFont(pid, fid) {
   const [p, f] = await Promise.all([api('/' + enc(pid)), api(`/${enc(pid)}/fonts/${enc(fid)}`)]);
   crumbs([[`#/p/${enc(pid)}`, p.name], [`#/p/${enc(pid)}/f/${enc(fid)}`, fid]]);
   HAB.saved = normProfile(p.profile); HAB.draft = JSON.parse(JSON.stringify(HAB.saved)); HAB.stale = !!f.stale;
-  HAND.draft = Object.assign({}, Anulekha.STYLE, p.handwriting || {}); HAND.preview = null;
+  HAND.draft = Object.assign({}, Anulekha.STYLE, p.handwriting || {}); HAND.preview = null; HAND.hands = p.hands || [];
   app.innerHTML = `<div class="fontpage"><div class="fmain"><div class="toolbar">
       <button class="btn primary" id="compute"></button>
       <div id="progress" hidden><div class="bar"><i></i></div><span class="note" id="ptext"></span><button class="btn" id="pcancel">Cancel</button></div>
@@ -1080,28 +1098,44 @@ const HAND_PARAMS = [
   ['shake', 'Shakiness', 0, 1, 0.05, pctf, 'Free hand: a fresh small turn at every join, unlike Variation\'s slow drift, so the line wobbles from movement to movement (still without breaking: both movements at a join share the turn).'],
   ['joinSmooth', 'Smooth joins', 0, 1, 0.05, pctf, 'Free hand: how strictly two movements share their direction where they meet, against following the font as closely as possible. 0: closest to the font, but in a hand with little overlap the joins show as small corners; higher: smooth in every hand, a little further from the font.'],
   ['cornerDeg', 'Corners from', 45, 180, 5, v => v >= 180 ? 'none' : v + '°', 'Free hand: where the font turns more sharply than this, a join is a corner (a cusp, a sharp turn) and stays one; Smooth joins leaves it alone.'],
+  ['tilt', 'Tilt', -30, 30, 1, v => v + '°', 'Free hand: every movement\'s direction (θ, the model\'s own) turned by this, so the whole letter tilts, baseline and all.'],
+  ['slant', 'Slant', -30, 30, 1, v => v + '°', 'Free hand: the letter leans like italics, uprights leaning and the baseline staying (a shear of the drawn letter, not a model parameter). Positive: to the right.'],
+  ['downSigma', 'Down-strokes σ', 0.5, 2, 0.05, v => v.toFixed(2) + '×', 'Down-strokes\' σ, times this; up-strokes keep σ. Writers often move differently going down than up.'],
+  ['downMu', 'Down-strokes μ', 0.5, 2, 0.05, v => v.toFixed(2) + '×', 'Down-strokes\' response time (e^μ), times this; above 1, slower down-strokes.'],
   ['curve', 'Curvature', 0, 2, 0.05, v => v.toFixed(2) + '×', 'Free hand: above 1, the bends get tighter (shorter) and the straighter parts make up the length; below 1, the bends get rounder and wider. The headings stay, so nothing kinks or turns.'],
 ];
-const HAND_FREE_ONLY = ['curve', 'shake', 'joinSmooth', 'cornerDeg'], HAND_PINNED_ONLY = ['cutDeg', 'split'];
+const HAND_FREE_ONLY = ['curve', 'shake', 'joinSmooth', 'cornerDeg', 'tilt', 'slant'], HAND_PINNED_ONLY = ['cutDeg', 'split'];
+// the main controls; the rest under Advanced
+const HAND_MAIN = ['tempo', 'ovSmooth', 'ovSharp', 'sigma', 'peak', 'variation', 'shake', 'curve', 'tilt', 'slant'];
 const HAND_PRESETS = {
   Default: {},
-  Fluent: { tempo: 220, sizeLaw: 0.2, ovSmooth: 0.85, ovSharp: 0.55, sigma: 0.3, cutDeg: 70, lift: 0.6, pauses: 0.6, variation: 0.3 },
+  Fluent: { tempo: 150, sizeLaw: 0.2, ovSmooth: 0.85, ovSharp: 0.55, cutDeg: 70, lift: 0.6, pauses: 0.6, variation: 0.3 },
   Careful: { tempo: 600, ovSmooth: 0.25, ovSharp: 0.05, sigma: 0.5, cutDeg: 30, split: 2, lift: 1.6, pauses: 2, shake: 0.15 },
-  Unsteady: { tempo: 520, sigma: 0.6, peak: 0.5, split: 3, ovSmooth: 0.4, ovSharp: 0.1, lift: 1.5, pauses: 1.5, variation: 0.8, shake: 0.5 },
+  Unsteady: { tempo: 620, sigma: 0.6, peak: 0.5, split: 3, ovSmooth: 0.25, ovSharp: 0, lift: 1.5, pauses: 1.5, variation: 0.8, shake: 0.5 },
 };
 const handIs = pr => HAND_PARAMS.filter(([k]) => HAND.draft.free || !HAND_FREE_ONLY.includes(k)).every(([k]) => Math.abs(HAND.draft[k] - Object.assign({}, Anulekha.STYLE, pr)[k]) < 1e-9);
 const handPreset = name => Object.assign({}, Anulekha.STYLE, HAND_PRESETS[name], { free: HAND.draft.free, response: HAND.draft.response });
+// saved hands: the project's own named settings; a hand is the sliders, not the view (free hand) or
+// the timing rule (keep the start times), which stay as they are
+const handKeys = () => HAND_PARAMS.map(([k]) => k);
+const handOf = st => Object.fromEntries(handKeys().map(k => [k, st[k]]));
+const handApply = settings => Object.assign({}, Anulekha.STYLE, settings, { free: HAND.draft.free, response: HAND.draft.response });
+function handAdvOpen() { try { return localStorage.getItem('anulekha.handAdvanced') === '1'; } catch (e) { return false; } }
 function renderHand() {
   const box = $('hand');
   if (!box) return;
   const d = HAND.draft;
+  const shown = HAND_PARAMS.filter(([k]) => d.free ? !HAND_PINNED_ONLY.includes(k) : !HAND_FREE_ONLY.includes(k));
+  const row = ([k, label, lo, hi, step, fmt, tip]) => `<div class="hrow" title="${esc(tip)}"><span>${label}</span>
+      <input type="range" min="${lo}" max="${hi}" step="${step}" value="${d[k]}" data-h="${k}" aria-label="${esc(label)}"><span class="val" data-v="${k}">${fmt(d[k])}</span></div>`;
   box.innerHTML = `<h2>Handwriting</h2>
     <div class="note">How the pen moves (Play, the speed profile, written text): Plamondon's sigma-lognormal model. The path stays the font's. Saved for the project as you change it.</div>
     <label class="row" title="The parameters draw the letter themselves (fitted to the font once, so the default hand gives it back); change them and see how it would look"><input type="checkbox" id="h-free" ${d.free ? 'checked' : ''}> <b>Free hand</b>: the letter follows the hand, not the font</label>
-    <label class="row" title="As in Plamondon's model: the commands keep their rhythm (Tempo and Flow), and σ and μ stretch only each movement's response, so a slower response runs further into the next movement: slower and smoother at once. Off: the next movement waits for the stretched one, and σ and μ act like a second Tempo. The default hand is the same either way."><input type="checkbox" id="h-resp" ${d.response ? 'checked' : ''}> <b>Response timing</b>: σ and μ stretch the response, the rhythm stays</label>
-    <div class="hpresets">${Object.keys(HAND_PRESETS).map(n => `<button type="button" data-p="${n}" class="${handIs(HAND_PRESETS[n]) ? 'on' : ''}">${n}</button>`).join('')}</div>
-    ${HAND_PARAMS.filter(([k]) => d.free ? !HAND_PINNED_ONLY.includes(k) : !HAND_FREE_ONLY.includes(k)).map(([k, label, lo, hi, step, fmt, tip]) => `<div class="hrow" title="${esc(tip)}"><span>${label}</span>
-      <input type="range" min="${lo}" max="${hi}" step="${step}" value="${d[k]}" data-h="${k}" aria-label="${esc(label)}"><span class="val" data-v="${k}">${fmt(d[k])}</span></div>`).join('')}
+    <label class="row" title="When each stroke starts (t₀) comes from Tempo and Flow. Ticked, as in the model: σ and μ change only the strokes themselves, so they change how much the strokes overlap (slower: more, the strokes blend; quicker: less, the pen pauses between them). Unticked: each start waits for the changed stroke before it, so the overlap stays as Flow sets it and σ and μ act like a second Tempo. The default hand is the same either way."><input type="checkbox" id="h-resp" ${d.response ? 'checked' : ''}> <b>Keep the start times</b> (as in the model): σ and μ change the strokes, not when they start</label>
+    <div class="hpresets">${Object.keys(HAND_PRESETS).map(n => `<button type="button" data-p="${n}" class="${handIs(HAND_PRESETS[n]) ? 'on' : ''}" title="A preset">${n}</button>`).join('')}${HAND.hands.map((hd, i) => `<button type="button" data-u="${i}" class="mine${handIs(hd.settings) ? ' on' : ''}" title="Your hand: click to use it">${esc(hd.name)}<span class="cx" data-act="rename" title="Rename">✎</span><span class="cx" data-act="delete" title="Delete">×</span></button>`).join('')}<button type="button" class="add" id="h-saveas" title="Keep these settings as a hand of your own">＋ Save as…</button></div>
+    <div class="hands-io"><button class="btn" id="h-export" title="Download this project's hands as a file" ${HAND.hands.length ? '' : 'disabled'}>Export hands</button><button class="btn" id="h-import" title="Add hands from a file exported from Anulekha">Import…</button><input type="file" id="h-import-file" accept=".json,application/json" hidden></div>
+    ${shown.filter(([k]) => HAND_MAIN.includes(k)).map(row).join('')}
+    <details id="h-adv"${handAdvOpen() ? ' open' : ''}><summary>Advanced</summary>${shown.filter(([k]) => !HAND_MAIN.includes(k)).map(row).join('')}</details>
     <div class="lab" style="margin-top:4px">Preview</div>
     <div class="row" style="justify-content:space-between"><span class="note" id="hp-name"></span><span class="row" style="gap:6px"><span class="pspeed" title="Playback speed: how fast Play runs (the hand itself is set above)"></span><button class="btn" id="hp-play">▶ Play</button></span></div>
     <svg id="hp-glyph" role="img" aria-label="Preview glyph"></svg>
@@ -1116,17 +1150,30 @@ function renderHand() {
     r.oninput = () => {
       HAND.draft[k] = +r.value;
       box.querySelector(`[data-v="${k}"]`).textContent = fmt(+r.value);
-      box.querySelectorAll('.hpresets button').forEach(b => b.classList.toggle('on', handIs(HAND_PRESETS[b.dataset.p])));
+      box.querySelectorAll('.hpresets button[data-p]').forEach(b => b.classList.toggle('on', handIs(HAND_PRESETS[b.dataset.p])));
+      box.querySelectorAll('.hpresets button[data-u]').forEach(b => b.classList.toggle('on', handIs(HAND.hands[+b.dataset.u].settings)));
       handPreview();
     };
     r.onchange = () => handSave();
   });
-  box.querySelectorAll('.hpresets button').forEach(b => b.onclick = () => {
+  box.querySelectorAll('.hpresets button[data-p]').forEach(b => b.onclick = () => {
     HAND.draft = handPreset(b.dataset.p);
     renderHand(); handSave();
   });
+  box.querySelectorAll('.hpresets button[data-u]').forEach(b => b.onclick = e => {
+    const i = +b.dataset.u, act = e.target.dataset && e.target.dataset.act;
+    if (act === 'rename') return handRename(i);
+    if (act === 'delete') return handDelete(i);
+    HAND.draft = handApply(HAND.hands[i].settings);
+    renderHand(); handSave();
+  });
+  $('h-saveas').onclick = handSaveAs;
+  $('h-export').onclick = handExport;
+  $('h-import').onclick = () => $('h-import-file').click();
+  $('h-import-file').onchange = () => { const f = $('h-import-file').files[0]; if (f) handImport(f); };
   $('h-free').onchange = () => { HAND.draft.free = $('h-free').checked; renderHand(); handSave(); };
   $('h-resp').onchange = () => { HAND.draft.response = $('h-resp').checked; renderHand(); handSave(); };
+  $('h-adv').ontoggle = () => { try { localStorage.setItem('anulekha.handAdvanced', $('h-adv').open ? '1' : '0'); } catch (e) { } };
   $('hp-play').onclick = () => handPreview(true);
   renderSpeeds();
   speedHover($('hp-speed'), () => HAND.chart, () => $('hp-glyph').querySelector('g'), () => (HAND.chart ? HAND.chart.w : 10));
@@ -1141,6 +1188,67 @@ function handSave() {
       $('hand-msg').textContent = 'Saved.'; $('hand-msg').className = 'note good';
     } catch (e) { $('hand-msg').textContent = 'Not saved: ' + e.message; $('hand-msg').className = 'note bad'; }
   }, 350);
+}
+async function handsSave(msg) {
+  try {
+    const r = await api(`/${enc(view.pid)}/hands`, { method: 'POST', body: JSON.stringify({ hands: HAND.hands }) });
+    HAND.hands = r.hands;
+    renderHand();
+    if (msg) { $('hand-msg').textContent = msg; $('hand-msg').className = 'note good'; }
+  } catch (e) {
+    renderHand();
+    $('hand-msg').textContent = 'Hands not saved: ' + e.message; $('hand-msg').className = 'note bad';
+  }
+}
+const presetName = v => Object.keys(HAND_PRESETS).some(n => n.toLowerCase() === v.toLowerCase());
+async function handSaveAs() {
+  const name = await ask({ title: 'Save as a hand', text: 'These settings, under a name of your own, beside the presets. Free hand and Keep the start times are not part of a hand.',
+    value: '', ok: 'Save', check: v => presetName(v) ? `${v} is a preset.` : null });
+  if (!name) return;
+  const i = HAND.hands.findIndex(h => h.name.toLowerCase() === name.toLowerCase());
+  if (i >= 0) {
+    if (!await ask({ title: `Replace ${HAND.hands[i].name}?`, text: 'A hand of that name exists; it takes these settings.', ok: 'Replace' })) return;
+    HAND.hands[i] = { name: HAND.hands[i].name, settings: handOf(HAND.draft) };
+  } else HAND.hands.push({ name, settings: handOf(HAND.draft) });
+  handsSave(`Saved the hand ${name}.`);
+}
+async function handRename(i) {
+  const old = HAND.hands[i].name;
+  const name = await ask({ title: 'Rename hand', value: old, ok: 'Rename',
+    check: v => presetName(v) ? `${v} is a preset.` : HAND.hands.some((h, j) => j !== i && h.name.toLowerCase() === v.toLowerCase()) ? `There is already a hand named ${v}.` : null });
+  if (!name || name === old) return;
+  HAND.hands[i].name = name;
+  handsSave(`Renamed to ${name}.`);
+}
+async function handDelete(i) {
+  const name = HAND.hands[i].name;
+  if (!await ask({ title: `Delete the hand ${name}?`, text: 'Only the saved hand goes; the settings in use stay as they are.', ok: 'Delete' })) return;
+  HAND.hands.splice(i, 1);
+  handsSave(`Deleted ${name}.`);
+}
+function handExport() {
+  const blob = new Blob([JSON.stringify({ anulekha: 'hands', version: 1, hands: HAND.hands }, null, 1)], { type: 'application/json' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob); a.download = `${view.pid}-hands.json`;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+async function handImport(file) {
+  $('h-import-file').value = '';
+  let list;
+  try {
+    const d = JSON.parse(await file.text());
+    list = Array.isArray(d) ? d : d.hands;
+    if (!Array.isArray(list) || !list.every(h => h && typeof h.name === 'string' && h.settings && typeof h.settings === 'object')) throw new Error('not a hands file');
+  } catch (e) { $('hand-msg').textContent = `${file.name}: ${e.message}`; $('hand-msg').className = 'note bad'; return; }
+  let added = 0;
+  list.forEach(h => {
+    let name = h.name.trim() || 'Hand', k = 2;
+    while (presetName(name) || HAND.hands.some(x => x.name.toLowerCase() === name.toLowerCase())) name = `${h.name.trim()} (${k++})`;
+    const keys = handKeys();         // only settings this version knows
+    HAND.hands.push({ name, settings: Object.fromEntries(Object.entries(h.settings).filter(([k]) => keys.includes(k))) }); added++;
+  });
+  handsSave(`Imported ${added} hand${added === 1 ? '' : 's'}.`);
 }
 let handPlays = 0;
 // the preview: the glyph last opened (or the first shown with a pen path), its speed; play = write it
@@ -1165,6 +1273,11 @@ function handPreview(play) {
   let tl;
   try { tl = timeline(g, duPathOf(g, duFixes[name]), HAND.draft, hashStr(name) + handPlays); } catch (e) { tl = null; }
   if (!tl || !tl.total) { $('hp-note').textContent = 'Its path is not complete.'; return; }
+  if (tl.free) {                         // frame the free-hand line too (tilt, slant, a slip may leave the outline)
+    let [a0, b0, a1, b1] = [x0, y0, x1, y1];
+    tl.items.forEach(it => it.F.forEach(([x, y]) => { a0 = Math.min(a0, x); a1 = Math.max(a1, x); b0 = Math.min(b0, y); b1 = Math.max(b1, y); }));
+    svg.setAttribute('viewBox', `${a0 - pad} ${-(b1 + pad)} ${a1 - a0 + 2 * pad} ${b1 - b0 + 2 * pad}`);
+  }
   HAND.chart = Object.assign(drawSpeed($('hp-speed'), tl, 130), { w });
   const fitErr = tl.free ? Math.max(0, ...tl.items.map(it => it.m.fitError || 0)) : 0;
   $('hp-note').textContent = `${tl.items.length} stroke${tl.items.length === 1 ? '' : 's'}, ${HAND.chart.pulses} pulses, ${(tl.total / 1000).toFixed(2)} s; fastest ${Math.round(HAND.chart.fastest).toLocaleString()} units/s.` +
@@ -1802,21 +1915,26 @@ const hashStr = s => { let h = 2166136261; for (const ch of String(s)) h = Math.
 // a glyph's (or unit's) timeline: each pen stroke's motion, the pen-up move before it
 // Free hand (style.free): each stroke is the model's own, F (points from its start every 5 ms), and
 // starts where the free-hand pen got to plus the font's move to it, so a slip carries on.
+// Tilt turns the pen-up moves as it turns every stroke; slant leans the drawn letter (a shear).
 function timeline(g, path, style, seed) {
   const items = []; let t = 0, prev = null, prevFont = null;
+  const tilt = ((style && style.free && style.tilt) || 0) * Math.PI / 180, slant = (style && style.free && style.slant) || 0;
+  const turn = ([x, y]) => [x * Math.cos(tilt) - y * Math.sin(tilt), x * Math.sin(tilt) + y * Math.cos(tilt)];
   path.forEach((stroke, i) => {
     const P = duStrokePoints(g, stroke), c = duCum(P);
     const m = Anulekha.motion(Anulekha.segmentStroke(P, g.w), g.w, style, (seed + 7919 * (i + 1)) | 0);
-    const O = !m.free ? null : prev ? [prev[0] + P[0][0] - prevFont[0], prev[1] + P[0][1] - prevFont[1]] : P[0];
+    let O = null;
+    if (m.free) { if (prev) { const v = turn([P[0][0] - prevFont[0], P[0][1] - prevFont[1]]); O = [prev[0] + v[0], prev[1] + v[1]]; } else O = P[0]; }
     const start = O || P[0];
     let air = null;
     if (prev) {
-      const d = Math.hypot(start[0] - prev[0], start[1] - prev[1]), T = Anulekha.airTime(d, style);
-      air = { a: prev, b: start, d, t0: t, T }; t += T;
+      const a = Anulekha.lean(prev, slant), b = Anulekha.lean(start, slant), d = Math.hypot(b[0] - a[0], b[1] - a[1]), T = Anulekha.airTime(d, style);
+      air = { a, b, d, t0: t, T }; t += T;
     }
-    const F = m.free ? m.free.points().map(([x, y]) => [x + O[0], y + O[1]]) : null;
+    const raw = m.free ? m.free.points().map(([x, y]) => [x + O[0], y + O[1]]) : null;
+    const F = raw && slant ? raw.map(p => Anulekha.lean(p, slant)) : raw;
     items.push({ P, c, m, air, t0: t, T: m.T, F, Fdt: m.free ? m.free.dt : 5 }); t += m.T;
-    prev = F ? F[F.length - 1] : P[P.length - 1]; prevFont = P[P.length - 1];
+    prev = raw ? raw[raw.length - 1] : P[P.length - 1]; prevFont = P[P.length - 1];
   });
   return { items, total: t, free: !!(style && style.free) };
 }
@@ -1991,6 +2109,32 @@ $('du-speed-on').onchange = () => {
   duSpeedDraw();
 };
 window.addEventListener('resize', () => { if (duName && $('du-speed-on').checked) duSpeedDraw(); });
+// each movement in the model's terms (t₀, how long, D, μ, σ, θs, θe); hover one to see it on the
+// glyph and on the chart
+function duMovesDraw(tl) {
+  const box = $('du-moves');
+  const rows = [];
+  tl.items.forEach((it, si) => it.m.movements().forEach((q, k) => rows.push({ it, si, k, q })));
+  const f0 = v => Math.round(v).toLocaleString();
+  box.innerHTML = `<table><thead><tr><th>#</th><th></th><th title="When its command starts (ms)">t₀</th><th title="How long it lasts (ms)">lasts</th><th title="Its length (font units)">D</th>
+    <th title="Its response time: ln of seconds, as fitted in the literature">μ</th><th title="Its spread">σ</th><th title="Its direction at the start">θs</th><th title="Its direction at the end">θe</th></tr></thead><tbody>` +
+    rows.map(({ it, si, k, q }, i) => `<tr class="mv" data-i="${i}"><td>${tl.items.length > 1 ? (si + 1) + '.' : ''}${k + 1}</td><td>${q.down ? 'down' : 'up'}</td><td>${f0(it.t0 + q.t0)}</td><td>${f0(q.T)}</td><td>${f0(q.D)}</td>
+      <td title="${(Math.exp(q.mu) * 1000).toFixed(0)} ms">${q.mu.toFixed(2)}</td><td>${q.sigma.toFixed(2)}</td><td>${q.thS.toFixed(0)}°</td><td>${q.thE.toFixed(0)}°</td></tr>`).join('') + '</tbody></table>';
+  const clear = () => { duSvg.querySelectorAll('.mv-hl').forEach(e => e.remove()); $('du-speed-svg').querySelectorAll('.mv-hl').forEach(e => e.remove()); };
+  box.querySelectorAll('tr.mv').forEach(tr => {
+    tr.onmouseenter = () => {
+      clear();
+      const { it, q } = rows[+tr.dataset.i], g = duG();
+      let pts;
+      if (it.F) { const a = Math.floor(q.t0 / it.Fdt), b = Math.ceil((q.t0 + q.T) / it.Fdt); pts = it.F.slice(a, b + 1); }
+      else { pts = []; for (let i = 0; i < it.P.length; i++) if (it.c[i] >= q.s0 && it.c[i] <= q.s0 + q.L) pts.push(it.P[i]); }
+      if (pts.length > 1 && duFlip) duEl('polyline', { class: 'mv-hl', points: duPts(pts), fill: 'none', stroke: 'var(--ink)', 'stroke-opacity': 0.45, 'stroke-width': 0.9 * g.w, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }, duFlip);
+      const st = duSpeedState;
+      if (st) duEl('rect', { class: 'mv-hl', x: st.X(it.t0 + q.t0), y: 20, width: Math.max(1, st.X(it.t0 + q.t0 + q.T) - st.X(it.t0 + q.t0)), height: 146, fill: 'var(--ink)', 'fill-opacity': 0.08 }, $('du-speed-svg'));
+    };
+    tr.onmouseleave = clear;
+  });
+}
 function duSpeedDraw() {
   const box = $('du-speed'), note = $('du-speed-note');
   box.hidden = !duName || !$('du-speed-on').checked;
@@ -1998,8 +2142,9 @@ function duSpeedDraw() {
   if (box.hidden) return;
   let tl;
   try { tl = duTimeline(duG()); } catch (e) { tl = null; }
-  if (!tl || !tl.items.length || !tl.total) { $('du-speed-svg').textContent = ''; note.textContent = 'No pen path to time yet.'; return; }
+  if (!tl || !tl.items.length || !tl.total) { $('du-speed-svg').textContent = ''; $('du-moves').innerHTML = ''; note.textContent = 'No pen path to time yet.'; return; }
   const st = duSpeedState = drawSpeed($('du-speed-svg'), tl, 190);
+  duMovesDraw(tl);
   note.textContent = `${tl.items.length} stroke${tl.items.length === 1 ? '' : 's'}, ${st.pulses} pulse${st.pulses === 1 ? '' : 's'}, ${(tl.total / 1000).toFixed(2)} s; fastest ${Math.round(st.fastest).toLocaleString()} units/s (the panel's Handwriting). ` +
     'Bold: the pen\'s speed along the path. Thin: each lognormal pulse (added as vectors, so they cancel where the path turns back). ○: where two pulses meet. Shaded: the pen in the air.';
 }
@@ -2039,7 +2184,9 @@ $('win').addEventListener('click', e => { if (e.target === $('win')) closeWin();
 $('du-prev').onclick = () => stepWin(-1);
 $('du-next').onclick = () => stepWin(1);
 document.addEventListener('keydown', e => {
-  if (!$('win').classList.contains('open') || dlgOpen() || /^(INPUT|TEXTAREA)$/.test(e.target.tagName)) return;
+  // keys are the window's unless one is typing (a tick box or a slider keeps them)
+  const typing = e.target.tagName === 'TEXTAREA' || (e.target.tagName === 'INPUT' && /^(text|number|search)$/.test(e.target.type));
+  if (!$('win').classList.contains('open') || dlgOpen() || typing) return;
   if (e.key === 'Escape') closeWin();
   else if (e.key === 'ArrowLeft') stepWin(-1);
   else if (e.key === 'ArrowRight') stepWin(1);
