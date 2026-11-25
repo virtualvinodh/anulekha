@@ -134,6 +134,8 @@
   .hpresets button.on { background: var(--ink); color: var(--paper); border-color: var(--ink); }
   #hp-glyph { width: 100%; height: 150px; display: block; background: var(--paper); border-radius: 8px; }
   #hp-speed { width: 100%; height: 130px; display: block; cursor: crosshair; }
+  #hp-attempts { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+  #hp-attempts svg { width: 100%; height: 64px; background: var(--paper); border-radius: 6px; }
   #hp-speed text { font: 10px system-ui, sans-serif; fill: var(--dim); }
   #hp-speed text.lbl { fill: var(--ink); }
   #hand dl { margin: 0; } #hand dt { font-weight: 600; margin-top: 6px; } #hand dd { margin: 0; color: var(--dim); }
@@ -1066,26 +1068,31 @@ const HAND_PARAMS = [
   ['lift', 'Pen-up time', 0.3, 3, 0.1, v => v.toFixed(1) + '×', 'Lifting the pen and moving it through the air to the next stroke.'],
   ['pauses', 'Pauses', 0, 3, 0.1, v => v.toFixed(1) + '×', 'Between glyphs, syllables, words and lines, when text is written.'],
   ['variation', 'Variation', 0, 1, 0.05, pctf, 'Each movement\'s tempo, shape and flow vary at random, so no two letters come out alike. Play again for another attempt.'],
+  ['curve', 'Curvature', 0, 2, 0.05, v => v.toFixed(2) + '×', 'Free hand: each movement turns this many times as much as in the font. Above 1, loops tighten and curves bend more; below, they open and flatten.'],
 ];
+const HAND_FREE_ONLY = ['curve'], HAND_PINNED_ONLY = ['cutDeg', 'split'];
 const HAND_PRESETS = {
   Default: {},
   Fluent: { tempo: 220, sizeLaw: 0.2, ovSmooth: 0.85, ovSharp: 0.55, sigma: 0.3, cutDeg: 70, lift: 0.6, pauses: 0.6, variation: 0.3 },
   Careful: { tempo: 600, ovSmooth: 0.25, ovSharp: 0.05, sigma: 0.5, cutDeg: 30, split: 2, lift: 1.6, pauses: 2 },
   Unsteady: { tempo: 520, sigma: 0.8, peak: 0.4, split: 3, ovSmooth: 0.4, ovSharp: 0.1, lift: 1.5, pauses: 1.5, variation: 0.8 },
 };
-const handIs = pr => HAND_PARAMS.every(([k]) => Math.abs(HAND.draft[k] - Object.assign({}, Anulekha.STYLE, pr)[k]) < 1e-9);
+const handIs = pr => HAND_PARAMS.filter(([k]) => HAND.draft.free || !HAND_FREE_ONLY.includes(k)).every(([k]) => Math.abs(HAND.draft[k] - Object.assign({}, Anulekha.STYLE, pr)[k]) < 1e-9);
+const handPreset = name => Object.assign({}, Anulekha.STYLE, HAND_PRESETS[name], { free: HAND.draft.free });
 function renderHand() {
   const box = $('hand');
   if (!box) return;
   const d = HAND.draft;
   box.innerHTML = `<h2>Handwriting</h2>
     <div class="note">How the pen moves (Play, the speed profile, written text): Plamondon's sigma-lognormal model. The path stays the font's. Saved for the project as you change it.</div>
+    <label class="row" title="The parameters draw the letter themselves (fitted to the font once, so the default hand gives it back); change them and see how it would look"><input type="checkbox" id="h-free" ${d.free ? 'checked' : ''}> <b>Free hand</b>: the letter follows the hand, not the font</label>
     <div class="hpresets">${Object.keys(HAND_PRESETS).map(n => `<button type="button" data-p="${n}" class="${handIs(HAND_PRESETS[n]) ? 'on' : ''}">${n}</button>`).join('')}</div>
-    ${HAND_PARAMS.map(([k, label, lo, hi, step, fmt, tip]) => `<div class="hrow" title="${esc(tip)}"><span>${label}</span>
+    ${HAND_PARAMS.filter(([k]) => d.free ? !HAND_PINNED_ONLY.includes(k) : !HAND_FREE_ONLY.includes(k)).map(([k, label, lo, hi, step, fmt, tip]) => `<div class="hrow" title="${esc(tip)}"><span>${label}</span>
       <input type="range" min="${lo}" max="${hi}" step="${step}" value="${d[k]}" data-h="${k}" aria-label="${esc(label)}"><span class="val" data-v="${k}">${fmt(d[k])}</span></div>`).join('')}
     <div class="lab" style="margin-top:4px">Preview</div>
     <div class="row" style="justify-content:space-between"><span class="note" id="hp-name"></span><button class="btn" id="hp-play">▶ Play</button></div>
     <svg id="hp-glyph" role="img" aria-label="Preview glyph"></svg>
+    <div id="hp-attempts" hidden></div>
     <svg id="hp-speed" role="img" aria-label="The preview glyph's speed over time"></svg>
     <div class="note" id="hp-note"></div>
     <details class="explain"><summary>What each does</summary><dl>${HAND_PARAMS.map(([, label, , , , , tip]) => `<dt>${label}</dt><dd>${tip}</dd>`).join('')}</dl>
@@ -1102,9 +1109,10 @@ function renderHand() {
     r.onchange = () => handSave();
   });
   box.querySelectorAll('.hpresets button').forEach(b => b.onclick = () => {
-    HAND.draft = Object.assign({}, Anulekha.STYLE, HAND_PRESETS[b.dataset.p]);
+    HAND.draft = handPreset(b.dataset.p);
     renderHand(); handSave();
   });
+  $('h-free').onchange = () => { HAND.draft.free = $('h-free').checked; renderHand(); handSave(); };
   $('hp-play').onclick = () => handPreview(true);
   speedHover($('hp-speed'), () => HAND.chart, () => $('hp-glyph').querySelector('g'), () => (HAND.chart ? HAND.chart.w : 10));
   handPreview();
@@ -1133,16 +1141,38 @@ function handPreview(play) {
   const g = duGraph(name, (duFixes[name] && duFixes[name].splits) || []), w = g.w, [x0, y0, x1, y1] = g.b, pad = 1.2 * w;
   svg.setAttribute('viewBox', `${x0 - pad} ${-(y1 + pad)} ${x1 - x0 + 2 * pad} ${y1 - y0 + 2 * pad}`);
   const flip = duEl('g', { transform: 'scale(1,-1)' }, svg);
-  if (g.pt) g.pt.forEach(([n, dx, dy]) => { if (GLYPH[n]) duEl('path', { d: GLYPH[n].d, transform: `translate(${dx},${dy})`, fill: 'var(--glyph)', 'fill-opacity': 0.14 }, flip); });
-  else duEl('path', { d: GLYPH[name].d, fill: 'var(--glyph)', 'fill-opacity': 0.14 }, flip);
+  const outline = parent => {
+    if (g.pt) g.pt.forEach(([n, dx, dy]) => { if (GLYPH[n]) duEl('path', { d: GLYPH[n].d, transform: `translate(${dx},${dy})`, fill: 'var(--glyph)', 'fill-opacity': 0.14 }, parent); });
+    else duEl('path', { d: GLYPH[name].d, fill: 'var(--glyph)', 'fill-opacity': 0.14 }, parent);
+  };
+  outline(flip);
   if (play && HAND.draft.variation > 0) handPlays++;
   let tl;
   try { tl = timeline(g, duPathOf(g, duFixes[name]), HAND.draft, hashStr(name) + handPlays); } catch (e) { tl = null; }
   if (!tl || !tl.total) { $('hp-note').textContent = 'Its path is not complete.'; return; }
   HAND.chart = Object.assign(drawSpeed($('hp-speed'), tl, 130), { w });
-  $('hp-note').textContent = `${tl.items.length} stroke${tl.items.length === 1 ? '' : 's'}, ${HAND.chart.pulses} pulses, ${(tl.total / 1000).toFixed(2)} s; fastest ${Math.round(HAND.chart.fastest).toLocaleString()} units/s.`;
+  const fitErr = tl.free ? Math.max(0, ...tl.items.map(it => it.m.fitError || 0)) : 0;
+  $('hp-note').textContent = `${tl.items.length} stroke${tl.items.length === 1 ? '' : 's'}, ${HAND.chart.pulses} pulses, ${(tl.total / 1000).toFixed(2)} s; fastest ${Math.round(HAND.chart.fastest).toLocaleString()} units/s.` +
+    (tl.free ? ` Free hand: the font's outline is the grey; the model, fitted to it within ${fitErr.toFixed(2)} stroke widths, draws the line.` : '');
   if (play) animate(flip, g, tl, r => { HAND.raf = r; }, t => speedHead(HAND.chart, t));
-  else tl.items.forEach(it => duEl('polyline', { points: duPts(it.P), fill: 'none', stroke: 'var(--ink)', 'stroke-width': 0.35 * w, 'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'stroke-opacity': 0.85 }, flip));
+  else handInk(flip, tl, w);
+  // free hand with variation: several attempts side by side
+  const box = $('hp-attempts');
+  box.hidden = !(tl.free && HAND.draft.variation > 0);
+  box.innerHTML = '';
+  if (!box.hidden) {
+    for (let j = 1; j <= 4; j++) {
+      const sv = duEl('svg', { viewBox: svg.getAttribute('viewBox'), class: 'hp-attempt', role: 'img', 'aria-label': 'Attempt ' + j }, box);
+      const fl = duEl('g', { transform: 'scale(1,-1)' }, sv);
+      outline(fl);
+      try { handInk(fl, timeline(g, duPathOf(g, duFixes[name]), HAND.draft, hashStr(name) + handPlays + 1009 * j), w); } catch (e) { }
+    }
+  }
+}
+// a timeline's ink at rest: the free-hand line, or the font's path drawn thin
+function handInk(parent, tl, w) {
+  tl.items.forEach(it => duEl('polyline', { points: duPts(it.F || it.P), fill: 'none', stroke: 'var(--ink)', 'stroke-width': (it.F ? 1 : 0.35) * w,
+    'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'stroke-opacity': it.F ? 1 : 0.85 }, parent));
 }
 
 // ---------------------------------------------------------------- Compute
@@ -1749,20 +1779,25 @@ $('du-edges').onchange = () => duDraw();
 // glyph window (Play, the speed profile) and the panel's preview
 const hashStr = s => { let h = 2166136261; for (const ch of String(s)) h = Math.imul(h ^ ch.codePointAt(0), 16777619); return h >>> 0; };
 // a glyph's (or unit's) timeline: each pen stroke's motion, the pen-up move before it
+// Free hand (style.free): each stroke is the model's own, F (points from its start every 5 ms), and
+// starts where the free-hand pen got to plus the font's move to it, so a slip carries on.
 function timeline(g, path, style, seed) {
-  const items = []; let t = 0, prev = null;
+  const items = []; let t = 0, prev = null, prevFont = null;
   path.forEach((stroke, i) => {
     const P = duStrokePoints(g, stroke), c = duCum(P);
     const m = Anulekha.motion(Anulekha.segmentStroke(P, g.w), g.w, style, (seed + 7919 * (i + 1)) | 0);
+    const O = !m.free ? null : prev ? [prev[0] + P[0][0] - prevFont[0], prev[1] + P[0][1] - prevFont[1]] : P[0];
+    const start = O || P[0];
     let air = null;
     if (prev) {
-      const d = Math.hypot(P[0][0] - prev[0], P[0][1] - prev[1]), T = Anulekha.airTime(d, style);
-      air = { a: prev, b: P[0], d, t0: t, T }; t += T;
+      const d = Math.hypot(start[0] - prev[0], start[1] - prev[1]), T = Anulekha.airTime(d, style);
+      air = { a: prev, b: start, d, t0: t, T }; t += T;
     }
-    items.push({ P, c, m, air, t0: t, T: m.T }); t += m.T;
-    prev = P[P.length - 1];
+    const F = m.free ? m.free.points().map(([x, y]) => [x + O[0], y + O[1]]) : null;
+    items.push({ P, c, m, air, t0: t, T: m.T, F }); t += m.T;
+    prev = F ? F[F.length - 1] : P[P.length - 1]; prevFont = P[P.length - 1];
   });
-  return { items, total: t };
+  return { items, total: t, free: !!(style && style.free) };
 }
 let duPlays = 0;                        // with Variation on, every Play is another attempt
 const duTimeline = g => timeline(g, duCurrentPath(g), HAND.draft, hashStr(duName) + duPlays);
@@ -1774,6 +1809,7 @@ function penAt(tl, t) {
       return [a[0] + u * (b[0] - a[0]), a[1] + u * (b[1] - a[1]), true];
     }
     if (t >= it.t0 && t <= it.t0 + it.T) {
+      if (it.F) { const x = Math.min(it.F.length - 1, (t - it.t0) / 5), k = Math.min(it.F.length - 2, Math.floor(x)), u = x - k, a = it.F[k], b = it.F[k + 1] || a; return [a[0] + u * (b[0] - a[0]), a[1] + u * (b[1] - a[1]), false]; }
       const s = it.m.at(t - it.t0);
       let i = 1; while (i < it.P.length - 1 && it.c[i] < s) i++;
       const a = it.P[i - 1], b = it.P[i], u = Math.max(0, Math.min(1, (s - it.c[i - 1]) / ((it.c[i] - it.c[i - 1]) || 1)));
@@ -1786,13 +1822,19 @@ function penAt(tl, t) {
 // air. setRaf(id) receives each frame's request (to cancel it); onTick(ms) each frame
 function animate(group, g, tl, setRaf, onTick) {
   const layer = duEl('g', {}, group);
-  const trails = tl.items.map(() => duEl('polyline', { points: '', fill: 'none', stroke: 'var(--ink)', 'stroke-width': 0.35 * g.w, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }, layer));
+  const trails = tl.items.map(() => duEl('polyline', { points: '', fill: 'none', stroke: 'var(--ink)', 'stroke-width': (tl.free ? 1 : 0.35) * g.w, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }, layer));
   const dot = duEl('circle', { r: 0.3 * g.w, fill: 'var(--warn)', stroke: 'var(--card)', 'stroke-width': 0.08 * g.w }, layer);
   const start = performance.now();
   const tick = now => {
     const el = now - start;
     tl.items.forEach((it, k) => {
       if (el <= it.t0) return;
+      if (it.F) {                         // free hand: the model's own line, as far as it has got
+        const n = Math.min(it.F.length, Math.floor((el - it.t0) / 5) + 1), out = it.F.slice(0, n), p = penAt(tl, Math.min(el, it.t0 + it.T));
+        if (p && n < it.F.length) out.push([p[0], p[1]]);
+        trails[k].setAttribute('points', duPts(out));
+        return;
+      }
       const target = it.m.at(el - it.t0), out = [it.P[0]];
       for (let i = 1; i < it.P.length; i++) {
         if (it.c[i] <= target) { out.push(it.P[i]); continue; }

@@ -18,6 +18,11 @@ at corners), σ and μ of the pulses, the turn that starts a new movement, piece
 pen-up time, pauses, variation; presets Default, Fluent, Careful, Unsteady; a preview with its
 speed profile. Saved in `anulekha.json` (`handwriting`); a page passes the same settings to the
 writer as `Anulekha.create({ style })` (defaults: `Anulekha.STYLE`).
+**Free hand** (the switch at the top of Handwriting): the model draws the letter itself instead of
+following the font. Its parameters are fitted to each stroke once (the default hand gives the font
+back, within a fraction of a stroke width); change the hand and see how the letter would look:
+more flow rounds corners, Curvature bends each movement more or less, Variation makes every
+attempt its own (four are shown side by side). A plain pen line for now; other pens later.
 
 ## Status
 
