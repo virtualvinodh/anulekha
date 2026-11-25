@@ -130,8 +130,18 @@ keep the rise time); stretching time per segment made speed jump.
 
 ## Hands
 
-- **Presets** live in the library (`Anulekha.PRESETS`: Fluent, Careful, Unsteady; retuned for the
-  start-times box on).
+- **Two kinds** (decided 2026-11-25). **Font form**: traces the font's outline; only settings that
+  change the speed and never the shape apply (`Anulekha.FONT_FORM`: tempo, cutDeg, split, lift,
+  pauses; `handStyle()` resets the rest to STYLE inside `motion`/`airTime`/`setStyle`). Why: flow,
+  σ, μ, sizeLaw, down-strokes, variation also move the free-hand line (measured, median 0.1–0.9
+  stroke widths), so applying their timing to the fixed outline would time it with a pen that writes
+  a different letter (the owner's objection). STYLE is what the free hand is fitted to, so font
+  form's speed is that of a pen that writes the outline. **Hand variants** (`free: true` in the
+  hand's settings): every setting; the model draws. The ★ Default is always font form (server
+  refuses ★ on a variant). Possible later: refit D/θ per hand so flow/σ could return to font form
+  consistently (not started; measure fit error first).
+- **Presets** live in the library (`Anulekha.PRESETS`: Fluent, Careful = font form (speed, lifts,
+  pauses, cuts only); Unsteady = variant).
 - **Saved hands** are per project (`anulekha.json` `hands`), with save as / rename / delete /
   export / import in the editor.
 - **The Default of pages** is the saved hand marked **★** (`defaultHand`), else the library's
@@ -150,10 +160,18 @@ keep the rise time); stretching time per segment made speed jump.
 - A page: `<anulekha-font package="X.anulekha" register="Family" family="Family"
   harfbuzz=".../index.mjs" presets>`; the library unzips it with `DecompressionStream`. A page
   opened from disk can't fetch, so it carries the zip inside: `package="#script-id"`.
-- `<anulekha-controls free>` adds **Free hand** (the font hidden while writing) and **Show in
-  hand** (`W.showHand(root)`: the text drawn in the hand, still, real text invisible underneath;
-  redraws on layout/text changes and re-attaches if the page rebuilds its content). The hand menu
-  appears when the font offers more than Default.
+- The hand menu (when the font offers more than Default): Default, then optgroups **Font form** /
+  **Hand variants**. Picking a variant shows the text in the hand (`W.showHand(root)`: real text
+  invisible underneath), drawn progressively: measure all, then on-screen words first, ~12 ms
+  slices, each word replaced in place, a thin bar on the controls (`anulekha-show-progress`);
+  drawings cached per hand (last 4, cloned `<g>`s; variants only: font form uses masks with ids);
+  hidden tabs skip and redraw when their size changes. The **Font form** button (`fontEl.fontForm`)
+  shows a variant in the font's form. `<anulekha-text guide="font|hand|off">`: faint font outline
+  (default; also under a variant's line), the hand's own line faint, or nothing. A variant's writing
+  ends in the still view, the writing's layer kept until that view has drawn (`view.whenDone`).
+  The old `free` attribute on controls is ignored. Measured on Ikshu's Sample Texts (120 words):
+  ~3.5 s, first words ~0.1 s, back to a drawn hand ~0.6–0.9 s, longest stall ~0.4 s (one long
+  syllable's first fit).
 
 ## The editor (anulekha serve)
 
@@ -162,8 +180,8 @@ Projects (folders with `anulekha.json`, `fonts/`, `fixes/<font>.json`, `texts/`,
 scale per font (5th-95th percentile frame) and a Size slider; categories (drag selected glyphs);
 glyph window (trace, splits, guesses with costs, Play, playback speed ½×–4× or any, edge/node ids,
 speed profile with a per-movement table t0 / lasts / D / μ / σ / θs / θe); Writing habits panel;
-Handwriting panel (Main + Advanced, presets, saved hands with ★, free hand, keep the start
-times, preview with attempts); Written as one (texts -> joins); Export package. Monochrome
+Handwriting panel (tabs Font form / Hand variants, each with its presets and saved hands, ★ on
+font form only, keep the start times on variants, preview with attempts); Written as one (texts -> joins); Export package. Monochrome
 light/dark, own dialogs.
 
 ## Ikshu (the first user)
@@ -180,6 +198,9 @@ light/dark, own dialogs.
   in the default hand **31.6 s**; Basic tab pixel-identical across builds.
 - The editor's Ikshu project computes its own paths too (1,500 glyphs, no joined units) — **two
   sources of truth** for Ikshu's ductus; only hands are taken from the project so far.
+- Hand kinds (2026-11-25): Ikshu's saved hand "natural" (σ 0.67, μ 0.9, no `free`) is now font form,
+  so its σ/μ don't apply; mark it a variant in the editor if they should. Ikshu's pages inline the
+  library: rebuild them (`compile_test_page.py`) to get hand kinds (not done).
 - The Input tab takes phonetic typing ("namaskaara"), not Tigalari directly.
 
 ## How we verified things (reuse)

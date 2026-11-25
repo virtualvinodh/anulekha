@@ -170,6 +170,8 @@
   .seg button { border: none; background: transparent; padding: 5px 10px; cursor: pointer; font-size: 0.8rem; }
   .seg button + button { border-left: 1px solid var(--line); }
   .seg button.on { background: var(--ink); color: var(--paper); }
+  .seg.htabs { display: flex; margin: 2px 0 4px; }
+  .seg.htabs button { flex: 1; padding: 6px 10px; font-size: 0.84rem; }
   .wrow { display: grid; grid-template-columns: 92px 1fr 42px; gap: 8px; align-items: center; }
   .wrow input { width: 100%; accent-color: var(--accent); }
   .wrow .pct { text-align: right; font-variant-numeric: tabular-nums; }
@@ -1110,33 +1112,47 @@ const HAND_PARAMS = [
   ['downMu', 'Down-strokes μ', 0.5, 2, 0.05, v => v.toFixed(2) + '×', 'Down-strokes\' response time (e^μ), times this; above 1, slower down-strokes.'],
   ['curve', 'Curvature', 0, 2, 0.05, v => v.toFixed(2) + '×', 'Free hand: above 1, the bends get tighter (shorter) and the straighter parts make up the length; below 1, the bends get rounder and wider. The headings stay, so nothing kinks or turns.'],
 ];
-const HAND_FREE_ONLY = ['curve', 'shake', 'joinSmooth', 'cornerDeg', 'tilt', 'slant'], HAND_PINNED_ONLY = ['cutDeg', 'split'];
-// the main controls; the rest under Advanced
-const HAND_MAIN = ['tempo', 'ovSmooth', 'ovSharp', 'sigma', 'peak', 'variation', 'shake', 'curve', 'tilt', 'slant'];
-const HAND_PRESETS = Object.assign({ Default: {} }, Anulekha.PRESETS);     // the library's ready-made hands
-const handIs = pr => HAND_PARAMS.filter(([k]) => HAND.draft.free || !HAND_FREE_ONLY.includes(k)).every(([k]) => Math.abs(HAND.draft[k] - Object.assign({}, Anulekha.STYLE, pr)[k]) < 1e-9);
-const handPreset = name => Object.assign({}, Anulekha.STYLE, HAND_PRESETS[name], { free: HAND.draft.free, response: HAND.draft.response });
-// saved hands: the project's own named settings; a hand is the sliders, not the view (free hand) or
-// the timing rule (keep the start times), which stay as they are
+// Two kinds of hand, two tabs. Font form: the font's outline traced; only what changes the speed and
+// never the shape (Anulekha.FONT_FORM: tempo, cuts, pen lifts, pauses; the rest stay the library's,
+// the hand the free hand is fitted to, so the pen moves as one that writes the outline). Hand
+// variants (free: true): every setting, the model draws the letter (cuts and pieces are font form's:
+// the free hand cuts its own movements).
+const HAND_PINNED_ONLY = ['cutDeg', 'split'];
+const handShown = free => HAND_PARAMS.filter(([k]) => free ? !HAND_PINNED_ONLY.includes(k) : Anulekha.FONT_FORM.includes(k));
+// the main controls; the rest under Advanced (font form: all of them)
+const HAND_MAIN = ['tempo', 'ovSmooth', 'ovSharp', 'sigma', 'peak', 'variation', 'shake', 'curve', 'tilt', 'slant', ...Anulekha.FONT_FORM];
+const HAND_PRESETS = Object.assign({ Default: {} }, Anulekha.PRESETS);     // the library's ready-made hands (Default: both kinds)
+const isVariant = st => !!(st && st.free === true);
+const presetsFor = free => Object.keys(HAND_PRESETS).filter(n => n === 'Default' || isVariant(HAND_PRESETS[n]) === free);
+const handIs = pr => (pr === HAND_PRESETS.Default || isVariant(pr) === !!HAND.draft.free) &&
+  handShown(!!HAND.draft.free).every(([k]) => Math.abs(HAND.draft[k] - Object.assign({}, Anulekha.STYLE, pr)[k]) < 1e-9);
+const handPreset = name => Object.assign({}, Anulekha.STYLE, HAND_PRESETS[name], { free: !!HAND.draft.free, response: HAND.draft.response });
+// saved hands: the project's own named settings. A font-form hand keeps only its speed settings; a
+// variant every setting and free: true. Keep the start times is the workbench's, not a hand's
 const handKeys = () => HAND_PARAMS.map(([k]) => k);
-const handOf = st => Object.fromEntries(handKeys().map(k => [k, st[k]]));
-const handApply = settings => Object.assign({}, Anulekha.STYLE, settings, { free: HAND.draft.free, response: HAND.draft.response });
+const handOf = st => isVariant(st) ? Object.assign(Object.fromEntries(handKeys().map(k => [k, st[k]])), { free: true })
+  : Object.fromEntries(Anulekha.FONT_FORM.map(k => [k, st[k]]));
+const handApply = settings => Object.assign({}, Anulekha.STYLE, settings, { free: isVariant(settings), response: HAND.draft.response });
 function handAdvOpen() { try { return localStorage.getItem('anulekha.handAdvanced') === '1'; } catch (e) { return false; } }
 function renderHand() {
   const box = $('hand');
   if (!box) return;
   const d = HAND.draft;
-  const shown = HAND_PARAMS.filter(([k]) => d.free ? !HAND_PINNED_ONLY.includes(k) : !HAND_FREE_ONLY.includes(k));
+  const free = !!d.free, shown = handShown(free);
+  const mine = HAND.hands.map((hd, i) => [hd, i]).filter(([hd]) => isVariant(hd.settings) === free);
   const row = ([k, label, lo, hi, step, fmt, tip]) => `<div class="hrow" title="${esc(tip)}"><span>${label}</span>
       <input type="range" min="${lo}" max="${hi}" step="${step}" value="${d[k]}" data-h="${k}" aria-label="${esc(label)}"><span class="val" data-v="${k}">${fmt(d[k])}</span></div>`;
   box.innerHTML = `<h2>Handwriting</h2>
-    <div class="note">How the pen moves (Play, the speed profile, written text): Plamondon's sigma-lognormal model. The path stays the font's. Saved for the project as you change it.</div>
-    <label class="row" title="The parameters draw the letter themselves (fitted to the font once, so the default hand gives it back); change them and see how it would look"><input type="checkbox" id="h-free" ${d.free ? 'checked' : ''}> <b>Free hand</b>: the letter follows the hand, not the font</label>
-    <label class="row" title="When each stroke starts (t₀) comes from Tempo and Flow. Ticked, as in the model: σ and μ change only the strokes themselves, so they change how much the strokes overlap (slower: more, the strokes blend; quicker: less, the pen pauses between them). Unticked: each start waits for the changed stroke before it, so the overlap stays as Flow sets it and σ and μ act like a second Tempo. The default hand is the same either way."><input type="checkbox" id="h-resp" ${d.response ? 'checked' : ''}> <b>Keep the start times</b> (as in the model): σ and μ change the strokes, not when they start</label>
-    <div class="hpresets">${Object.keys(HAND_PRESETS).map(n => `<button type="button" data-p="${n}" class="${handIs(HAND_PRESETS[n]) ? 'on' : ''}" title="A preset">${n}</button>`).join('')}${HAND.hands.map((hd, i) => `<button type="button" data-u="${i}" class="mine${handIs(hd.settings) ? ' on' : ''}" title="Your hand: click to use it${HAND.defaultHand === hd.name ? '. ★: the Default of pages made from this project' : ''}"><span class="cx star" data-act="star" title="${HAND.defaultHand === hd.name ? 'The Default of pages made from this project (click: the library\'s own again)' : 'Make this the Default of pages made from this project (packages, Ikshu\'s page)'}">${HAND.defaultHand === hd.name ? '★' : '☆'}</span>${esc(hd.name)}<span class="cx" data-act="rename" title="Rename">✎</span><span class="cx" data-act="delete" title="Delete">×</span></button>`).join('')}<button type="button" class="add" id="h-saveas" title="Keep these settings as a hand of your own">＋ Save as…</button></div>
+    <div class="note">How the pen moves (Play, the speed profile, written text): Plamondon's sigma-lognormal model. Saved for the project as you change it.</div>
+    <div class="seg htabs" role="tablist" aria-label="Kind of hand"><button type="button" role="tab" data-free="0" aria-selected="${!free}" class="${free ? '' : 'on'}" title="The font's outline, traced: a hand of this kind changes only how the pen moves along it">Font form</button><button type="button" role="tab" data-free="1" aria-selected="${free}" class="${free ? 'on' : ''}" title="The model draws the letter itself: every setting, and the shape follows">Hand variants</button></div>
+    <div class="note">${free
+      ? 'The model draws the letter (fitted to the font once, so the Default gives it back); every setting applies and the shape follows: more flow rounds corners, a sluggish σ draws them out. The grey in the preview is the font. Pages show a text in a variant in the hand.'
+      : 'The font\'s own shape, traced. Only what changes the speed and never the shape: tempo, where movements are cut, pen lifts, pauses. Flow, σ, μ and the rest would change the shape too (in a real pen), so they are the Hand variants\'. A page\'s Default (★) is a hand of this kind.'}</div>
+    ${free ? `<label class="row" title="When each stroke starts (t₀) comes from Tempo and Flow. Ticked, as in the model: σ and μ change only the strokes themselves, so they change how much the strokes overlap (slower: more, the strokes blend; quicker: less, the pen pauses between them). Unticked: each start waits for the changed stroke before it, so the overlap stays as Flow sets it and σ and μ act like a second Tempo. The default hand is the same either way."><input type="checkbox" id="h-resp" ${d.response ? 'checked' : ''}> <b>Keep the start times</b> (as in the model): σ and μ change the strokes, not when they start</label>` : ''}
+    <div class="hpresets">${presetsFor(free).map(n => `<button type="button" data-p="${n}" class="${handIs(HAND_PRESETS[n]) ? 'on' : ''}" title="A preset">${n}</button>`).join('')}${mine.map(([hd, i]) => `<button type="button" data-u="${i}" class="mine${handIs(hd.settings) ? ' on' : ''}" title="Your hand: click to use it${HAND.defaultHand === hd.name ? '. ★: the Default of pages made from this project' : ''}">${free ? '' : `<span class="cx star" data-act="star" title="${HAND.defaultHand === hd.name ? 'The Default of pages made from this project (click: the library\'s own again)' : 'Make this the Default of pages made from this project (packages, Ikshu\'s page)'}">${HAND.defaultHand === hd.name ? '★' : '☆'}</span>`}${esc(hd.name)}<span class="cx" data-act="rename" title="Rename">✎</span><span class="cx" data-act="delete" title="Delete">×</span></button>`).join('')}<button type="button" class="add" id="h-saveas" title="Keep these settings as a hand of your own (${free ? 'a hand variant' : 'font form'})">＋ Save as…</button></div>
     <div class="hands-io"><button class="btn" id="h-export" title="Download this project's hands as a file" ${HAND.hands.length ? '' : 'disabled'}>Export hands</button><button class="btn" id="h-import" title="Add hands from a file exported from Anulekha">Import…</button><input type="file" id="h-import-file" accept=".json,application/json" hidden></div>
     ${shown.filter(([k]) => HAND_MAIN.includes(k)).map(row).join('')}
-    <details id="h-adv"${handAdvOpen() ? ' open' : ''}><summary>Advanced</summary>${shown.filter(([k]) => !HAND_MAIN.includes(k)).map(row).join('')}</details>
+    ${shown.some(([k]) => !HAND_MAIN.includes(k)) ? `<details id="h-adv"${handAdvOpen() ? ' open' : ''}><summary>Advanced</summary>${shown.filter(([k]) => !HAND_MAIN.includes(k)).map(row).join('')}</details>` : ''}
     <div class="lab" style="margin-top:4px">Preview</div>
     <div class="row" style="justify-content:space-between"><span class="note" id="hp-name"></span><span class="row" style="gap:6px"><span class="pspeed" title="Playback speed: how fast Play runs (the hand itself is set above)"></span><button class="btn" id="hp-play">▶ Play</button></span></div>
     <svg id="hp-glyph" role="img" aria-label="Preview glyph"></svg>
@@ -1144,7 +1160,7 @@ function renderHand() {
     <svg id="hp-speed" role="img" aria-label="The preview glyph's speed over time"></svg>
     <div class="note" id="hp-note"></div>
     <details class="explain"><summary>What each does</summary><dl>${HAND_PARAMS.map(([, label, , , , , tip]) => `<dt>${label}</dt><dd>${tip}</dd>`).join('')}</dl>
-      <p class="note" style="margin-top:8px">Each movement is a lognormal speed pulse; the next starts before it ends, and the pulses add as vectors along the path, so the pen slows at turns and stops at cusps. Fast real handwriting also rounds corners; here the path stays the font's, only the speed changes.</p></details>
+      <p class="note" style="margin-top:8px">Each movement is a lognormal speed pulse; the next starts before it ends, and the pulses add as vectors along the path, so the pen slows at turns and stops at cusps. Font form keeps the path the font's and changes only what never changes the shape; a hand variant lets the model draw the letter, so flow rounds corners as fast handwriting does.</p></details>
     <div class="note" id="hand-msg"></div>`;
   box.querySelectorAll('input[data-h]').forEach(r => {
     const k = r.dataset.h, fmt = HAND_PARAMS.find(x => x[0] === k)[5];
@@ -1177,9 +1193,9 @@ function renderHand() {
   $('h-export').onclick = handExport;
   $('h-import').onclick = () => $('h-import-file').click();
   $('h-import-file').onchange = () => { const f = $('h-import-file').files[0]; if (f) handImport(f); };
-  $('h-free').onchange = () => { HAND.draft.free = $('h-free').checked; renderHand(); handSave(); };
-  $('h-resp').onchange = () => { HAND.draft.response = $('h-resp').checked; renderHand(); handSave(); };
-  $('h-adv').ontoggle = () => { try { localStorage.setItem('anulekha.handAdvanced', $('h-adv').open ? '1' : '0'); } catch (e) { } };
+  box.querySelectorAll('.htabs button').forEach(b => b.onclick = () => { HAND.draft.free = b.dataset.free === '1'; renderHand(); handSave(); });
+  if ($('h-resp')) $('h-resp').onchange = () => { HAND.draft.response = $('h-resp').checked; renderHand(); handSave(); };
+  if ($('h-adv')) $('h-adv').ontoggle = () => { try { localStorage.setItem('anulekha.handAdvanced', $('h-adv').open ? '1' : '0'); } catch (e) { } };
   $('hp-play').onclick = () => handPreview(true);
   renderSpeeds();
   speedHover($('hp-speed'), () => HAND.chart, () => $('hp-glyph').querySelector('g'), () => (HAND.chart ? HAND.chart.w : 10));
@@ -1209,7 +1225,9 @@ async function handsSave(msg) {
 }
 const presetName = v => Object.keys(HAND_PRESETS).some(n => n.toLowerCase() === v.toLowerCase());
 async function handSaveAs() {
-  const name = await ask({ title: 'Save as a hand', text: 'These settings, under a name of your own, beside the presets. Free hand and Keep the start times are not part of a hand.',
+  const name = await ask({ title: HAND.draft.free ? 'Save as a hand variant' : 'Save as a font-form hand', text: HAND.draft.free
+      ? 'Every setting, under a name of your own, beside the presets (Keep the start times is not part of a hand).'
+      : 'Its tempo, cuts, pen lifts and pauses, under a name of your own, beside the presets. It traces the font, so it can be the Default of pages (★).',
     value: '', ok: 'Save', check: v => presetName(v) ? `${v} is a preset.` : null });
   if (!name) return;
   const i = HAND.hands.findIndex(h => h.name.toLowerCase() === name.toLowerCase());
@@ -1254,7 +1272,9 @@ async function handImport(file) {
     let name = h.name.trim() || 'Hand', k = 2;
     while (presetName(name) || HAND.hands.some(x => x.name.toLowerCase() === name.toLowerCase())) name = `${h.name.trim()} (${k++})`;
     const keys = handKeys();         // only settings this version knows
-    HAND.hands.push({ name, settings: Object.fromEntries(Object.entries(h.settings).filter(([k]) => keys.includes(k))) }); added++;
+    const st = Object.fromEntries(Object.entries(h.settings).filter(([k]) => keys.includes(k)));
+    if (h.settings.free === true) st.free = true;
+    HAND.hands.push({ name, settings: st }); added++;
   });
   handsSave(`Imported ${added} hand${added === 1 ? '' : 's'}.`);
 }

@@ -43,7 +43,9 @@ def _hands_list(hands):
     out = []
     for h in hands or []:
         if isinstance(h, dict) and isinstance(h.get("name"), str) and isinstance(h.get("settings"), dict):
-            out.append(dict(name=h["name"], settings={k: v for k, v in h["settings"].items() if k not in ("free",)}))
+            st = {k: v for k, v in h["settings"].items() if k not in ("free", "response")}
+            if h["settings"].get("free") is True: st["free"] = True      # a hand variant
+            out.append(dict(name=h["name"], settings=st))
     return out
 
 

@@ -39,14 +39,16 @@
   <anulekha-font name="demo" package="out/demo.anulekha" harfbuzz="vendor/harfbuzzjs/index.mjs" family="DemoFont" register="DemoFont" presets></anulekha-font>
 
   <div class="row">
-    <anulekha-controls for="demo-text" free></anulekha-controls>
+    <anulekha-controls for="demo-text"></anulekha-controls>
+    <label class="note" title="What shows faint under the pen and of the words to come (anulekha-text guide)">Guide <select id="guide"><option value="font">the font</option><option value="hand">the hand's line</option><option value="off">none</option></select></label>
     <button type="button" class="load" id="load-hands" title="Hands exported from the Anulekha editor (Export hands)">Load hands…</button>
     <input type="file" id="hands-file" accept=".json,application/json" hidden>
     <span class="note" id="hands-note"></span>
   </div>
-  <p class="note">The hand menu: the writer's own (Default), the library's presets, and the hands of <code>out/hands.json</code> or a loaded file.
-    <b>Free hand</b>: the model draws the letters itself, and the font is not shown while it writes. <b>Show in hand</b>: the text shown in the hand,
-    still, in place of the font (the text is still underneath: select and copy work). Keys: W writes / stops, E pen.</p>
+  <p class="note">The hand menu: the writer's own (Default), the library's presets, and the hands of <code>out/hands.json</code> or a loaded file,
+    as <b>Font form</b> (the font's outline, traced at the hand's speed) and <b>Hand variants</b> (the model draws the letters: the text is shown in the hand,
+    drawn a few words at a time, the bar under the controls says how far; the text is still underneath: select and copy work).
+    <b>Font form</b> beside the menu shows a variant in the font's form, to compare. Keys: W writes / stops, E pen.</p>
 
   <anulekha-text id="demo-text" pen exclude="textarea, h2" unit=".grid div, .out" pen-exclude="h2">
     <h2>Your text</h2>
@@ -72,6 +74,7 @@
   const $ = id => document.getElementById(id);
   await customElements.whenDefined('anulekha-font');
   const fontEl = document.querySelector('anulekha-font');
+  $('guide').onchange = () => { $('demo-text').guide = $('guide').value; };
   let data;
   try { data = await fontEl.load(); } catch (e) { data = null; }
   if (!data) { $('status').textContent = 'No demo package: run  python3 demo/build_demo.py FONT DUCTUS_JSON  first.'; throw new Error('no data'); }

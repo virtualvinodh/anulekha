@@ -144,8 +144,10 @@ class Store:
         self.save_meta(pid, m)
         return out
 
-    # saved hands: named handwriting settings of the project ({"name", "settings"}); the view (free
-    # hand) and the timing rule (keep the start times) are not part of a hand
+    # saved hands: named handwriting settings of the project ({"name", "settings"}). Two kinds: font
+    # form (it traces the font; the writer applies only its speed, pen lifts, pauses and cuts) and hand
+    # variants (settings with free: true; every setting, the model draws the letters). The timing rule
+    # (keep the start times) is the workbench's, not a hand's
     def set_hands(self, pid, hands, default_hand=None):
         """The saved hands, and which one (by name, or None) is a page's Default (packages); the
         Handwriting panel's own settings are the workbench and are never published."""
@@ -157,10 +159,13 @@ class Store:
             name = name.strip()[:60]
             if name.casefold() in seen: raise ValueError(f"two hands named {name!r}")
             seen.add(name.casefold())
-            st = self.check_handwriting({k: v for k, v in (hd.get("settings") or {}).items() if k not in ("free", "response")})
+            st = self.check_handwriting({k: v for k, v in (hd.get("settings") or {}).items() if k != "response"})
+            if not st.get("free"): st.pop("free", None)
             out.append(dict(name=name, settings=st))
-        if default_hand is not None and not any(h["name"] == default_hand for h in out):
-            raise ValueError(f"no hand {default_hand!r} to be the default")
+        if default_hand is not None:
+            d = next((h for h in out if h["name"] == default_hand), None)
+            if d is None: raise ValueError(f"no hand {default_hand!r} to be the default")
+            if d["settings"].get("free"): raise ValueError(f"{default_hand!r} is a hand variant; a page's Default traces the font (a font-form hand)")
         m = self.meta(pid)
         m["hands"] = out
         m["defaultHand"] = default_hand

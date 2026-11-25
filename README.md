@@ -12,15 +12,25 @@ speed pulse, overlapping pulses added as vectors, so the pen slows at turns, sto
 moves through the air between strokes (`writer.js`, `motion()`; Ikshu's tools/DUCTUS.md §8). In the editor's
 glyph window, tick **speed profile** to see it under the glyph: the pen's speed over time, each
 pulse, where they meet, the pen-up moves; hover the chart to see where the pen is.
-The side panel's **Handwriting** section sets how the pen moves, for the whole project: tempo, how
-much longer bigger movements take, flow (how early the next movement starts, on smooth joins and
-at corners), σ and μ of the pulses, the turn that starts a new movement, pieces per movement,
-pen-up time, pauses, variation; presets Default, Fluent, Careful, Unsteady; a preview with its
-speed profile. Saved in `anulekha.json` (`handwriting`); a page passes the same settings to the
-writer as `Anulekha.create({ style })` (defaults: `Anulekha.STYLE`).
-**Free hand** (the switch at the top of Handwriting): the model draws the letter itself instead of
-following the font. Its parameters are fitted to each stroke once (the default hand gives the font
-back, within a fraction of a stroke width); change the hand and see how the letter would look:
+The side panel's **Handwriting** section sets how the pen moves, for the whole project, in two
+tabs, two kinds of hand:
+
+- **Font form**: the font's outline, traced. Only what changes the speed and never the shape:
+  tempo, the turn that starts a new movement, pieces per movement, pen-up time, pauses
+  (`Anulekha.FONT_FORM`). The rest (flow, σ, μ, …) would change the shape in a real pen, so a
+  font-form hand leaves them at the library's (the hand the free hand is fitted to): the pen moves
+  as one that writes exactly the outline. Presets Fluent, Careful. A page's Default (★) is always
+  of this kind.
+- **Hand variants** (`free: true`): every setting, and the model draws the letter: how much longer
+  bigger movements take, flow (how early the next movement starts, on smooth joins and at
+  corners), σ and μ of the pulses, variation, shakiness, curvature, tilt, slant, …; preset Unsteady.
+
+A preview with its speed profile. Saved in `anulekha.json` (`handwriting`); a page passes the same
+settings to the writer as `Anulekha.create({ style })` (defaults: `Anulekha.STYLE`;
+`Anulekha.handStyle(settings)` is what a font-form hand comes to).
+In a hand variant the model draws the letter itself instead of following the font. Its parameters
+are fitted to each stroke once (the default hand gives the font back, within a fraction of a stroke
+width); change the hand and see how the letter would look:
 more flow rounds corners, Curvature makes the bends tighter or wider (the stroke keeps its length),
 Variation makes every attempt its own, wandering slowly rather than jerking, Shakiness makes the
 line wobble movement by movement without leaving its course (four attempts are shown side by
@@ -37,25 +47,30 @@ and says `package="#that-id"` (Ikshu's `ikshu-offline.html` does).
 
 **On a page** (the elements): `<anulekha-font … hands="hands.json" presets>` offers hands (the
 editor's Export hands file; `presets`: the library's Fluent, Careful, Unsteady too), and
-`<anulekha-controls>` then has a hand menu beside the speed. With `<anulekha-controls free>`: **Free
-hand** (the model draws the letters as a pen line, the font hidden while it writes: no faint preview,
-no outlines) and **Show in hand** (the text shown in the hand, still, in place of the font; the text
-stays underneath for selecting and copying; writing with it on leaves the hand at the end). The demo
-(`demo/`) has both, and Load hands… for a file; `build_demo.py … --hands FILE` builds one in.
+`<anulekha-controls>` then has a hand menu beside the speed: Default, then **Font form** and **Hand
+variants**. Picking a variant shows the text in the hand, still, in place of the font (the text stays
+underneath for selecting and copying), drawn a few words at a time, those on screen first, with a
+thin bar along the controls for how far it is (event `anulekha-show-progress`); a hand drawn once
+comes back quickly. Writing in a variant draws the model's pen line and leaves the text in the hand.
+**Font form** beside the menu shows and writes a variant in the font's form instead, at its speed, to
+compare. `<anulekha-text guide="font|hand|off">`: what shows faint under the pen and of the words to
+come: the font's outline (default), the hand's own line, or nothing. The demo (`demo/`) has all of
+it, a Guide menu, and Load hands… for a file; `build_demo.py … --hands FILE` builds one in.
 
 **Saved hands**: Save as… keeps the current settings under a name of your own, beside the presets;
 click one to use it, ✎ to rename, × to delete, ☆ / ★ to make it the Default of pages made from the
 project (one at a time; none: the library's default hand); Export hands / Import… move them between projects as
-a file. A hand is the sliders; Free hand and Keep the start times stay as they are. Saved in
-`anulekha.json` (`hands`).
+a file. Each tab has its own hands (a font-form hand keeps only its speed settings; a variant every
+setting and `free: true`); ★ only on font-form hands. Keep the start times is not part of a hand.
+Saved in `anulekha.json` (`hands`).
 
 **Keep the start times** (a tick box, on by default): as in the model, when each stroke starts
 comes from Tempo and Flow, and σ and μ change only the strokes, so they change how much the strokes
 overlap (off: each start waits for the changed stroke before it, and σ and μ act like a second
-tempo; the default hand is the same either way). The panel shows the main settings; the rest
-(size law, cuts, pen-up time, pauses, down-strokes' own σ and μ, the free-hand fit's joins and
-corners) are under Advanced. Free hand adds Tilt (every direction turned) and Slant (a lean, like
-italics). Under the speed profile, the glyph window lists every movement in the model's terms:
+tempo; the default hand is the same either way; Hand variants only). The variants tab shows the
+main settings; the rest (size law, pen-up time, pauses, down-strokes' own σ and μ, the free-hand
+fit's joins and corners) are under Advanced. Variants have Tilt (every direction turned) and Slant
+(a lean, like italics). Under the speed profile, the glyph window lists every movement in the model's terms:
 t₀, duration, D, μ, σ, θs, θe. Smooth joins sets how strictly two movements share their direction where they meet (against
 following the font as closely as possible), Corners from the angle at which a join stays a corner. A plain pen line for now; other pens later.
 

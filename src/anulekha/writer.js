@@ -33,10 +33,13 @@
                                         (the text stays underneath, invisible); { remove(), refresh() }
      W.hideHand(root)                   take it away
      W.setStyle(hand), W.style          the handwriting (Anulekha.STYLE's keys; Anulekha.PRESETS: the
-                                        ready-made hands). With free: true the model draws the letters
-                                        as a pen line (Anulekha.HAND_PEN × the stroke width) and the
-                                        font is not shown while writing; opts.keepHand (playInline)
-                                        leaves the text in the hand when it is done
+                                        ready-made hands). Font form (free not set): the font's outline
+                                        traced, only Anulekha.FONT_FORM's settings apply (speed, pen
+                                        lifts, pauses, cuts; Anulekha.handStyle(hand) is what is used).
+                                        A hand variant (free: true): every setting, the model draws the
+                                        letters as a pen line (Anulekha.HAND_PEN × the stroke width)
+                                        over the font's faint outline (opts.guide); opts.keepHand
+                                        (playInline) leaves the text in the hand when it is done
    A player: { done (Promise), stop(), pause(), resume(), speed, paused }.
    Helpers (the Ductus tab used them; kept for other pages): glyph, edgesOf, strokePoints, cumLen, segmentStroke,
    strokesFor, checkPath, outlineOf, GAP. Also Anulekha.motion(segmentStroke(points, w), w): how fast the
@@ -149,11 +152,26 @@
                                 joinSmooth: 0.3, cornerDeg: 100, shake: 0, response: true,
                                 downSigma: 1, downMu: 1, tilt: 0, slant: 0 });
   const styleOf = st => (st && st !== STYLE ? Object.assign({}, STYLE, st) : STYLE);
-  // ready-made hands (the editor shows them beside the project's own); differences from STYLE
+  // Two kinds of hand. A font-form hand (free not set) traces the font: only the settings that
+  // change the speed and never the shape apply (FONT_FORM; the measured shift of the free-hand line
+  // is 0 for these), everything else stays at STYLE, the hand the free hand is fitted to, so the pen
+  // keeps the speed of a pen that writes the outline. A hand variant (free: true) uses every setting
+  // and the model draws the letter.
+  const FONT_FORM = Object.freeze(['tempo', 'lift', 'pauses', 'cutDeg', 'split']);
+  function handStyle(st) {
+    const s = styleOf(st);
+    if (s.free || s === STYLE) return s;
+    const o = Object.assign({}, STYLE);
+    FONT_FORM.forEach(k => { o[k] = s[k]; });
+    return o;
+  }
+  // ready-made hands (the editor shows them beside the project's own); differences from STYLE.
+  // Fluent and Careful trace the font (font form: speed, pen lifts, pauses, hesitation); Unsteady
+  // is a hand variant (free: the model draws it, so flow, σ, μ, variation and shake show)
   const PRESETS = Object.freeze({
-    Fluent: { tempo: 150, sizeLaw: 0.2, ovSmooth: 0.85, ovSharp: 0.55, cutDeg: 70, lift: 0.6, pauses: 0.6, variation: 0.3 },
-    Careful: { tempo: 600, ovSmooth: 0.25, ovSharp: 0.05, sigma: 0.5, cutDeg: 30, split: 2, lift: 1.6, pauses: 2, shake: 0.15 },
-    Unsteady: { tempo: 620, sigma: 0.6, peak: 0.5, split: 3, ovSmooth: 0.25, ovSharp: 0, lift: 1.5, pauses: 1.5, variation: 0.8, shake: 0.5 },
+    Fluent: { tempo: 150, cutDeg: 70, lift: 0.6, pauses: 0.6 },
+    Careful: { tempo: 600, cutDeg: 30, split: 2, lift: 1.6, pauses: 2 },
+    Unsteady: { free: true, tempo: 620, sigma: 0.6, peak: 0.5, ovSmooth: 0.25, ovSharp: 0, lift: 1.5, pauses: 1.5, variation: 0.8, shake: 0.5 },
   });
   // one lognormal pulse: progress(u) for u = 0..1 of its time, where it is fastest (uPeak), and how
   // much longer than the default pulse it lasts (tm). It runs to x = span on the lognormal's own
@@ -171,7 +189,7 @@
   // how long a movement of length L (font units) takes, ms; the pen in the air between two strokes:
   // a lift, a movement as long as the distance, a landing
   const primTime = (L, st = STYLE) => st.tempo * (st.sizeLaw === 0.5 ? Math.sqrt(Math.max(L, 40) / 300) : Math.pow(Math.max(L, 40) / 300, st.sizeLaw));
-  const airTime = (d, style) => { const st = styleOf(style); return st.lift * (80 + 0.6 * primTime(d, st)); };
+  const airTime = (d, style) => { const st = handStyle(style); return st.lift * (80 + 0.6 * primTime(d, st)); };
   // a small seeded random number generator (mulberry32) and a normal deviate from it
   function rng(seed) {
     let a = seed >>> 0;
@@ -350,7 +368,7 @@
     return pins;
   }
   function motion(prims, w, style, seed) {
-    const st = styleOf(style), gauss = st.variation > 0 ? rng(seed || 1) : null, vary = st.variation;
+    const st = handStyle(style), gauss = st.variation > 0 ? rng(seed || 1) : null, vary = st.variation;
     const P = [], cuts = [];
     let acc = 0;
     prims.forEach((pr, i) => {
@@ -680,7 +698,7 @@
 
   function create({ data, harfbuzz, script, style: style0 }) {
     injectCss();
-    let hand = styleOf(style0);           // the handwriting (not `style`: playInline has a <style> of that name)
+    let hand = handStyle(style0);           // the handwriting (not `style`: playInline has a <style> of that name)
     // the script's characters; worth writing: those, joiners, variation selectors, the dotted
     // circle and white space
     const SCRIPT = script || DEFAULT_SCRIPT;
@@ -877,7 +895,7 @@
     // ---- the animation of some placements: a time -> drawing function. One mask line per pen
     // stroke; an attribute is only written when it changes (each write redraws that mask). ----
     // Free hand (hand.free): the model draws each glyph itself, as a pen line the glyph's stroke
-    // width wide, and the font is not shown (no ghost, no outline): within a glyph each stroke starts
+    // width wide, over the font's faint outline (opts.ghost) if asked: within a glyph each stroke starts
     // where the pen got to plus the font's move to it (turned by the tilt); the slant leans it.
     function reveal(parent, placements, opts = {}) {
       const strokes = [], fades = [], prims = [], groups = [], airs = [];
@@ -886,7 +904,7 @@
       placements.forEach(pl => {
         let pending = (pl.gap || 0) * hand.pauses;
         const grp = el('g', { transform: `translate(${pl.gx},${pl.gy}) scale(1,-1)` }, parent);
-        if (opts.ghost && !free) outlineInto(grp, pl, opts.ghostClass || 'ikd-ghost');
+        if (opts.ghost) outlineInto(grp, pl, opts.ghostClass || 'ikd-ghost');
         if (!pl.strokes) {
           const ink = el('path', { d: pl.d, class: opts.inkClass || 'ikd-ink', opacity: 0 }, grp);
           t += pending;
@@ -1407,14 +1425,45 @@
     }
     // ---- the text shown in the hand (still): each word drawn as the hand writes it, finished, in
     // place of the font; the text itself stays underneath, invisible (select, copy, search and screen
-    // readers still have it). Redrawn when the page's layout changes. With a free hand this is the
-    // hand's own letters; else the font's outlines along the path, i.e. the font.
-    //   showHand(root, opts) -> { remove(), refresh() }    opts: exclude, unit, family (as playInline)
+    // readers still have it). Redrawn when the page's layout changes. With a hand variant this is the
+    // hand's own letters (over the font's faint outline, guide "font"); else the font's outlines along
+    // the path, i.e. the font. The drawing is done a few words at a time (the page stays usable), the
+    // words on screen first, each word changing as it is ready; a hand's drawings are kept (the last
+    // few hands), so going back to one is quick. Called again for the same root (another hand), the
+    // view is redrawn in place, word by word.
+    //   showHand(root, opts) -> { remove(), refresh(), update(opts), whenDone(fn) }
+    //   opts: exclude, unit, family (as playInline); guide ("font" | "hand" | "off"); faint (drawn
+    //   faint: the guide of a writing); own (not the root's view: kept apart from showHand / hideHand);
+    //   onProgress(done, total); onDone()
     const handViews = new Map();
+    const HAND_CACHE = new Map();               // a hand -> Map(word in context -> its drawing)
+    const SHAPES = new Map();                   // word, context and width -> the shaping that fits
+    const inLayer = n => { const e = n && (n.nodeType === 1 ? n : n.parentElement); return !!e && !!e.closest('.ikd-layer'); };
+    const isLayer = n => n.nodeType === 1 && n.classList.contains('ikd-layer');
+    // a change only in our own layers (a still view, a writing): not the page's
+    const layerOnly = r => inLayer(r.target) ||
+      (r.type === 'childList' && r.addedNodes.length + r.removedNodes.length > 0 && [...r.addedNodes, ...r.removedNodes].every(isLayer));
+    const guideOf = o => (o.guide === 'off' || o.guide === 'hand' ? o.guide : 'font');
+    // the shaping of a segment that matches the page's width (with the text around it, or without)
+    function fitShape(s, root, skipSel, wPage, k) {
+      const ctx = textAround(s, root, skipSel);
+      const key = ctx.before + '\u0001' + s.text + '\u0001' + ctx.after + '\u0001' + Math.round(wPage / k);
+      if (SHAPES.has(key)) return SHAPES.get(key);
+      let shaped = null, used = ['', ''];
+      for (const [b, a] of [[ctx.before, ctx.after], ['', ctx.after], [ctx.before, ''], ['', '']]) {
+        const sh = shapeInContext(b, s.text, a);
+        if (!shaped) { shaped = sh; used = [b, a]; }
+        if (Math.abs(sh.width * k - wPage) < 0.75) { shaped = sh; used = [b, a]; break; }
+      }
+      if (SHAPES.size > 20000) SHAPES.clear();
+      const out = { shaped, key: used[0] + '\u0001' + s.text + '\u0001' + used[1] };
+      SHAPES.set(key, out);
+      return out;
+    }
     function showHand(root, opts = {}) {
-      if (handViews.has(root)) handViews.get(root).remove();
+      if (!opts.own && handViews.has(root)) { const v = handViews.get(root); v.update(opts); return v; }
       const layer = html('div', 'ikd-layer ikd-handview');
-      const skipSel = DROP_SEL + ', .ikd-layer' + (opts.exclude ? ', ' + opts.exclude : '');
+      if (opts.faint) layer.style.opacity = '0.16';
       const prevPos = root.style.position;
       if (getComputedStyle(root).position === 'static') root.style.position = 'relative';
       root.appendChild(layer);
@@ -1422,64 +1471,113 @@
       const hideName = 'ikd-hand-' + (++maskSeq);
       const style = html('style', '', document.head);
       style.textContent = `::highlight(${hideName}) { color: transparent; }`;
-      let done = false, t = 0, drawing = false;
-      const view = { remove, refresh: () => schedule(0) };
-      handViews.set(root, view);
-      function hideAll(runs) {
-        if (hl) { hl.clear(); runs.forEach(r => r.pieces.forEach(pc => hl.add(range(pc.node, pc.start, pc.end)))); HLR.set(hideName, hl); return; }
-        runs.forEach(r => r.pieces.forEach(pc => { const p = pc.node.parentElement; if (!hiddenEls.some(h => h[0] === p)) { hiddenEls.push([p, p.style.color]); p.style.color = 'transparent'; } }));
+      if (hl) HLR.set(hideName, hl);
+      let done = false, t = 0, gen = 0;
+      const nodes = [];                          // each segment's drawing, in the page's order
+      const waiting = [];                        // whenDone: called once, when a drawing is complete
+      const view = { remove, refresh: () => schedule(0), update(o) { opts = o || {}; layer.style.opacity = opts.faint ? '0.16' : ''; schedule(0); },
+                     whenDone(fn) { waiting.push(fn); } };
+      if (!opts.own) handViews.set(root, view);
+      function hide(s) {
+        if (hl) { s.ranges.forEach(x => hl.add(x)); return; }
+        s.pieces.forEach(pc => { const p = pc.node.parentElement; if (!hiddenEls.some(h => h[0] === p)) { hiddenEls.push([p, p.style.color]); p.style.color = 'transparent'; } });
       }
+      const progress = (n, total) => { if (opts.onProgress) opts.onProgress(n, total); };
       async function draw() {
-        if (done || drawing) return;
-        drawing = true;
-        try {
-          await ready();
-          if (done) return;
-          // a page that rebuilds its content (e.g. a live preview) takes the layer out with it
-          if (!root.contains(layer)) { if (getComputedStyle(root).position === 'static') root.style.position = 'relative'; root.appendChild(layer); }
-          layer.textContent = '';
-          const runs = textRuns(root, opts).filter(r => !r.plain);
-          hideAll(runs);
-          const o = layer.getBoundingClientRect();
-          for (const run of runs) {
-            for (const s of segmentsOf(run)) {
-              if (s.plain) continue;
-              s.ranges = s.pieces.map(pc => range(pc.node, pc.start, pc.end));
-              const r = rectsOf(s.ranges[0])[0];
-              if (!r) continue;
-              const el0 = s.pieces[0].node.parentElement, cs = getComputedStyle(el0);
-              const k = (parseFloat(cs.fontSize) || 16) / upem;
-              const rects = s.ranges.flatMap(rectsOf), wPage = Math.max(...rects.map(x => x.right)) - Math.min(...rects.map(x => x.left));
-              const ctx = textAround(s, root, skipSel);
-              let shaped = null;
-              for (const [b, a] of [[ctx.before, ctx.after], ['', ctx.after], [ctx.before, ''], ['', '']]) {
-                const sh = shapeInContext(b, s.text, a);
-                if (!shaped) shaped = sh;
-                if (Math.abs(sh.width * k - wPage) < 0.75) { shaped = sh; break; }
-              }
-              if (!shaped || !shaped.pls.length) continue;
-              const x = r.left - o.left, y = r.top + r.height * asc / (asc + desc) - o.top;
-              const svg = el('svg', { width: 1, height: 1, 'aria-hidden': 'true' }, layer);
-              svg.style.cssText = `position:absolute;left:${x}px;top:${y}px;overflow:visible;color:${cs.color}`;
-              const g = el('g', { transform: `scale(${k})` }, svg);
+        if (done) return;
+        const my = ++gen, live = () => !done && my === gen;
+        await ready();
+        if (!live()) return;
+        // a page that rebuilds its content (e.g. a live preview) takes the layer out with it
+        if (!root.contains(layer)) { if (getComputedStyle(root).position === 'static') root.style.position = 'relative'; root.appendChild(layer); }
+        // a part of the page not shown (a hidden tab): nothing to draw; it is drawn when it shows
+        // (its size changes)
+        if (!root.getClientRects().length) { while (nodes.length) { const x = nodes.pop(); if (x) x.remove(); } progress(0, 0); finished(); return; }
+        const skipSel = DROP_SEL + ', .ikd-layer' + (opts.exclude ? ', ' + opts.exclude : '');
+        const free = hand.free === true, ghost = free && guideOf(opts) === 'font' && !opts.faint;
+        // a hand variant's drawings are kept per hand (a font-form one has masks with ids: not cloned)
+        let cache = null;
+        if (free) {
+          const hk = JSON.stringify(hand) + '|' + ghost;
+          cache = HAND_CACHE.get(hk) || new Map();
+          HAND_CACHE.delete(hk); HAND_CACHE.set(hk, cache);
+          while (HAND_CACHE.size > 4) HAND_CACHE.delete(HAND_CACHE.keys().next().value);
+        }
+        // measure everything first (no layout between drawings), then draw
+        const segs = [], css = new Map(), o = layer.getBoundingClientRect();
+        textRuns(root, opts).filter(r => !r.plain).forEach(run => segmentsOf(run).forEach(sg => {
+          if (sg.plain) return;
+          sg.ranges = sg.pieces.map(pc => range(pc.node, pc.start, pc.end));
+          const rects = sg.ranges.flatMap(rectsOf);
+          if (!rects.length) return;
+          const el0 = sg.pieces[0].node.parentElement;
+          if (!css.has(el0)) { const cs = getComputedStyle(el0); css.set(el0, { k: (parseFloat(cs.fontSize) || 16) / upem, color: cs.color }); }
+          let lo = Infinity, hi = -Infinity;
+          rects.forEach(x => { lo = Math.min(lo, x.left); hi = Math.max(hi, x.right); });
+          const r = rectsOf(sg.ranges[0])[0];
+          Object.assign(sg, css.get(el0), { wPage: hi - lo, x: r.left - o.left, y: r.top + r.height * asc / (asc + desc) - o.top,
+                                            seen: r.bottom > 0 && r.top < innerHeight && r.right > 0 && r.left < innerWidth });
+          segs.push(sg);
+        }));
+        while (nodes.length > segs.length) { const x = nodes.pop(); if (x) x.remove(); }
+        const order = segs.map((sg, i) => [sg, i]);
+        order.sort((p, q) => (q[0].seen - p[0].seen) || (p[1] - q[1]));    // the words on screen first
+        const total = segs.length;
+        let n = 0, slice = performance.now();
+        progress(0, total);
+        for (const [sg, i] of order) {
+          if (!live()) return;
+          const { shaped, key } = fitShape(sg, root, skipSel, sg.wPage, sg.k);
+          let svg = null;
+          if (shaped && shaped.pls.length) {
+            svg = el('svg', { width: 1, height: 1, 'aria-hidden': 'true' });
+            svg.style.cssText = `position:absolute;left:${sg.x}px;top:${sg.y}px;overflow:visible;color:${sg.color}`;
+            const g = el('g', { transform: `scale(${sg.k})` }, svg);
+            const kept = cache && cache.get(key);
+            if (kept) g.appendChild(kept.cloneNode(true));
+            else {
+              const inner = el('g', {}, g);
               shaped.pls[0].gap = 0;
-              const rv = reveal(g, shaped.pls, { ghost: false });
+              const rv = reveal(inner, shaped.pls, { ghost });
               rv.update(rv.total + 1); rv.settle();
+              if (cache) cache.set(key, inner.cloneNode(true));
             }
           }
-        } finally { drawing = false; }
+          const old = nodes[i];
+          if (svg) { if (old) old.replaceWith(svg); else layer.appendChild(svg); hide(sg); }
+          else if (old) old.remove();
+          nodes[i] = svg;
+          n++;
+          if (performance.now() - slice > 12) {        // let the page breathe
+            progress(n, total);
+            await new Promise(res => setTimeout(res, 0));
+            slice = performance.now();
+          }
+        }
+        if (!live()) return;
+        // the text hidden is exactly what is drawn now
+        if (hl) { hl.clear(); segs.forEach((sg, i) => { if (nodes[i]) sg.ranges.forEach(x => hl.add(x)); }); }
+        progress(total, total);
+        finished();
       }
+      function finished() { if (opts.onDone) opts.onDone(view); waiting.splice(0).forEach(fn => fn(view)); }
       function schedule(ms) { clearTimeout(t); t = setTimeout(draw, ms); }
-      const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(() => schedule(150)) : null;
+      let size = '';                             // (the first report is the size it has now)
+      const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(es => {
+        const r = es[es.length - 1].contentRect, sz = Math.round(r.width) + 'x' + Math.round(r.height);
+        if (sz !== size) { if (size) schedule(150); size = sz; }
+      }) : null;
       if (ro) ro.observe(root);
+      // (changes in parts not written, e.g. the controls' own labels, don't redraw it)
+      const elOf = n => (n.nodeType === 1 ? n : n.parentElement);
       const mo = new MutationObserver(recs => {
-        const ours = r => r.target === layer || layer.contains(r.target) || (r.target === root && [...r.addedNodes, ...r.removedNodes].every(n => n === layer));
-        if (!recs.every(ours)) schedule(150);
+        if (!recs.every(r => layerOnly(r) || (r.target !== root && opts.exclude && elOf(r.target) && elOf(r.target).closest(opts.exclude)))) schedule(150);
       });
       mo.observe(root, { childList: true, subtree: true, characterData: true });
       function remove() {
         if (done) return;
-        done = true;
+        done = true; gen++;
+        waiting.splice(0).forEach(fn => fn(null));
         clearTimeout(t);
         if (ro) ro.disconnect();
         mo.disconnect();
@@ -1515,11 +1613,14 @@
       const wait = HL ? new Highlight() : null, now = HL ? new Highlight() : null;
       const col = getComputedStyle(runs.length ? runs[0].el : root).color;
       const m = /rgba?\(([^)]+)\)/.exec(col), rgb = m ? m[1].split(',').slice(0, 3).join(',') : '0,0,0';
-      // free hand: the font is not shown, neither the words to come (no faint preview) nor the
-      // written ones (they stay in the hand until the end)
-      const free = hand.free === true, kept = [];
+      // the guide (opts.guide): what shows of the words to come, and under the word being written.
+      // font: the font, faint; hand: the hand's own line, faint (a hand variant; in font form that is
+      // the font); off: nothing. A hand variant's written words stay in the hand until the end.
+      const free = hand.free === true, kept = [], guide = guideOf(opts);
+      const fontGuide = guide === 'font' || (guide === 'hand' && !free);
+      const guideView = free && guide === 'hand' ? showHand(root, Object.assign({}, opts, { faint: true, own: true, onProgress: null, onDone: null })) : null;
       const style = html('style', '', document.head);
-      style.textContent = `::highlight(ikd-wait) { color: ${free ? 'transparent' : `rgba(${rgb},0.16)`}; } ::highlight(ikd-now) { color: transparent; }`;
+      style.textContent = `::highlight(ikd-wait) { color: ${fontGuide ? `rgba(${rgb},0.16)` : 'transparent'}; } ::highlight(ikd-now) { color: transparent; }`;
       if (HL) {
         runs.forEach(r => { r.ranges = r.pieces.map(pc => range(pc.node, pc.start, pc.end)); r.ranges.forEach(x => wait.add(x)); });
         HLR.set('ikd-wait', wait); HLR.set('ikd-now', now);
@@ -1585,7 +1686,7 @@
         const g = el('g', { transform: `scale(${k})` }, svg);
         pls[0].gap = 0;
         hide(s);
-        s.rv = reveal(g, pls, { ghost: true, penR: Math.max(0.035 * upem, 2.2 / k) });
+        s.rv = reveal(g, pls, { ghost: fontGuide, penR: Math.max(0.035 * upem, 2.2 / k) });
         const gap = (prevY === null ? 0 : Math.abs(s.rect.top - prevY) > 2 ? GAP.line : GAP.space) * hand.pauses;
         prevY = s.rect.top;
         elapsed = -gap;
@@ -1638,8 +1739,7 @@
         // changes in the layer, or in parts not written (opts.exclude: e.g. the page's own Write
         // button, whose label changes while it writes), don't stop the writing
         const el = n => n.nodeType === 1 ? n : n.parentElement;
-        const ours = r => r.target === layer || layer.contains(r.target) ||
-          (r.target === root && [...r.addedNodes, ...r.removedNodes].every(n => n === layer)) ||
+        const ours = r => layerOnly(r) ||
           (r.target !== root && opts.exclude && el(r.target) && el(r.target).closest(opts.exclude));
         if (!recs.every(ours)) finish(false);
       });
@@ -1654,13 +1754,24 @@
         root.removeEventListener('click', onClick, true);
         root.classList.remove('ikd-seekable');
         if (cur && !cur.plain) { if (cur.svg) cur.svg.remove(); unhide(cur); }
-        while (hidden.length) { const [p, c] = hidden.pop(); p.style.color = c; }
-        if (HL) { HLR.delete('ikd-wait'); HLR.delete('ikd-now'); }
-        style.remove(); layer.remove();
-        root.style.position = prevPos;
+        if (guideView) guideView.remove();
         if (inline === player) inline = null;
-        // free hand, keepHand: the text stays in the hand when the writing is done
-        if (free && ok && opts.keepHand) player.handView = showHand(root, opts);
+        let cleaned = false;
+        const cleanup = () => {
+          if (cleaned) return;
+          cleaned = true;
+          while (hidden.length) { const [p, c] = hidden.pop(); p.style.color = c; }
+          if (HL && inline === null) { HLR.delete('ikd-wait'); HLR.delete('ikd-now'); }
+          style.remove(); layer.remove();
+          if (!handViews.has(root)) root.style.position = prevPos;
+        };
+        // a hand variant, keepHand: the text stays in the hand when the writing is done (the written
+        // words stay until the still view has drawn them, so the font does not flash in between)
+        if (free && ok && opts.keepHand) {
+          player.handView = showHand(root, opts);
+          player.handView.whenDone(cleanup);
+          setTimeout(cleanup, 30000);            // (in case it never finishes)
+        } else cleanup();
         resolveDone(ok);
         if (opts.onEnd) opts.onEnd(ok, player);
       }
@@ -1807,10 +1918,10 @@
       layout, reveal, write, playOver, playInline, popover, closePopover, attachHover, textOf, hasScript, hasTigalari: hasScript,
       units, joinUnits, syllableAt, showHand, hideHand,
       get style() { return hand; },
-      setStyle(st) { hand = styleOf(st); },
+      setStyle(st) { hand = handStyle(st); },
     };
   }
 
-  global.Anulekha = { create, GAP, SPEEDS, STYLE, PRESETS, HAND_PEN, DOT_TIME, segmentStroke, cumLen, motion, airTime, pulse: progress, lean };
+  global.Anulekha = { create, GAP, SPEEDS, STYLE, FONT_FORM, handStyle, PRESETS, HAND_PEN, DOT_TIME, segmentStroke, cumLen, motion, airTime, pulse: progress, lean };
   global.IkshuDuctus = global.Anulekha;      // the name the Ikshu pages first used
 })(typeof window !== 'undefined' ? window : this);
