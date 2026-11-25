@@ -24,7 +24,9 @@ back, within a fraction of a stroke width); change the hand and see how the lett
 more flow rounds corners, Curvature makes the bends tighter or wider (the stroke keeps its length),
 Variation makes every attempt its own, wandering slowly rather than jerking, Shakiness makes the
 line wobble movement by movement without leaving its course (four attempts are shown side by
-side). Smooth joins sets how strictly two movements share their direction where they meet (against
+side). **Response timing** (a tick box): as in the model, the commands keep their rhythm and σ and μ
+stretch only each movement's response, so a slower response runs into the next movement
+(off: σ and μ act like a second tempo; the default hand is the same either way). Smooth joins sets how strictly two movements share their direction where they meet (against
 following the font as closely as possible), Corners from the angle at which a join stays a corner. A plain pen line for now; other pens later.
 
 ## Status

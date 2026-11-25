@@ -127,9 +127,13 @@
   //   cornerDeg free hand: where the font turns more than this, a join is a corner and keeps it
   //   shake     free hand, 0..1: a fresh random turn at every join (shared by both movements there,
   //             so the line wobbles without breaking), unlike variation's slow drift
-  const STYLE = Object.freeze({ tempo: 380, sizeLaw: 0.5, ovSmooth: 0.65, ovSharp: 0.35, sigma: 0.45, peak: 0.55,
+  //   response  response timing, as in the model: the commands keep their rhythm (start times from
+  //             tempo and flow alone) and σ and μ stretch only each movement's response, so a slower
+  //             response runs further into the next movement (smoother, rounder). Off: the next
+  //             movement waits for the stretched one (σ and μ then act like a second tempo)
+  const STYLE = Object.freeze({ tempo: 480, sizeLaw: 0.5, ovSmooth: 0.65, ovSharp: 0.35, sigma: 0.45, peak: 0.55,
                                 cutDeg: 50, split: 1, lift: 1, pauses: 1, variation: 0, free: false, curve: 1,
-                                joinSmooth: 0.3, cornerDeg: 100, shake: 0 });
+                                joinSmooth: 0.3, cornerDeg: 100, shake: 0, response: false });
   const styleOf = st => (st && st !== STYLE ? Object.assign({}, STYLE, st) : STYLE);
   // one lognormal pulse: progress(u) for u = 0..1 of its time, where it is fastest (uPeak), and how
   // much longer than the default pulse it lasts (tm). It runs to x = span on the lognormal's own
@@ -279,16 +283,19 @@
         sh = pulseShape(Math.min(1.2, Math.max(0.1, st.sigma * Math.exp(0.2 * vary * gauss()))), Math.min(0.95, Math.max(0.2, st.peak * Math.exp(0.1 * vary * gauss()))));
         ovJ = 0.1 * vary * gauss();
       }
+      // Tc: the command's time, as tempo and flow set it; T: the response, stretched by σ and μ.
+      // Response timing: the next command follows Tc; else it waits for the stretched response
+      const Tc = T;
       T *= sh.tm;
       let t0 = 0;
       if (i) {
         const q = pulses[i - 1], turn = turnAt(P, c, b[i], h);
         const ov = Math.min(0.9, Math.max(0, st.ovSmooth - (st.ovSmooth - st.ovSharp) * Math.min(1, turn / SHARP_DEG) + ovJ));
-        t0 = q.t0 + q.T - ov * Math.min(q.T, T);
+        t0 = st.response ? q.t0 + q.Tc - ov * Math.min(q.Tc, Tc) : q.t0 + q.T - ov * Math.min(q.T, T);
         // never peak before the movement before it has (else there is no moment where they meet)
         t0 = Math.max(t0, q.t0 + q.uPeak * q.T + 0.1 * Math.min(q.T, T) - sh.uPeak * T);
       }
-      pulses.push({ s0: b[i], L, t0, T, prog: sh.prog, uPeak: sh.uPeak });
+      pulses.push({ s0: b[i], L, t0, T, Tc, prog: sh.prog, uPeak: sh.uPeak });
     }
     return pulses;
   }

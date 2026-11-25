@@ -132,6 +132,14 @@
   .hpresets { display: flex; flex-wrap: wrap; gap: 5px; }
   .hpresets button { padding: 3px 9px; border-radius: 999px; border: 1px solid var(--line); background: var(--card); cursor: pointer; font-size: 0.78rem; }
   .hpresets button.on { background: var(--ink); color: var(--paper); border-color: var(--ink); }
+  /* playback speed (½× … 4×, or any): only how fast Play runs, not the hand */
+  .pspeed { display: inline-flex; align-items: center; border: 1px solid var(--line); border-radius: 7px; overflow: hidden; font-size: 0.76rem; vertical-align: middle; }
+  .pspeed button { border: none; background: transparent; padding: 4px 7px; cursor: pointer; font-size: 0.76rem; color: inherit; }
+  .pspeed button + button, .pspeed input { border-left: 1px solid var(--line); }
+  .pspeed button.on { background: var(--ink); color: var(--paper); }
+  .pspeed input { width: 3.4em; border-top: none; border-right: none; border-bottom: none; background: transparent; color: inherit; font: inherit; padding: 4px 4px; text-align: right; }
+  .pspeed input.on { background: var(--hover); font-weight: 600; }
+  .pspeed span { padding: 0 6px 0 1px; color: var(--dim); }
   #hp-glyph { width: 100%; height: 150px; display: block; background: var(--paper); border-radius: 8px; }
   #hp-speed { width: 100%; height: 130px; display: block; cursor: crosshair; }
   #hp-attempts { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
@@ -249,7 +257,7 @@
       <div>
         <div class="lab">Trace it</div>
         <div class="du-note">Draw over the glyph the way it is written: press, draw, release. Releasing lifts the pen; start the next stroke where you stopped to carry on. A rough line is fine: it is fitted onto the glyph's centreline.</div>
-        <div class="du-row"><button id="du-undo">Undo stroke</button><button id="du-clear">Clear trace</button><button id="du-play">Play</button>
+        <div class="du-row"><button id="du-undo">Undo stroke</button><button id="du-clear">Clear trace</button><button id="du-play">Play</button><span class="pspeed" title="Playback speed: how fast Play runs (the hand itself is the Handwriting panel's)"></span>
           <label><input type="checkbox" id="du-edges"> edge ids</label>
           <label><input type="checkbox" id="du-nodes"> node ids</label>
           <label title="The pen's speed over time, under the glyph (sigma-lognormal: one pulse per stroke piece)"><input type="checkbox" id="du-speed-on"> speed profile</label></div>
@@ -1082,7 +1090,7 @@ const HAND_PRESETS = {
   Unsteady: { tempo: 520, sigma: 0.6, peak: 0.5, split: 3, ovSmooth: 0.4, ovSharp: 0.1, lift: 1.5, pauses: 1.5, variation: 0.8, shake: 0.5 },
 };
 const handIs = pr => HAND_PARAMS.filter(([k]) => HAND.draft.free || !HAND_FREE_ONLY.includes(k)).every(([k]) => Math.abs(HAND.draft[k] - Object.assign({}, Anulekha.STYLE, pr)[k]) < 1e-9);
-const handPreset = name => Object.assign({}, Anulekha.STYLE, HAND_PRESETS[name], { free: HAND.draft.free });
+const handPreset = name => Object.assign({}, Anulekha.STYLE, HAND_PRESETS[name], { free: HAND.draft.free, response: HAND.draft.response });
 function renderHand() {
   const box = $('hand');
   if (!box) return;
@@ -1090,11 +1098,12 @@ function renderHand() {
   box.innerHTML = `<h2>Handwriting</h2>
     <div class="note">How the pen moves (Play, the speed profile, written text): Plamondon's sigma-lognormal model. The path stays the font's. Saved for the project as you change it.</div>
     <label class="row" title="The parameters draw the letter themselves (fitted to the font once, so the default hand gives it back); change them and see how it would look"><input type="checkbox" id="h-free" ${d.free ? 'checked' : ''}> <b>Free hand</b>: the letter follows the hand, not the font</label>
+    <label class="row" title="As in Plamondon's model: the commands keep their rhythm (Tempo and Flow), and σ and μ stretch only each movement's response, so a slower response runs further into the next movement: slower and smoother at once. Off: the next movement waits for the stretched one, and σ and μ act like a second Tempo. The default hand is the same either way."><input type="checkbox" id="h-resp" ${d.response ? 'checked' : ''}> <b>Response timing</b>: σ and μ stretch the response, the rhythm stays</label>
     <div class="hpresets">${Object.keys(HAND_PRESETS).map(n => `<button type="button" data-p="${n}" class="${handIs(HAND_PRESETS[n]) ? 'on' : ''}">${n}</button>`).join('')}</div>
     ${HAND_PARAMS.filter(([k]) => d.free ? !HAND_PINNED_ONLY.includes(k) : !HAND_FREE_ONLY.includes(k)).map(([k, label, lo, hi, step, fmt, tip]) => `<div class="hrow" title="${esc(tip)}"><span>${label}</span>
       <input type="range" min="${lo}" max="${hi}" step="${step}" value="${d[k]}" data-h="${k}" aria-label="${esc(label)}"><span class="val" data-v="${k}">${fmt(d[k])}</span></div>`).join('')}
     <div class="lab" style="margin-top:4px">Preview</div>
-    <div class="row" style="justify-content:space-between"><span class="note" id="hp-name"></span><button class="btn" id="hp-play">▶ Play</button></div>
+    <div class="row" style="justify-content:space-between"><span class="note" id="hp-name"></span><span class="row" style="gap:6px"><span class="pspeed" title="Playback speed: how fast Play runs (the hand itself is set above)"></span><button class="btn" id="hp-play">▶ Play</button></span></div>
     <svg id="hp-glyph" role="img" aria-label="Preview glyph"></svg>
     <div id="hp-attempts" hidden></div>
     <svg id="hp-speed" role="img" aria-label="The preview glyph's speed over time"></svg>
@@ -1117,7 +1126,9 @@ function renderHand() {
     renderHand(); handSave();
   });
   $('h-free').onchange = () => { HAND.draft.free = $('h-free').checked; renderHand(); handSave(); };
+  $('h-resp').onchange = () => { HAND.draft.response = $('h-resp').checked; renderHand(); handSave(); };
   $('hp-play').onclick = () => handPreview(true);
+  renderSpeeds();
   speedHover($('hp-speed'), () => HAND.chart, () => $('hp-glyph').querySelector('g'), () => (HAND.chart ? HAND.chart.w : 10));
   handPreview();
 }
@@ -1828,15 +1839,37 @@ function penAt(tl, t) {
   }
   return null;
 }
+// playback speed: ½×, 1×, 2×, 3×, 4× or any value typed; one for the page, remembered in this browser
+const PLAY_SPEEDS = [0.5, 1, 2, 3, 4];
+let PLAY_SPEED = 1;
+try { const v = parseFloat(localStorage.getItem('anulekha.playSpeed')); if (v >= 0.1 && v <= 10) PLAY_SPEED = v; } catch (e) { }
+const fmtSpeed = v => (v === 0.5 ? '½' : String(+v.toFixed(2))) + '×';
+function renderSpeeds() {
+  document.querySelectorAll('.pspeed').forEach(box => {
+    const custom = !PLAY_SPEEDS.includes(PLAY_SPEED);
+    box.innerHTML = PLAY_SPEEDS.map(v => `<button type="button" data-v="${v}" class="${v === PLAY_SPEED ? 'on' : ''}">${fmtSpeed(v)}</button>`).join('') +
+      `<input type="number" min="0.1" max="10" step="0.1" value="${PLAY_SPEED}" class="${custom ? 'on' : ''}" aria-label="Playback speed (any value)"><span>×</span>`;
+    box.querySelectorAll('button').forEach(b => b.onclick = () => setSpeed(+b.dataset.v));
+    const inp = box.querySelector('input');
+    inp.onchange = () => { const v = +inp.value; if (isFinite(v) && v >= 0.1 && v <= 10) setSpeed(Math.round(v * 100) / 100); else inp.value = PLAY_SPEED; };
+    inp.onkeydown = e => e.stopPropagation();       // typing here is not a shortcut
+  });
+}
+function setSpeed(v) {
+  PLAY_SPEED = v;
+  try { localStorage.setItem('anulekha.playSpeed', String(v)); } catch (e) { }
+  renderSpeeds();
+}
+renderSpeeds();
 // write a timeline into an svg group (font units, y up): the ink trail and the pen, fainter in the
 // air. setRaf(id) receives each frame's request (to cancel it); onTick(ms) each frame
 function animate(group, g, tl, setRaf, onTick) {
   const layer = duEl('g', {}, group);
   const trails = tl.items.map(() => duEl('polyline', { points: '', fill: 'none', stroke: 'var(--ink)', 'stroke-width': (tl.free ? 1 : 0.35) * g.w, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }, layer));
   const dot = duEl('circle', { r: 0.3 * g.w, fill: 'var(--warn)', stroke: 'var(--card)', 'stroke-width': 0.08 * g.w }, layer);
-  const start = performance.now();
+  const start = performance.now(), rate = PLAY_SPEED;
   const tick = now => {
-    const el = now - start;
+    const el = (now - start) * rate;
     tl.items.forEach((it, k) => {
       if (el <= it.t0) return;
       if (it.F) {                         // free hand: the model's own line, as far as it has got
