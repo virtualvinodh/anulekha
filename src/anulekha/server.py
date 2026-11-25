@@ -8,13 +8,16 @@ anulekha serve: the editor as a local app. Projects are folders under one direct
                                                 "joins": {mark: {"except": [...]}}, "together": [...],
                                                 "apart": [...], "paths": {syllable: fix}}
     <projects>/<project>/texts/*.txt           text whose syllables the join check looks at
+    <projects>/<project>/categories/<font id>.json   the user's own groups of glyphs:
+                                               {"version": 1, "categories": [{"name", "glyphs": [...]}]}
     <projects>/<project>/build/<font id>/      glyphs.json (the grid), ductus.json, cache.json
 
 API (JSON): GET/POST /api/projects; GET /api/projects/P; POST /api/projects/P/fonts (the file as
 the body, its name in X-Filename: a .ttf / .otf, or a .zip holding a .ufo); DELETE …/fonts/F;
 GET …/fonts/F/glyphs; POST / GET / DELETE …/fonts/F/compute (start, progress, cancel);
 GET …/fonts/F/ductus; POST …/fonts/F/fixes {ductus, paths, joins, together, apart}; POST …/profile;
-POST …/fonts/F/preview; GET / POST /api/projects/P/texts, DELETE …/texts/NAME. The page is app/index.html.
+POST …/fonts/F/preview; GET / POST …/fonts/F/categories {categories: [...]} (the whole list);
+GET / POST /api/projects/P/texts, DELETE …/texts/NAME. The page is app/index.html.
 """
 import http.server
 import io
@@ -212,6 +215,34 @@ class Store:
         if both: raise ValueError(f"{', '.join(sorted(both))}: both written as one and kept separate")
         return out
 
+    # ---- categories: groups of glyphs the user makes (a glyph can be in several, or none)
+    def categories(self, pid, fid):
+        p = os.path.join(self.pdir(pid), "categories", fid + ".json")
+        if not os.path.exists(p):
+            return []
+        with open(p, encoding="utf-8") as f:
+            return json.load(f).get("categories", [])
+
+    def save_categories(self, pid, fid, cats):
+        self.font(pid, fid)
+        if not isinstance(cats, list): raise ValueError("categories is a list")
+        out, seen = [], set()
+        for c in cats:
+            name = c.get("name") if isinstance(c, dict) else None
+            gl = c.get("glyphs", []) if isinstance(c, dict) else None
+            if not isinstance(name, str) or not name.strip(): raise ValueError("a category needs a name")
+            name = name.strip()
+            if name.casefold() in seen: raise ValueError(f"two categories named {name!r}")
+            if not (isinstance(gl, list) and all(isinstance(n, str) for n in gl)): raise ValueError(f"{name}: glyphs is a list of names")
+            seen.add(name.casefold())
+            out.append(dict(name=name, glyphs=list(dict.fromkeys(gl))))
+        d = os.path.join(self.pdir(pid), "categories")
+        os.makedirs(d, exist_ok=True)
+        with open(os.path.join(d, fid + ".json"), "w", encoding="utf-8") as f:
+            json.dump(dict(version=1, categories=out), f, indent=1, ensure_ascii=False)
+            f.write("\n")
+        return out
+
     # ---- texts: what the join check reads
     def texts_dir(self, pid):
         return os.path.join(self.pdir(pid), "texts")
@@ -305,6 +336,8 @@ class Store:
         shutil.rmtree(os.path.join(pd, "build", fid), ignore_errors=True)
         fx = os.path.join(pd, "fixes", fid + ".json")
         if os.path.exists(fx): os.rename(fx, fx + ".removed")      # hand work is kept aside, not deleted
+        cx = os.path.join(pd, "categories", fid + ".json")
+        if os.path.exists(cx): os.rename(cx, cx + ".removed")
         m["fonts"] = [x for x in m["fonts"] if x["id"] != fid]
         self.save_meta(pid, m)
 
@@ -430,6 +463,11 @@ def make_handler(store):
                     if not rest and method == "GET":
                         return self.send_json(store.font_info(pid, f))
                     bd = store.bdir(pid, fid)
+                    if rest == ["categories"]:
+                        if method == "GET": return self.send_json(store.categories(pid, fid))
+                        if method == "POST":
+                            cats = json.loads(self.body() or b"{}").get("categories")
+                            return self.send_json(store.save_categories(pid, fid, cats))
                     if rest == ["glyphs"] and method == "GET":
                         return self.send_file(open(os.path.join(bd, "glyphs.json"), "rb").read(), "application/json")
                     if rest == ["file"] and method == "GET":

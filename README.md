@@ -35,11 +35,22 @@ by no path. A glyph opens the tracing window (from Ikshu's glyph viewer): Play, 
 guesses, trace by hand (fitted onto the centreline), split points (pen lifts), ← → to step.
 **Save fixes** writes `fixes/<font>.json` in the project and applies them at once.
 
+Every card is drawn at one scale (the frame spans the font's 5th–95th percentile of glyph bottoms
+and tops, with the baseline drawn), so a subscript or a below-base form stays small and low next to
+a full letter; Size enlarges them all together. A glyph too big for the frame is shown whole, smaller.
+
+**Categories** are your own groups of a font's glyphs; every glyph is in All, and a glyph can be in
+several. Select glyphs (Cmd/Ctrl-click one more, Shift-click a run, Cmd/Ctrl-A all shown, Esc clears)
+and drag them onto a category's name, or onto **+ New category** to start one with them. The bar
+also offers Add to…, Take out of (in a category), ✎ rename and × delete (the glyphs stay in the
+font). Saved at once in `categories/<font>.json`.
+
 ```
 <project>/anulekha.json        name, fonts, profile (writing direction, cost weights)
 <project>/fonts/               the fonts as dropped (a UFO unzipped)
 <project>/fixes/<font>.json    hand fixes and what is written as one: {"version": 1, "ductus": {glyph or unit: fix},
                                "joins": {mark: {"except": [...]}}, "together": [...], "apart": [...], "paths": {syllable: fix}}
+<project>/categories/<font>.json  {"version": 1, "categories": [{"name", "glyphs": [...]}]}
 <project>/build/<font>/        glyphs.json (the grid), ductus.json (the paths), cache.json
 ```
 

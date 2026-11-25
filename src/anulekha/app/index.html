@@ -5,17 +5,27 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Anulekha</title>
 <style>
+  /* monochrome, as Ikshu's page: ink on paper, greys between; dark mode follows the system unless
+     the header switch says otherwise (data-theme on <html>, remembered) */
   :root {
-    --paper: #f6f1e7; --card: #fffdf8; --line: #ded5c3; --ink: #2b2013; --dim: #7a6e5c;
-    --accent: #3d7f6c; --accent-ink: #ffffff; --warn: #c0563a; --good: #3d7f6c; --trace: #3c6fb4;
-    --glyph: #2b2013; --shadow: 0 2px 10px rgba(40, 30, 10, 0.12);
+    color-scheme: light;
+    --paper: #f7f7f7; --card: #ffffff; --line: #e2e2e2; --ink: #111111; --dim: #8a8a8a; --hover: #f1f1f1;
+    --accent: #111111; --accent-ink: #ffffff; --warn: #111111; --good: #5e5e5e; --trace: #9a9a9a;
+    --glyph: #111111; --shadow: 0 4px 18px rgba(0, 0, 0, 0.10); --backdrop: rgba(0, 0, 0, 0.35);
   }
   @media (prefers-color-scheme: dark) {
-    :root {
-      --paper: #1b1a17; --card: #252320; --line: #3b3832; --ink: #ece5d6; --dim: #a59b88;
-      --accent: #6cb8a2; --accent-ink: #11201b; --warn: #e07a62; --good: #6cb8a2; --trace: #7aa6e6;
-      --glyph: #ece5d6; --shadow: 0 2px 10px rgba(0, 0, 0, 0.4);
+    :root:not([data-theme="light"]) {
+      color-scheme: dark;
+      --paper: #121212; --card: #1b1b1b; --line: #2e2e2e; --ink: #ececec; --dim: #8e8e8e; --hover: #242424;
+      --accent: #ececec; --accent-ink: #121212; --warn: #ececec; --good: #b4b4b4; --trace: #6e6e6e;
+      --glyph: #ececec; --shadow: 0 4px 18px rgba(0, 0, 0, 0.5); --backdrop: rgba(0, 0, 0, 0.6);
     }
+  }
+  :root[data-theme="dark"] {
+    color-scheme: dark;
+    --paper: #121212; --card: #1b1b1b; --line: #2e2e2e; --ink: #ececec; --dim: #8e8e8e; --hover: #242424;
+    --accent: #ececec; --accent-ink: #121212; --warn: #ececec; --good: #b4b4b4; --trace: #6e6e6e;
+    --glyph: #ececec; --shadow: 0 4px 18px rgba(0, 0, 0, 0.5); --backdrop: rgba(0, 0, 0, 0.6);
   }
   * { box-sizing: border-box; }
   body { margin: 0; background: var(--paper); color: var(--ink); font: 14px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; }
@@ -28,13 +38,13 @@
   #crumbs a:hover { text-decoration: underline; }
   main { padding: 20px; max-width: 1400px; margin: 0 auto; }
   .btn { padding: 6px 12px; border-radius: 7px; border: 1px solid var(--line); background: var(--card); cursor: pointer; }
-  .btn:hover { border-color: var(--accent); }
+  .btn:hover { border-color: var(--ink); }
   .btn.primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); font-weight: 600; }
   .btn:disabled { opacity: 0.45; cursor: not-allowed; }
   .btn.danger:hover { border-color: var(--warn); color: var(--warn); }
   input[type="text"], input[type="search"] { padding: 6px 10px; border-radius: 7px; border: 1px solid var(--line); background: var(--card); color: inherit; font: inherit; }
   .note { color: var(--dim); font-size: 0.85rem; }
-  .bad { color: var(--warn); }
+  .bad { color: var(--warn); font-weight: 600; }
   .good { color: var(--good); }
   h2 { font-size: 0.78rem; letter-spacing: 0.07em; text-transform: uppercase; color: var(--dim); margin: 24px 0 10px; }
   .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
@@ -45,7 +55,7 @@
   .item a.open { color: inherit; text-decoration: none; }
   .item a.open:hover h3 { text-decoration: underline; }
   #drop { border: 2px dashed var(--line); border-radius: 12px; padding: 28px; text-align: center; color: var(--dim); cursor: pointer; margin-top: 6px; }
-  #drop.over { border-color: var(--accent); color: var(--ink); background: color-mix(in srgb, var(--accent) 8%, transparent); }
+  #drop.over { border-color: var(--ink); color: var(--ink); background: var(--hover); }
   /* the font view */
   .toolbar { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-bottom: 14px; }
   .chips { display: flex; gap: 6px; flex-wrap: wrap; }
@@ -56,12 +66,14 @@
   [hidden] { display: none !important; }
   #progress .bar { flex: 1; height: 8px; border-radius: 4px; background: var(--line); overflow: hidden; min-width: 120px; }
   #progress .bar i { display: block; height: 100%; background: var(--accent); width: 0; transition: width 0.3s; }
-  #grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(112px, 1fr)); gap: 10px; }
+  #grid { --cz: 1.3; display: grid; grid-template-columns: repeat(auto-fill, minmax(calc(112px * var(--cz)), 1fr)); gap: 10px; }
   .gcard { position: relative; background: var(--card); border: 1px solid var(--line); border-radius: 9px; padding: 6px 6px 5px; cursor: pointer;
-    display: flex; flex-direction: column; align-items: center; gap: 3px; content-visibility: auto; contain-intrinsic-size: 112px 128px; }
-  .gcard:hover { box-shadow: var(--shadow); border-color: var(--accent); }
+    display: flex; flex-direction: column; align-items: center; gap: 3px; content-visibility: auto; contain-intrinsic-size: calc(112px * var(--cz)) calc(44px + 84px * var(--cz)); }
+  .gcard:hover { box-shadow: var(--shadow); border-color: var(--trace); }
   .gcard:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
-  .gcard svg { width: 100%; height: 84px; display: block; }
+  .gcard svg { width: 100%; height: calc(84px * var(--cz)); display: block; }
+  .zoom { display: inline-flex; align-items: center; gap: 6px; color: var(--dim); font-size: 0.8rem; margin-left: auto; }
+  .zoom input { width: 110px; accent-color: var(--accent); }
   .gcard .nm { font: 0.66rem/1.2 ui-monospace, "SF Mono", Menlo, monospace; color: var(--dim); max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .gcard .badge { position: absolute; top: 4px; right: 6px; font-size: 0.72rem; }
   .gcard .badge.fix { color: var(--accent); }
@@ -69,6 +81,41 @@
   .gcard .badge.unsaved { color: var(--warn); }
   .gcard .cp { position: absolute; top: 4px; left: 6px; font: 0.6rem ui-monospace, Menlo, monospace; color: var(--dim); }
   #empty { color: var(--dim); padding: 30px 0; }
+  /* categories: the user's own groups; the bar stays in view so glyphs can be dragged onto it */
+  #catbar { position: sticky; top: var(--hh, 50px); z-index: 4; background: var(--paper); padding: 6px 0 8px; margin-bottom: 4px; }
+  .cats { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+  .cats .lab { margin: 0 4px 0 0; }
+  .chip.cat.over { border-color: var(--ink); background: var(--hover); box-shadow: 0 0 0 2px var(--ink); }
+  .chip.new { border-style: dashed; color: var(--dim); }
+  .chip.new.over { border-color: var(--ink); border-style: solid; color: var(--ink); box-shadow: 0 0 0 2px var(--ink); }
+  .chip .cx { margin-left: 7px; opacity: 0.7; }
+  .chip .cx:hover { opacity: 1; }
+  #selbar { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-top: 8px; padding: 6px 10px; border: 1px solid var(--line);
+    border-radius: 10px; background: var(--card); box-shadow: var(--shadow); font-size: 0.85rem; }
+  #selbar .btn { padding: 4px 10px; }
+  .gcard.sel { border-color: var(--ink); box-shadow: inset 0 0 0 1.5px var(--ink); background: var(--hover); }
+  #dragimg { position: fixed; top: -200px; left: -200px; padding: 4px 11px; border-radius: 999px; background: var(--ink); color: var(--paper); font-size: 0.8rem; }
+  /* a small menu (Add to…) and the dialog that replaces the browser's prompt / confirm */
+  .menuwrap { position: relative; display: inline-block; }
+  .menu { position: absolute; top: calc(100% + 4px); left: 0; min-width: 180px; max-height: 300px; overflow-y: auto; z-index: 30; padding: 4px;
+    background: var(--card); border: 1px solid var(--line); border-radius: 10px; box-shadow: var(--shadow); }
+  .menu button { display: flex; justify-content: space-between; gap: 14px; width: 100%; text-align: left; padding: 6px 10px; border: none; border-radius: 6px;
+    background: none; cursor: pointer; font-size: 0.85rem; }
+  .menu button:hover, .menu button:focus-visible { background: var(--hover); outline: none; }
+  .menu button .n { color: var(--dim); font-variant-numeric: tabular-nums; }
+  dialog#dlg { border: 1px solid var(--line); border-radius: 14px; background: var(--card); color: var(--ink); padding: 20px 22px 18px;
+    width: min(420px, calc(100vw - 32px)); box-shadow: var(--shadow); }
+  dialog#dlg::backdrop { background: var(--backdrop); }
+  #dlg h3 { margin: 0 0 6px; font-size: 1rem; }
+  #dlg p { margin: 0 0 12px; color: var(--dim); font-size: 0.86rem; line-height: 1.45; }
+  #dlg input { width: 100%; font-size: 0.95rem; padding: 8px 10px; }
+  #dlg input:focus { outline: none; border-color: var(--ink); }
+  #dlg-err { min-height: 1.3em; margin-top: 6px; font-size: 0.8rem; font-weight: 600; }
+  #dlg .row { justify-content: flex-end; margin-top: 8px; }
+  .themebtn { margin-left: auto; padding: 5px 11px; border-radius: 7px; border: 1px solid var(--line); background: var(--card); cursor: pointer; font-size: 0.8rem; color: var(--dim); }
+  .themebtn:hover { color: var(--ink); border-color: var(--ink); }
+  .btn:hover { background: var(--hover); }
+  .btn.primary:hover { background: var(--accent); opacity: 0.88; }
   /* the font page: grid + the writing-habits panel */
   .fontpage { display: grid; grid-template-columns: minmax(0, 1fr) 310px; gap: 22px; align-items: start; }
   @media (max-width: 980px) { .fontpage { grid-template-columns: 1fr; } }
@@ -118,10 +165,11 @@
   .gtable th:first-child, .gtable td:first-child { text-align: left; }
   .gtable td { text-align: right; padding: 3px 4px; border-top: 1px solid var(--line); }
   .gtable tr.pick { cursor: pointer; }
-  .gtable tr.pick:hover td { background: color-mix(in srgb, var(--accent) 10%, transparent); }
-  .gtable tr.on td { background: color-mix(in srgb, var(--accent) 22%, transparent); font-weight: 600; }
+  .gtable tr.pick:hover td { background: var(--hover); }
+  .gtable tr.on td { background: var(--hover); font-weight: 600; }
+  .gtable tr.on td:first-child { box-shadow: inset 3px 0 0 var(--ink); }
   /* the glyph window (from Ikshu's glyph viewer, Ductus tab) */
-  #win { position: fixed; inset: 0; background: rgba(10, 9, 8, 0.6); display: none; align-items: center; justify-content: center; padding: 20px; z-index: 20; }
+  #win { position: fixed; inset: 0; background: var(--backdrop); display: none; align-items: center; justify-content: center; padding: 20px; z-index: 20; }
   #win.open { display: flex; }
   #win-panel { position: relative; background: var(--card); border: 1px solid var(--line); border-radius: 14px; width: 100%; max-width: 1120px; max-height: 94vh;
     overflow-y: auto; display: grid; grid-template-columns: minmax(0, 1fr) 320px; box-shadow: var(--shadow); }
@@ -150,8 +198,19 @@
 <header>
   <h1>Anulekha <small>font ductus</small></h1>
   <nav id="crumbs"></nav>
+  <button class="themebtn" id="theme" type="button"></button>
 </header>
 <main id="app"></main>
+<div id="dragimg" aria-hidden="true"></div>
+<dialog id="dlg" aria-labelledby="dlg-title">
+  <form method="dialog" id="dlg-form">
+    <h3 id="dlg-title"></h3>
+    <p id="dlg-text"></p>
+    <input type="text" id="dlg-input" autocomplete="off">
+    <div id="dlg-err" class="bad"></div>
+    <div class="row"><button class="btn" type="button" id="dlg-cancel">Cancel</button><button class="btn primary" value="ok" id="dlg-ok">OK</button></div>
+  </form>
+</dialog>
 
 <div id="win" role="dialog" aria-label="Glyph">
   <div id="win-panel">
@@ -209,14 +268,82 @@ async function api(path, opts = {}) {
   return j;
 }
 const enc = encodeURIComponent;
+// light / dark: the system's, until the switch is used (then remembered)
+function theme(t) {
+  if (t) { document.documentElement.dataset.theme = t; try { localStorage.setItem('anulekha-theme', t); } catch (e) { } }
+  const dark = document.documentElement.dataset.theme ? document.documentElement.dataset.theme === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches;
+  $('theme').textContent = 'Dark mode: ' + (dark ? 'on' : 'off');
+  return dark;
+}
+try { const t = localStorage.getItem('anulekha-theme'); if (t === 'dark' || t === 'light') document.documentElement.dataset.theme = t; } catch (e) { }
+$('theme').onclick = () => theme(theme() ? 'light' : 'dark');
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => theme());
+theme();
+// ask({title, text, value, ok, check}): the page's own dialog. With value (a string): a text box,
+// resolves to what was typed (check(v) returns an error to show, or nothing); without: a
+// yes / no, resolves to true. Cancel or Esc: null.
+function ask({ title, text = '', value, ok = 'OK', check }) {
+  const d = $('dlg'), inp = $('dlg-input'), err = $('dlg-err');
+  $('dlg-title').textContent = title;
+  $('dlg-text').textContent = text; $('dlg-text').hidden = !text;
+  inp.hidden = value === undefined; inp.value = value || '';
+  err.textContent = ''; err.hidden = value === undefined;
+  $('dlg-ok').textContent = ok;
+  return new Promise(resolve => {
+    const done = v => { d.onclose = null; $('dlg-form').onsubmit = null; inp.oninput = null; if (d.open) d.close(); resolve(v); };
+    $('dlg-cancel').onclick = () => done(null);
+    inp.oninput = () => { err.textContent = ''; };
+    $('dlg-form').onsubmit = e => {
+      e.preventDefault();
+      if (value === undefined) return done(true);
+      const v = inp.value.trim(), bad = !v ? 'Type a name.' : check && check(v);
+      if (bad) { err.textContent = bad; inp.focus(); return; }
+      done(v);
+    };
+    d.onclose = () => done(null);
+    d.showModal();
+    if (value !== undefined) { inp.focus(); inp.select(); } else $('dlg-ok').focus();
+  });
+}
+const dlgOpen = () => $('dlg').open;
+// a small menu under a button: items [[label, count, fn], ...]
+function popMenu(btn, items) {
+  closeMenus();
+  const m = document.createElement('div');
+  m.className = 'menu'; m.setAttribute('role', 'menu');
+  items.forEach(([label, n, fn]) => {
+    const b = document.createElement('button');
+    b.type = 'button'; b.setAttribute('role', 'menuitem');
+    b.innerHTML = `<span>${esc(label)}</span>${n === undefined ? '' : `<span class="n">${n}</span>`}`;
+    b.onclick = () => { closeMenus(); fn(); };
+    m.appendChild(b);
+  });
+  btn.parentElement.appendChild(m);
+  btn.setAttribute('aria-expanded', 'true');
+  m.onkeydown = e => {
+    const bs = [...m.querySelectorAll('button')], i = bs.indexOf(document.activeElement);
+    if (e.key === 'ArrowDown') { e.preventDefault(); bs[(i + 1) % bs.length].focus(); }
+    else if (e.key === 'ArrowUp') { e.preventDefault(); bs[(i - 1 + bs.length) % bs.length].focus(); }
+    else if (e.key === 'Escape') { e.stopPropagation(); closeMenus(); btn.focus(); }
+  };
+  m.querySelector('button') && m.querySelector('button').focus();
+}
+function closeMenus() {
+  document.querySelectorAll('.menu').forEach(m => m.remove());
+  document.querySelectorAll('[aria-expanded="true"]').forEach(b => b.setAttribute('aria-expanded', 'false'));
+}
+document.addEventListener('mousedown', e => { if (!e.target.closest('.menu, .menuwrap')) closeMenus(); });
 const REVIEW_FLAGS = ['close call', 'closed loop (start guessed)'];
 
 // ---------------------------------------------------------------- routing: #/  #/p/ID  #/p/ID/f/FONT
 let view = {}, lastHash = location.hash;
-function route() {
-  if (view.kind === 'font' && location.hash !== lastHash && duUnsavedCount() &&
-      !confirm(`${duUnsavedCount()} fix(es) are not saved. Leave without saving?`)) {
-    history.replaceState(null, '', lastHash); return;
+async function route() {
+  if (view.kind === 'font' && location.hash !== lastHash && duUnsavedCount()) {
+    const to = location.hash, n = duUnsavedCount();
+    history.replaceState(null, '', lastHash);
+    if (!await ask({ title: 'Leave without saving?', text: `${n} fix${n === 1 ? ' is' : 'es are'} not saved.`, ok: 'Leave' })) return;
+    duFixes = JSON.parse(JSON.stringify(duSaved));
+    history.replaceState(null, '', to);
   }
   lastHash = location.hash;
   const m = location.hash.match(/^#\/p\/([^/]+)(?:\/f\/([^/]+))?/);
@@ -269,7 +396,7 @@ async function showProject(pid) {
       <input type="file" id="fpick" accept=".ttf,.otf,.zip" multiple hidden></div>
     <div class="note" id="dmsg" style="margin-top:8px"></div>`;
   app.querySelectorAll('[data-rm]').forEach(b => b.onclick = async () => {
-    if (!confirm(`Remove ${b.dataset.rm} from this project? Its font file and pen paths are deleted; its hand fixes are kept aside (fixes/${b.dataset.rm}.json.removed).`)) return;
+    if (!await ask({ title: `Remove ${b.dataset.rm}?`, text: `Its font file and pen paths are deleted; its hand fixes and categories are kept aside (fixes/${b.dataset.rm}.json.removed).`, ok: 'Remove' })) return;
     await api(`/${enc(pid)}/fonts/${enc(b.dataset.rm)}`, { method: 'DELETE' });
     showProject(pid);
   });
@@ -317,19 +444,30 @@ async function showFont(pid, fid) {
     </div>
     <div class="ftabs" id="ftabs"></div>
     <div id="wao" hidden></div>
-    <div class="toolbar" id="gtools"><input type="search" id="q" placeholder="Search name or character" size="26"><div class="chips" id="chips"></div></div>
+    <div id="catbar"><div class="cats" id="cats"></div><div id="selbar" hidden></div></div>
+    <div class="toolbar" id="gtools"><input type="search" id="q" placeholder="Search name or character" size="26"><div class="chips" id="chips"></div>
+      <label class="zoom" title="Every glyph is drawn at the same scale, so small signs stay small">Size <input type="range" id="zoom" min="0.8" max="2.6" step="0.1"></label></div>
     <div id="grid"></div><div id="empty" hidden>Nothing matches.</div></div>
     <aside id="habits" aria-label="Writing habits"></aside></div>`;
   GLYPHS = await (await fetch(`/api/projects/${enc(pid)}/fonts/${enc(fid)}/glyphs`)).json();
   GLYPH = {}; GLYPHS.forEach(g => { GLYPH[g.name] = g; });
+  makeFrame();
+  try { CATS = await api(`/${enc(pid)}/fonts/${enc(fid)}/categories`); } catch (e) { CATS = []; }
+  SEL = new Set(); selAnchor = null;
+  CAT = 'all';
+  try { const c = localStorage.getItem(`anulekha.cat.${pid}/${fid}`); if (c && CATS.some(x => x.name === c)) CAT = c; } catch (e) { }
   await loadDuctus();
   $('compute').onclick = () => startCompute();
   $('pcancel').onclick = () => api(`/${enc(pid)}/fonts/${enc(fid)}/compute`, { method: 'DELETE' });
   $('saveall').onclick = () => duSave($('cmsg'));
+  let cz = 1.3;
+  try { cz = parseFloat(localStorage.getItem('anulekha.zoom')) || cz; } catch (e) { }
+  $('zoom').value = cz; $('grid').style.setProperty('--cz', cz);
+  $('zoom').oninput = () => { $('grid').style.setProperty('--cz', $('zoom').value); try { localStorage.setItem('anulekha.zoom', $('zoom').value); } catch (e) { } };
   $('q').value = QUERY;
   $('q').oninput = () => { QUERY = $('q').value; renderGrid(); };
   loadFontFace();
-  renderTabs(); renderChips(); renderGrid(); computeState(f.job || null); renderHabits();
+  renderTabs(); renderCats(); renderChips(); renderGrid(); computeState(f.job || null); renderHabits();
   if (f.job && f.job.running) poll();
 }
 let UNITS = [], JR = {}, WAO = { joins: {}, together: [], apart: [] }, WAO_SAVED = null, WAO_INFO = {}, FTAB = 'glyphs', TEXTS = [];
@@ -364,7 +502,7 @@ const FILTERS = [
 ];
 function renderChips() {
   $('chips').innerHTML = FILTERS.map(([id, label, fn]) => {
-    const n = GLYPHS.filter(fn).length;
+    const n = catGlyphs().filter(fn).length;
     if (!n && id !== 'all' && id !== FILTER) return '';
     return `<button class="chip${FILTER === id ? ' on' : ''}" data-f="${id}">${label}<span class="n">${n}</span></button>`;
   }).join('');
@@ -377,10 +515,31 @@ function matches(g) {
   const q = QUERY.trim().toLowerCase();
   return g.name.toLowerCase().includes(q) || chars(g).includes(QUERY.trim()) || uplus(g).toLowerCase().includes(q);
 }
+// Every thumbnail is drawn at one scale, in a frame made from the whole font (as Ikshu's glyph viewer
+// does), so a small sign stays small and a below-base form sits below the baseline instead of each
+// glyph being zoomed to fill its card. Frame: the 5th to 95th percentile of the glyphs' bottoms and
+// tops (and the baseline); each glyph is centred across. A glyph that does not fit is shown whole,
+// at a smaller scale, rather than cut off.
+let FRAME = null;
+function makeFrame() {
+  const B = GLYPHS.filter(g => g.bounds && !g.empty).map(g => g.bounds);
+  if (!B.length) { FRAME = null; return; }
+  const q = (v, p) => { v = v.slice().sort((a, b) => a - b); return v[Math.round(p * (v.length - 1))]; };
+  const top = Math.max(q(B.map(b => b[3]), 0.95), 0), bot = Math.min(q(B.map(b => b[1]), 0.05), 0), pad = 0.07 * (top - bot);
+  FRAME = { y0: bot - pad, y1: top + pad, w: 1.25 * (top - bot + 2 * pad) };
+}
+function frameBox(b) {
+  if (!FRAME) { const pad = 0.08 * Math.max(b[2] - b[0], b[3] - b[1], 200); return [b[0] - pad, b[1] - pad, b[2] + pad, b[3] + pad]; }
+  const cx = (b[0] + b[2]) / 2, m = 0.03 * (FRAME.y1 - FRAME.y0);
+  return [Math.min(cx - FRAME.w / 2, b[0] - m), Math.min(FRAME.y0, b[1] - m), Math.max(cx + FRAME.w / 2, b[2] + m), Math.max(FRAME.y1, b[3] + m)];
+}
+function frameSVG(b, ink) {
+  const [x0, y0, x1, y1] = frameBox(b);
+  const base = `<line x1="${x0}" y1="0" x2="${x1}" y2="0" stroke="var(--line)" stroke-width="${0.006 * (y1 - y0)}"/>`;
+  return `<svg viewBox="${x0} ${-y1} ${x1 - x0} ${y1 - y0}" xmlns="http://www.w3.org/2000/svg"><g transform="scale(1,-1)">${base}${ink}</g></svg>`;
+}
 function cardSVG(g) {
   const b = g.bounds || [0, 0, g.width || 500, 700];
-  const pad = 0.08 * Math.max(b[2] - b[0], b[3] - b[1], 200);
-  const vb = `${b[0] - pad} ${-(b[3] + pad)} ${b[2] - b[0] + 2 * pad} ${b[3] - b[1] + 2 * pad}`;
   let ink = `<path d="${g.d}" fill="var(--glyph)" fill-opacity="${DU[g.name] ? 0.22 : 0.9}"/>`;
   if (DU[g.name]) {
     const gr = duGraph(g.name, (duFixes[g.name] && duFixes[g.name].splits) || []), w = gr.w;
@@ -390,10 +549,10 @@ function cardSVG(g) {
     if (ok) path.forEach(stroke => {
       const P = duStrokePoints(gr, stroke);
       ink += `<polyline points="${duPts(P)}" fill="none" stroke="var(--accent)" stroke-width="${0.32 * w}" stroke-linecap="round" stroke-linejoin="round"/>`;
-      ink += `<circle cx="${P[0][0]}" cy="${P[0][1]}" r="${0.42 * w}" fill="var(--warn)"/>`;
+      ink += `<circle cx="${P[0][0]}" cy="${P[0][1]}" r="${0.42 * w}" fill="var(--warn)" stroke="var(--card)" stroke-width="${0.12 * w}"/>`;
     });
   }
-  return `<svg viewBox="${vb}" xmlns="http://www.w3.org/2000/svg"><g transform="scale(1,-1)">${ink}</g></svg>`;
+  return frameSVG(b, ink);
 }
 function cardHTML(g) {
   const fixed = isFixed(g.name), unsaved = JSON.stringify(duFixes[g.name] || null) !== JSON.stringify(duSaved[g.name] || null);
@@ -403,23 +562,26 @@ function cardHTML(g) {
 }
 function renderGrid() {
   if (FTAB === 'wao') return renderUnitGrid();
-  $('gtools').hidden = false;
+  $('gtools').hidden = false; $('catbar').hidden = false;
   const fn = FILTERS.find(f => f[0] === FILTER)[2];
-  shown = GLYPHS.filter(g => fn(g) && matches(g)).map(g => g.name);
+  shown = catGlyphs().filter(g => fn(g) && matches(g)).map(g => g.name);
   const grid = $('grid');
   grid.innerHTML = '';
   const frag = document.createDocumentFragment();
   shown.forEach(n => {
     const g = GLYPH[n], c = document.createElement('div');
-    c.className = 'gcard'; c.tabIndex = 0; c.dataset.name = n;
+    c.className = 'gcard' + (SEL.has(n) ? ' sel' : ''); c.tabIndex = 0; c.dataset.name = n; c.draggable = true;
     c.title = `${n}${g.unicodes.length ? ' · ' + chars(g) + ' ' + uplus(g) : ''}${DU[n] ? '' : g.empty ? ' · empty' : view.computed ? ' · no pen path found' : ''}`;
     c.innerHTML = cardHTML(g);
-    c.onclick = () => openWin(n);
-    c.onkeydown = e => { if (e.key === 'Enter') openWin(n); };
+    c.onclick = e => cardClick(e, n);
+    c.onkeydown = e => { if (e.key === 'Enter') openWin(n); else if (e.key === ' ') { e.preventDefault(); selToggle(n); } };
+    c.ondragstart = e => cardDrag(e, n);
+    c.ondragend = () => document.querySelectorAll('.over').forEach(x => x.classList.remove('over'));
     frag.appendChild(c);
   });
   grid.appendChild(frag);
   $('empty').hidden = shown.length > 0;
+  $('empty').textContent = CAT !== 'all' && !catGlyphs().length ? `Nothing in ${CAT} yet: select glyphs in All and drag them onto its name.` : 'Nothing matches.';
   updateSaveAll();
 }
 function refreshCard(n) {
@@ -431,6 +593,172 @@ function updateSaveAll() {
   if (!b) return;
   b.hidden = !n; b.textContent = `Save fixes (${n})`;
 }
+
+// ---------------------------------------------------------------- categories: the user's own groups
+// Every glyph is in All; a category holds the glyphs dragged onto it (a glyph can be in several).
+// Select with Cmd/Ctrl-click (one more), Shift-click (a run), Space on a card, Cmd/Ctrl-A (all shown);
+// drag the selection onto a category, or onto "+ New category". Saved at once (categories/<font>.json).
+let CATS = [], CAT = 'all', SEL = new Set(), selAnchor = null;
+const catOf = name => CATS.find(c => c.name === name);
+function catGlyphs() {
+  const c = CAT !== 'all' && catOf(CAT);
+  if (!c) return GLYPHS;
+  const inc = new Set(c.glyphs);
+  return GLYPHS.filter(g => inc.has(g.name));
+}
+function setCat(name) {
+  CAT = name;
+  try { localStorage.setItem(`anulekha.cat.${view.pid}/${view.fid}`, name); } catch (e) { }
+  renderCats(); renderChips(); renderGrid();
+}
+function renderCats() {
+  if (CAT !== 'all' && !catOf(CAT)) CAT = 'all';
+  const chip = (name, label, n, extra) => `<button class="chip cat${CAT === name ? ' on' : ''}" data-c="${esc(name)}">${esc(label)}<span class="n">${n}</span>${extra || ''}</button>`;
+  const known = c => c.glyphs.filter(n => GLYPH[n]).length;
+  $('cats').innerHTML = '<span class="lab">Categories</span>' + chip('all', 'All', GLYPHS.length) +
+    CATS.map(c => chip(c.name, c.name, known(c), CAT === c.name
+      ? '<span class="cx" data-act="rename" title="Rename this category">✎</span><span class="cx" data-act="delete" title="Delete this category (its glyphs stay in the font)">×</span>' : '')).join('') +
+    '<button class="chip new" id="catnew" title="A new category; drop glyphs here to start it with them">+ New category</button>' +
+    (CATS.length || SEL.size ? '' : '<span class="note">Cmd/Ctrl-click or Shift-click glyphs to select them, then drag them onto a category.</span>');
+  $('cats').querySelectorAll('.chip.cat').forEach(b => {
+    const name = b.dataset.c;
+    b.onclick = e => {
+      const act = e.target.dataset && e.target.dataset.act;
+      if (act === 'rename') return renameCat(name);
+      if (act === 'delete') return deleteCat(name);
+      if (CAT !== name) setCat(name);
+    };
+    if (name !== 'all') dropTarget(b, names => addToCat(name, names));
+  });
+  $('catnew').onclick = () => newCat(SEL.size ? [...SEL] : []);
+  dropTarget($('catnew'), names => newCat(names));
+  renderSel();
+}
+function dropTarget(el, fn) {
+  const ok = e => [...e.dataTransfer.types].includes('application/x-anulekha-glyphs');
+  el.ondragover = e => { if (ok(e)) { e.preventDefault(); e.dataTransfer.dropEffect = 'copy'; el.classList.add('over'); } };
+  el.ondragleave = () => el.classList.remove('over');
+  el.ondrop = e => {
+    el.classList.remove('over');
+    if (!ok(e)) return;
+    e.preventDefault();
+    try { fn(JSON.parse(e.dataTransfer.getData('application/x-anulekha-glyphs'))); } catch (err) { }
+  };
+}
+function catMsg(text, cls) { $('cmsg').textContent = text; $('cmsg').className = 'note' + (cls ? ' ' + cls : ''); }
+async function saveCats(done) {
+  const before = JSON.stringify(CATS);
+  try {
+    CATS = await api(`/${enc(view.pid)}/fonts/${enc(view.fid)}/categories`, { method: 'POST', body: JSON.stringify({ categories: CATS }) });
+    if (done) catMsg(done, 'good');
+  } catch (e) {
+    catMsg('Categories not saved: ' + e.message, 'bad');
+    CATS = await api(`/${enc(view.pid)}/fonts/${enc(view.fid)}/categories`).catch(() => JSON.parse(before));
+  }
+  renderCats(); renderChips(); renderGrid();
+}
+const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
+function askName(title, text, current, ok) {
+  return ask({ title, text, value: current || '', ok,
+    check: v => v.toLowerCase() === 'all' || CATS.some(c => c.name.toLowerCase() === v.toLowerCase() && c.name !== current)
+      ? `There is already a category named ${v}.` : null });
+}
+function addToCat(name, names) {
+  const c = catOf(name);
+  if (!c) return;
+  const had = new Set(c.glyphs), add = names.filter(n => !had.has(n));
+  if (!add.length) return catMsg(`Already in ${name}.`);
+  c.glyphs = c.glyphs.concat(add);
+  SEL.clear();
+  saveCats(`Added ${plural(add.length, 'glyph')} to ${name}.`);
+}
+async function newCat(names) {
+  const name = await askName('New category', names.length ? `It starts with the ${plural(names.length, 'glyph')} you dragged or selected.` : 'Then select glyphs in All and drag them onto its name.', '', 'Create');
+  if (!name) return;
+  CATS.push({ name, glyphs: names });
+  SEL.clear();
+  CAT = name;
+  try { localStorage.setItem(`anulekha.cat.${view.pid}/${view.fid}`, name); } catch (e) { }
+  saveCats(`Made ${name}` + (names.length ? ` with ${plural(names.length, 'glyph')}.` : ': drag glyphs onto it from All.'));
+}
+async function renameCat(name) {
+  const c = catOf(name), to = c && await askName('Rename category', '', name, 'Rename');
+  if (!to || to === name) return;
+  c.name = to; CAT = to;
+  try { localStorage.setItem(`anulekha.cat.${view.pid}/${view.fid}`, to); } catch (e) { }
+  saveCats(`Renamed to ${to}.`);
+}
+async function deleteCat(name) {
+  const c = catOf(name);
+  if (!c || !await ask({ title: `Delete ${name}?`, text: `Only the category goes: its ${plural(c.glyphs.length, 'glyph')} stay in the font, and in All.`, ok: 'Delete' })) return;
+  CATS = CATS.filter(x => x !== c); CAT = 'all';
+  saveCats(`Deleted ${name}.`);
+}
+function removeFromCat(name, names) {
+  const c = catOf(name);
+  if (!c) return;
+  const out = new Set(names);
+  c.glyphs = c.glyphs.filter(n => !out.has(n));
+  SEL.clear();
+  saveCats(`Took ${plural(names.length, 'glyph')} out of ${name}.`);
+}
+// selection
+function paintSel() {
+  $('grid').querySelectorAll('.gcard').forEach(c => c.classList.toggle('sel', SEL.has(c.dataset.name)));
+  renderSel();
+}
+function selToggle(n) { SEL.has(n) ? SEL.delete(n) : SEL.add(n); selAnchor = n; paintSel(); }
+function cardClick(e, n) {
+  if (e.metaKey || e.ctrlKey) return selToggle(n);
+  if (e.shiftKey) {
+    const a = shown.indexOf(selAnchor), b = shown.indexOf(n);
+    if (a < 0) return selToggle(n);
+    shown.slice(Math.min(a, b), Math.max(a, b) + 1).forEach(x => SEL.add(x));
+    e.preventDefault(); window.getSelection().removeAllRanges();
+    return paintSel();
+  }
+  openWin(n);
+}
+function cardDrag(e, n) {
+  if (!SEL.has(n)) { SEL.clear(); SEL.add(n); selAnchor = n; paintSel(); }
+  const names = shown.filter(x => SEL.has(x)).concat([...SEL].filter(x => !shown.includes(x)));
+  e.dataTransfer.setData('application/x-anulekha-glyphs', JSON.stringify(names));
+  e.dataTransfer.setData('text/plain', names.join(' '));
+  e.dataTransfer.effectAllowed = 'copy';
+  const img = $('dragimg');
+  img.textContent = names.length === 1 ? names[0] : plural(names.length, 'glyph');
+  e.dataTransfer.setDragImage(img, 10, 12);
+}
+function renderSel() {
+  const bar = $('selbar');
+  if (!bar) return;
+  bar.hidden = !SEL.size;
+  if (!SEL.size) { bar.innerHTML = ''; return; }
+  const others = CATS.filter(c => c.name !== CAT);
+  bar.innerHTML = `<b>${plural(SEL.size, 'glyph')} selected</b>
+    <span class="note">drag onto a category, or</span>
+    ${others.length ? '<span class="menuwrap"><button class="btn" id="sel-add" aria-haspopup="menu" aria-expanded="false">Add to ▾</button></span>' : ''}
+    <button class="btn" id="sel-new">New category with these</button>
+    ${CAT !== 'all' ? `<button class="btn" id="sel-out">Take out of ${esc(CAT)}</button>` : ''}
+    <span style="flex:1"></span>
+    <button class="btn" id="sel-all" title="Cmd/Ctrl-A">Select all shown</button>
+    <button class="btn" id="sel-clear" title="Esc">Clear</button>`;
+  if ($('sel-add')) $('sel-add').onclick = e => {
+    if (e.currentTarget.getAttribute('aria-expanded') === 'true') return closeMenus();
+    popMenu(e.currentTarget, others.map(c => [c.name, c.glyphs.length, () => addToCat(c.name, [...SEL])]));
+  };
+  $('sel-new').onclick = () => newCat([...SEL]);
+  if ($('sel-out')) $('sel-out').onclick = () => removeFromCat(CAT, [...SEL]);
+  $('sel-all').onclick = () => { shown.forEach(n => SEL.add(n)); paintSel(); };
+  $('sel-clear').onclick = () => { SEL.clear(); paintSel(); };
+}
+document.addEventListener('keydown', e => {
+  if (view.kind !== 'font' || FTAB !== 'glyphs' || dlgOpen() || document.querySelector('.menu') || $('win').classList.contains('open') || /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) return;
+  if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'a') { e.preventDefault(); shown.forEach(n => SEL.add(n)); paintSel(); }
+  else if (e.key === 'Escape' && SEL.size) { SEL.clear(); paintSel(); }
+});
+const setHH = () => document.documentElement.style.setProperty('--hh', document.querySelector('header').offsetHeight + 'px');
+window.addEventListener('resize', setHH); setHH();
 
 // ---------------------------------------------------------------- Written as one (anulekha.units)
 // Signs that GPOS hangs on a letter, written in one go with it where their centrelines touch, and
@@ -449,16 +777,16 @@ function unitLabel(n) {
   return !u ? n : u.kd === 'syllable' ? n : u.pt.map(p => glyphLabel(p[0])).join(' + ');
 }
 function unitSVG(n) {
-  const u = DU[n], [x0, y0, x1, y1] = u.b, pad = 0.08 * Math.max(x1 - x0, y1 - y0, 200);
+  const u = DU[n];
   let ink = u.pt.filter(([g]) => GLYPH[g]).map(([g, dx, dy]) => `<path d="${GLYPH[g].d}" transform="translate(${dx},${dy})" fill="var(--glyph)" fill-opacity="0.22"/>`).join('');
   const gr = duGraph(n, (duFixes[n] && duFixes[n].splits) || []), w = gr.w, path = duPathOf(gr, duFixes[n]);
   let ok = true; try { ok = !duCheck(gr, path).err; } catch (e) { ok = false; }
   if (ok) path.forEach(stroke => {
     const P = duStrokePoints(gr, stroke);
     ink += `<polyline points="${duPts(P)}" fill="none" stroke="var(--accent)" stroke-width="${0.32 * w}" stroke-linecap="round" stroke-linejoin="round"/>`;
-    ink += `<circle cx="${P[0][0]}" cy="${P[0][1]}" r="${0.42 * w}" fill="var(--warn)"/>`;
+    ink += `<circle cx="${P[0][0]}" cy="${P[0][1]}" r="${0.42 * w}" fill="var(--warn)" stroke="var(--card)" stroke-width="${0.12 * w}"/>`;
   });
-  return `<svg viewBox="${x0 - pad} ${-(y1 + pad)} ${x1 - x0 + 2 * pad} ${y1 - y0 + 2 * pad}" xmlns="http://www.w3.org/2000/svg"><g transform="scale(1,-1)">${ink}</g></svg>`;
+  return frameSVG(u.b, ink);
 }
 function unitCardHTML(n) {
   const u = DU[n], unsaved = JSON.stringify(duFixes[n] || null) !== JSON.stringify(duSaved[n] || null);
@@ -466,7 +794,7 @@ function unitCardHTML(n) {
   return `${unitSVG(n)}<span class="cp syl" style="font-size:0.95rem">${esc(u.kd === 'syllable' ? n : (u.ex || ''))}</span>${badge}<span class="nm" title="${esc(unitLabel(n))}">${esc(u.kd === 'syllable' ? 'syllable' : unitLabel(n))}</span>`;
 }
 function renderUnitGrid() {
-  $('gtools').hidden = true;
+  $('gtools').hidden = true; $('catbar').hidden = true;
   const key = n => DU[n].kd === 'syllable' ? '~' + n : DU[n].pt[DU[n].pt.length - 1][0] + ' ' + n;
   shown = UNITS.slice().sort((a, b) => key(a).localeCompare(key(b)));
   const grid = $('grid');
@@ -502,7 +830,7 @@ function renderWao() {
     const nm = h('span', '', `${t.name} · ${[...t.text].length.toLocaleString()} characters`); nm.style.cssText = 'font-size:0.8rem;padding:2px 4px';
     nm.title = t.text.slice(0, 300);
     const x = h('button', 'x', '×'); x.title = 'Remove this text';
-    x.onclick = async () => { if (!confirm(`Remove ${t.name}?`)) return; await api(`/${enc(view.pid)}/texts/${enc(t.name)}`, { method: 'DELETE' }); TEXTS = await api(`/${enc(view.pid)}/texts`); renderWao(); waoMsg('Removed. Compute to update what is found.'); };
+    x.onclick = async () => { if (!await ask({ title: `Remove ${t.name}?`, text: 'The join check stops reading it.', ok: 'Remove' })) return; await api(`/${enc(view.pid)}/texts/${enc(t.name)}`, { method: 'DELETE' }); TEXTS = await api(`/${enc(view.pid)}/texts`); renderWao(); waoMsg('Removed. Compute to update what is found.'); };
     c.append(nm, x); tl.appendChild(c);
   });
   box.appendChild(tl);
@@ -719,7 +1047,7 @@ function computeState(job) {
 }
 async function startCompute(quiet) {
   const unsaved = duUnsavedCount();
-  if (unsaved && quiet !== true && !confirm(`${unsaved} fix(es) are not saved; Compute uses the saved ones. Compute anyway?`)) return;
+  if (unsaved && quiet !== true && !await ask({ title: 'Compute anyway?', text: `${unsaved} fix${unsaved === 1 ? ' is' : 'es are'} not saved; Compute uses the saved ones.`, ok: 'Compute' })) return;
   $('cmsg').textContent = ''; $('cmsg').className = 'note';
   const job = await api(`/${enc(view.pid)}/fonts/${enc(view.fid)}/compute`, { method: 'POST' });
   computeState(job); poll();
@@ -1128,7 +1456,7 @@ function duDraw() {
                                                    'vector-effect': 'non-scaling-stroke', 'stroke-linejoin': 'round' }, flip));
   Object.entries(E).forEach(([id, e]) => {
     const miss = duMissing.includes(id);
-    if (miss) duEl('polyline', { points: duPts(e.points), fill: 'none', stroke: 'var(--warn)', 'stroke-width': 5, 'stroke-opacity': 0.8, 'vector-effect': 'non-scaling-stroke', 'stroke-linecap': 'round' }, flip);
+    if (miss) duEl('polyline', { points: duPts(e.points), fill: 'none', stroke: 'var(--warn)', 'stroke-width': 5, 'stroke-opacity': 0.8, 'stroke-dasharray': '6 5', 'vector-effect': 'non-scaling-stroke', 'stroke-linecap': 'round' }, flip);
     if (showIds || miss) {
       const m = e.points[Math.floor(e.points.length / 2)];
       const t = duEl('text', { x: m[0], y: -(m[1] + 0.6 * w), 'font-size': 0.7 * w, fill: miss ? 'var(--warn)' : 'var(--dim)', 'text-anchor': 'middle', 'font-family': 'monospace' }, duSvg);
@@ -1362,7 +1690,7 @@ $('win').addEventListener('click', e => { if (e.target === $('win')) closeWin();
 $('du-prev').onclick = () => stepWin(-1);
 $('du-next').onclick = () => stepWin(1);
 document.addEventListener('keydown', e => {
-  if (!$('win').classList.contains('open') || /^(INPUT|TEXTAREA)$/.test(e.target.tagName)) return;
+  if (!$('win').classList.contains('open') || dlgOpen() || /^(INPUT|TEXTAREA)$/.test(e.target.tagName)) return;
   if (e.key === 'Escape') closeWin();
   else if (e.key === 'ArrowLeft') stepWin(-1);
   else if (e.key === 'ArrowRight') stepWin(1);
