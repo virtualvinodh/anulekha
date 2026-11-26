@@ -109,6 +109,16 @@ where two arches meet in many Tigalari letters), or, with the spur pruned, the a
 - Measured on Ikshu (generate_ductus on a copy): 750 / 1,274 glyphs have corners, 271 changed
   shape (apex), retrace flags 844 -> 709, worth checking 216 -> 170.
 - Not converted: a spur that fails the apex test stays (e.g. one in aatutg.alt4); Merge it by hand.
+- **By hand** (2026-11-26): the skeleton edit `{"op": "corner", "at"}` (editor tool Corner, key C).
+  At a node within CORNER_HIT 0.5 w: two edges -> made sharp (`_sharpen`: lines fitted to the arms
+  0.75–2 w out meet there if they turn ≥ 30° and it moves ≤ 1 w; the first 0.75 w runs straight to
+  it); a junction or a loop's own node -> `"sharp": True` (kept through as_graph / rank; compact
+  `cn` lists corners and sharp nodes, so the hand treats them alike; not folded). Else a place on
+  the line within 1 w is cut there and made a sharp corner. On a corner (the analysis's too) or a
+  sharp node it undoes: the two edges join, the turn rounded (`_join_at(soften=w)`: a quadratic
+  over 0.75 w each side); Delete on a corner rounds it too. The editor sends a node's own position
+  (or the nearest point on the line), so the op finds what was clicked; corners drawn as small
+  squares.
 
 ## The motion model (how the pen moves)
 
@@ -210,7 +220,7 @@ keep the rise time); stretching time per segment made speed jump.
 
 ## Skeleton edits (2026-11-25)
 
-A glyph fix may carry `"graph": [{op: delete|merge|move, at, with|to}]`, applied by `graph.edit`
+A glyph fix may carry `"graph": [{op: delete|merge|move|corner, at, with|to}]`, applied by `graph.edit`
 to the centreline as found, then `rank(as_graph(...))` again (`build.edited`). Nodes are named by
 position (nearest within 1 stroke width; the editor hits within 0.8), never by id. An edited glyph's
 ductus.json entry keeps the original in `base` (nodes, edges, candidates, searchFlags) plus

@@ -8,7 +8,7 @@ level, length, points}}).
                                          their centrelines touch (one graph, written as one)
 
     edit(nodes, edges, ops, w)        -> (nodes, edges, problems): the centreline edited by hand (delete,
-                                         merge, move nodes; a glyph fix's "graph")
+                                         merge, move nodes, mark corners; a glyph fix's "graph")
     lift_breaks(path, edges, lifts)   -> a path broken where it reaches a lift point
 
 split() is the one rule for split points: a viewer that cuts edges itself must do the same.
@@ -188,7 +188,133 @@ MERGE_STRAIGHT = 1.2    # and one no longer than this x the distance between the
 BEND_MAX = 3.0          # stroke widths: a move bends an edge over at most this (or half of it)
 SMOOTH_DEG = 45         # a node an edit leaves with two edges is dissolved only if the line runs on
                         # through it turning less than this; at a sharper turn it stays, a corner
-OPS = ("delete", "merge", "move")
+CORNER_HIT = 0.5        # stroke widths: a corner edit this near a node is that node, else a place on the
+CORNER_REACH = 1.0      # line within this; a corner is made sharp: lines fitted to its two arms
+CORNER_ARM = (0.75, 2.0)  # (this far out, in widths) meet at the corner, the rounded stretch
+CORNER_MOVE = 1.0       # (the first CORNER_ARM[0]) runs straight to it; it moves at most this far
+OPS = ("delete", "merge", "move", "corner")
+
+
+def _cum(P):
+    c = [0.0]
+    for i in range(1, len(P)): c.append(c[-1] + math.hypot(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1]))
+    return c
+
+
+def _at(P, c, s):
+    s = min(max(s, 0.0), c[-1])
+    for i in range(1, len(P)):
+        if c[i] >= s:
+            t = (s - c[i - 1]) / (c[i] - c[i - 1]) if c[i] > c[i - 1] else 0.0
+            return [P[i - 1][0] + t * (P[i][0] - P[i - 1][0]), P[i - 1][1] + t * (P[i][1] - P[i - 1][1])]
+    return list(P[-1])
+
+
+def _between(P, s0, s1):
+    """The stretch of the polyline P from arc length s0 to s1."""
+    c = _cum(P)
+    out = [_at(P, c, s0)] + [list(P[i]) for i in range(len(P)) if s0 < c[i] < s1] + [_at(P, c, s1)]
+    return [q for i, q in enumerate(out) if i == 0 or q != out[i - 1]]
+
+
+def _line(P, s0, s1, n=12):
+    """The straight line best fitted to the stretch s0..s1 of P: (a point on it, its direction)."""
+    c = _cum(P)
+    Q = [_at(P, c, s0 + (s1 - s0) * k / n) for k in range(n + 1)]
+    mx, my = sum(q[0] for q in Q) / len(Q), sum(q[1] for q in Q) / len(Q)
+    sxx = sum((q[0] - mx) ** 2 for q in Q); syy = sum((q[1] - my) ** 2 for q in Q); sxy = sum((q[0] - mx) * (q[1] - my) for q in Q)
+    a = 0.5 * math.atan2(2 * sxy, sxx - syy)
+    return (mx, my), (math.cos(a), math.sin(a))
+
+
+def _ends_at(edges, nid):
+    """The edge ends at node nid: [(edge id, its points leading away from nid, "a" | "b")]."""
+    out = []
+    for k, e in edges.items():
+        if e["a"] == nid: out.append((k, e["points"], "a"))
+        if e["b"] == nid: out.append((k, e["points"][::-1], "b"))
+    return out
+
+
+def _seg_dist(p, a, b):
+    vx, vy = b[0] - a[0], b[1] - a[1]; L2 = vx * vx + vy * vy
+    u = max(0.0, min(1.0, ((p[0] - a[0]) * vx + (p[1] - a[1]) * vy) / L2)) if L2 else 0.0
+    return math.hypot(p[0] - a[0] - u * vx, p[1] - a[1] - u * vy)
+
+
+def _sharpen(nodes, edges, nid, w):
+    """Make the turn at a node with two edge ends sharp: the lines fitted to its two arms meet at
+    the corner (if they meet within CORNER_MOVE widths; else it stays where it is) and the rounded
+    stretch near it runs straight to it."""
+    ends = _ends_at(edges, nid)
+    if len(ends) != 2: return
+    n, arms = nodes[nid], []
+    for k, P, end in ends:
+        L = _cum(P)[-1]
+        arms.append((k, end, P, L, min(CORNER_ARM[0] * w, L / 3), min(CORNER_ARM[1] * w, 2 * L / 3)))
+    q = (n["x"], n["y"])
+    if all(L > 0 for _, _, _, L, _, _ in arms):
+        (c1, d1), (c2, d2) = (_line(P, a0, a1) for _, _, P, _, a0, a1 in arms)
+        den = d1[0] * d2[1] - d1[1] * d2[0]
+        if abs(den) >= 0.5:                                 # they meet at 30° or more (a turn, not straight on)
+            t = ((c2[0] - c1[0]) * d2[1] - (c2[1] - c1[1]) * d2[0]) / den
+            x = (c1[0] + t * d1[0], c1[1] + t * d1[1])
+            if math.hypot(x[0] - q[0], x[1] - q[1]) <= CORNER_MOVE * w: q = x
+    q = [_rnd(q[0]), _rnd(q[1])]
+    rnd = lambda Q: [[_rnd(x), _rnd(y)] for x, y in Q]
+    if arms[0][0] == arms[1][0]:                            # a loop: both ends of the one edge
+        k = arms[0][0]; P = edges[k]["points"]; L = _cum(P)[-1]
+        a0 = {end: a for _, end, _, _, a, _ in arms}
+        pts = [q] + rnd(_between(P, a0["a"], L - a0["b"])) + [q]
+        edges[k] = dict(edges[k], points=pts, length=_plen(pts))
+    else:
+        for k, end, P, L, a0, _ in arms:
+            away = [q] + rnd(_between(P, a0, L))
+            pts = away if end == "a" else away[::-1]
+            edges[k] = dict(edges[k], points=pts, length=_plen(pts))
+    nodes[nid] = dict(n, x=q[0], y=q[1])
+
+
+def _corner(nodes, edges, at, w, new_edge):
+    """The corner edit: a node with two edges, or a place on the line (cut there), becomes a sharp
+    corner; a junction (or a loop's own node) is marked sharp; on a corner or a sharp node it is
+    undone (a corner's two edges join again, the turn rounded). Returns a problem, or None."""
+    best = None
+    for k, n in nodes.items():
+        d = math.hypot(n["x"] - at[0], n["y"] - at[1])
+        if best is None or d < best[0]: best = (d, k)
+    nid = best[1] if best and best[0] <= CORNER_HIT * w else None
+    if nid is None:
+        d, eid, q = _closest(at, edges)
+        if eid is None or d > CORNER_REACH * w: return "no node or line there (skipped)"
+        if edges[eid].get("dot"): return "a dot can't have a corner (skipped)"
+        e, P = edges[eid], edges[eid]["points"]
+        i = min(range(1, len(P)), key=lambda i: _seg_dist(q, P[i - 1], P[i]))
+        q = [_rnd(q[0]), _rnd(q[1])]
+        nid = f"n{max(map(_num, nodes), default=0) + 1}"
+        nodes[nid] = dict(x=q[0], y=q[1], kind="corner")
+        first = [list(p) for p in P[:i]] + ([q] if q != list(P[i - 1]) else [])
+        rest = ([q] if q != list(P[i]) else []) + [list(p) for p in P[i:]]
+        new = new_edge()
+        edges[new] = dict(e, a=nid, b=e["b"], length=_plen(rest), points=rest)
+        edges[eid] = dict(e, b=nid, length=_plen(first), points=first)
+        _sharpen(nodes, edges, nid, w)
+        return None
+    n, ends = nodes[nid], _ends_at(edges, nid)
+    if any(edges[k].get("dot") for k, _, _ in ends): return "a dot can't be a corner (skipped)"
+    loop = len(ends) == 2 and ends[0][0] == ends[1][0]
+    if n.get("sharp"):                                      # undo: no longer sharp
+        nodes[nid] = {k: v for k, v in n.items() if k != "sharp"}
+    elif n.get("kind") == "corner" and len(ends) == 2 and not loop:
+        _join_at(nodes, edges, nid, new_edge(), soften=w)   # undo: the edges join, the turn rounded
+    elif len(ends) == 1:
+        return "an end isn't a corner (skipped)"
+    elif len(ends) == 2:
+        _sharpen(nodes, edges, nid, w)
+        if loop: nodes[nid]["sharp"] = True
+    else:
+        nodes[nid] = dict(n, sharp=True)
+    return None
 
 
 def _deg(nodes, edges):
@@ -275,9 +401,10 @@ def _turn_at(nodes, edges, nid, w):
     return 180.0 - between
 
 
-def _join_at(nodes, edges, nid, new_id):
+def _join_at(nodes, edges, nid, new_id, soften=None):
     """Dissolve a node with exactly two edge ends on two different edges: the edges become one
-    (new_id). Returns True if it did."""
+    (new_id). soften (a stroke width): the turn there rounded (a quadratic curve over CORNER_ARM[0]
+    widths each side, as thinning rounds a corner). Returns True if it did."""
     inc = [k for k, e in edges.items() if nid in (e["a"], e["b"])]
     if len(inc) != 2 or any(edges[k]["a"] == edges[k]["b"] for k in inc): return False
     f, h = edges[inc[0]], edges[inc[1]]
@@ -286,6 +413,15 @@ def _join_at(nodes, edges, nid, new_id):
     fa = f["a"] if f["b"] == nid else f["b"]
     hb = h["b"] if h["a"] == nid else h["a"]
     pts = P + Q[1:]
+    if soften:
+        LP, LQ = _cum(P)[-1], _cum(Q)[-1]
+        r0, r1 = min(CORNER_ARM[0] * soften, LP / 3), min(CORNER_ARM[0] * soften, LQ / 3)
+        A, B = _between(P, 0, LP - r0), _between(Q, r1, LQ)
+        p0, p1, p2 = A[-1], P[-1], B[0]
+        curve = [[(1 - t) ** 2 * p0[0] + 2 * (1 - t) * t * p1[0] + t * t * p2[0],
+                  (1 - t) ** 2 * p0[1] + 2 * (1 - t) * t * p1[1] + t * t * p2[1]] for t in (k / 8 for k in range(1, 8))]
+        pts = [[_rnd(x), _rnd(y)] for x, y in A + curve + B]
+        pts = [q for i, q in enumerate(pts) if i == 0 or q != pts[i - 1]]
     for k in inc: del edges[k]
     edges[new_id] = dict(a=fa, b=hb, length=_plen(pts), level=min(f["level"], h["level"]), points=pts)
     del nodes[nid]
@@ -301,7 +437,10 @@ def edit(nodes, edges, ops, w):
     its id), else halfway; an edge between them shorter than MERGE_SHORT stroke widths or nearly
     straight (MERGE_STRAIGHT) goes (a curve stays, as a loop), the other's edges come along (two ends
     merged: a gap closed, one continuous edge). move: the node goes there and its edges bend near
-    it. Afterwards nodes left with no edge go, nodes left with two are dissolved where the line runs
+    it. corner: a node with two edges, or a place on a line (cut there), becomes a sharp corner (its
+    arms' lines meet there; see _sharpen); a junction, or a loop's own node, is marked "sharp": True
+    (the hand ends a movement there); on a corner or a sharp node it undoes that (a corner's two
+    edges join again, the turn rounded): also how a corner the analysis found is taken away. Afterwards nodes left with no edge go, nodes left with two are dissolved where the line runs
     on through them (turning less than SMOOTH_DEG) and kept as corners where it turns, and the kinds
     are set again (end, corner, junction; dots and a loop's own node keep theirs). New edges get new
     ids (e<largest + 1>). Returns (nodes, edges, problems): an operation that finds no node where
@@ -318,6 +457,10 @@ def edit(nodes, edges, ops, w):
     for op in ops:
         kind, at = op.get("op"), op.get("at")
         where = f"{kind} at ({_rnd(at[0])}, {_rnd(at[1])})" if at else str(kind)
+        if kind == "corner" and at:
+            problem = _corner(nodes, edges, at, w, new_edge)
+            if problem: problems.append(f"{where}: {problem}")
+            continue
         nid = _nearest(nodes, at, w) if at else None
         if nid is None:
             problems.append(f"{where}: no node there (skipped)"); continue
@@ -328,7 +471,7 @@ def edit(nodes, edges, ops, w):
             if dot:
                 e = edges.pop(dot); touched |= {e["a"], e["b"]}
             elif len(inc) == 2 and not any(edges[k]["a"] == edges[k]["b"] for k in inc):
-                _join_at(nodes, edges, nid, new_edge())
+                _join_at(nodes, edges, nid, new_edge(), soften=w if nodes[nid].get("kind") == "corner" else None)
             elif len(inc) == 1 and edges[inc[0]]["a"] == edges[inc[0]]["b"]:
                 problems.append(f"{where}: the only node of a loop (move it instead; skipped)"); continue
             else:                              # an end (its spur) or a junction (all its edges)

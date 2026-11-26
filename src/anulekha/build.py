@@ -12,8 +12,8 @@ Computing a font's pen paths (the editor's Compute button) and applying hand fix
                          and ranked again, or base when there are none
     check_fix(entry)  -> raises ValueError if a fix entry is not {"candidate": n} or
                          {"path": [["e1+", ...], ...]}, either optionally with "splits": [[x, y], ...]
-                         and "graph": [{"op": "delete" | "merge" | "move", "at": [x, y], ...}] (merge:
-                         "with", optionally "to"; move: "to")
+                         and "graph": [{"op": "delete" | "merge" | "move" | "corner", "at": [x, y], ...}]
+                         (merge: "with", optionally "to"; move: "to")
                          (the centreline edited by hand: graph.edit); splits or graph alone: guess #1
 
 A glyph whose fix edits its centreline keeps the analysis as found in its entry's "base" (nodes,
@@ -232,9 +232,9 @@ def check_fix(e):
         if not isinstance(g, list) or not g:
             raise ValueError("graph is a list of edits")
         for op in g:
-            if not (isinstance(op, dict) and op.get("op") in ("delete", "merge", "move") and pt(op.get("at"))):
-                raise ValueError('a graph edit is {"op": "delete" | "merge" | "move", "at": [x, y], ...}')
-            need = {"delete": set(), "merge": {"with"}, "move": {"to"}}[op["op"]]
+            if not (isinstance(op, dict) and op.get("op") in ("delete", "merge", "move", "corner") and pt(op.get("at"))):
+                raise ValueError('a graph edit is {"op": "delete" | "merge" | "move" | "corner", "at": [x, y], ...}')
+            need = {"delete": set(), "merge": {"with"}, "move": {"to"}, "corner": set()}[op["op"]]
             may = {"to"} if op["op"] == "merge" else set()          # a merge's place (a node dropped on another)
             if not need <= set(op) <= {"op", "at"} | need | may or not all(pt(op[k]) for k in set(op) - {"op"}):
                 raise ValueError(f'{op["op"]}: {{"op", "at"' + "".join(f', "{k}"' for k in need) + "}, points as [x, y]")

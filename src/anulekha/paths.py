@@ -309,7 +309,8 @@ def rank(g, hint, ordered=True, profile=INDIC):
     g = out_g
     return dict(
         strokeWidth=round(g['width']),
-        nodes={k: dict(x=round(v['xy'][0]), y=round(v['xy'][1]), kind=v['kind']) for k, v in g['nodes'].items()},
+        nodes={k: dict(x=round(v['xy'][0]), y=round(v['xy'][1]), kind=v['kind'], **({'sharp': True} if v.get('sharp') else {}))
+               for k, v in g['nodes'].items()},
         edges={e['id']: dict(a=e['a'], b=e['b'], length=round(e['len']), level=e['level'],
                              points=[[round(x), round(y)] for x, y in rdp(e['pts'], 1.2)],
                              **({'dot': round(e['dot'])} if e.get('dot') else {})) for e in g['edges']},
@@ -439,7 +440,8 @@ def finalize(res, fix, profile=INDIC):
 
 def as_graph(U, width):
     """A joined unit's centreline (ductus.json format) as build_graph's graph, for rank()."""
-    nodes = {k: dict(xy=np.array([v['x'], v['y']], float), kind=v['kind']) for k, v in U['nodes'].items()}
+    nodes = {k: dict(xy=np.array([v['x'], v['y']], float), kind=v['kind'], **({'sharp': True} if v.get('sharp') else {}))
+             for k, v in U['nodes'].items()}
     edges = []
     for k, e in U['edges'].items():
         P = np.array(e['points'], float)

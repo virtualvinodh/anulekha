@@ -343,8 +343,9 @@
             <dt>Move <kbd>V</kbd></dt><dd>Drag a node; its edges bend near it. Drop it on another node to merge the two there.</dd>
             <dt>Merge <kbd>M</kbd></dt><dd>Click two nodes: a crossing found as two junctions (halfway), an end with its junction (the corner goes to the end), a gap between two ends.</dd>
             <dt>Delete <kbd>X</kbd></dt><dd>Click a node: an end takes its spur, a junction all its edges, a dot the dot.</dd>
+            <dt>Corner <kbd>C</kbd></dt><dd>Click the line, or a node between two edges, where it should turn sharply: a corner (□) is made there and the line runs straight into it; a movement of the hand ends there and the free hand keeps it sharp. A junction: marked sharp. A corner (also one the analysis found) or a sharp junction: undone, the turn rounded again.</dd>
           </dl>
-          <p>Move, Merge, Delete and Split act once, then it is Trace again; Shift-click a tool (or Shift with its key) to keep it. Where an edit leaves two edges meeting at a turn, the node stays, a corner. A skeleton edit takes a traced or picked path back to guess #1 (it named the old edges); split points stay.</p>
+          <p>Move, Merge, Delete, Corner and Split act once, then it is Trace again; Shift-click a tool (or Shift with its key) to keep it. Where an edit leaves two edges meeting at a turn, the node stays, a corner. A skeleton edit takes a traced or picked path back to guess #1 (it named the old edges); split points stay.</p>
           <h4>Guesses</h4>
           <p>Every way to walk the centreline, ranked by cost = w₁·extra travel + w₂·turning + w₃·direction (the weights: the side panel's Writing habits). Click one, or press 1–5.</p>
           <h4>Reviewing</h4>
@@ -360,6 +361,7 @@
       <button type="button" data-tool="move" title="Move a node: drag it (V)" aria-pressed="false"><span class="ic">✥</span><kbd>V</kbd></button>
       <button type="button" data-tool="merge" title="Merge two nodes: click both (M)" aria-pressed="false"><span class="ic">⋈</span><kbd>M</kbd></button>
       <button type="button" data-tool="delete" title="Delete a node (X)" aria-pressed="false"><span class="ic">✕</span><kbd>X</kbd></button>
+      <button type="button" data-tool="corner" title="Corner: make a turn sharp, or click a corner to undo it (C)" aria-pressed="false"><span class="ic">∠</span><kbd>C</kbd></button>
     </div>
     <div id="du-canvas-wrap" tabindex="-1">
       <button type="button" id="du-skel-banner" hidden title="Back to Trace (Esc)"></button>
@@ -1850,6 +1852,20 @@ const SK = { mode: null, first: null, drag: null, live: null, undo: {}, busy: fa
 const duOps = (name = duName) => ((duFixes[name] || {}).graph) || [];
 const duWithGraph = (entry, name = duName) => { const ops = duOps(name); return ops.length ? Object.assign({}, entry || {}, { graph: ops }) : entry; };
 function duSkelStatus(text, cls) { if (text) duMsg(text, cls); }
+// the nearest place on g's centreline to p: { d, q }
+function duNearestOnLine(g, p) {
+  let best = null;
+  Object.values(duEdges(g)).forEach(e => {
+    const P = e.points;
+    for (let i = 1; i < P.length; i++) {
+      const [ax, ay] = P[i - 1], [bx, by] = P[i], vx = bx - ax, vy = by - ay, L2 = vx * vx + vy * vy;
+      const u = L2 ? Math.max(0, Math.min(1, ((p[0] - ax) * vx + (p[1] - ay) * vy) / L2)) : 0;
+      const q = [ax + u * vx, ay + u * vy], d = Math.hypot(p[0] - q[0], p[1] - q[1]);
+      if (!best || d < best.d) best = { d, q };
+    }
+  });
+  return best;
+}
 // the centreline's node nearest p, within 0.8 stroke widths (not a split point: those are the fix's)
 function duNodeAt(p) {
   const g = DU[duName];
@@ -1898,6 +1914,18 @@ function duSkelDown(ev) {
   ev.preventDefault();
   if (SK.busy) return;
   const p = duToFont(ev), hit = duNodeAt(p);
+  if (SK.mode === 'corner') {                   // a node, or a place on the line (anulekha.graph: the corner edit)
+    const g = DU[duName], cn = g.cn || [];
+    let at = hit && hit.xy.slice();
+    if (!at) {
+      const q = duNearestOnLine(g, p);
+      if (!q || q.d > g.w) { duMsg('Click the thin line where it should turn sharply, or one of its dots.', 'bad'); return; }
+      at = [duRnd(q.q[0]), duRnd(q.q[1])];
+    }
+    duSkelApply(duOps().concat([{ op: 'corner', at }]),
+      !hit ? 'A corner made there.' : cn.includes(hit.nid) ? `${hit.nid}: no longer a corner.` : `${hit.nid} made sharp.`);
+    return;
+  }
   if (!hit) { duMsg('Click a node: one of the dots on the thin line.', 'bad'); return; }
   const at = hit.xy.slice();
   if (SK.mode === 'delete') { duSkelApply(duOps().concat([{ op: 'delete', at }]), `Deleted ${hit.nid}.`); return; }
@@ -1946,7 +1974,7 @@ async function duSkelApply(ops, note) {
     DU[name] = r.entry;
     const before = Object.keys(prevEntry.e), after = Object.keys(r.entry.e);
     const gone = before.filter(k => !after.includes(k)), made = after.filter(k => !before.includes(k));
-    note += (gone.length ? ` Gone: ${gone.join(', ')}.` : '') + (made.length ? ` New: ${made.join(', ')} (joined).` : '');
+    note += (gone.length ? ` Gone: ${gone.join(', ')}.` : '') + (made.length ? ` New: ${made.join(', ')}.` : '');
     const old = prevFix || {}, fx = {};
     if (old.splits && old.splits.length) fx.splits = old.splits;
     if (ops.length) fx.graph = ops;
@@ -1962,17 +1990,18 @@ async function duSkelApply(ops, note) {
   } catch (e) { if (duName === name) { duSkelStatus('Not applied: ' + e.message, 'bad'); duDraw(); } }
   finally { SK.busy = false; }
 }
-// ---- tools: Trace (the default) · Split · Move · Merge · Delete. The others act once and then it is Trace
+// ---- tools: Trace (the default) · Split · Move · Merge · Delete · Corner. The others act once and then it is Trace
 // again, unless kept (Shift-click the tool, or Shift with its key); while one is on, the canvas is framed
 // and a pill names it (click it, or Esc, for Trace)
 let TOOL = 'trace', TOOL_KEEP = false;
 const TOOL_HINT = { split: 'Split: click the line where the pen lifts, or a junction dot', move: 'Move: drag a node (drop it on another to merge)',
-                    merge: 'Merge: click a node, then the other', delete: 'Delete: click a node' };
+                    merge: 'Merge: click a node, then the other', delete: 'Delete: click a node',
+                    corner: 'Corner: click where the line turns sharply (a corner again: undo)' };
 function setTool(t, keep) {
   t = t || 'trace';
   if (t !== 'trace' && duName && DU[duName] && DU[duName].pt) t = 'trace';     // a unit's centreline is its glyphs'
   TOOL = t; TOOL_KEEP = t !== 'trace' && !!keep;
-  SK.mode = ['move', 'merge', 'delete'].includes(t) ? t : null;
+  SK.mode = ['move', 'merge', 'delete', 'corner'].includes(t) ? t : null;
   SK.first = null; SK.drag = null; SK.live = null; SK.dropOn = null;
   document.querySelectorAll('#ws-tools [data-tool]').forEach(b => { const on = b.dataset.tool === t; b.setAttribute('aria-pressed', String(on)); b.classList.toggle('locked', on && TOOL_KEEP); });
   const ban = $('du-skel-banner');
@@ -2025,12 +2054,17 @@ function duDraw() {
     duEl('polyline', { points: duPts(P), fill: 'none', stroke: 'var(--accent)', 'stroke-width': 4, 'stroke-opacity': 0.55, 'vector-effect': 'non-scaling-stroke', 'stroke-linejoin': 'round', 'stroke-linecap': 'round' }, flip);
     stroke.forEach(ref => { const e = E[ref.slice(0, -1)]; arrow(ref.endsWith('+') ? e.points : e.points.slice().reverse(), flip, 'var(--accent)'); });
   });
+  const cnSet = new Set(g.cn || []);
   Object.entries(g.nd).forEach(([nid, [x, y]]) => {
     if (g.splitNodes.has(nid)) {
       const r = 0.6 * w;
       duEl('polygon', { points: duPts([[x, y + r], [x + r, y], [x, y - r], [x - r, y]]), fill: 'var(--warn)', stroke: 'var(--paper)', 'stroke-width': 1.5, 'vector-effect': 'non-scaling-stroke' }, flip);
     } else if (g.lifts.has(nid)) {
       duEl('circle', { cx: x, cy: y, r: 0.6 * w, fill: 'none', stroke: 'var(--warn)', 'stroke-width': 3, 'vector-effect': 'non-scaling-stroke' }, flip);
+    }
+    if (cnSet.has(nid)) {                      // a corner (or a junction marked sharp): a small square
+      const r = 0.3 * w;
+      duEl('rect', { x: x - r, y: y - r, width: 2 * r, height: 2 * r, fill: 'none', stroke: 'var(--ink)', 'stroke-width': 1.5, 'stroke-opacity': 0.8, 'vector-effect': 'non-scaling-stroke' }, flip);
     }
     duEl('circle', { cx: x, cy: y, r: 0.14 * w, fill: 'var(--ink)', 'fill-opacity': 0.75 }, flip);
     if (showNodes) {
@@ -2670,7 +2704,7 @@ document.addEventListener('keydown', e => {
   if (k === ' ') { e.preventDefault(); if (document.activeElement && document.activeElement.blur) document.activeElement.blur(); duPlay(); return; }
   if (k === '?') { e.preventDefault(); togglePop($('du-help'), $('du-help-pop')); return; }
   if (k === 'Enter' && !(e.target.closest && e.target.closest('button, a, input, select, textarea'))) { e.preventDefault(); duLooksRight(false); return; }
-  const tool = { t: 'trace', s: 'split', v: 'move', m: 'merge', x: 'delete' }[k.toLowerCase()];
+  const tool = { t: 'trace', s: 'split', v: 'move', m: 'merge', x: 'delete', c: 'corner' }[k.toLowerCase()];
   if (tool) { e.preventDefault(); setTool(tool === TOOL && !e.shiftKey ? 'trace' : tool, e.shiftKey); return; }
   if (/^[1-9]$/.test(k)) { e.preventDefault(); duPickGuess(+k - 1); return; }
   const v = { e: 'du-edges', n: 'du-nodes', p: 'du-speed-on' }[k.toLowerCase()];
