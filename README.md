@@ -72,8 +72,10 @@ comes from Tempo and Flow, and σ and μ change only the strokes, so they change
 overlap (off: each start waits for the changed stroke before it, and σ and μ act like a second
 tempo; the default hand is the same either way; Hand variants only). The variants tab shows the
 main settings; the rest (size law, pen-up time, pauses, down-strokes' own σ and μ, the free-hand
-fit's joins and corners) are under Advanced. Variants have Tilt (every direction turned) and Slant
-(a lean, like italics). Under the speed profile, the glyph window lists every movement in the model's terms:
+fit's joins and corners) are under Advanced. Variants have Tilt (every direction turned), Slant
+(a lean, like italics) and Retrace loop (where the pen goes straight back over a line, as at the foot of
+Y's stem, it comes back beside it instead: a loop that opens towards where the pen goes next; it shows
+open from about 1.3 stroke widths). Under the speed profile, the glyph window lists every movement in the model's terms:
 t₀, duration, D, μ, σ, θs, θe. Smooth joins sets how strictly two movements share their direction where they meet (against
 following the font as closely as possible), Corners from the angle at which a join stays a corner. A plain pen line for now; other pens later.
 
@@ -100,18 +102,29 @@ an `.otf`, or a `.zip` of a `.ufo` into a project: the glyph grid appears at onc
 characters they map to). **Compute pen paths** analyses every glyph in parallel with a progress
 bar (Ikshu's 1,500 glyphs: about 15 s; again after a change: only what changed). The cards then
 show each glyph's path and start, `?` on the ones worth checking; filter by those, by hand-fixed,
-by no path. A glyph opens the **glyph workspace** in place of the grid (its address,
+by no path; hovering a card shows which way its pen goes (an arrow on every edge it walks) and
+where each stroke starts (numbered), and plays it in the current hand. With a hand variant, every
+card in view shows the letter as that hand draws it (drawn a few at a time, again whenever a setting
+changes), so a change shows across the whole grid. **Grid ▾** (beside the filters) holds how the grid
+shows them: Size; on hover, Play it, its speed (½×–8×), Keep playing, Arrows and start dots; on the
+cards, Pen path (font form) and Hand forms (hand variants). Kept in the browser, not the project. The **Handwriting** sits above the grid (Hide folds it to one
+line: the kind of hand, which hand, how many letters have their own settings). A click on a glyph
+shows it beside the grid: written in the current hand (Play, its speed profile), with two tabs:
+**Hand**, "Overrides for …": how this hand writes that letter alone (every setting of its kind; an override is bold,
+↺ gives it the hand's again; kept with the hand, so each saved hand has its own; "Save to …" keeps it
+in the saved hand it came from), and **Path**, its fix in chips and its guesses as small drawings (a
+click picks one; Save fixes). A double-click (or Enter, or Workspace ↗) opens the **glyph workspace** in place of the grid (its address,
 `#/p/…/f/…/g/NAME`, reopens it; Back returns to the grid): the canvas always fits the glyph; a bar
 with the list being walked ("Worth checking 12 / 393", ← →), Play and its speed, Undo / Redo (one
 history per glyph: strokes, guesses, splits, skeleton edits), View (edge ids, node ids, the speed
 profile, the path as text) and "?" (the rules); tools down the side: **Trace** (the default: draw
 it as written, fitted onto the centreline; double-click the line to split it), **Split** (a tap),
-**Move**, **Merge**, **Delete**; one status line under the canvas; on the right the glyph's name and
+**Move**, **Merge**, **Delete**, **Corner** (make a turn sharp, mark a junction sharp, or undo a corner); one status line under the canvas; on the right the glyph's name and
 character, chips for its state (Auto, Guess #2, Traced, splits, skeleton edits, not saved, flags),
 the guesses as small drawings (where each stroke starts, which way it goes, what is walked twice,
 dashed; the cost under each; hover shows one on the canvas; click or 1–9 picks), Revert to Auto, **✓ Looks right** (Enter: marks the glyph reviewed and goes
 to the next; the grid's "To check" lists those worth checking that are neither reviewed nor fixed,
-"Reviewed ✓" the others; saved with the fixes as `reviewed`) and "Save n changes" (⌘S). Keys: T S V M X tools (Shift keeps
+"Reviewed ✓" the others; saved with the fixes as `reviewed`) and "Save n changes" (⌘S). Keys: T S V M X C tools (Shift keeps
 one), Space play, Esc (back to Trace, drop an unfinished trace, then to the grid), ⌘Z / ⇧⌘Z.
 **Skeleton** (the Move, Merge, Delete tools; each acts once, then it is Trace again, unless kept;
 the canvas is framed and a pill names the tool): Delete a node (an end takes its spur, a

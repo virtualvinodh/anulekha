@@ -123,13 +123,24 @@ class Store:
     HANDWRITING = {"tempo": (80, 1500), "sizeLaw": (0, 1), "ovSmooth": (0, 0.9), "ovSharp": (0, 0.9), "sigma": (0.1, 1.2),
                    "peak": (0.2, 0.95), "cutDeg": (10, 180), "split": (1, 4), "lift": (0.2, 4), "pauses": (0, 4), "variation": (0, 1),
                    "curve": (0, 2), "free": bool, "joinSmooth": (0, 1), "cornerDeg": (30, 180), "shake": (0, 1), "response": bool,
-                   "downSigma": (0.3, 3), "downMu": (0.3, 3), "tilt": (-45, 45), "slant": (-45, 45)}
+                   "downSigma": (0.3, 3), "downMu": (0.3, 3), "tilt": (-45, 45), "slant": (-45, 45), "loop": (0, 3)}
+    LETTERS_MAX = 20000         # a hand's own settings for single letters: {glyph name: {setting: value}}
 
     @classmethod
     def check_handwriting(cls, h):
         if not isinstance(h, dict): raise ValueError("handwriting is a map of settings")
         out = {}
         for k, v in h.items():
+            if k == "letters":
+                if not isinstance(v, dict) or len(v) > cls.LETTERS_MAX: raise ValueError("letters is a map of glyph name to settings")
+                letters = {}
+                for name, st in v.items():
+                    if not isinstance(name, str) or not name or len(name) > 200: raise ValueError("letters: a glyph name")
+                    if not isinstance(st, dict) or {"free", "response", "letters"} & set(st): raise ValueError(f"letters: {name}: a map of settings")
+                    st = cls.check_handwriting(st)
+                    if st: letters[name] = st
+                if letters: out[k] = letters
+                continue
             if k not in cls.HANDWRITING: raise ValueError(f"no handwriting setting {k!r}")
             if cls.HANDWRITING[k] is bool:
                 if not isinstance(v, bool): raise ValueError(f"{k}: true or false")

@@ -163,7 +163,21 @@ Other hand settings (`writer.js` STYLE): sizeLaw, ovSmooth/ovSharp (Flow), cutDe
 pauses, variation (slow AR(1) drift at joins, shared by both movements), shake (fresh turns,
 high-passed so the line wobbles without wandering), curve (bends tighter/wider, stroke keeps its
 length), tilt (every θ turned), slant (a shear, `Anulekha.lean`), downSigma/downMu (down-strokes'
-own σ, μ), joinSmooth, cornerDeg. Dots: a tap of `DOT_TIME` (0.55) × a short movement's time.
+own σ, μ), joinSmooth, cornerDeg, loop. Dots: a tap of `DOT_TIME` (0.55) × a short movement's time.
+
+**Retrace loop** (`loop`, stroke widths, hand variants only; 2026-11-26): `cornerPoints` finds each
+back-and-forth in a stroke (an edge then its reverse, extended outwards: out s0..s1, back s1..s2);
+`loopLine` makes the line the free hand fits go round: a half circle of diameter d at the turn,
+then the way back offset by d, easing onto the line over its last ≤ 2 widths; the side is the one
+the pen turns to after s2 (at a stroke's end: away from where it came). Skipped where either leg is
+shorter than 2d. Same-direction retraces (R's bar walked twice) are not loops. The pen is 1.15 w
+wide, so a loop shows open from ~1.3.
+
+**Per-letter settings** (`letters`: {glyph name: {setting: value}} inside a hand's settings;
+2026-11-26, the owner chose "each hand keeps its own"): `Anulekha.letterStyle(hand, name)` puts them
+on top; `reveal` takes each placement's own hand (pauses, tilt, slant, motion, air time; units by
+unit name), and `handStyle` keeps `letters` for font-form hands (only FONT_FORM keys then apply).
+The editor's timeline does the same. The server checks them like any setting (`LETTERS_MAX`).
 
 Lessons from getting here (don't repeat): scaling every turn curls letters (headings integrate);
 independent per-movement jitter kinks joins; fixed pulse durations made large σ spiky (σ must
@@ -248,8 +262,22 @@ analysis.
 Projects (folders with `anulekha.json`, `fonts/`, `fixes/<font>.json`, `texts/`, `categories/`,
 `build/<font>/`). Drop TTF / OTF / zipped UFO; Compute (parallel, cached); grid with one shared
 scale per font (5th-95th percentile frame) and a Size slider; categories (drag selected glyphs);
-glyph workspace (in place of the grid, `…/g/NAME` in the address; tools Trace / Split / Move / Merge /
-Delete, one-shot unless kept; one status line; one undo per glyph (`HIST`); chips; Save n fixes; "?"
+the font page (2026-11-26, the owner's layout): the Handwriting on top (`#handbar`; settings left,
+sliders in columns; folds to a summary line), the grid below, and beside it the letter clicked
+(`#letter`: its preview, the hand's preview moved here, and tabs Hand = its own settings in the hand
+being edited, Path = chips + guesses to pick + Save fixes; `HAND.from` is the saved hand last taken
+up, for "Save to …"). Cards: click = that letter, double-click / Enter = the workspace, Cmd/Shift-click
+= select for categories, hover = arrows on each edge walked (40 % along, so both ways show apart)
+and numbered start dots, then (180 ms) it plays once in the current hand (`cardPlay`, the editor's
+`animate` into a `.cm` layer; leaving stops it). A hand variant in the workbench: cards in view show
+the letter as the hand draws it (`HF`: IntersectionObserver, ~14 ms slices, cached per
+JSON(HAND.draft); `handPreview` calls `hfRefresh`, 250 ms debounce; switching kind re-renders the
+grid). The Hand tab is titled "Overrides for NAME". **Grid ▾** (`GRID_OPTS`, one entry per setting:
+group, key, label, kind check | choice, def, tip, redraw; `GOPT` in localStorage `anulekha.grid`;
+Size stays `anulekha.zoom`): hover play / speed (`animate`'s `speed`) / keep playing / arrows and
+dots; cards: pen path, hand forms. Add new grid settings there. The workspace's Hand drawer (H) borrows `#hand` and gives it back to
+`#handbar`. Glyph workspace (in place of the grid, `…/g/NAME` in the address; tools Trace / Split / Move / Merge /
+Delete / Corner, one-shot unless kept; one status line; one undo per glyph (`HIST`); chips; Save n fixes; "?"
 holds the rules: the UI/UX review (2026-11-26) asked for little text on screen; ✓ Looks right marks a
 glyph reviewed, fixes file `reviewed` list, filters "To check" / "Reviewed"), guesses with costs, Play, playback speed ½×–4× or any, edge/node ids,
 speed profile with a per-movement table t0 / lasts / D / μ / σ / θs / θe); Writing habits panel;
@@ -305,7 +333,8 @@ light/dark, own dialogs.
 2. One source of truth for Ikshu's ductus (the project vs Ikshu's pipeline).
 3. Ductus variants per font (several stroke orders shipped in one package, a second menu).
 4. "Load hands…" inside the library's hand menu (the demo has its own button).
-5. Per-letter adjustments (a glyph slower / more upright) and per-movement editing in the table.
+5. Per-movement editing in the table (per-letter settings are done: `letters`); per-letter ranking
+   weights (the Path tab only picks guesses); one letter panel for several selected letters.
 6. Pens: ink thinner at speed, nib angle; slant/tilt exist.
 7. A font export of a hand (stroked free-hand paths -> OTF), skipped for now.
 8. Ikshu: add `uni25CC` (dotted circle) to its glyph list so it gets 16 taps; teach Ikshu's own
@@ -318,5 +347,4 @@ light/dark, own dialogs.
     always retracing (`augmentations` never lifts). Gives R lifted at its top-left corner, Y in two
     strokes. A split point on a corner node should then re-rank with it as a forced lift, not just
     break guess #1 (which would leave R's stem written upwards).
-12. Retraces drawn as a loop (a hand-variant setting: the way back runs beside the way out, the
-    loop opening towards the next stroke) — proposed, not started.
+12. Retrace loop: done (`loop`, above). Separated retraces (a pen lift instead) are item 11.

@@ -72,8 +72,11 @@
   .gcard:hover { box-shadow: var(--shadow); border-color: var(--trace); }
   .gcard:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
   .gcard svg { width: 100%; height: calc(84px * var(--cz)); display: block; }
-  .zoom { display: inline-flex; align-items: center; gap: 6px; color: var(--dim); font-size: 0.8rem; margin-left: auto; }
-  .zoom input { width: 110px; accent-color: var(--accent); }
+  .gopt-wrap { margin-left: auto; }
+  .gopt-pop { left: auto; right: 0; width: 300px; padding: 10px 12px; }
+  .gopt-pop h4 { margin: 10px 6px 2px; font-size: 0.72rem; letter-spacing: 0.06em; text-transform: uppercase; color: var(--dim); }
+  .gopt-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 5px 6px; font-size: 0.82rem; }
+  .gopt-row input[type="range"] { width: 140px; accent-color: var(--accent); }
   .gcard .nm { font: 0.66rem/1.2 ui-monospace, "SF Mono", Menlo, monospace; color: var(--dim); max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .gcard .badge { position: absolute; top: 4px; right: 6px; font-size: 0.72rem; }
   .gcard .badge.fix { color: var(--accent); }
@@ -104,6 +107,7 @@
   #selbar { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-top: 8px; padding: 6px 10px; border: 1px solid var(--line);
     border-radius: 10px; background: var(--card); box-shadow: var(--shadow); font-size: 0.85rem; }
   #selbar .btn { padding: 4px 10px; }
+  .gcard.cur { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent); }
   .gcard.sel { border-color: var(--ink); box-shadow: inset 0 0 0 1.5px var(--ink); background: var(--hover); }
   #dragimg { position: fixed; top: -200px; left: -200px; padding: 4px 11px; border-radius: 999px; background: var(--ink); color: var(--paper); font-size: 0.8rem; }
   /* a small menu (Add to…) and the dialog that replaces the browser's prompt / confirm */
@@ -127,17 +131,40 @@
   .themebtn:hover { color: var(--ink); border-color: var(--ink); }
   .btn:hover { background: var(--hover); }
   .btn.primary:hover { background: var(--accent); opacity: 0.88; }
-  /* the font page: grid + the writing-habits panel */
-  .fontpage { display: grid; grid-template-columns: minmax(0, 1fr) 310px; gap: 22px; align-items: start; }
+  /* the font page: the handwriting on top, the glyphs below, the letter clicked beside them */
+  .fontpage { display: grid; grid-template-columns: minmax(0, 1fr) 330px; gap: 14px 22px; align-items: start; }
+  .fontpage > #handbar { grid-column: 1 / -1; }
   @media (max-width: 980px) { .fontpage { grid-template-columns: 1fr; } }
-  #habits { position: sticky; top: 70px; background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px;
-    display: flex; flex-direction: column; gap: 10px; max-height: calc(100vh - 90px); overflow-y: auto; font-size: 0.85rem; }
-  #habits h2 { margin: 0; }
-  #habits > * { flex-shrink: 0; }
+  #handbar { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 12px 16px; font-size: 0.85rem; }
+  #letter { position: sticky; top: calc(var(--hh, 50px) + 12px); background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px;
+    display: flex; flex-direction: column; gap: 10px; max-height: calc(100vh - var(--hh, 50px) - 24px); overflow-y: auto; font-size: 0.85rem; }
+  #letter > * { flex-shrink: 0; }
   #rank, #hand { display: flex; flex-direction: column; gap: 10px; }
   #rank h2 { margin: 0; }
   #rank > *, #hand > * { flex-shrink: 0; }
-  #hand { border-top: 1px solid var(--line); padding-top: 14px; margin-top: 4px; }
+  /* the handwriting: on the page, its settings left and the sliders in columns (folds to one line);
+     in the workspace's drawer, one column */
+  .hhead { display: flex; align-items: baseline; gap: 12px; } .hhead h2 { margin: 0; } .hhead .hsum { color: var(--dim); flex: 1; min-width: 0; }
+  #ws-drawer .hhead .linkbtn, #ws-drawer .hhead .hsum { display: none; }
+  .hcol { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+  .hsliders { display: flex; flex-direction: column; gap: 6px; }
+  #handbar #hand { display: grid; grid-template-columns: minmax(230px, 290px) minmax(0, 1fr); gap: 10px 26px; align-items: start; }
+  #handbar #hand .hhead { grid-column: 1 / -1; }
+  #handbar .hsliders { display: grid; grid-template-columns: repeat(auto-fill, minmax(270px, 1fr)); gap: 6px 22px; }
+  #handbar.folded #hand .hcol { display: none; }
+  @media (max-width: 980px) { #handbar #hand { grid-template-columns: 1fr; } }
+  /* the letter clicked: its preview, its own settings in this hand, its path */
+  .lp-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
+  .lp-head h3 { margin: 0; font: 600 1rem/1.3 ui-monospace, "SF Mono", Menlo, monospace; word-break: break-all; }
+  .lp-head .ch { font-family: var(--projfont, inherit); font-size: 1.3rem; margin-right: 4px; }
+  .hrow.own > span:first-child { font-weight: 700; }
+  .hrow .rs { border: none; background: none; color: var(--dim); cursor: pointer; padding: 0 0 0 4px; font-size: 0.85rem; }
+  .hrow .rs:hover { color: var(--ink); }
+  .hrow.lrow { grid-template-columns: 104px 1fr 52px 16px; }
+  #lp-chips { display: flex; flex-wrap: wrap; gap: 4px; }
+  .gcard .cm { pointer-events: none; }
+  .gcard.playing svg > g > :not(.cm) { opacity: 0.25; }
+  .lp-title { margin: 4px 0 0; font-size: 0.85rem; }
   .hrow { display: grid; grid-template-columns: 104px 1fr 52px; gap: 8px; align-items: center; }
   .hrow input { width: 100%; accent-color: var(--accent); }
   .hrow .val { text-align: right; font-variant-numeric: tabular-nums; font-size: 0.8rem; }
@@ -295,13 +322,13 @@
   .ws-foot { position: sticky; bottom: 0; margin-top: auto; background: var(--card); padding: 10px 0 14px; border-top: 1px solid var(--line); display: flex; flex-direction: column; gap: 6px; }
   .ws-foot button { width: 100%; padding: 8px; border-radius: 8px; border: 1px solid var(--accent); background: var(--accent); color: var(--accent-ink); font: inherit; font-weight: 600; cursor: pointer; }
   .ws-foot button:disabled { background: var(--paper); color: var(--dim); border-color: var(--line); cursor: default; font-weight: 500; }
-  #du-guesses { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-top: 6px; }
-  #du-guesses button { all: unset; box-sizing: border-box; cursor: pointer; border: 1px solid var(--line); border-radius: 8px; padding: 4px 4px 3px; background: var(--paper); display: flex; flex-direction: column; align-items: stretch; }
-  #du-guesses button:hover, #du-guesses button:focus-visible { border-color: var(--ink); }
-  #du-guesses button[aria-selected="true"] { border: 2px solid var(--ink); padding: 3px 3px 2px; }
-  #du-guesses svg { width: 100%; aspect-ratio: 1; display: block; }
-  #du-guesses .gl { display: flex; justify-content: space-between; font-size: 0.7rem; color: var(--dim); font-variant-numeric: tabular-nums; padding: 2px 3px 0; }
-  #du-guesses .gl b { color: var(--ink); font-weight: 600; }
+  :is(#du-guesses, #lp-guesses) { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-top: 6px; }
+  :is(#du-guesses, #lp-guesses) button { all: unset; box-sizing: border-box; cursor: pointer; border: 1px solid var(--line); border-radius: 8px; padding: 4px 4px 3px; background: var(--paper); display: flex; flex-direction: column; align-items: stretch; }
+  :is(#du-guesses, #lp-guesses) button:hover, :is(#du-guesses, #lp-guesses) button:focus-visible { border-color: var(--ink); }
+  :is(#du-guesses, #lp-guesses) button[aria-selected="true"] { border: 2px solid var(--ink); padding: 3px 3px 2px; }
+  :is(#du-guesses, #lp-guesses) svg { width: 100%; aspect-ratio: 1; display: block; }
+  :is(#du-guesses, #lp-guesses) .gl { display: flex; justify-content: space-between; font-size: 0.7rem; color: var(--dim); font-variant-numeric: tabular-nums; padding: 2px 3px 0; }
+  :is(#du-guesses, #lp-guesses) .gl b { color: var(--ink); font-weight: 600; }
   .du-note { color: var(--dim); font-size: 0.78rem; line-height: 1.4; }
   .du-note.bad { color: var(--warn); }
   .du-note.good { color: var(--good); }
@@ -599,7 +626,7 @@ async function showFont(pid, fid) {
   crumbs([[`#/p/${enc(pid)}`, p.name], [`#/p/${enc(pid)}/f/${enc(fid)}`, fid]]);
   HAB.saved = normProfile(p.profile); HAB.draft = JSON.parse(JSON.stringify(HAB.saved)); HAB.stale = !!f.stale;
   HAND.draft = Object.assign({}, Anulekha.STYLE, p.handwriting || {}); HAND.preview = null; HAND.hands = p.hands || []; HAND.defaultHand = p.defaultHand || null;
-  app.innerHTML = `<div class="fontpage"><div class="fmain"><div class="fhead"><div class="toolbar">
+  app.innerHTML = `<div class="fontpage"><section id="handbar" aria-label="Handwriting"><div id="hand"></div></section><div class="fmain"><div class="fhead"><div class="toolbar">
       <span class="ws-popwrap"><span class="splitbtn"><button class="btn primary" id="compute"></button><button class="btn primary" id="compute-more" aria-haspopup="true" aria-expanded="false" title="How the pen paths are ranked (writing direction, weights)">▾</button></span>
         <div class="ws-pop rank-pop" id="rank-pop" hidden><div id="rank"></div></div></span>
       <div id="progress" hidden><div class="bar"><i></i></div><span class="note" id="ptext"></span><button class="btn" id="pcancel">Cancel</button></div>
@@ -612,9 +639,20 @@ async function showFont(pid, fid) {
     <div id="wao" hidden></div>
     <div id="catbar"><div class="cats" id="cats"></div><div id="selbar" hidden></div></div>
     <div class="toolbar" id="gtools"><input type="search" id="q" placeholder="Search name or character" size="26"><div class="chips" id="chips"></div>
-      <label class="zoom" title="Every glyph is drawn at the same scale, so small signs stay small">Size <input type="range" id="zoom" min="0.8" max="2.6" step="0.1"></label></div></div>
+      <span class="ws-popwrap gopt-wrap"><button type="button" class="btn" id="gopt-btn" aria-haspopup="true" aria-expanded="false" title="How the grid shows the glyphs: size, playing on hover, what the cards draw">Grid ▾</button>
+        <div class="ws-pop gopt-pop" id="gopt-pop" hidden><div class="gopt-row" title="Every glyph is drawn at the same scale, so small signs stay small"><span>Size</span><input type="range" id="zoom" min="0.8" max="2.6" step="0.1"></div><div id="gopt-rows"></div></div></span></div></div>
     <div id="grid"></div><div id="empty" hidden>Nothing matches.</div></div>
-    <aside id="habits" aria-label="Handwriting"><div id="hand"></div></aside></div>`;
+    <aside id="letter" aria-label="This letter">
+      <div class="lp-head"><div><h3 id="lp-name">No letter yet</h3><div class="note" id="lp-chars">Click one to see it written and to change it alone; double-click to open it in the workspace.</div></div>
+        <button class="btn" id="lp-open" title="Trace it, split it, edit its skeleton (or double-click the letter)" disabled>Workspace ↗</button></div>
+      <div class="row" style="justify-content:space-between"><span class="note" id="hp-name"></span><span class="row" style="gap:6px"><span class="pspeed" title="Playback speed"></span><button class="btn" id="hp-play">▶ Play</button></span></div>
+      <svg id="hp-glyph" role="img" aria-label="The letter, written"></svg>
+      <div id="hp-attempts" hidden></div>
+      <svg id="hp-speed" role="img" aria-label="Its speed over time"></svg>
+      <div class="note" id="hp-note"></div>
+      <div class="seg lp-tabs" role="tablist" aria-label="This letter"><button type="button" role="tab" data-t="hand" title="How this hand writes this letter alone">Hand</button><button type="button" role="tab" data-t="path" title="Which way its pen path goes">Path</button></div>
+      <div id="lp-body"></div><div class="note" id="lp-msg"></div>
+    </aside></div>`;
   GLYPHS = await (await fetch(`/api/projects/${enc(pid)}/fonts/${enc(fid)}/glyphs`)).json();
   GLYPH = {}; GLYPHS.forEach(g => { GLYPH[g.name] = g; });
   makeFrame();
@@ -635,11 +673,14 @@ async function showFont(pid, fid) {
   $('saveall').onclick = () => duSave($('cmsg'));
   let cz = 1.3;
   try { cz = parseFloat(localStorage.getItem('anulekha.zoom')) || cz; } catch (e) { }
+  renderGridOpts();
+  $('gopt-btn').onclick = () => togglePop($('gopt-btn'), $('gopt-pop'));
   $('zoom').value = cz; $('grid').style.setProperty('--cz', cz);
   $('zoom').oninput = () => { $('grid').style.setProperty('--cz', $('zoom').value); try { localStorage.setItem('anulekha.zoom', $('zoom').value); } catch (e) { } };
   $('q').value = QUERY;
   $('q').oninput = () => { QUERY = $('q').value; renderGrid(); };
   loadFontFace();
+  LETTER = null; HAND.from = null; initLetter();
   renderTabs(); renderCats(); renderChips(); renderGrid(); computeState(f.job || null); renderHabits(); renderHand();
   if (f.job && f.job.running) poll();
 }
@@ -717,8 +758,13 @@ function frameSVG(b, ink) {
 }
 function cardSVG(g) {
   const b = g.bounds || [0, 0, g.width || 500, 700];
-  let ink = `<path d="${g.d}" fill="var(--glyph)" fill-opacity="${DU[g.name] ? 0.22 : 0.9}"/>`;
-  if (DU[g.name]) {
+  if (DU[g.name] && hfKey()) {                   // a hand variant: the letter as the hand draws it (HF fills it in)
+    const done = HF.key === hfKey() && HF.done.get(g.name);
+    return frameSVG(b, `<path d="${g.d}" fill="var(--glyph)" fill-opacity="0.13"/>${done ? `<g class="hf">${done}</g>` : ''}`);
+  }
+  const showPath = DU[g.name] && GOPT.cardPath;
+  let ink = `<path d="${g.d}" fill="var(--glyph)" fill-opacity="${showPath ? 0.22 : 0.9}"/>`;
+  if (showPath) {
     const gr = duGraph(g.name, (duFixes[g.name] && duFixes[g.name].splits) || []), w = gr.w;
     const path = duPathOf(gr, duFixes[g.name]);
     let ok = true;
@@ -750,10 +796,13 @@ function renderGrid() {
   const frag = document.createDocumentFragment();
   shown.forEach(n => {
     const g = GLYPH[n], c = document.createElement('div');
-    c.className = 'gcard' + (SEL.has(n) ? ' sel' : ''); c.tabIndex = 0; c.dataset.name = n; c.draggable = true;
-    c.title = `${n}${g.unicodes.length ? ' · ' + chars(g) + ' ' + uplus(g) : ''}${DU[n] ? '' : g.empty ? ' · empty' : view.computed ? ' · no pen path found' : ''}`;
+    c.className = 'gcard' + (SEL.has(n) ? ' sel' : '') + (n === LETTER ? ' cur' : ''); c.tabIndex = 0; c.dataset.name = n; c.draggable = true;
+    c.title = `${n}${g.unicodes.length ? ' · ' + chars(g) + ' ' + uplus(g) : ''}${DU[n] ? '' : g.empty ? ' · empty' : view.computed ? ' · no pen path found' : ''}\nClick: this letter, at the side · double-click: the workspace`;
     c.innerHTML = cardHTML(g);
     c.onclick = e => cardClick(e, n);
+    c.ondblclick = () => openWin(n);
+    c.onmouseenter = () => { cardMarksOn(c, n); cardPlay(c, n); };
+    c.onmouseleave = () => cardMarksOff(c);
     c.onkeydown = e => { if (e.key === 'Enter') openWin(n); else if (e.key === ' ') { e.preventDefault(); selToggle(n); } };
     c.ondragstart = e => cardDrag(e, n);
     c.ondragend = () => document.querySelectorAll('.over').forEach(x => x.classList.remove('over'));
@@ -762,7 +811,7 @@ function renderGrid() {
   grid.appendChild(frag);
   $('empty').hidden = shown.length > 0;
   $('empty').textContent = CAT !== 'all' && !catGlyphs().length ? `Nothing in ${CAT} yet: select glyphs in All and drag them onto its name.` : 'Nothing matches.';
-  updateSaveAll();
+  updateSaveAll(); renderLetter(); hfObserve();
 }
 function refreshCard(n) {
   const c = $('grid') && $('grid').querySelector(`.gcard[data-name="${CSS.escape(n)}"]`);
@@ -897,7 +946,8 @@ function cardClick(e, n) {
     e.preventDefault(); window.getSelection().removeAllRanges();
     return paintSel();
   }
-  openWin(n);
+  SEL.clear(); SEL.add(n); selAnchor = n; paintSel();
+  setLetter(n);
 }
 function cardDrag(e, n) {
   if (!SEL.has(n)) { SEL.clear(); SEL.add(n); selAnchor = n; paintSel(); }
@@ -983,10 +1033,13 @@ function renderUnitGrid() {
   const frag = document.createDocumentFragment();
   shown.forEach(n => {
     const c = document.createElement('div');
-    c.className = 'gcard'; c.tabIndex = 0; c.dataset.name = n;
+    c.className = 'gcard' + (n === LETTER ? ' cur' : ''); c.tabIndex = 0; c.dataset.name = n;
     c.title = DU[n].kd === 'syllable' ? `${n}: a syllable written as one` : `${unitLabel(n)}${DU[n].ex ? ', as in ' + DU[n].ex : ''}`;
     c.innerHTML = unitCardHTML(n);
-    c.onclick = () => openWin(n);
+    c.onclick = () => setLetter(n);
+    c.ondblclick = () => openWin(n);
+    c.onmouseenter = () => { cardMarksOn(c, n); cardPlay(c, n); };
+    c.onmouseleave = () => cardMarksOff(c);
     c.onkeydown = e => { if (e.key === 'Enter') openWin(n); };
     frag.appendChild(c);
   });
@@ -1203,7 +1256,7 @@ async function applyHabits() {
 // ---------------------------------------------------------------- Handwriting: how the pen moves
 // Anulekha.motion's parameters (writer.js STYLE), for the whole project; saved as they change (no
 // recompute: the paths stay). Used by Play, the speed profile and the preview here.
-const HAND = { draft: null, preview: null, saveT: 0, raf: 0, chart: null };
+const HAND = { draft: null, preview: null, saveT: 0, raf: 0, chart: null, from: null };    // from: the saved hand last taken up
 const pctf = v => Math.round(v * 100) + '%';
 const HAND_PARAMS = [
   ['tempo', 'Tempo', 120, 900, 10, v => v + ' ms', 'How long a movement of 300 font units takes. Lower: a faster writer.'],
@@ -1224,6 +1277,7 @@ const HAND_PARAMS = [
   ['slant', 'Slant', -30, 30, 1, v => v + '°', 'Free hand: the letter leans like italics, uprights leaning and the baseline staying (a shear of the drawn letter, not a model parameter). Positive: to the right.'],
   ['downSigma', 'Down-strokes σ', 0.5, 2, 0.05, v => v.toFixed(2) + '×', 'Down-strokes\' σ, times this; up-strokes keep σ. Writers often move differently going down than up.'],
   ['downMu', 'Down-strokes μ', 0.5, 2, 0.05, v => v.toFixed(2) + '×', 'Down-strokes\' response time (e^μ), times this; above 1, slower down-strokes.'],
+  ['loop', 'Retrace loop', 0, 3, 0.1, v => v > 0 ? v.toFixed(1) + ' w' : 'off', 'Free hand: where the pen goes straight back over a line it has just drawn (a retrace), it comes back beside it instead, a loop this many stroke widths wide (centre to centre) that opens towards where the pen goes next. It shows open from about 1.3 (the pen is 1.15 wide); below that it fills in. Off: back over the same line.'],
   ['curve', 'Curvature', 0, 2, 0.05, v => v.toFixed(2) + '×', 'Free hand: above 1, the bends get tighter (shorter) and the straighter parts make up the length; below 1, the bends get rounder and wider. The headings stay, so nothing kinks or turns.'],
 ];
 // Two kinds of hand, two tabs. Font form: the font's outline traced; only what changes the speed and
@@ -1234,18 +1288,28 @@ const HAND_PARAMS = [
 const HAND_PINNED_ONLY = ['cutDeg', 'split'];
 const handShown = free => HAND_PARAMS.filter(([k]) => free ? !HAND_PINNED_ONLY.includes(k) : Anulekha.FONT_FORM.includes(k));
 // the main controls; the rest under Advanced (font form: all of them)
-const HAND_MAIN = ['tempo', 'ovSmooth', 'ovSharp', 'sigma', 'peak', 'variation', 'shake', 'curve', 'tilt', 'slant', ...Anulekha.FONT_FORM];
+const HAND_MAIN = ['tempo', 'ovSmooth', 'ovSharp', 'sigma', 'peak', 'variation', 'shake', 'curve', 'tilt', 'slant', 'loop', ...Anulekha.FONT_FORM];
 const HAND_PRESETS = Object.assign({ Default: {} }, Anulekha.PRESETS);     // the library's ready-made hands (Default: both kinds)
 const isVariant = st => !!(st && st.free === true);
 const presetsFor = free => Object.keys(HAND_PRESETS).filter(n => n === 'Default' || isVariant(HAND_PRESETS[n]) === free);
+// a hand's own settings for single letters ({glyph name: {setting: value}}), as a comparable string
+const lettersKey = st => JSON.stringify(Object.entries((st && st.letters) || {}).filter(([, o]) => o && Object.keys(o).length)
+  .map(([n, o]) => [n, Object.entries(o).sort()]).sort());
 const handIs = pr => (pr === HAND_PRESETS.Default || isVariant(pr) === !!HAND.draft.free) &&
-  handShown(!!HAND.draft.free).every(([k]) => Math.abs(HAND.draft[k] - Object.assign({}, Anulekha.STYLE, pr)[k]) < 1e-9);
+  handShown(!!HAND.draft.free).every(([k]) => Math.abs(HAND.draft[k] - Object.assign({}, Anulekha.STYLE, pr)[k]) < 1e-9) &&
+  lettersKey(HAND.draft) === lettersKey(pr);
 const handPreset = name => Object.assign({}, Anulekha.STYLE, HAND_PRESETS[name], { free: !!HAND.draft.free, response: HAND.draft.response });
 // saved hands: the project's own named settings. A font-form hand keeps only its speed settings; a
 // variant every setting and free: true. Keep the start times is the workbench's, not a hand's
 const handKeys = () => HAND_PARAMS.map(([k]) => k);
-const handOf = st => isVariant(st) ? Object.assign(Object.fromEntries(handKeys().map(k => [k, st[k]])), { free: true })
-  : Object.fromEntries(Anulekha.FONT_FORM.map(k => [k, st[k]]));
+// a letter's own settings kept with the hand: those of its kind (font form: speed, lifts, pauses, cuts)
+const lettersFor = (st, keys) => {
+  const L = {};
+  Object.entries(st.letters || {}).forEach(([n, o]) => { const x = Object.fromEntries(Object.entries(o || {}).filter(([k]) => keys.includes(k))); if (Object.keys(x).length) L[n] = x; });
+  return Object.keys(L).length ? { letters: L } : {};
+};
+const handOf = st => isVariant(st) ? Object.assign(Object.fromEntries(handKeys().map(k => [k, st[k]])), { free: true }, lettersFor(st, handKeys()))
+  : Object.assign(Object.fromEntries(Anulekha.FONT_FORM.map(k => [k, st[k]])), lettersFor(st, Anulekha.FONT_FORM));
 const handApply = settings => Object.assign({}, Anulekha.STYLE, settings, { free: isVariant(settings), response: HAND.draft.response });
 function handAdvOpen() { try { return localStorage.getItem('anulekha.handAdvanced') === '1'; } catch (e) { return false; } }
 function renderHand() {
@@ -1256,20 +1320,20 @@ function renderHand() {
   const mine = HAND.hands.map((hd, i) => [hd, i]).filter(([hd]) => isVariant(hd.settings) === free);
   const row = ([k, label, lo, hi, step, fmt, tip]) => `<div class="hrow" title="${esc(tip)}"><span>${label}</span>
       <input type="range" min="${lo}" max="${hi}" step="${step}" value="${d[k]}" data-h="${k}" aria-label="${esc(label)}"><span class="val" data-v="${k}">${fmt(d[k])}</span></div>`;
-  box.innerHTML = `<h2>Handwriting</h2>
+  const using = HAND.hands.find(hd => handIs(hd.settings)) || null, preset = presetsFor(free).find(n => handIs(HAND_PRESETS[n]));
+  const nLetters = Object.keys(d.letters || {}).length;
+  const sum = `${free ? 'Hand variant' : 'Font form'} · ${using ? esc(using.name) + (HAND.defaultHand === using.name ? ' ★' : '') : preset ? preset : 'own settings'}`
+    + (nLetters ? ` · ${nLetters} letter${nLetters > 1 ? 's' : ''} of its own` : '');
+  box.innerHTML = `<div class="hhead"><h2>Handwriting</h2><span class="hsum">${sum}</span><button type="button" class="linkbtn" id="h-fold" title="Fold the handwriting to this line, or open it">${handFolded() ? 'Show' : 'Hide'}</button></div>
+    <div class="hcol">
     <div class="seg htabs" role="tablist" aria-label="Kind of hand"><button type="button" role="tab" data-free="0" aria-selected="${!free}" class="${free ? '' : 'on'}" title="The font's outline, traced: a hand of this kind changes only how the pen moves along it. A page's Default (★) is one">Font form</button><button type="button" role="tab" data-free="1" aria-selected="${free}" class="${free ? 'on' : ''}" title="The model draws the letter itself: every setting applies and the shape follows (the grey in the preview is the font)">Hand variants</button></div>
     <div class="note">${free ? 'The model draws the letter; its shape follows the settings.' : 'Traces the font; only the speed changes.'}</div>
-    <div class="row" style="justify-content:space-between"><span class="note" id="hp-name"></span><span class="row" style="gap:6px"><span class="pspeed" title="Playback speed"></span><button class="btn" id="hp-play">▶ Play</button></span></div>
-    <svg id="hp-glyph" role="img" aria-label="Preview glyph"></svg>
-    <div id="hp-attempts" hidden></div>
-    <svg id="hp-speed" role="img" aria-label="The preview glyph's speed over time"></svg>
-    <div class="note" id="hp-note"></div>
     <div class="hpresets">${presetsFor(free).map(n => `<button type="button" data-p="${n}" class="${handIs(HAND_PRESETS[n]) ? 'on' : ''}" title="A preset">${n}</button>`).join('')}${mine.map(([hd, i]) => `<button type="button" data-u="${i}" class="mine${handIs(hd.settings) ? ' on' : ''}" title="Your hand: click to use it${HAND.defaultHand === hd.name ? '. ★: the Default of pages made from this project' : ''}">${free ? '' : `<span class="cx star" data-act="star" title="${HAND.defaultHand === hd.name ? 'The Default of pages made from this project (click: the library\'s own again)' : 'Make this the Default of pages made from this project'}">${HAND.defaultHand === hd.name ? '★' : '☆'}</span>`}${esc(hd.name)}<span class="cx" data-act="rename" title="Rename">✎</span><span class="cx" data-act="delete" title="Delete">×</span></button>`).join('')}<button type="button" class="add" id="h-saveas" title="Keep these settings as a hand of your own (${free ? 'a hand variant' : 'font form'})">＋ Save as…</button></div>
     <div class="hands-io"><button class="linkbtn" id="h-export" title="Download this project's hands as a file" ${HAND.hands.length ? '' : 'disabled'}>Export hands</button><button class="linkbtn" id="h-import" title="Add hands from a file exported from Anulekha">Import…</button><input type="file" id="h-import-file" accept=".json,application/json" hidden></div>
     ${free ? `<label class="row" title="Ticked, as in the model: σ and μ change the strokes, so how much they overlap; unticked, each start waits for the stroke before it, so σ and μ act like a second Tempo"><input type="checkbox" id="h-resp" ${d.response ? 'checked' : ''}> Keep the start times</label>` : ''}
-    ${shown.filter(([k]) => HAND_MAIN.includes(k)).map(row).join('')}
-    ${shown.some(([k]) => !HAND_MAIN.includes(k)) ? `<details id="h-adv"${handAdvOpen() ? ' open' : ''}><summary>Advanced</summary>${shown.filter(([k]) => !HAND_MAIN.includes(k)).map(row).join('')}</details>` : ''}
-    <div class="note" id="hand-msg"></div>`;
+    <div class="note" id="hand-msg"></div></div>
+    <div class="hcol"><div class="hsliders">${shown.filter(([k]) => HAND_MAIN.includes(k)).map(row).join('')}</div>
+    ${shown.some(([k]) => !HAND_MAIN.includes(k)) ? `<details id="h-adv"${handAdvOpen() ? ' open' : ''}><summary>Advanced</summary><div class="hsliders">${shown.filter(([k]) => !HAND_MAIN.includes(k)).map(row).join('')}</div></details>` : ''}</div>`;
   box.querySelectorAll('input[data-h]').forEach(r => {
     const k = r.dataset.h, fmt = HAND_PARAMS.find(x => x[0] === k)[5];
     r.oninput = () => {
@@ -1279,10 +1343,10 @@ function renderHand() {
       box.querySelectorAll('.hpresets button[data-u]').forEach(b => b.classList.toggle('on', handIs(HAND.hands[+b.dataset.u].settings)));
       handPreview();
     };
-    r.onchange = () => handSave();
+    r.onchange = () => { handSave(); renderLetter(); };
   });
   box.querySelectorAll('.hpresets button[data-p]').forEach(b => b.onclick = () => {
-    HAND.draft = handPreset(b.dataset.p);
+    HAND.draft = handPreset(b.dataset.p); HAND.from = null;
     renderHand(); handSave();
   });
   box.querySelectorAll('.hpresets button[data-u]').forEach(b => b.onclick = e => {
@@ -1294,7 +1358,7 @@ function renderHand() {
       HAND.defaultHand = HAND.defaultHand === n ? null : n;
       return handsSave(HAND.defaultHand ? `${n} is now the Default of pages made from this project.` : 'Pages made from this project write in the library\'s default hand.');
     }
-    HAND.draft = handApply(HAND.hands[i].settings);
+    HAND.draft = handApply(HAND.hands[i].settings); HAND.from = HAND.hands[i].name;
     renderHand(); handSave();
   });
   $('h-saveas').onclick = handSaveAs;
@@ -1304,10 +1368,262 @@ function renderHand() {
   box.querySelectorAll('.htabs button').forEach(b => b.onclick = () => { HAND.draft.free = b.dataset.free === '1'; renderHand(); handSave(); });
   if ($('h-resp')) $('h-resp').onchange = () => { HAND.draft.response = $('h-resp').checked; renderHand(); handSave(); };
   if ($('h-adv')) $('h-adv').ontoggle = () => { try { localStorage.setItem('anulekha.handAdvanced', $('h-adv').open ? '1' : '0'); } catch (e) { } };
+  $('h-fold').onclick = () => { const f = !handFolded(); try { localStorage.setItem('anulekha.handFolded', f ? '1' : '0'); } catch (e) { } renderHand(); };
+  if ($('handbar')) $('handbar').classList.toggle('folded', handFolded());
+  renderLetter(); handPreview();
+}
+function handFolded() { try { return localStorage.getItem('anulekha.handFolded') === '1'; } catch (e) { return false; } }
+
+// ---------------------------------------------------------------- the letter clicked (the side panel)
+// Its preview (the handwriting's, HAND.preview), and two tabs. Hand: this letter's own settings in the
+// hand being edited (HAND.draft.letters[name], saved with the workbench; a saved hand keeps its own:
+// Save to … or Save as…), the writer's letterStyle. Path: its guesses and what its fix is.
+let LETTER = null;
+const lpTab = () => { try { return localStorage.getItem('anulekha.letterTab') || 'hand'; } catch (e) { return 'hand'; } };
+function setLetter(n) {
+  LETTER = n; HAND.preview = n;
+  document.querySelectorAll('#grid .gcard').forEach(c => c.classList.toggle('cur', c.dataset.name === n));
+  $('lp-msg').textContent = '';
+  renderLetter(); handPreview();
+}
+function initLetter() {
   $('hp-play').onclick = () => handPreview(true);
   renderSpeeds();
   speedHover($('hp-speed'), () => HAND.chart, () => $('hp-glyph').querySelector('g'), () => (HAND.chart ? HAND.chart.w : 10));
-  handPreview();
+  $('lp-open').onclick = () => { if (LETTER) openWin(LETTER); };
+  document.querySelectorAll('.lp-tabs button').forEach(b => b.onclick = () => {
+    try { localStorage.setItem('anulekha.letterTab', b.dataset.t); } catch (e) { }
+    renderLetter();
+  });
+}
+const letterOwn = n => ((HAND.draft && HAND.draft.letters) || {})[n] || {};
+function setLetterOwn(n, k, v) {
+  const L = Object.assign({}, HAND.draft.letters || {}), o = Object.assign({}, L[n] || {});
+  if (v === null || Math.abs(v - HAND.draft[k]) < 1e-9) delete o[k]; else o[k] = v;
+  if (Object.keys(o).length) L[n] = o; else delete L[n];
+  if (Object.keys(L).length) HAND.draft.letters = L; else delete HAND.draft.letters;
+}
+function renderLetter() {
+  const body = $('lp-body');
+  if (!body) return;
+  const n = LETTER, tab = lpTab(), g = n && DU[n], gl = n && GLYPH[n];
+  document.querySelectorAll('.lp-tabs button').forEach(b => { const on = b.dataset.t === tab; b.classList.toggle('on', on); b.setAttribute('aria-selected', String(on)); });
+  $('lp-open').disabled = !g;
+  document.querySelector('.lp-tabs').hidden = !g;
+  $('hp-name').hidden = !!n;
+  if (!n) { body.innerHTML = ''; return; }
+  $('lp-name').textContent = g && g.pt ? unitLabel(n) : n;
+  $('lp-chars').innerHTML = gl ? (gl.unicodes.length ? `<span class="ch">${esc(chars(gl))}</span>${esc(uplus(gl))}` : 'Not mapped to a character')
+    : g && g.kd === 'syllable' ? 'A syllable written as one' : 'Written as one';
+  if (!g) { body.innerHTML = `<div class="note">${gl && gl.empty ? 'It is empty: nothing to write.' : view.computed ? 'No pen path was found for it.' : 'Compute the pen paths first.'}</div>`; return; }
+  if (tab === 'path') return renderLetterPath(n, body);
+  // Hand: the settings of this kind of hand, each this letter's own value or the hand's
+  const free = !!HAND.draft.free, own = letterOwn(n), from = HAND.from && HAND.hands.find(h => h.name === HAND.from);
+  const rows = handShown(free).map(([k, label, lo, hi, step, fmt, tip]) => {
+    const has = k in own, v = has ? own[k] : HAND.draft[k];
+    return `<div class="hrow lrow${has ? ' own' : ''}" title="${esc(tip)}"><span>${label}</span>
+      <input type="range" min="${lo}" max="${hi}" step="${step}" value="${v}" data-l="${k}" aria-label="${esc(label)} for ${esc(n)}"><span class="val" data-lv="${k}">${fmt(v)}</span>${has ? `<button type="button" class="rs" data-r="${k}" title="Back to the hand's own (${esc(fmt(HAND.draft[k]))})">↺</button>` : '<span></span>'}</div>`;
+  }).join('');
+  const changed = from && !handIs(from.settings);
+  const nOwn = Object.keys(own).length;
+  body.innerHTML = `<h4 class="lp-title">Overrides for ${esc(n)}${nOwn ? ` (${nOwn})` : ''}</h4>
+    <div class="note">How ${free ? 'this hand variant' : 'this font-form hand'}${from ? ` (${esc(from.name)})` : ''} writes it alone: an override is bold; ↺ gives it the hand's setting again.${free ? '' : ' Font form: only the speed, pen lifts, pauses and cuts.'}</div>
+    ${rows}
+    <div class="row" style="gap:6px;flex-wrap:wrap">${nOwn ? '<button class="btn" id="lp-reset" title="Every setting the hand\'s again, for this letter">Clear the overrides</button>' : ''}
+      ${changed ? `<button class="btn primary" id="lp-keep" title="Keep the handwriting as it is now, this letter's settings too, in the saved hand ${esc(from.name)}">Save to ${esc(from.name)}</button>` : ''}</div>`;
+  body.querySelectorAll('input[data-l]').forEach(r => {
+    const k = r.dataset.l, fmt = HAND_PARAMS.find(x => x[0] === k)[5];
+    r.oninput = () => { setLetterOwn(n, k, +r.value); body.querySelector(`[data-lv="${k}"]`).textContent = fmt(+r.value); handPreview(); };
+    r.onchange = () => { handSave(); renderHand(); };
+  });
+  body.querySelectorAll('button[data-r]').forEach(b => b.onclick = () => { setLetterOwn(n, b.dataset.r, null); handSave(); renderHand(); handPreview(); });
+  if ($('lp-reset')) $('lp-reset').onclick = () => { const L = Object.assign({}, HAND.draft.letters || {}); delete L[n]; if (Object.keys(L).length) HAND.draft.letters = L; else delete HAND.draft.letters; handSave(); renderHand(); handPreview(); };
+  if ($('lp-keep')) $('lp-keep').onclick = () => {
+    const i = HAND.hands.findIndex(h => h.name === from.name);
+    if (i < 0) return;
+    HAND.hands[i] = { name: from.name, settings: handOf(HAND.draft) };
+    handsSave(`Saved the hand ${from.name}.`);
+  };
+}
+// Path: what its fix is, the guesses (click: that one), Save
+function renderLetterPath(n, body) {
+  const splits = (duFixes[n] && duFixes[n].splits) || [], g = duGraph(n, splits), entry = duFixes[n] || null;
+  const cur = JSON.stringify(duPathOf(g, entry)), ops = ((entry || {}).graph || []).length, chips = [];
+  if (!entry) chips.push(['Auto', 'dim']);
+  else {
+    if (entry.path) chips.push(['Traced', 'solid']);
+    else if (entry.candidate) chips.push([`Guess #${entry.candidate}`, 'solid']);
+    if (splits.length) chips.push([`${splits.length} split${splits.length > 1 ? 's' : ''}`, '']);
+    if (ops) chips.push([`${ops} skeleton edit${ops > 1 ? 's' : ''}`, '']);
+  }
+  if (isReviewed(n)) chips.push(['Reviewed ✓', '']);
+  if (JSON.stringify(entry) !== JSON.stringify(duSaved[n] || null)) chips.push(['not saved', 'dash']);
+  (g.f || []).filter(f => !/^\d+ pen strokes?$/.test(f)).forEach(f => chips.push([f, 'dim']));
+  if (g.x) chips.push(['⚠ saved fix not applied', 'dash', g.x]);
+  const unsaved = duUnsavedCount();
+  body.innerHTML = `<div id="lp-chips">${chips.map(([t, c, tip]) => `<span class="chip ${c}"${tip ? ` title="${esc(tip)}"` : ''}>${esc(t)}</span>`).join('')}</div>
+    <div id="lp-guesses" role="listbox" aria-label="Guesses"></div>
+    <div class="note">The ways to walk its centreline, cheapest first: the dot is where the pen starts, the arrow the way it goes, a dashed line an edge walked twice. To trace it yourself, split it or edit its skeleton: the workspace.</div>
+    ${unsaved ? `<button class="btn primary" id="lp-save">Save fixes (${unsaved})</button>` : ''}`;
+  const box = $('lp-guesses');
+  g.k.forEach((c, i) => {
+    const b = document.createElement('button');
+    b.type = 'button'; b.setAttribute('role', 'option'); b.setAttribute('aria-selected', String(JSON.stringify(c[1]) === cur));
+    b.title = `Guess #${i + 1}${i ? '' : ' (automatic)'}: extra travel ${fmt(c[2], 3)} · turning ${Math.round(c[3])}° · direction ${fmt(c[4], 3)}` + (splits.length ? ' (a guess takes the split points away)' : '');
+    b.innerHTML = duThumb(g, c[1], n) + `<span class="gl"><span>#${i + 1}</span><b>${fmt(c[0], 3)}</b></span>`;
+    b.onclick = () => letterPick(n, i);
+    box.appendChild(b);
+  });
+  if ($('lp-save')) $('lp-save').onclick = async () => { await duSave($('lp-msg')); renderLetter(); };
+}
+function letterPick(n, i) {
+  duRecord(n);
+  const entry = duWithGraph(i === 0 ? null : { candidate: i + 1 }, n);
+  if (entry) duFixes[n] = entry; else delete duFixes[n];
+  refreshCard(n); updateSaveAll(); renderLetter(); handPreview();
+  $('lp-msg').textContent = `Guess #${i + 1}${i ? '' : ' (automatic)'} for ${n}. Save to keep it.`; $('lp-msg').className = 'note good';
+}
+// a card, hovered: which way its pen goes (an arrow on every edge it walks) and where each stroke starts (numbered)
+function cardMarksOn(c, n) {
+  const svg = c.querySelector('svg'), gl = GLYPH[n], d = DU[n];
+  if (!GOPT.hoverMarks || !svg || !d || svg.querySelector('.cm')) return;
+  const gr = duGraph(n, (duFixes[n] && duFixes[n].splits) || []), w = gr.w, path = duPathOf(gr, duFixes[n]);
+  try { if (duCheck(gr, path).err) return; } catch (e) { return; }
+  const [x0, y0, x1, y1] = gl ? frameBox(gl.bounds || gr.b) : gr.b, H = y1 - y0, sz = Math.max(0.75 * w, 0.03 * H), E = duEdges(gr);
+  let ink = '', txt = '';
+  path.forEach((stroke, si) => {
+    const dt = duDotOf(gr, stroke), P0 = dt ? dt.c : duStrokePoints(gr, stroke)[0];
+    if (!dt) stroke.forEach(ref => {
+      const e = E[ref.slice(0, -1)], P = ref.endsWith('+') ? e.points : e.points.slice().reverse();
+      if (P.length < 2) return;
+      const L = duCum(P), mid = 0.4 * L[L.length - 1];      // 40 % along: an edge walked both ways shows two arrows apart
+      let k = 1; while (k < P.length - 1 && L[k] < mid) k++;
+      const a = P[k - 1], b = P[k], ang = Math.atan2(b[1] - a[1], b[0] - a[0]), t = L[k] > L[k - 1] ? (mid - L[k - 1]) / (L[k] - L[k - 1]) : 0;
+      const q = [a[0] + t * (b[0] - a[0]), a[1] + t * (b[1] - a[1])], wing = s => [q[0] + sz * Math.cos(ang + s), q[1] + sz * Math.sin(ang + s)];
+      ink += `<polyline points="${duPts([wing(2.6), q, wing(-2.6)])}" fill="none" stroke="var(--ink)" stroke-width="${Math.max(0.2 * w, 0.01 * H)}" stroke-linecap="round" stroke-linejoin="round"/>`;
+    });
+    const r = Math.max(0.9 * w, 0.045 * H);
+    txt += `<circle cx="${P0[0]}" cy="${-P0[1]}" r="${r}" fill="var(--paper)" stroke="var(--accent)" stroke-width="${0.012 * H}"/>`
+      + `<text x="${P0[0]}" y="${-P0[1]}" font-size="${1.25 * r}" text-anchor="middle" dominant-baseline="central" fill="var(--ink)" font-weight="600">${si + 1}</text>`;
+  });
+  const flip = svg.querySelector('g');
+  if (flip) flip.insertAdjacentHTML('beforeend', `<g class="cm">${ink}</g>`);
+  svg.insertAdjacentHTML('beforeend', `<g class="cm">${txt}</g>`);
+}
+// ---- the grid's own settings (Grid ▾): how the cards show the glyphs. One entry each in GRID_OPTS
+// (kind check | choice; redraw: the cards are drawn again when it changes); kept in this browser
+// (localStorage anulekha.grid), not in the project. Size is the panel's first row (anulekha.zoom).
+const GRID_OPTS = [
+  { group: 'On hover', key: 'hoverPlay', label: 'Play it', kind: 'check', def: true, tip: 'A moment on a card writes it in the current hand.' },
+  { group: 'On hover', key: 'hoverSpeed', label: 'Speed', kind: 'choice', def: 2, choices: [[0.5, '½×'], [1, '1×'], [2, '2×'], [4, '4×'], [8, '8×']], tip: 'How fast a hovered card plays (the workspace and the letter beside the grid have their own speed).' },
+  { group: 'On hover', key: 'hoverLoop', label: 'Keep playing', kind: 'check', def: false, tip: 'Again and again while the pointer stays on the card.' },
+  { group: 'On hover', key: 'hoverMarks', label: 'Arrows and start dots', kind: 'check', def: true, tip: 'Which way the pen goes on every edge, and where each stroke starts (numbered).' },
+  { group: 'Cards', key: 'cardPath', label: 'Pen path', kind: 'check', def: true, tip: 'Font form: each card shows its pen path and where it starts.', redraw: true },
+  { group: 'Cards', key: 'handForms', label: 'Hand forms (hand variants)', kind: 'check', def: true, tip: 'With a hand variant: each card shows the letter as that hand draws it, drawn again when a setting changes.', redraw: true },
+];
+const GOPT = (() => {
+  const o = Object.fromEntries(GRID_OPTS.map(x => [x.key, x.def]));
+  try { Object.assign(o, JSON.parse(localStorage.getItem('anulekha.grid') || '{}')); } catch (e) { }
+  return o;
+})();
+function renderGridOpts() {
+  const box = $('gopt-rows');
+  if (!box) return;
+  let html = '', group = null;
+  GRID_OPTS.forEach(x => {
+    if (x.group !== group) { group = x.group; html += `<h4>${esc(group)}</h4>`; }
+    html += x.kind === 'check'
+      ? `<label title="${esc(x.tip)}"><input type="checkbox" data-go="${x.key}" ${GOPT[x.key] ? 'checked' : ''}> ${esc(x.label)}</label>`
+      : `<div class="gopt-row" title="${esc(x.tip)}"><span>${esc(x.label)}</span><span class="seg">${x.choices.map(([v, t]) => `<button type="button" data-go="${x.key}" data-v="${v}" class="${GOPT[x.key] === v ? 'on' : ''}">${t}</button>`).join('')}</span></div>`;
+  });
+  box.innerHTML = html;
+  const set = (key, v) => {
+    GOPT[key] = v;
+    try { localStorage.setItem('anulekha.grid', JSON.stringify(GOPT)); } catch (e) { }
+    renderGridOpts();
+    if (GRID_OPTS.find(x => x.key === key).redraw && $('grid')) renderGrid();
+  };
+  box.querySelectorAll('input[data-go]').forEach(i => i.onchange = () => set(i.dataset.go, i.checked));
+  box.querySelectorAll('button[data-go]').forEach(b => b.onclick = () => set(b.dataset.go, +b.dataset.v));
+}
+function cardMarksOff(c) {
+  clearTimeout(c._playT); cancelAnimationFrame(c._raf); c._raf = 0;
+  c.querySelectorAll('.cm').forEach(x => x.remove());
+  c.classList.remove('playing');
+}
+// a card, hovered a moment: the letter written in the current hand (as Play does), once
+function cardPlay(c, n) {
+  clearTimeout(c._playT);
+  if (!GOPT.hoverPlay) return;
+  c._playT = setTimeout(() => {
+    const svg = c.querySelector('svg'), flip = svg && svg.querySelector('g');
+    if (!flip || !DU[n] || !c.matches(':hover')) return;
+    flip.querySelectorAll('.cm.play').forEach(x => x.remove());
+    const gr = duGraph(n, (duFixes[n] && duFixes[n].splits) || []);
+    let tl;
+    try { tl = timeline(gr, duPathOf(gr, duFixes[n]), HAND.draft, hashStr(n)); } catch (e) { return; }
+    if (!tl || !tl.total) return;
+    const layer = duEl('g', { class: 'cm play' }, flip);
+    c.classList.add('playing');
+    animate(layer, gr, tl, r => {
+      c._raf = r;
+      if (r) return;
+      c.classList.remove('playing');
+      if (GOPT.hoverLoop && c.matches(':hover')) cardPlay(c, n);       // again, after the same moment
+    }, null, GOPT.hoverSpeed);
+  }, 180);
+}
+
+// ---- a hand variant's forms in the grid: every card in view shows the letter as the current hand
+// draws it (the free hand's own line), filled in a few at a time, again whenever the hand changes
+const HF = { key: null, mode: false, done: new Map(), queue: [], seen: new Set(), io: null, t: 0, busy: false };
+const hfKey = () => (HAND.draft && HAND.draft.free && GOPT.handForms ? JSON.stringify(HAND.draft) : null);
+function hfInk(n) {
+  const gr = duGraph(n, (duFixes[n] && duFixes[n].splits) || []), w = gr.w;
+  const tl = timeline(gr, duPathOf(gr, duFixes[n]), HAND.draft, hashStr(n));
+  return tl.items.map(it => it.dot ? `<circle cx="${it.dot.c[0]}" cy="${it.dot.c[1]}" r="${it.dot.r}" fill="var(--ink)"/>`
+    : `<polyline points="${duPts(it.F || it.P)}" fill="none" stroke="var(--ink)" stroke-width="${(it.F ? Anulekha.HAND_PEN : 0.35) * w}" stroke-linecap="round" stroke-linejoin="round"/>`).join('');
+}
+function hfObserve() {
+  if (HF.io) HF.io.disconnect();
+  HF.seen = new Set(); HF.queue = [];
+  HF.mode = !!hfKey();
+  if (!HF.mode || !$('grid')) return;
+  if (HF.key !== hfKey()) { HF.key = hfKey(); HF.done.clear(); }
+  HF.io = new IntersectionObserver(es => {
+    es.forEach(e => { const n = e.target.dataset.name; if (e.isIntersecting) { HF.seen.add(n); hfWant(n); } else HF.seen.delete(n); });
+  }, { rootMargin: '200px' });
+  $('grid').querySelectorAll('.gcard').forEach(c => { if (DU[c.dataset.name]) HF.io.observe(c); });
+}
+function hfWant(n) { if (!HF.done.has(n) && !HF.queue.includes(n)) { HF.queue.push(n); hfPump(); } }
+function hfPump() {
+  if (HF.busy) return;
+  HF.busy = true;
+  setTimeout(function slice() {
+    const t0 = performance.now();
+    if (hfKey() !== HF.key) { HF.busy = false; return; }
+    while (HF.queue.length && performance.now() - t0 < 14) {
+      const n = HF.queue.shift();
+      if (!HF.seen.has(n) || HF.done.has(n)) continue;
+      let ink = '';
+      try { ink = hfInk(n); } catch (e) { ink = ''; }
+      HF.done.set(n, ink);
+      const c = $('grid') && $('grid').querySelector(`.gcard[data-name="${CSS.escape(n)}"]`), flip = c && c.querySelector('svg > g');
+      if (flip) { flip.querySelectorAll('.hf').forEach(x => x.remove()); flip.insertAdjacentHTML('beforeend', `<g class="hf">${ink}</g>`); }
+    }
+    if (HF.queue.length) setTimeout(slice, 0); else HF.busy = false;
+  }, 0);
+}
+// the hand changed: the forms in view again (a moment after the last change)
+function hfRefresh() {
+  clearTimeout(HF.t);
+  HF.t = setTimeout(() => {
+    if (!!hfKey() !== HF.mode) { if ($('grid') && FTAB !== 'wao') renderGrid(); return; }
+    if (!HF.mode || hfKey() === HF.key) return;
+    HF.key = hfKey(); HF.done.clear(); HF.queue = [];
+    HF.seen.forEach(n => HF.queue.push(n));
+    hfPump();
+  }, 250);
 }
 function handSave() {
   clearTimeout(HAND.saveT);
@@ -1343,6 +1659,7 @@ async function handSaveAs() {
     if (!await ask({ title: `Replace ${HAND.hands[i].name}?`, text: 'A hand of that name exists; it takes these settings.', ok: 'Replace' })) return;
     HAND.hands[i] = { name: HAND.hands[i].name, settings: handOf(HAND.draft) };
   } else HAND.hands.push({ name, settings: handOf(HAND.draft) });
+  HAND.from = i >= 0 ? HAND.hands[i].name : name;
   handsSave(`Saved the hand ${name}.`);
 }
 async function handRename(i) {
@@ -1389,6 +1706,7 @@ async function handImport(file) {
 let handPlays = 0;
 // the preview: the glyph last opened (or the first shown with a pen path), its speed; play = write it
 function handPreview(play) {
+  hfRefresh();
   const svg = $('hp-glyph');
   if (!svg) return;
   cancelAnimationFrame(HAND.raf);
@@ -1396,7 +1714,7 @@ function handPreview(play) {
   svg.textContent = ''; $('hp-speed').textContent = ''; HAND.chart = null;
   if (!name) { $('hp-name').textContent = 'Compute pen paths first.'; $('hp-play').disabled = true; return; }
   $('hp-play').disabled = false;
-  $('hp-name').textContent = (DU[name].pt ? unitLabel(name) : name) + (HAND.preview ? '' : ' (open a glyph to preview it)');
+  $('hp-name').textContent = (DU[name].pt ? unitLabel(name) : name) + (HAND.preview ? '' : ' (click a letter to see it)');
   const g = duGraph(name, (duFixes[name] && duFixes[name].splits) || []), w = g.w, [x0, y0, x1, y1] = g.b, pad = 1.2 * w;
   svg.setAttribute('viewBox', `${x0 - pad} ${-(y1 + pad)} ${x1 - x0 + 2 * pad} ${y1 - y0 + 2 * pad}`);
   const flip = duEl('g', { transform: 'scale(1,-1)' }, svg);
@@ -2163,10 +2481,10 @@ function duInfo() {
 }
 // a guess as a small drawing: the glyph faint, the path, a dot where each stroke starts and an arrow
 // on it (the way it goes); retraces show as a darker line
-function duThumb(g, path) {
+function duThumb(g, path, name = duName) {
   const [x0, y0, x1, y1] = g.b, W = Math.max(x1 - x0, y1 - y0) * 1.12 + 2 * g.w, u = W / 100;   // u: 1 % of the drawing
   const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2, E = duEdges(g);
-  const ink = g.pt ? g.pt.map(([n, dx, dy]) => GLYPH[n] ? `<path d="${GLYPH[n].d}" transform="translate(${dx},${dy})"/>` : '').join('') : `<path d="${GLYPH[duName].d}"/>`;
+  const ink = g.pt ? g.pt.map(([n, dx, dy]) => GLYPH[n] ? `<path d="${GLYPH[n].d}" transform="translate(${dx},${dy})"/>` : '').join('') : `<path d="${GLYPH[name].d}"/>`;
   // edges walked twice (a retrace): heavier and dashed, the thing guesses most often differ in
   const used = {};
   path.forEach(st => st.forEach(r => { const id = r.slice(0, -1); used[id] = (used[id] || 0) + 1; }));
@@ -2380,6 +2698,7 @@ const hashStr = s => { let h = 2166136261; for (const ch of String(s)) h = Math.
 // starts where the free-hand pen got to plus the font's move to it, so a slip carries on.
 // Tilt turns the pen-up moves as it turns every stroke; slant leans the drawn letter (a shear).
 function timeline(g, path, style, seed) {
+  style = Anulekha.letterStyle(style, g.n);                // this letter's own settings in this hand, if any
   const items = []; let t = 0, prev = null, prevFont = null;
   const tilt = ((style && style.free && style.tilt) || 0) * Math.PI / 180, slant = (style && style.free && style.slant) || 0;
   const turn = ([x, y]) => [x * Math.cos(tilt) - y * Math.sin(tilt), x * Math.sin(tilt) + y * Math.cos(tilt)];
@@ -2452,12 +2771,12 @@ function setSpeed(v) {
 renderSpeeds();
 // write a timeline into an svg group (font units, y up): the ink trail and the pen, fainter in the
 // air. setRaf(id) receives each frame's request (to cancel it); onTick(ms) each frame
-function animate(group, g, tl, setRaf, onTick) {
+function animate(group, g, tl, setRaf, onTick, speed = PLAY_SPEED) {
   const layer = duEl('g', {}, group);
   const trails = tl.items.map(it => it.dot ? duEl('circle', { cx: it.dot.c[0], cy: it.dot.c[1], r: 0, fill: 'var(--ink)' }, layer)
     : duEl('polyline', { points: '', fill: 'none', stroke: 'var(--ink)', 'stroke-width': (tl.free ? Anulekha.HAND_PEN : 0.35) * g.w, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }, layer));
   const dot = duEl('circle', { r: 0.3 * g.w, fill: 'var(--warn)', stroke: 'var(--card)', 'stroke-width': 0.08 * g.w }, layer);
-  const start = performance.now(), rate = PLAY_SPEED;
+  const start = performance.now(), rate = speed;
   const tick = now => {
     const el = (now - start) * rate;
     tl.items.forEach((it, k) => {
@@ -2696,7 +3015,7 @@ function duHandDrawer(on) {
   if (!hand) return;
   on = on === undefined ? dr.hidden : !!on;
   if (on) { document.documentElement.style.setProperty('--wsbar-h', $('ws-bar').offsetHeight + 'px'); dr.appendChild(hand); dr.hidden = false; handPreview(); }
-  else { dr.hidden = true; const aside = $('habits'); if (aside && hand.parentElement !== aside) aside.appendChild(hand); }
+  else { dr.hidden = true; const bar = $('handbar'); if (bar && hand.parentElement !== bar) bar.appendChild(hand); }
   $('du-hand').setAttribute('aria-pressed', String(on));
   $('du-hand').textContent = on ? 'Hand ◂' : 'Hand ▸';
 }
@@ -2706,7 +3025,7 @@ $('du-next').onclick = () => stepWin(1);
 // the View menu and the help: small pop-overs of the workspace's own
 function closePops() {
   document.querySelectorAll('.ws-pop').forEach(p => { p.hidden = true; });
-  ['du-view', 'du-help'].forEach(id => $(id).setAttribute('aria-expanded', 'false'));
+  ['du-view', 'du-help', 'gopt-btn'].forEach(id => { if ($(id)) $(id).setAttribute('aria-expanded', 'false'); });
 }
 function togglePop(btn, pop) { const open = pop.hidden; closePops(); pop.hidden = !open; btn.setAttribute('aria-expanded', String(open)); }
 $('du-view').onclick = () => togglePop($('du-view'), $('du-view-pop'));

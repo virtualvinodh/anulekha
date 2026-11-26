@@ -149,10 +149,15 @@
   //   tilt      free hand, degrees: every movement's direction turned by this (the whole letter tilts)
   //   slant     free hand, degrees: the drawn letter leans by this (a shear, applied by the page with
   //             Anulekha.lean(point, slant); uprights lean, the baseline stays)
+  //   loop      free hand, stroke widths: where the pen goes straight back over a line it has just
+  //             drawn (a retrace), it comes back beside it, a loop this wide that opens towards where
+  //             the pen goes next (0: back over the same line)
+  //   letters   { glyph name: { setting: value } }: this hand's own settings for single letters, on
+  //             top of the rest (a font-form hand: only its FONT_FORM ones apply); letterStyle()
   const STYLE = Object.freeze({ tempo: 480, sizeLaw: 0.5, ovSmooth: 0.65, ovSharp: 0.35, sigma: 0.45, peak: 0.55,
                                 cutDeg: 50, split: 1, lift: 1, pauses: 1, variation: 0, free: false, curve: 1,
                                 joinSmooth: 0.3, cornerDeg: 100, shake: 0, response: true,
-                                downSigma: 1, downMu: 1, tilt: 0, slant: 0 });
+                                downSigma: 1, downMu: 1, tilt: 0, slant: 0, loop: 0 });
   const styleOf = st => (st && st !== STYLE ? Object.assign({}, STYLE, st) : STYLE);
   // Two kinds of hand. A font-form hand (free not set) traces the font: only the settings that
   // change the speed and never the shape apply (FONT_FORM; the measured shift of the free-hand line
@@ -165,8 +170,14 @@
     if (s.free || s === STYLE) return s;
     const o = Object.assign({}, STYLE);
     FONT_FORM.forEach(k => { o[k] = s[k]; });
+    if (s.letters) o.letters = s.letters;
     return o;
   }
+  // a hand as it writes one letter (glyph name): its own settings for that letter on top
+  const letterStyle = (st, name) => {
+    const o = st && st.letters && name ? st.letters[name] : null;
+    return o ? Object.assign({}, st, o, { free: st.free, letters: st.letters }) : st;
+  };
   // ready-made hands (the editor shows them beside the project's own); differences from STYLE.
   // Fluent and Careful trace the font (font form: speed, pen lifts, pauses, hesitation); Unsteady
   // is a hand variant (free: the model draws it, so flow, σ, μ, variation and shake show)
@@ -214,11 +225,14 @@
   }
   // A pen stroke's points from its edges (E: id -> { a, b, points }), with .corners: how far along it
   // the line passes a corner (a node in cn, the entry's corner nodes): there a movement of the hand
-  // always ends, and the free hand keeps the turn sharp.
+  // always ends, and the free hand keeps the turn sharp; and .retraces: [[s0, s1, s2], ...] where the
+  // pen goes out along edges (s0 to s1) and straight back over them (s1 to s2), for the free hand's
+  // retrace loop (STYLE.loop).
   function cornerPoints(E, stroke, cn) {
-    const out = [], corners = [], isCorner = cn && cn.length ? new Set(cn) : null;
+    const out = [], corners = [], isCorner = cn && cn.length ? new Set(cn) : null, at = [];
     let len = 0;
     stroke.forEach((ref, k) => {
+      at.push(len);
       const e = E[ref.slice(0, -1)], fwd = ref.endsWith('+');
       (fwd ? e.points : e.points.slice().reverse()).forEach((p, i) => {
         if (i || !out.length) {
@@ -228,7 +242,19 @@
       });
       if (isCorner && k < stroke.length - 1 && isCorner.has(fwd ? e.b : e.a)) corners.push(len);
     });
+    at.push(len);
     if (corners.length) out.corners = corners;
+    // back and forth: ref i then its reverse, and so on outwards (out along a spur and straight back)
+    const id = r => r.slice(0, -1), back = (a, b) => id(a) === id(b) && a !== b && E[id(a)].a !== E[id(a)].b;
+    const retraces = [];
+    for (let i = 0; i + 1 < stroke.length; i++) {
+      if (!back(stroke[i], stroke[i + 1])) continue;
+      let j = 0;
+      while (i - j - 1 >= 0 && i + j + 2 < stroke.length && back(stroke[i - j - 1], stroke[i + j + 2])) j++;
+      retraces.push([at[i - j], at[i + 1], at[i + j + 2]]);
+      i += j + 1;
+    }
+    if (retraces.length) out.retraces = retraces;
     return out;
   }
   // Primitive strokes of one pen stroke: the same rule as generate_ductus.segment (cut where the
@@ -237,6 +263,7 @@
   function segmentStroke(P, w) {
     const prims = segmentPrims(P, w);
     if (P.corners) prims.corners = P.corners;
+    if (P.retraces) prims.retraces = P.retraces;
     return prims;
   }
   function segmentPrims(P, w) {
@@ -395,6 +422,52 @@
     return pins;
   }
   const cornersOf = (prims, total, h) => (prims.corners || []).filter(s => s > h && s < total - h);
+  // The free hand's retrace loop: the stroke P (arc lengths c) with each retrace (prims.retraces:
+  // out s0..s1, back s1..s2) coming back d beside the way out: a half circle at the turn, then the
+  // way back offset by d, easing onto the line again over its last stretch (at most 2 widths). The
+  // loop opens towards where the pen goes next (or, at the stroke's end, away from where it came).
+  // Returns { P, corners } (corners moved along by what the loops add), or null.
+  function loopLine(P, c, prims, d, h) {
+    const total = c[c.length - 1], w = h / 0.75;
+    const R = (prims.retraces || []).filter(([s0, s1, s2]) => s1 - s0 > 2 * d && s2 - s1 > 2 * d);
+    if (!R.length) return null;
+    const dir = (a, b) => { const p = pointAt(P, c, a), q = pointAt(P, c, b), n = Math.hypot(q[0] - p[0], q[1] - p[1]) || 1; return [(q[0] - p[0]) / n, (q[1] - p[1]) / n]; };
+    const out = [], step = Math.max(2, h / 4);
+    let s = 0, added = 0;
+    const shifts = [];                           // [arc length on P, length added before it]
+    R.forEach(([s0, s1, s2]) => {
+      for (let i = 0; i < P.length && c[i] <= s1; i++) if (c[i] >= s) out.push(P[i]);
+      const p1 = pointAt(P, c, s1), fwd = dir(Math.max(s0, s1 - h), s1), bk = dir(s1, Math.min(s2, s1 + h));
+      // which side: the turn from the way back into what follows (left: +1); at the end, away from the way in
+      const after = s2 < total - h ? dir(s2, Math.min(total, s2 + 2 * h)) : null, before = dir(Math.max(0, s0 - 2 * h), s0);
+      const bk2 = dir(Math.max(s1, s2 - h), s2);
+      let side = after ? Math.sign(bk2[0] * after[1] - bk2[1] * after[0]) : -Math.sign(bk2[0] * before[1] - bk2[1] * before[0]);
+      if (!side) side = 1;
+      const nrm = v => [-v[1] * side, v[0] * side];          // the side the way back runs on
+      const n1 = nrm(bk), ctr = [p1[0] + n1[0] * d / 2, p1[1] + n1[1] * d / 2];
+      // the half circle: from p1, round past the end (heading fwd), to p1 + d·n
+      const a0 = Math.atan2(p1[1] - ctr[1], p1[0] - ctr[0]), turn = -side * Math.PI;
+      const k = Math.max(6, Math.ceil(Math.PI * d / 2 / step));
+      out.push(p1);
+      // turning the way that passes through the forward direction first
+      const mid = [ctr[0] + Math.cos(a0 + turn / 2) * d / 2, ctr[1] + Math.sin(a0 + turn / 2) * d / 2];
+      const sgn = ((mid[0] - p1[0]) * fwd[0] + (mid[1] - p1[1]) * fwd[1]) >= 0 ? 1 : -1;
+      for (let j = 1; j <= k; j++) { const a = a0 + sgn * turn * j / k; out.push([ctr[0] + Math.cos(a) * d / 2, ctr[1] + Math.sin(a) * d / 2]); }
+      added += Math.PI * d / 2;
+      shifts.push([s1, added]);
+      // the way back, beside the way out, easing back onto the line
+      const ease = Math.min(2 * w, (s2 - s1) / 2);
+      for (let t = s1 + step; t < s2; t += step) {
+        const p = pointAt(P, c, t), v = dir(Math.max(s1, t - h / 2), Math.min(s2, t + h / 2)), n = nrm(v);
+        const u = t < s2 - ease ? 1 : (s2 - t) / ease, f = u * u * (3 - 2 * u);
+        out.push([p[0] + n[0] * d * f, p[1] + n[1] * d * f]);
+      }
+      s = s2;
+    });
+    for (let i = 0; i < P.length; i++) if (c[i] >= s) out.push(P[i]);
+    const corners = (prims.corners || []).map(x => x + shifts.filter(([at]) => at < x).reduce((m, [, a]) => Math.max(m, a), 0));
+    return { P: out, corners };
+  }
   function motion(prims, w, style, seed) {
     const st = handStyle(style), gauss = st.variation > 0 ? rng(seed || 1) : null, vary = st.variation;
     const P = [], cuts = [];
@@ -410,6 +483,15 @@
       return { T, total, pulses: 1, at: t => (t >= T ? total : 0), free: st.free === true ? { dt: T, at: () => [0, 0], points: () => [[0, 0]], end: [0, 0] } : null,
                profile: () => ({ dt: T, speed: [0, 0], joins: [], pulses: [] }),
                movements: () => [{ t0: 0, T, planned: T, s0: 0, L: 0, D: 0, mu: Math.log(st.peak * (T / 1000) / LOGN_SPAN), sigma: st.sigma, thS: 0, thE: 0, down: false, dot: true }] };
+    }
+    if (st.free === true && st.loop > 0 && prims.retraces) {     // retraces as loops: the line it fits goes round
+      const L = loopLine(P, c, prims, st.loop * w, h);
+      if (L) {
+        const p2 = segmentPrims(L.P, w), P2 = [];
+        p2.corners = L.corners;
+        p2.forEach(pr => pr.points.forEach((p, j) => { if (j || !P2.length) P2.push(p); }));
+        return freeMotion(p2, P2, cumLen(P2), w, h, st, gauss, vary, seed);
+      }
     }
     if (st.free === true) return freeMotion(prims, P, c, w, h, st, gauss, vary, seed);
     let b = [0];
@@ -926,10 +1008,13 @@
     // where the pen got to plus the font's move to it (turned by the tilt); the slant leans it.
     function reveal(parent, placements, opts = {}) {
       const strokes = [], fades = [], prims = [], groups = [], airs = [];
-      const free = hand.free === true, tilt = (hand.tilt || 0) * Math.PI / 180, slant = hand.slant || 0;
+      const free = hand.free === true;
       let t = 0, penAt = null;                 // where the pen last left the paper (this svg's units)
       placements.forEach(pl => {
-        let pending = (pl.gap || 0) * hand.pauses;
+        // this letter's hand: the hand's own settings for it, if it has any (letters)
+        const name = pl.unit ? pl.unit.n : (data.glyphs[pl.key] || {}).n, lh = handStyle(letterStyle(hand, name));
+        const tilt = (lh.tilt || 0) * Math.PI / 180, slant = lh.slant || 0;
+        let pending = (pl.gap || 0) * lh.pauses;
         const grp = el('g', { transform: `translate(${pl.gx},${pl.gy}) scale(1,-1)` }, parent);
         if (opts.ghost) outlineInto(grp, pl, opts.ghostClass || 'ikd-ghost');
         if (!pl.strokes) {
@@ -959,7 +1044,7 @@
             }
             const from = [pl.gx + D[0], pl.gy - D[1]];
             if (penAt) {
-              const air = airTime(Math.hypot(from[0] - penAt[0], from[1] - penAt[1]), hand), wait = Math.max(pending, air);
+              const air = airTime(Math.hypot(from[0] - penAt[0], from[1] - penAt[1]), lh), wait = Math.max(pending, air);
               airs.push({ a: penAt, b: from, t0: t + wait - air, T: air });
               t += wait;
             } else t += pending;
@@ -989,7 +1074,7 @@
           const seed0 = (Math.round(pl.gx) * 73856093) ^ (Math.round(pl.gy) * 19349663) ^ (P[0][0] * 83492791 | 0) ^ (P[0][1] * 2654435761 | 0);
           let F = null, mFree = null;
           if (free) {
-            mFree = motion(primList, w, hand, seed0);
+            mFree = motion(primList, w, lh, seed0);
             let O = P[0];
             if (freeAt) { const dx = P[0][0] - fontAt[0], dy = P[0][1] - fontAt[1]; O = [freeAt[0] + dx * Math.cos(tilt) - dy * Math.sin(tilt), freeAt[1] + dx * Math.sin(tilt) + dy * Math.cos(tilt)]; }
             const raw = mFree.free.points().map(([x, y]) => [x + O[0], y + O[1]]);
@@ -1001,14 +1086,14 @@
           // least the pause asked for between glyphs and syllables)
           const from = [pl.gx + S0[0], pl.gy - S0[1]];
           if (penAt) {
-            const air = airTime(Math.hypot(from[0] - penAt[0], from[1] - penAt[1]), hand), wait = Math.max(pending, air);
+            const air = airTime(Math.hypot(from[0] - penAt[0], from[1] - penAt[1]), lh), wait = Math.max(pending, air);
             airs.push({ a: penAt, b: from, t0: t + wait - air, T: air });
             t += wait;
           } else t += pending;
           pending = 0;
           // the seed: where it is written, so the same text varies the same way every time
           const seed = (Math.round(pl.gx) * 73856093) ^ (Math.round(pl.gy) * 19349663) ^ (from[0] * 83492791 | 0) ^ (from[1] * 2654435761 | 0);
-          const m = mFree || motion(primList, w, hand, seed), end = t + m.T;
+          const m = mFree || motion(primList, w, lh, seed), end = t + m.T;
           const Q = F || P, c = cumLen(Q), total = c[c.length - 1];
           const line = free
             ? el('polyline', { points: ptsAttr(Q), fill: 'none', stroke: 'currentColor', 'stroke-width': HAND_PEN * w, class: 'ikd-hand',
@@ -1949,6 +2034,6 @@
     };
   }
 
-  global.Anulekha = { create, GAP, SPEEDS, STYLE, FONT_FORM, handStyle, PRESETS, HAND_PEN, DOT_TIME, segmentStroke, cornerPoints, cumLen, motion, airTime, pulse: progress, lean };
+  global.Anulekha = { create, GAP, SPEEDS, STYLE, FONT_FORM, handStyle, letterStyle, PRESETS, HAND_PEN, DOT_TIME, segmentStroke, cornerPoints, cumLen, motion, airTime, pulse: progress, lean };
   global.IkshuDuctus = global.Anulekha;      // the name the Ikshu pages first used
 })(typeof window !== 'undefined' ? window : this);
