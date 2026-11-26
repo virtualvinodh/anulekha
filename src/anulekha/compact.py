@@ -11,7 +11,8 @@ Entry fields: n (name), cp, w (stroke width), b (bounds), nd (nodes: id -> [x, y
 e (edges: id -> [from, to, level, [x0, y0, dx1, dy1, ...]], a dot's radius 5th: a tap, not a line), k (guesses: [cost, path, extra
 travel, turning, direction]), p (chosen path), s ("fix" when a hand fix chose it), x (why a
 hand fix was ignored), f (flags), bf (built from: chain of names), sp (split points), ge (how many
-hand edits of the centreline the entry has), gx (those edits' problems).
+hand edits of the centreline the entry has), gx (those edits' problems), cn (the nodes that are
+corners: the line turns sharply there, a movement of the hand ends).
 """
 from .graph import split, rewrite
 
@@ -41,6 +42,8 @@ def entry(name, g, cut=True):
     if sp: out["sp"] = sp
     if g.get("graphEdits"): out["ge"] = g["graphEdits"]
     if g.get("graphProblems"): out["gx"] = g["graphProblems"]
+    cn = [nid for nid, nd in g["nodes"].items() if nd.get("kind") == "corner"]
+    if cn: out["cn"] = cn
     return out
 
 

@@ -1,10 +1,16 @@
 """
 Outline -> centreline graph. The glyph's outline (any font fontTools reads) is flattened,
 filled nonzero-winding into a raster, thinned (Zhang-Suen), spurs and staircases pruned,
-pinholes filled, and the skeleton turned into a graph of nodes (ends, junctions, dots) and
-edges (smoothed polylines in font units), with the median stroke width.
+pinholes filled, and the skeleton turned into a graph of nodes (ends, junctions, dots, corners)
+and edges (smoothed polylines in font units), with the median stroke width.
 
-    build_graph(glyphset, gname, chain) -> {"nodes", "edges", "width", "merged"} | None
+Sharp turns are kept: a pointed apex that thinned into a junction with a short spur becomes one
+corner at the spur's tip, and wherever the centreline turns sharply (SHARP_DEG, concentrated: not
+a tight curve) it is cut at a corner node, placed where the two arms' lines meet; each piece is
+smoothed on its own, so the corner stays sharp. The cut edges' first pieces keep their ids, the
+others get new ones after the last ("parts": {edge id: [ids in order]}).
+
+    build_graph(glyphset, gname, chain) -> {"nodes", "edges", "width", "merged", "parts"} | None
     outline(glyphset, gname, transform) -> contours (lists of points)
     fill(contours, frame)               -> a nonzero-winding raster
     t_compose / t_inverse / t_apply / t_close, IDENT: affine transforms (xx, xy, yx, yy, dx, dy)
@@ -26,7 +32,19 @@ BRIDGE = 1.5                    # merge junctions joined by an edge shorter than
 SPUR = 60                       # font units: thinning spurs shorter than this are dropped
 STUB = 0.75                     # end edges shorter than this x stroke width are dropped after merging
 PINHOLE = 120                   # raster pixels (~ 85 x 85 units): holes smaller than this are filled
-SHARP_DEG = 75                  # turning over +-1.5 stroke widths above this = sharp corner
+SHARP_DEG = 75                  # turning over +-1.5 stroke widths above this = sharp corner, if the turn is
+CORNER_TIGHT = 0.45             # ... this much of it within +-0.5 widths (concentrated, not a tight curve)
+CORNER_SPREAD = 0.75            # ... and this much of what it turns over +-3 widths (a curve keeps turning)
+CORNER_END = 1.0                # x stroke width: no corner this near an edge's end (a junction's business)
+CORNER_ARM = (0.75, 2.0)        # x stroke width: each arm's line fitted over this stretch from the corner
+                                # (the thinned centreline rounds a corner within it); the corner is where
+                                # the two lines meet, if that is within CORNER_MOVE widths, else as far
+                                # towards it as stays CORNER_DEPTH widths inside the ink (a blunt point)
+CORNER_MOVE = 1.5
+CORNER_DEPTH = 0.4
+APEX_SPUR = 1.5                 # a spur shorter than this x stroke width at a junction ...
+APEX_DEG = 100                  # ... whose other two edges leave it less than this far apart ...
+APEX_AIM = 35                   # ... pointing within this of straight out between them: a pointed apex
 DOT = 1.0                       # a piece of ink whose centreline is shorter than this x stroke width is a dot
 SPECK = 0.3                     # ... unless its radius is under this x stroke width (a speck, not ink)
 ROUND = 0.6                     # ... and it fills this much of its bounding box (round 0.79, square 1; a dash's L-shaped corner ~0.5 is not a dot)
@@ -211,6 +229,96 @@ def tangent_out(P, w):
     return v / n if n > 1e-9 else np.array([1.0, 0.0])
 
 
+def _apex_spur(e, end, other, edges, w):
+    """The spur e (from junction `other` to `end`) is the thinned point of a V-shaped apex: its
+    tip, else None."""
+    inc = [(f, f['a'] == other) for f in edges if f is not e and other in (f['a'], f['b']) and f['a'] != f['b']]
+    if len(inc) != 2 or plen(e['pts']) >= APEX_SPUR * w: return None
+    arms = [tangent_out(f['pts'] if fwd else f['pts'][::-1], w) for f, fwd in inc]
+    spur = tangent_out(e['pts'] if e['a'] == other else e['pts'][::-1], w)
+    if math.degrees(math.acos(np.clip(arms[0] @ arms[1], -1, 1))) >= APEX_DEG: return None
+    out = -(arms[0] + arms[1]); n = np.linalg.norm(out)
+    if n < 1e-9 or math.degrees(math.acos(np.clip(out @ spur / n, -1, 1))) >= APEX_AIM: return None
+    return np.array(e['raw'][-1] if e['b'] == end else e['raw'][0], float)
+
+
+def _turns(P, s, r):
+    """At every point of P (arc lengths s): how much the line turns (degrees) between the chord
+    from r before it and the chord to r after it."""
+    at = lambda t: np.stack([np.interp(t, s, P[:, 0]), np.interp(t, s, P[:, 1])], 1)
+    u, v = P - at(s - r), at(s + r) - P
+    nu, nv = np.linalg.norm(u, axis=1), np.linalg.norm(v, axis=1)
+    c = np.einsum('ij,ij->i', u, v) / np.maximum(nu * nv, 1e-9)
+    return np.where((nu > 1e-6) & (nv > 1e-6), np.degrees(np.arccos(np.clip(c, -1, 1))), 0.0)
+
+
+def _corners(P, w):
+    """Indices of the sharp corners along a centreline chain P (raw, unsmoothed)."""
+    s = np.r_[0, np.cumsum(np.linalg.norm(np.diff(P, axis=0), axis=1))]
+    if len(P) < 5 or s[-1] < 2 * CORNER_END * w: return []
+    T1, Tn, T2 = _turns(P, s, 1.5 * w), _turns(P, s, 0.5 * w), _turns(P, s, 3 * w)
+    ok = (T1 >= SHARP_DEG) & (Tn >= CORNER_TIGHT * T1) & (T1 >= CORNER_SPREAD * T2) \
+        & (s >= CORNER_END * w) & (s <= s[-1] - CORNER_END * w)
+    runs, out = [], []
+    for i in np.flatnonzero(ok):
+        if runs and s[i] - s[runs[-1][-1]] <= 0.5 * w: runs[-1].append(i)
+        else: runs.append([i])
+    for run in sorted(runs, key=lambda r: -max(T1[r])):      # the sharpest point of each turn
+        i = max(run, key=lambda j: (Tn[j], T1[j]))
+        if all(abs(s[i] - s[j]) >= 1.5 * w for j in out): out.append(i)
+    return sorted(out)
+
+
+def _fit_line(Q):
+    c = Q.mean(0); _, _, vt = np.linalg.svd(Q - c)
+    return c, vt[0]
+
+
+def _cut_corners(P, cuts, w, depth):
+    """The raw chain P cut at corners [(index, apex tip or None)]: an apex's corner at its tip, any
+    other where its two arms' lines meet (near the chain, inside the ink), else at the chain's own
+    point. Returns the corner points and the pieces of P between them."""
+    s = np.r_[0, np.cumsum(np.linalg.norm(np.diff(P, axis=0), axis=1))]
+    lo_hi = [0.0] + [(s[cuts[k][0]] + s[cuts[k + 1][0]]) / 2 for k in range(len(cuts) - 1)] + [s[-1]]
+    a0, a1 = CORNER_ARM[0] * w, CORNER_ARM[1] * w
+    pts, trims = [], []
+    for k, (i, fb) in enumerate(cuts):
+        lo, hi = lo_hi[k], lo_hi[k + 1]
+        before = P[(s >= max(lo, s[i] - a1)) & (s <= s[i] - a0)]
+        after = P[(s >= s[i] + a0) & (s <= min(hi, s[i] + a1))]
+        ref = P[i] if fb is None else fb
+        q = None
+        if fb is not None:                     # an apex: at the spur's tip (its arms are often curved)
+            q = fb
+        elif len(before) >= 3 and len(after) >= 3:
+            (c1, d1), (c2, d2) = _fit_line(before), _fit_line(after)
+            den = d1[0] * d2[1] - d1[1] * d2[0]
+            if abs(den) > 0.2:                 # not (nearly) parallel
+                t = ((c2[0] - c1[0]) * d2[1] - (c2[1] - c1[1]) * d2[0]) / den
+                x = c1 + t * d1
+                if np.linalg.norm(x - ref) <= CORNER_MOVE * w:
+                    ok = [ref + u * (x - ref) for u in np.linspace(0, 1, 21) if depth(ref + u * (x - ref)) >= CORNER_DEPTH * w]
+                    if ok: q = ok[-1]
+        if q is None:
+            q = ref
+            trim = a0 if fb is not None else 0.0
+        else:
+            trim = a0
+        pts.append(np.asarray(q, float)); trims.append((s[i] - trim, s[i] + trim))
+    # the pieces: the chain up to the first corner (less what its arm's line replaced), between
+    # corners, after the last; each keeps the chain's own end
+    first, last = np.arange(len(P)) == 0, np.arange(len(P)) == len(P) - 1
+    keep = [P[(s <= trims[0][0]) | first]]
+    keep += [P[(s >= trims[k - 1][1]) & (s <= trims[k][0])] for k in range(1, len(cuts))]
+    keep += [P[(s >= trims[-1][1]) | last]]
+    pieces = []
+    for k, seg in enumerate(keep):
+        Q = ([pts[k - 1]] if k else []) + list(seg) + ([pts[k]] if k < len(pts) else [])
+        Q = [q for j, q in enumerate(Q) if j == 0 or np.linalg.norm(q - Q[j - 1]) > 1e-6]
+        pieces.append(np.array(Q if len(Q) > 1 else Q * 2, float))
+    return pts, pieces
+
+
 def build_graph(glyphset, gname, chain):
     """Centreline graph of one glyph; chain = [(glyph, transform), ...] of the glyphs it is
     built from (last = itself), used to label each edge with its build level."""
@@ -271,7 +379,7 @@ def build_graph(glyphset, gname, chain):
         if not la or not lb: continue
         a, b = la[0], lb[-1]
         P = np.array([nodes[a]['xy']] + [tofont(*p) for p in chain_px] + [nodes[b]['xy']])
-        edges.append(dict(a=a, b=b, pts=smooth(P)))
+        edges.append(dict(a=a, b=b, pts=smooth(P), raw=P))
     merged = []
     while True:                            # crossing split into two junctions -> one node
         e = next((e for e in edges if e['a'] != e['b'] and nodes[e['a']]['kind'] == 'junction'
@@ -284,10 +392,12 @@ def build_graph(glyphset, gname, chain):
         for f in edges:
             if f['a'] == drop: f['a'] = keep
             if f['b'] == drop: f['b'] = keep
-            if f['a'] == keep: f['pts'][0] = nodes[keep]['xy']
-            if f['b'] == keep: f['pts'][-1] = nodes[keep]['xy']
+            if f['a'] == keep: f['pts'][0] = f['raw'][0] = nodes[keep]['xy']
+            if f['b'] == keep: f['pts'][-1] = f['raw'][-1] = nodes[keep]['xy']
     # end stubs much shorter than a stroke is wide are thinning leftovers, not strokes: drop
-    # them, then join the two edges left meeting at what is now just a point on a line
+    # them, then join the two edges left meeting at what is now just a point on a line. A pointed
+    # apex (the foot of a V, the points of W) thins into a junction with a short spur towards the
+    # point: the spur goes too, and the two arms meet in a corner where the spur ended
     def degree(n): return sum((e['a'] == n) + (e['b'] == n) for e in edges)
     changed = True
     while changed:
@@ -295,21 +405,26 @@ def build_graph(glyphset, gname, chain):
         for e in edges:
             if e['a'] == e['b']: continue
             for end, other in ((e['a'], e['b']), (e['b'], e['a'])):
-                if nodes[end]['kind'] == 'end' and degree(end) == 1 and degree(other) >= 3 and plen(e['pts']) < STUB * width:
-                    edges = [f for f in edges if f is not e]
-                    del nodes[end]
-                    inc = [f for f in edges if other in (f['a'], f['b'])]
-                    if len(inc) == 2 and inc[0] is not inc[1] and inc[0]['a'] != inc[0]['b'] and inc[1]['a'] != inc[1]['b']:
-                        f, h = inc
-                        P = f['pts'] if f['b'] == other else f['pts'][::-1]
-                        Q = h['pts'] if h['a'] == other else h['pts'][::-1]
-                        fa = f['a'] if f['b'] == other else f['b']
-                        hb = h['b'] if h['a'] == other else h['a']
-                        edges = [x for x in edges if x is not f and x is not h]
-                        edges.append(dict(a=fa, b=hb, pts=np.vstack([P, Q[1:]])))
-                        del nodes[other]
-                    changed = True
-                    break
+                if nodes[end]['kind'] != 'end' or degree(end) != 1 or degree(other) < 3: continue
+                tip = _apex_spur(e, end, other, edges, width) if degree(other) == 3 else None
+                if tip is None and plen(e['pts']) >= STUB * width: continue
+                edges = [f for f in edges if f is not e]
+                del nodes[end]
+                inc = [f for f in edges if other in (f['a'], f['b'])]
+                if len(inc) == 2 and inc[0] is not inc[1] and inc[0]['a'] != inc[0]['b'] and inc[1]['a'] != inc[1]['b']:
+                    f, h = inc
+                    o = lambda x, keep: x if keep else x[::-1]
+                    fa = f['a'] if f['b'] == other else f['b']
+                    hb = h['b'] if h['a'] == other else h['a']
+                    P, Q = o(f['pts'], f['b'] == other), o(h['pts'], h['a'] == other)     # into other, out of it
+                    Pr, Qr = o(f['raw'], f['b'] == other), o(h['raw'], h['a'] == other)
+                    apex = f.get('apex', []) + h.get('apex', []) + ([(nodes[other]['xy'], tip)] if tip is not None else [])
+                    edges = [x for x in edges if x is not f and x is not h]
+                    edges.append(dict(a=fa, b=hb, pts=np.vstack([P, Q[1:]]), raw=np.vstack([Pr, Qr[1:]]),
+                                      **({'apex': apex} if apex else {})))
+                    del nodes[other]
+                changed = True
+                break
             if changed: break
     # Dots: a piece of ink whose centreline is missing or shorter than DOT x the stroke width (a
     # full stop, the dot of i or !, a nukta, the dots of a dotted circle) is written as a tap: a
@@ -366,7 +481,38 @@ def build_graph(glyphset, gname, chain):
     for e in edges: e['a'], e['b'] = rename[e['a']], rename[e['b']]
     edges.sort(key=lambda e: (-round(e['pts'][len(e['pts']) // 2][1] / 50), e['pts'][len(e['pts']) // 2][0]))
     for i, e in enumerate(edges, 1): e['id'] = f'e{i}'
-    return dict(nodes=nodes, edges=edges, width=width, merged=merged)
+    # sharp corners become nodes (kind "corner"): each edge is cut there, the first piece keeping
+    # its id and the others getting new ones after the last (as split points do), so the ids
+    # above stay as they were; parts says what became of each cut edge
+    def depth(p):                          # how far inside the ink (font units)
+        r, c = int(round((y1 - p[1]) * PX - 0.5)), int(round((p[0] - x0) * PX - 0.5))
+        return float(dist[r, c]) / PX if 0 <= r < H and 0 <= c < W else 0.0
+    ne, nn, parts, cut_edges = len(edges), len(nodes), {}, []
+    for e in list(edges):
+        if e.get('dot'): cut_edges.append(e); continue
+        P = np.asarray(e['raw'], float)
+        cuts = {}
+        for joint, tip in e.get('apex', []):
+            i = int(np.argmin(np.linalg.norm(P - joint, axis=1)))
+            cuts[i] = tip
+        s = np.r_[0, np.cumsum(np.linalg.norm(np.diff(P, axis=0), axis=1))]
+        for i in _corners(P, width):
+            if all(abs(s[i] - s[j]) >= 1.5 * width for j in cuts): cuts[i] = None
+        if not cuts: cut_edges.append(e); continue
+        pts, pieces = _cut_corners(P, sorted(cuts.items()), width, depth)
+        ids, ends = [e['id']], [e['a']]
+        for q in pts:
+            nn += 1; nid = f'n{nn}'
+            nodes[nid] = dict(xy=q, kind='corner'); ends.append(nid)
+        ends.append(e['b'])
+        for k, piece in enumerate(pieces):
+            if k: ne += 1; ids.append(f'e{ne}')
+            cut_edges.append(dict(id=ids[k], a=ends[k], b=ends[k + 1], pts=smooth(piece), raw=piece,
+                                  level=e['level'], len=plen(piece)))
+        parts[e['id']] = ids
+    edges = sorted(cut_edges, key=lambda e: int(e['id'][1:]))
+    for e in edges: e.pop('raw', None); e.pop('apex', None)
+    return dict(nodes=nodes, edges=edges, width=width, merged=merged, parts=parts)
 
 
 def outline_hash(font, gname):

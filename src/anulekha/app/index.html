@@ -1520,14 +1520,9 @@ function duCheck(g, path) {
   const missing = Object.keys(E).filter(id => !covered.has(id));
   return missing.length ? { err: `Not traced yet: ${missing.join(', ')} (red).`, missing } : { err: null, missing: [] };
 }
+// a pen stroke's points, with .corners (where it passes the entry's corner nodes) for the motion
 function duStrokePoints(g, stroke) {
-  const E = duEdges(g), out = [];
-  for (const ref of stroke) {
-    const e = E[ref.slice(0, -1)];
-    const P = ref.endsWith('+') ? e.points : e.points.slice().reverse();
-    P.forEach((p, i) => { if (i || !out.length) out.push(p); });
-  }
-  return out;
+  return Anulekha.cornerPoints(duEdges(g), stroke, g.cn);
 }
 function duPathOf(g, entry) {
   if (!entry) return g.k[0][1];

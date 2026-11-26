@@ -45,7 +45,9 @@
    strokesFor, checkPath, outlineOf, GAP. Also Anulekha.motion(segmentStroke(points, w), w): how fast the
    pen moves along one pen stroke (sigma-lognormal; at(t) -> length written; motion(prims, w, style, seed)
    for a handwriting style, Anulekha.STYLE the defaults), Anulekha.airTime(distance, style), Anulekha.pulse(u): how far
-   through one lognormal pulse (0..1) at u = 0..1 of its time.
+   through one lognormal pulse (0..1) at u = 0..1 of its time. Anulekha.cornerPoints(edges, stroke, cn):
+   a pen stroke's points with .corners (how far along it the entry's corner nodes cn are), which
+   segmentStroke and motion carry on (a movement ends at a corner; the free hand keeps it sharp).
 
    Colours: ink and pen are currentColor, the ghost (the text still to be written) is
    currentColor at low opacity; the toolbar and card take --ikd-bg / --ikd-fg / --ikd-line
@@ -210,9 +212,34 @@
     const t = c[i] > c[i - 1] ? Math.min(1, Math.max(0, (s - c[i - 1]) / (c[i] - c[i - 1]))) : 0;
     return [P[i - 1][0] + t * (P[i][0] - P[i - 1][0]), P[i - 1][1] + t * (P[i][1] - P[i - 1][1])];
   }
+  // A pen stroke's points from its edges (E: id -> { a, b, points }), with .corners: how far along it
+  // the line passes a corner (a node in cn, the entry's corner nodes): there a movement of the hand
+  // always ends, and the free hand keeps the turn sharp.
+  function cornerPoints(E, stroke, cn) {
+    const out = [], corners = [], isCorner = cn && cn.length ? new Set(cn) : null;
+    let len = 0;
+    stroke.forEach((ref, k) => {
+      const e = E[ref.slice(0, -1)], fwd = ref.endsWith('+');
+      (fwd ? e.points : e.points.slice().reverse()).forEach((p, i) => {
+        if (i || !out.length) {
+          if (out.length) { const q = out[out.length - 1]; len += Math.hypot(p[0] - q[0], p[1] - q[1]); }
+          out.push(p);
+        }
+      });
+      if (isCorner && k < stroke.length - 1 && isCorner.has(fwd ? e.b : e.a)) corners.push(len);
+    });
+    if (corners.length) out.corners = corners;
+    return out;
+  }
   // Primitive strokes of one pen stroke: the same rule as generate_ductus.segment (cut where the
   // vertical movement reverses by more than half a stroke width; 210-330 degrees = down-stroke).
+  // The points' corners (P.corners) come along as the result's .corners.
   function segmentStroke(P, w) {
+    const prims = segmentPrims(P, w);
+    if (P.corners) prims.corners = P.corners;
+    return prims;
+  }
+  function segmentPrims(P, w) {
     if (P.length < 2) return [{ points: [P[0], P[0]], down: false }];
     const c = cumLen(P), total = c[c.length - 1], Q = [];
     for (let s = 0, i = 1; ; s = Math.min(s + 8, total)) {
@@ -367,6 +394,7 @@
     }
     return pins;
   }
+  const cornersOf = (prims, total, h) => (prims.corners || []).filter(s => s > h && s < total - h);
   function motion(prims, w, style, seed) {
     const st = handStyle(style), gauss = st.variation > 0 ? rng(seed || 1) : null, vary = st.variation;
     const P = [], cuts = [];
@@ -386,8 +414,11 @@
     if (st.free === true) return freeMotion(prims, P, c, w, h, st, gauss, vary, seed);
     let b = [0];
     // a sharp turn within two half-widths of an up / down split is the same turn (else a sliver of a
-    // movement is left between them, e.g. just after the point of a V)
-    [...cuts, ...sharpTurns(P, c, h, st.cutDeg).filter(t => !cuts.some(x => Math.abs(x - t) < 2 * h))].sort((x, y) => x - y)
+    // movement is left between them, e.g. just after the point of a V); a corner of the centreline
+    // is a sharp turn wherever cutDeg would have found it
+    const corners = cornersOf(prims, total, h);
+    const turns = st.cutDeg >= 180 ? [] : [...corners, ...sharpTurns(P, c, h, st.cutDeg).filter(t => !corners.some(x => Math.abs(x - t) < 2 * h))];
+    [...cuts, ...turns.filter(t => !cuts.some(x => Math.abs(x - t) < 2 * h))].sort((x, y) => x - y)
       .forEach(s => { if (s - b[b.length - 1] > h && total - s > h) b.push(s); });
     b.push(total);
     if (st.split > 1) {                       // each movement made of smaller ones
@@ -519,7 +550,8 @@
   // 0.2 → 0.03 (joins a median 28° apart), 0.4 → 0.1 (11°), 0.6 → 0.3 (2°), 1 → 3 (shared)
   const joinWeight = s => (s > 0 ? Math.pow(10, -2 + 2.5 * s) : 0);
   function fitArcs(prims, P, c, w, h, smooth = 0, cornerDeg = 180) {
-    const key = w + '|' + P.length + '|' + P[0] + '|' + P[P.length - 1] + '|' + P[P.length >> 1] + '|' + smooth + '|' + cornerDeg;
+    const corners = cornersOf(prims, c[c.length - 1], h), atCorner = s => corners.some(x => Math.abs(x - s) < 2 * h);
+    const key = w + '|' + P.length + '|' + P[0] + '|' + P[P.length - 1] + '|' + P[P.length >> 1] + '|' + smooth + '|' + cornerDeg + '|' + corners;
     if (FITS.has(key)) return FITS.get(key);
     const ref = motion(prims, w, Object.assign({}, STYLE, { free: 'ref' })).ref;
     const { pulses, A, K, b, D } = ref, n = pulses.length, m = 3 * n;
@@ -528,9 +560,9 @@
     const act = pulses.map(q => steps(q, K));
     let par = pulses.map((q, i) => { const a = arcOf(P, c, q.s0, q.s0 + q.L, h); return [a.th0, a.dth, D[i]]; });
     // smooth joins: movement j starts heading where movement j - 1 ends (up to whole turns); not
-    // where the font turns by cornerDeg or more (a corner)
+    // where the font turns by cornerDeg or more, nor at a corner of the centreline (corners)
     const lam = joinWeight(smooth) * w * Math.sqrt(K);
-    const joins = lam > 0 ? b.slice(1, -1).map((s, i) => [i + 1, turnAt(P, c, s, h)]).filter(([, t]) => t < cornerDeg)
+    const joins = lam > 0 ? b.slice(1, -1).map((s, i) => [i + 1, turnAt(P, c, s, h), s]).filter(([, t, s]) => t < cornerDeg && !atCorner(s))
       .map(([j]) => { const off = par[j][0] - par[j - 1][0] - par[j - 1][1]; return [j, Math.round(off / (2 * Math.PI)) * 2 * Math.PI]; }) : [];
     const joinRes = pr => joins.map(([j, k2]) => lam * (pr[j][0] - pr[j - 1][0] - pr[j - 1][1] - k2));
     const positions = pr => {
@@ -580,7 +612,7 @@
     let worst = 0;
     for (let k = 1; k <= K; k++) worst = Math.max(worst, Math.hypot(XY[0][k] - tx[k], XY[1][k] - ty[k]));
     // how far apart the directions still are at the smooth joins (degrees), all joins but corners
-    const smoothJoins = b.slice(1, -1).map((s, i) => [i + 1, turnAt(P, c, s, h)]).filter(([, t]) => t < cornerDeg);
+    const smoothJoins = b.slice(1, -1).map((s, i) => [i + 1, turnAt(P, c, s, h), s]).filter(([, t, s]) => t < cornerDeg && !atCorner(s));
     const joinOff = smoothJoins.reduce((mx, [j]) => { let d = par[j][0] - par[j - 1][0] - par[j - 1][1]; d -= Math.round(d / (2 * Math.PI)) * 2 * Math.PI; return Math.max(mx, Math.abs(d) * 180 / Math.PI); }, 0);
     const fit = { b, par, err: worst / w, joinOff, turns: b.slice(1, -1).map(s => turnAt(P, c, s, h)) };
     if (FITS.size > 3000) FITS.clear();
@@ -724,14 +756,9 @@
       }
       return g._edges;
     }
+    // a pen stroke's points; out.corners: how far along it the corners are (nodes in g.cn)
     function strokePoints(g, stroke) {
-      const E = edgesOf(g), out = [];
-      for (const ref of stroke) {
-        const e = E[ref.slice(0, -1)];
-        const P = ref.endsWith('+') ? e.points : e.points.slice().reverse();
-        P.forEach((p, i) => { if (i || !out.length) out.push(p); });
-      }
-      return out;
+      return cornerPoints(edgesOf(g), stroke, g.cn);
     }
     // a pen stroke's primitives; a dot (a stroke of one dot edge) is one primitive at its centre,
     // with its radius: written as a tap
@@ -1922,6 +1949,6 @@
     };
   }
 
-  global.Anulekha = { create, GAP, SPEEDS, STYLE, FONT_FORM, handStyle, PRESETS, HAND_PEN, DOT_TIME, segmentStroke, cumLen, motion, airTime, pulse: progress, lean };
+  global.Anulekha = { create, GAP, SPEEDS, STYLE, FONT_FORM, handStyle, PRESETS, HAND_PEN, DOT_TIME, segmentStroke, cornerPoints, cumLen, motion, airTime, pulse: progress, lean };
   global.IkshuDuctus = global.Anulekha;      // the name the Ikshu pages first used
 })(typeof window !== 'undefined' ? window : this);

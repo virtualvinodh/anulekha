@@ -62,7 +62,7 @@ src/anulekha/
 demo/           demo page + build_demo.py (makes demo/out/demo.anulekha)
 ```
 
-`ALGO` (in `__init__.py` and `build.py`, now **9**) must be bumped whenever the analysis output
+`ALGO` (in `__init__.py` and `build.py`, now **10**) must be bumped whenever the analysis output
 changes, so caches recompute.
 
 ## The method (analysis)
@@ -78,6 +78,37 @@ width, with radius ≥ SPECK (0.3 × width) and filling ≥ ROUND (60 %) of its 
 tiny edge across its centre carrying `dot: radius`. Dots come after their glyph's strokes; ≥ 4
 dots round a common centre go round it from the top (dotted circle). In compact data the radius
 is the edge's 5th element. Known: ";" comes out comma first (fixable per font).
+
+**Corners** (ALGO 10, 2026-11-26; the owner: "sharp turns are very important for handwriting").
+Before, a corner was only a bend inside an edge, rounded by `smooth()`; a pointed apex thinned
+into a junction + short spur, so the pen walked out to the tip and back (W, N, 3, and the tabs
+where two arches meet in many Tigalari letters), or, with the spur pruned, the apex was cut off
+(M's peaks ~1 width short). Now (geometry.py):
+- **Apex**: a spur < APEX_SPUR 1.5 widths at a 3-way junction whose other two edges leave < 100°
+  apart, the spur pointing within 35° of straight out between them -> spur and junction go, the
+  arms join in a corner **at the spur's tip** (what the owner's manual Merge did). Ikshu's tabs are
+  real ink (design), not noise; at first the corner was put where the arms' lines meet and missed
+  them (curved arches): apex corners always go to the tip.
+- **Corner**: on each edge's raw (unsmoothed) chain, turn over ±1.5 w ≥ SHARP_DEG 75°, with ≥ 45 %
+  of it within ±0.5 w and ≥ 75 % of the turn over ±3 w (a corner, not a tight curve), ≥ 1 w from
+  the ends. Placed where lines fitted to the arms (0.75–2 w out) meet, within 1.5 w, else as far
+  towards it as stays 0.4 w inside the ink (blunt points; a sharp mitre's corner is ~0.5 w deep).
+- Edges are cut there (node kind `corner`), each piece smoothed on its own (ends fixed: the corner
+  stays sharp). Ids: the analysis's ids as before, first piece keeps its id, others get new ones
+  after the last, like split points; `parts` -> the analysis's `cornerParts` (kept in the
+  editor's entries), so a fix path saved over the uncut edges is read through it (finalize).
+- The search walks `fold_corners(g)` (corners folded back; they offer no choice and turn the same
+  in every walk), then expands paths: guesses as before (Ikshu, 1,511 glyphs: 1,179 identical,
+  10 #1 changes, nearly all exact cost ties; 278 shape changes from apexes).
+- Compact data: `cn` = corner node ids. writer.js `cornerPoints(edges, stroke, cn)` gives a
+  stroke's points with `.corners` (arc lengths), carried by `segmentStroke` to `motion`: a corner
+  always ends a movement (unless cutDeg is 180), and in free hand a join at a corner is never
+  smoothed (whatever cornerDeg). Data without `cn` behaves exactly as before (checked: 1,685 font
+  form + 169 free-hand strokes identical). Free hand at corners: Z cut the corner by 0.6 w, M 0.8,
+  R 0.23 -> all ~0.1 w.
+- Measured on Ikshu (generate_ductus on a copy): 750 / 1,274 glyphs have corners, 271 changed
+  shape (apex), retrace flags 844 -> 709, worth checking 216 -> 170.
+- Not converted: a spur that fails the apex test stays (e.g. one in aatutg.alt4); Merge it by hand.
 
 ## The motion model (how the pen moves)
 
@@ -230,6 +261,11 @@ light/dark, own dialogs.
   in the default hand **31.6 s**; Basic tab pixel-identical across builds.
 - The editor's Ikshu project computes its own paths too (1,500 glyphs, no joined units) — **two
   sources of truth** for Ikshu's ductus; only hands are taken from the project so far.
+- ALGO 10 (corners, 2026-11-26) changes Ikshu's ductus.json (above); Ikshu's own `ductus.json`
+  and pages were **not** regenerated (its pipeline was run on a scratch copy only). The editor's
+  Ikshu project has two fixes the apex rule affects: `ma_matutg` (path over old ids: now falls back
+  to guess #1; same order without the spur trip = `[["e1+","e3-","e6+","e8+","e5-","e3+","e2+",
+  "e4+","e7+"]]`) and `u113AA` (`candidate: 2` = inner side first, now guess #3).
 - Hand kinds (2026-11-25): Ikshu's saved hand "natural" (σ 0.67, μ 0.9, no `free`) is now font form,
   so its σ/μ don't apply; mark it a variant in the editor if they should. Ikshu's pages inline the
   library: rebuild them (`compile_test_page.py`) to get hand kinds (not done).
@@ -267,3 +303,10 @@ light/dark, own dialogs.
    of the served page.
 9. Joining letters (cursive), tremor (outside the model) — only if wanted.
 10. A test suite (there is none; checks so far were scripts in a scratch folder).
+11. **Pen lifts as a choice** (agreed next step after corners): the search may lift at a corner or
+    junction for a lift cost (a new Profile weight; default keeps today's guesses), instead of
+    always retracing (`augmentations` never lifts). Gives R lifted at its top-left corner, Y in two
+    strokes. A split point on a corner node should then re-rank with it as a forced lift, not just
+    break guess #1 (which would leave R's stem written upwards).
+12. Retraces drawn as a loop (a hand-variant setting: the way back runs beside the way out, the
+    loop opening towards the next stroke) — proposed, not started.

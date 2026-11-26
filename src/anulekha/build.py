@@ -38,7 +38,7 @@ from .graph import edit
 from .paths import analyse, as_graph, finalize, rank
 from .profile import INDIC
 
-ALGO = 9          # same as anulekha.ALGO
+ALGO = 10         # same as anulekha.ALGO
 
 _W = {}
 
@@ -104,6 +104,7 @@ def _entry(g, res, fix, profile):
                strokeWidth=res["strokeWidth"], nodes=res["nodes"], edges=res["edges"],
                candidates=res["candidates"], chosen=chosen, strokes=strokes, flags=flags,
                searchFlags=res["searchFlags"])
+    if res.get("cornerParts"): out["cornerParts"] = res["cornerParts"]
     if "base" in res:
         out.update(base=res["base"], graphEdits=res["graphEdits"], graphProblems=res["graphProblems"])
     return out

@@ -11,9 +11,13 @@ the first guess.
                                                       build levels may be written in any order)
     finalize(res, fix, profile)                    -> (chosen, strokes, flags): the fix applied, the path segmented
     as_graph(unit, width)                          -> a centreline in ductus.json format as a graph for rank()
+    fold_corners(g)                                -> g with its corner nodes folded away (what the search walks)
     path_geometry, segment, resample, rdp
 
 `hint` is a point the path should start near (e.g. where the glyph this one is built from starts).
+Corner nodes offer the search no choice: it walks the centreline with them folded away and the
+paths are given back over the cut edges. A fix's path saved before corners were nodes (over the
+uncut edges) is read through the analysis's "cornerParts".
 """
 import heapq
 import itertools
@@ -190,7 +194,37 @@ def search(comp, g, bbox, hint, keep=None, ordered=True, profile=INDIC):
 
 
 def walk_to_path(trail):
-    return [[e['id'] + ('+' if fwd else '-') for e, fwd in trail]]
+    out = []
+    for e, fwd in trail:
+        seq = e.get('expand') or [(e['id'], True)]
+        if not fwd: seq = [(i, not f) for i, f in reversed(seq)]
+        out += [i + ('+' if f else '-') for i, f in seq]
+    return [out]
+
+
+def _flip(e):
+    return dict(e, a=e['b'], b=e['a'], pts=e['pts'][::-1],
+                expand=[(i, not f) for i, f in reversed(e.get('expand') or [(e['id'], True)])])
+
+
+def fold_corners(g):
+    """g with its corner nodes folded away: the two edges meeting at a corner become one (the
+    smaller id; "expand" lists the edges it stands for, in order). The search walks this graph:
+    a corner offers no choice, and the line turns there the same in every walk, so the guesses
+    and their costs are those of the centreline without corners."""
+    nodes, num = dict(g['nodes']), lambda e: int(e['id'][1:])
+    edges = sorted((dict(e, expand=[(e['id'], True)]) for e in g['edges']), key=num)
+    for c in [n for n, v in g['nodes'].items() if v['kind'] == 'corner']:
+        inc = [e for e in edges if c in (e['a'], e['b'])]
+        if len(inc) != 2 or any(e['a'] == e['b'] or e.get('dot') for e in inc) or inc[0]['level'] != inc[1]['level']:
+            continue
+        f, h = inc
+        f, h = (f if f['b'] == c else _flip(f)), (h if h['a'] == c else _flip(h))
+        m = dict(id=min(f['id'], h['id'], key=lambda i: int(i[1:])), a=f['a'], b=h['b'], level=f['level'],
+                 pts=np.vstack([f['pts'], h['pts'][1:]]), len=f['len'] + h['len'], expand=f['expand'] + h['expand'])
+        edges = sorted([e for e in edges if e is not inc[0] and e is not inc[1]] + [m], key=num)
+        del nodes[c]
+    return dict(g, nodes=nodes, edges=edges)
 
 
 def analyse(glyphset, gname, chain, hint, profile=INDIC):
@@ -206,6 +240,7 @@ def rank(g, hint, ordered=True, profile=INDIC):
     its glyphs may be written in any order)."""
     allpts = np.concatenate([e['pts'] for e in g['edges']])
     bbox = (*allpts.min(0), *allpts.max(0))
+    out_g, g = g, fold_corners(g)
     comps = [c for c in components(g) if c['edges']]
     # lower build level first (ka before the sign), then the longer piece (thesis); dots come last
     # of their level, so after the strokes they sit on (i, !, a nukta)
@@ -271,13 +306,14 @@ def rank(g, hint, ordered=True, profile=INDIC):
     if any(n['kind'] == 'pseudo' for n in g['nodes'].values()) and hint is None:
         flags.append('closed loop (start guessed)')
     if g['merged']: flags.append('crossing merged')
+    g = out_g
     return dict(
         strokeWidth=round(g['width']),
         nodes={k: dict(x=round(v['xy'][0]), y=round(v['xy'][1]), kind=v['kind']) for k, v in g['nodes'].items()},
         edges={e['id']: dict(a=e['a'], b=e['b'], length=round(e['len']), level=e['level'],
                              points=[[round(x), round(y)] for x, y in rdp(e['pts'], 1.2)],
                              **({'dot': round(e['dot'])} if e.get('dot') else {})) for e in g['edges']},
-        candidates=cands, searchFlags=flags)
+        candidates=cands, searchFlags=flags, **({'cornerParts': g['parts']} if g.get('parts') else {}))
 
 
 # ---------------------------------------------------------------- paths -> strokes
@@ -374,6 +410,12 @@ def finalize(res, fix, profile=INDIC):
                 chosen = lift_breaks(rewrite(cands[0]['path'], parts), edges, lifts)
             elif 'path' in fix:
                 chosen = fix['path']
+                if res.get('cornerParts') and not splits:
+                    try: path_geometry(edges, chosen)
+                    except ValueError:              # a path saved before corners were nodes: its
+                        old = rewrite(chosen, res['cornerParts'])   # edges as they were then
+                        try: path_geometry(edges, old); chosen = old
+                        except ValueError: pass
             else:
                 raise ValueError('expected "candidate" or "path"')
             path_geometry(edges, chosen)
