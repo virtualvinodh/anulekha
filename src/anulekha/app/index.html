@@ -85,7 +85,15 @@
   .gcard .cp { position: absolute; top: 4px; left: 6px; font: 0.6rem ui-monospace, Menlo, monospace; color: var(--dim); }
   #empty { color: var(--dim); padding: 30px 0; }
   /* categories: the user's own groups; the bar stays in view so glyphs can be dragged onto it */
-  #catbar { position: sticky; top: var(--hh, 50px); z-index: 4; background: var(--paper); padding: 6px 0 8px; margin-bottom: 4px; }
+  .fhead { position: sticky; top: var(--hh, 50px); z-index: 4; background: var(--paper); padding: 8px 0 4px; margin-bottom: 6px; border-bottom: 1px solid var(--line); }
+  .fhead .toolbar { margin-bottom: 10px; }
+  #catbar { padding: 6px 0 8px; margin-bottom: 4px; }
+  .splitbtn { display: inline-flex; }
+  .splitbtn .btn:first-child { border-radius: 7px 0 0 7px; }
+  .splitbtn .btn + .btn { border-radius: 0 7px 7px 0; border-left: 1px solid color-mix(in srgb, var(--accent-ink) 35%, transparent); padding: 6px 9px; }
+  .splitbtn .btn.changed::after { content: " •"; }
+  .rank-pop { width: 330px; max-height: calc(100vh - 160px); overflow-y: auto; padding: 14px 16px; font-size: 0.85rem; }
+  a.btn { color: var(--ink); text-decoration: none; }
   .cats { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
   .cats .lab { margin: 0 4px 0 0; }
   .chip.cat.over { border-color: var(--ink); background: var(--hover); box-shadow: 0 0 0 2px var(--ink); }
@@ -115,7 +123,7 @@
   #dlg input:focus { outline: none; border-color: var(--ink); }
   #dlg-err { min-height: 1.3em; margin-top: 6px; font-size: 0.8rem; font-weight: 600; }
   #dlg .row { justify-content: flex-end; margin-top: 8px; }
-  .themebtn { margin-left: auto; padding: 5px 11px; border-radius: 7px; border: 1px solid var(--line); background: var(--card); cursor: pointer; font-size: 0.8rem; color: var(--dim); }
+  .themebtn { margin-left: auto; padding: 4px 10px; font-size: 1rem !important; line-height: 1; border-radius: 7px; border: 1px solid var(--line); background: var(--card); cursor: pointer; font-size: 0.8rem; color: var(--dim); }
   .themebtn:hover { color: var(--ink); border-color: var(--ink); }
   .btn:hover { background: var(--hover); }
   .btn.primary:hover { background: var(--accent); opacity: 0.88; }
@@ -127,6 +135,7 @@
   #habits h2 { margin: 0; }
   #habits > * { flex-shrink: 0; }
   #rank, #hand { display: flex; flex-direction: column; gap: 10px; }
+  #rank h2 { margin: 0; }
   #rank > *, #hand > * { flex-shrink: 0; }
   #hand { border-top: 1px solid var(--line); padding-top: 14px; margin-top: 4px; }
   .hrow { display: grid; grid-template-columns: 104px 1fr 52px; gap: 8px; align-items: center; }
@@ -141,6 +150,9 @@
   .hpresets button .cx:hover { opacity: 1; }
   .hpresets button .cx.star { margin: 0 4px 0 0; }
   .hpresets button.add { color: var(--dim); }
+  .linkbtn { border: none; background: none; padding: 0; color: var(--dim); font: inherit; font-size: 0.78rem; cursor: pointer; text-decoration: underline; text-underline-offset: 2px; }
+  .linkbtn:hover { color: var(--ink); } .linkbtn:disabled { opacity: 0.4; cursor: default; }
+  .hands-io { display: flex; gap: 12px; }
   .hands-io { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
   .hands-io .btn { padding: 3px 9px; font-size: 0.76rem; }
   /* playback speed (½× … 4×, or any): only how fast Play runs, not the hand */
@@ -225,6 +237,7 @@
   #ws-bar { grid-column: 1 / -1; display: flex; align-items: center; gap: 6px; padding: 7px 12px; border-bottom: 1px solid var(--line); background: var(--card); flex-wrap: wrap; }
   .wsb { padding: 5px 10px; border-radius: 7px; border: 1px solid var(--line); background: var(--paper); color: var(--ink); font: inherit; font-size: 0.82rem; cursor: pointer; }
   .wsb:hover { border-color: var(--ink); }
+  .wsb[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
   .wsb:disabled { opacity: 0.4; cursor: default; border-color: var(--line); }
   .ws-q { display: inline-flex; align-items: center; gap: 6px; }
   #du-pos { font-size: 0.82rem; color: var(--dim); font-variant-numeric: tabular-nums; }
@@ -266,6 +279,10 @@
   #du-speed-svg text.lbl { fill: var(--ink); }
   #du-speed-note { margin-top: 4px; }
   #du-moves { max-height: 140px !important; }
+  #win-panel { position: relative; }
+  #ws-drawer { position: absolute; right: 0; bottom: 0; top: var(--wsbar-h, 50px); width: min(340px, 90vw); z-index: 30; overflow-y: auto; background: var(--card);
+    border-left: 1px solid var(--line); box-shadow: var(--shadow); padding: 14px 16px; font-size: 0.85rem; }
+  #ws-drawer[hidden] { display: none; }
   #du-info { min-height: 0; overflow-y: auto; border-left: 1px solid var(--line); background: var(--card); padding: 16px 16px 0; display: flex; flex-direction: column; gap: 14px; font-size: 0.84rem; }
   #du-info h3 { font: 600 1rem/1.3 ui-monospace, "SF Mono", Menlo, monospace; margin: 0; word-break: break-all; }
   #du-chars { color: var(--dim); font-size: 0.8rem; margin-top: 3px; }
@@ -334,6 +351,7 @@
           <label><input type="checkbox" id="du-path-on"> Path as text</label>
         </div></span>
       <span style="flex:1"></span>
+      <button type="button" class="wsb" id="du-hand" aria-pressed="false" title="The handwriting: how the pen moves (H)">Hand ▸</button>
       <span class="ws-popwrap"><button type="button" class="wsb" id="du-help" title="How it works (?)" aria-haspopup="true" aria-expanded="false">?</button>
         <div class="ws-pop ws-help" id="du-help-pop" hidden>
           <h4>Tools</h4>
@@ -351,7 +369,7 @@
           <h4>Reviewing</h4>
           <p>✓ Looks right (<kbd>Enter</kbd>) marks a glyph reviewed and goes to the next; the grid's "To check" lists the ones worth checking that are neither reviewed nor fixed. Saved with the fixes.</p>
           <h4>Keys</h4>
-          <p><kbd>Space</kbd> play · <kbd>←</kbd> <kbd>→</kbd> previous / next · <kbd>⌘Z</kbd> <kbd>⇧⌘Z</kbd> undo / redo · <kbd>⌘S</kbd> save · <kbd>Esc</kbd> back to Trace, drop an unfinished trace, then back to the grid</p>
+          <p><kbd>Space</kbd> play · <kbd>←</kbd> <kbd>→</kbd> previous / next · <kbd>⌘Z</kbd> <kbd>⇧⌘Z</kbd> undo / redo · <kbd>⌘S</kbd> save · <kbd>H</kbd> the hand · <kbd>Esc</kbd> back to Trace, drop an unfinished trace, then back to the grid</p>
         </div></span>
     </div>
     <div id="ws-tools" role="toolbar" aria-orientation="vertical" aria-label="Tools">
@@ -369,6 +387,7 @@
       <div id="du-status" class="du-note" aria-live="polite"></div>
       <div id="du-speed" hidden><svg id="du-speed-svg" role="img" aria-label="The pen's speed over time"></svg><div class="du-note" id="du-speed-note"></div><div id="du-moves"></div></div>
     </div>
+    <div id="ws-drawer" hidden aria-label="Handwriting"></div>
     <aside id="du-info" aria-label="This glyph">
       <div class="ws-head"><h3 id="du-name"></h3><div id="du-chars"></div><div id="du-fix-state"></div></div>
       <div>
@@ -405,7 +424,7 @@ const enc = encodeURIComponent;
 function theme(t) {
   if (t) { document.documentElement.dataset.theme = t; try { localStorage.setItem('anulekha-theme', t); } catch (e) { } }
   const dark = document.documentElement.dataset.theme ? document.documentElement.dataset.theme === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches;
-  $('theme').textContent = 'Dark mode: ' + (dark ? 'on' : 'off');
+  $('theme').textContent = dark ? '☾' : '☀'; $('theme').title = dark ? 'Dark (click: light)' : 'Light (click: dark)'; $('theme').setAttribute('aria-label', 'Dark mode ' + (dark ? 'on' : 'off'));
   return dark;
 }
 try { const t = localStorage.getItem('anulekha-theme'); if (t === 'dark' || t === 'light') document.documentElement.dataset.theme = t; } catch (e) { }
@@ -580,21 +599,22 @@ async function showFont(pid, fid) {
   crumbs([[`#/p/${enc(pid)}`, p.name], [`#/p/${enc(pid)}/f/${enc(fid)}`, fid]]);
   HAB.saved = normProfile(p.profile); HAB.draft = JSON.parse(JSON.stringify(HAB.saved)); HAB.stale = !!f.stale;
   HAND.draft = Object.assign({}, Anulekha.STYLE, p.handwriting || {}); HAND.preview = null; HAND.hands = p.hands || []; HAND.defaultHand = p.defaultHand || null;
-  app.innerHTML = `<div class="fontpage"><div class="fmain"><div class="toolbar">
-      <button class="btn primary" id="compute"></button>
+  app.innerHTML = `<div class="fontpage"><div class="fmain"><div class="fhead"><div class="toolbar">
+      <span class="ws-popwrap"><span class="splitbtn"><button class="btn primary" id="compute"></button><button class="btn primary" id="compute-more" aria-haspopup="true" aria-expanded="false" title="How the pen paths are ranked (writing direction, weights)">▾</button></span>
+        <div class="ws-pop rank-pop" id="rank-pop" hidden><div id="rank"></div></div></span>
       <div id="progress" hidden><div class="bar"><i></i></div><span class="note" id="ptext"></span><button class="btn" id="pcancel">Cancel</button></div>
       <span class="note" id="cmsg"></span>
       <span style="flex:1"></span>
       <button class="btn" id="saveall" hidden></button>
-      <a class="btn" id="export-pkg" style="text-decoration:none" title="One file for web pages: this font, its pen paths and the project's hands (the ★ one as the default, else the library's own). A page loads it with &lt;anulekha-font package=&quot;…&quot;&gt;">Export package</a>
+      <a class="btn" id="export-pkg" title="One file for web pages: this font, its pen paths and the project's hands">Export package</a>
     </div>
     <div class="ftabs" id="ftabs"></div>
     <div id="wao" hidden></div>
     <div id="catbar"><div class="cats" id="cats"></div><div id="selbar" hidden></div></div>
     <div class="toolbar" id="gtools"><input type="search" id="q" placeholder="Search name or character" size="26"><div class="chips" id="chips"></div>
-      <label class="zoom" title="Every glyph is drawn at the same scale, so small signs stay small">Size <input type="range" id="zoom" min="0.8" max="2.6" step="0.1"></label></div>
+      <label class="zoom" title="Every glyph is drawn at the same scale, so small signs stay small">Size <input type="range" id="zoom" min="0.8" max="2.6" step="0.1"></label></div></div>
     <div id="grid"></div><div id="empty" hidden>Nothing matches.</div></div>
-    <aside id="habits" aria-label="Writing habits and handwriting"><div id="rank"></div><div id="hand"></div></aside></div>`;
+    <aside id="habits" aria-label="Handwriting"><div id="hand"></div></aside></div>`;
   GLYPHS = await (await fetch(`/api/projects/${enc(pid)}/fonts/${enc(fid)}/glyphs`)).json();
   GLYPH = {}; GLYPHS.forEach(g => { GLYPH[g.name] = g; });
   makeFrame();
@@ -607,7 +627,8 @@ async function showFont(pid, fid) {
   const fam = 'anulekha-' + fid.replace(/[^A-Za-z0-9_-]/g, '_');
   new FontFace(fam, `url(/api/projects/${enc(pid)}/fonts/${enc(fid)}/file)`).load()
     .then(ff => { document.fonts.add(ff); document.documentElement.style.setProperty('--projfont', `"${fam}"`); }).catch(() => {});
-  $('compute').onclick = () => startCompute();
+  $('compute').onclick = () => (rankChanged() ? applyHabits() : startCompute());
+  $('compute-more').onclick = () => togglePop($('compute-more'), $('rank-pop'));
   $('export-pkg').href = `/api/projects/${enc(pid)}/fonts/${enc(fid)}/package`;
   $('export-pkg').setAttribute('download', `${fid}.anulekha`);
   $('pcancel').onclick = () => api(`/${enc(pid)}/fonts/${enc(fid)}/compute`, { method: 'DELETE' });
@@ -1115,12 +1136,10 @@ function renderHabits() {
   const box = $('rank');
   if (!box) return;
   const d = HAB.draft, changed = !sameProfile(d, HAB.saved), w = shares(d.weights);
-  const state = changed ? ['Changed, not applied yet.', 'stale'] : HAB.stale ? ['The pen paths were computed with other settings: Apply to recompute.', 'stale']
-    : view.computed ? ['The pen paths use these settings.', ''] : ['Used when you Compute.', ''];
+  const state = changed ? ['Changed: not applied yet.', 'stale'] : HAB.stale ? ['The paths were computed with other settings.', 'stale'] : ['', ''];
   const seg = (k, opts) => `<div class="seg" data-k="${k}">${opts.map(([v, t]) => `<button type="button" data-v="${v}" class="${d[k] === v ? 'on' : ''}">${t}</button>`).join('')}</div>`;
   const wrow = (i, label, tip) => `<div class="wrow" title="${tip}"><span>${label}</span><input type="range" min="0" max="100" step="1" value="${Math.round(100 * d.weights[i])}" data-w="${i}" aria-label="${label} weight"><span class="pct">${pct(w[i])}%</span></div>`;
-  box.innerHTML = `<h2>Writing habits</h2>
-    <div class="note">For every font in this project: how the pen paths are ranked.</div>
+  box.innerHTML = `<h2>How paths are ranked</h2>
     <div class="lab">Writing direction</div>
     ${seg('horizontal', [['ltr', 'Left → right'], ['rtl', 'Right → left']])}
     ${seg('vertical', [['ttb', 'Top → bottom'], ['btt', 'Bottom → top']])}
@@ -1128,21 +1147,19 @@ function renderHabits() {
     ${wrow(0, 'Extra travel', 'w₁: walking more than the ink (retraces) costs')}
     ${wrow(1, 'Turning', 'w₂: sharp turns at junctions cost')}
     ${wrow(2, 'Direction', 'w₃: starting far from the preferred corner, and moving against the writing direction, cost')}
-    <div class="row"><span class="lab" style="margin:0">Guesses kept</span><input type="number" min="1" max="10" value="${d.top_n}" id="h-topn"></div>
+    <div class="row"><span>Guesses kept</span><input type="number" min="1" max="10" value="${d.top_n}" id="h-topn"></div>
     <details><summary>Advanced</summary>
-      <div class="row"><span>Close call under</span><input type="number" min="0" max="1" step="0.005" value="${d.close}" id="h-close"></div>
-      <div class="note">A runner-up this close in cost to #1, starting elsewhere, marks the glyph "worth checking".</div>
-      <div class="row" style="margin-top:6px"><span>Search budget</span><input type="number" min="1000" max="5000000" step="10000" value="${d.step_budget}" id="h-budget"></div>
-      <div class="note">Steps per connected piece; a very complex glyph stops searching there.</div>
+      <div class="row" title="A runner-up this close in cost to #1, starting elsewhere, marks the glyph worth checking"><span>Close call under</span><input type="number" min="0" max="1" step="0.005" value="${d.close}" id="h-close"></div>
+      <div class="row" style="margin-top:6px" title="Steps per connected piece; a very complex glyph stops searching there"><span>Search budget</span><input type="number" min="1000" max="5000000" step="10000" value="${d.step_budget}" id="h-budget"></div>
     </details>
     <div class="note ${state[1] ? 'bad' : ''}" id="hstate">${state[0]}</div>
     <div class="row">
-      <button class="btn primary" id="h-apply" ${changed || HAB.stale ? '' : 'disabled'}>Apply to this font</button>
+      <button class="btn primary" id="h-apply" ${changed || HAB.stale ? '' : 'disabled'}>Apply & compute</button>
       <button class="btn" id="h-undo" ${changed ? '' : 'disabled'}>Undo changes</button>
       <button class="btn" id="h-preset" title="The thesis's settings for Indic scripts">Indic preset</button>
     </div>
     <div class="note" id="hmsg"></div>
-    <details class="explain" open><summary>How it's calculated</summary>
+    <details class="explain"><summary>How it's calculated</summary>
       <p>The outline is thinned to its <b>centreline</b>: ends, junctions, and the edges between them. A pen path walks every edge at least once; where the
         centreline branches, some edge has to be walked twice (a <b>retrace</b>) or the pen lifts.</p>
       <p>Every way to walk it is scored (thesis, eq. 3.3):<br>
@@ -1150,12 +1167,9 @@ function renderHabits() {
       <p><b>Extra travel</b>: how much more the pen walks than there is ink (retraces count twice), 0 to 1.</p>
       <p><b>Turning</b>: the turns at the junctions passed through, summed and divided by π × the number of edges: carrying straight on is cheap, doubling back costly.</p>
       <p><b>Direction</b>: half for where the path starts (the ${d.vertical === 'ttb' ? 'top' : 'bottom'}-${d.horizontal === 'ltr' ? 'left' : 'right'} corner is best),
-        half for the share of movement ${d.horizontal === 'ltr' ? 'leftward' : 'rightward'} or ${d.vertical === 'ttb' ? 'upward' : 'downward'}, against the writing direction.
-        Length and turning are the same both ways round a path, so direction alone decides which end the pen starts from.</p>
-      <p>The cheapest walks are the <b>guesses</b>, #1 the automatic choice. Fixed for now: retraces take the cheapest pairing of junctions, a glyph is one
-        pen stroke where it can be, separate pieces go longer first, and a path is cut into up and down strokes where the vertical movement turns.</p>
-      <p>Applying recomputes this font (the cache keeps each setting's results, so going back is quick). A fix that names a guess ("#2") is kept as the
-        path it stands for, since the numbering changes; traced paths and split points stay as they are.</p>
+        half for the share of movement ${d.horizontal === 'ltr' ? 'leftward' : 'rightward'} or ${d.vertical === 'ttb' ? 'upward' : 'downward'}, against the writing direction.</p>
+      <p>The cheapest walks are the <b>guesses</b>, #1 the automatic choice. These settings are the project's, for every font; applying recomputes this one
+        (the cache keeps each setting's results). A fix that names a guess ("#2") is kept as the path it stands for.</p>
     </details>`;
   box.querySelectorAll('.seg').forEach(sg => sg.querySelectorAll('button').forEach(b => b.onclick = () => { HAB.draft[sg.dataset.k] = b.dataset.v; renderHabits(); }));
   box.querySelectorAll('input[data-w]').forEach(r => {
@@ -1171,6 +1185,7 @@ function renderHabits() {
   $('h-undo').onclick = () => { HAB.draft = JSON.parse(JSON.stringify(HAB.saved)); renderHabits(); };
   $('h-preset').onclick = () => { HAB.draft = normProfile(PRESET); renderHabits(); };
   $('h-apply').onclick = applyHabits;
+  computeLabel();
 }
 async function applyHabits() {
   if (duUnsavedCount()) { $('hmsg').textContent = 'Save (or undo) your fixes first.'; $('hmsg').className = 'note bad'; return; }
@@ -1242,24 +1257,18 @@ function renderHand() {
   const row = ([k, label, lo, hi, step, fmt, tip]) => `<div class="hrow" title="${esc(tip)}"><span>${label}</span>
       <input type="range" min="${lo}" max="${hi}" step="${step}" value="${d[k]}" data-h="${k}" aria-label="${esc(label)}"><span class="val" data-v="${k}">${fmt(d[k])}</span></div>`;
   box.innerHTML = `<h2>Handwriting</h2>
-    <div class="note">How the pen moves (Play, the speed profile, written text): Plamondon's sigma-lognormal model. Saved for the project as you change it.</div>
-    <div class="seg htabs" role="tablist" aria-label="Kind of hand"><button type="button" role="tab" data-free="0" aria-selected="${!free}" class="${free ? '' : 'on'}" title="The font's outline, traced: a hand of this kind changes only how the pen moves along it">Font form</button><button type="button" role="tab" data-free="1" aria-selected="${free}" class="${free ? 'on' : ''}" title="The model draws the letter itself: every setting, and the shape follows">Hand variants</button></div>
-    <div class="note">${free
-      ? 'The model draws the letter (fitted to the font once, so the Default gives it back); every setting applies and the shape follows: more flow rounds corners, a sluggish σ draws them out. The grey in the preview is the font. Pages show a text in a variant in the hand.'
-      : 'The font\'s own shape, traced. Only what changes the speed and never the shape: tempo, where movements are cut, pen lifts, pauses. Flow, σ, μ and the rest would change the shape too (in a real pen), so they are the Hand variants\'. A page\'s Default (★) is a hand of this kind.'}</div>
-    ${free ? `<label class="row" title="When each stroke starts (t₀) comes from Tempo and Flow. Ticked, as in the model: σ and μ change only the strokes themselves, so they change how much the strokes overlap (slower: more, the strokes blend; quicker: less, the pen pauses between them). Unticked: each start waits for the changed stroke before it, so the overlap stays as Flow sets it and σ and μ act like a second Tempo. The default hand is the same either way."><input type="checkbox" id="h-resp" ${d.response ? 'checked' : ''}> <b>Keep the start times</b> (as in the model): σ and μ change the strokes, not when they start</label>` : ''}
-    <div class="hpresets">${presetsFor(free).map(n => `<button type="button" data-p="${n}" class="${handIs(HAND_PRESETS[n]) ? 'on' : ''}" title="A preset">${n}</button>`).join('')}${mine.map(([hd, i]) => `<button type="button" data-u="${i}" class="mine${handIs(hd.settings) ? ' on' : ''}" title="Your hand: click to use it${HAND.defaultHand === hd.name ? '. ★: the Default of pages made from this project' : ''}">${free ? '' : `<span class="cx star" data-act="star" title="${HAND.defaultHand === hd.name ? 'The Default of pages made from this project (click: the library\'s own again)' : 'Make this the Default of pages made from this project (packages, Ikshu\'s page)'}">${HAND.defaultHand === hd.name ? '★' : '☆'}</span>`}${esc(hd.name)}<span class="cx" data-act="rename" title="Rename">✎</span><span class="cx" data-act="delete" title="Delete">×</span></button>`).join('')}<button type="button" class="add" id="h-saveas" title="Keep these settings as a hand of your own (${free ? 'a hand variant' : 'font form'})">＋ Save as…</button></div>
-    <div class="hands-io"><button class="btn" id="h-export" title="Download this project's hands as a file" ${HAND.hands.length ? '' : 'disabled'}>Export hands</button><button class="btn" id="h-import" title="Add hands from a file exported from Anulekha">Import…</button><input type="file" id="h-import-file" accept=".json,application/json" hidden></div>
-    ${shown.filter(([k]) => HAND_MAIN.includes(k)).map(row).join('')}
-    ${shown.some(([k]) => !HAND_MAIN.includes(k)) ? `<details id="h-adv"${handAdvOpen() ? ' open' : ''}><summary>Advanced</summary>${shown.filter(([k]) => !HAND_MAIN.includes(k)).map(row).join('')}</details>` : ''}
-    <div class="lab" style="margin-top:4px">Preview</div>
-    <div class="row" style="justify-content:space-between"><span class="note" id="hp-name"></span><span class="row" style="gap:6px"><span class="pspeed" title="Playback speed: how fast Play runs (the hand itself is set above)"></span><button class="btn" id="hp-play">▶ Play</button></span></div>
+    <div class="seg htabs" role="tablist" aria-label="Kind of hand"><button type="button" role="tab" data-free="0" aria-selected="${!free}" class="${free ? '' : 'on'}" title="The font's outline, traced: a hand of this kind changes only how the pen moves along it. A page's Default (★) is one">Font form</button><button type="button" role="tab" data-free="1" aria-selected="${free}" class="${free ? 'on' : ''}" title="The model draws the letter itself: every setting applies and the shape follows (the grey in the preview is the font)">Hand variants</button></div>
+    <div class="note">${free ? 'The model draws the letter; its shape follows the settings.' : 'Traces the font; only the speed changes.'}</div>
+    <div class="row" style="justify-content:space-between"><span class="note" id="hp-name"></span><span class="row" style="gap:6px"><span class="pspeed" title="Playback speed"></span><button class="btn" id="hp-play">▶ Play</button></span></div>
     <svg id="hp-glyph" role="img" aria-label="Preview glyph"></svg>
     <div id="hp-attempts" hidden></div>
     <svg id="hp-speed" role="img" aria-label="The preview glyph's speed over time"></svg>
     <div class="note" id="hp-note"></div>
-    <details class="explain"><summary>What each does</summary><dl>${HAND_PARAMS.map(([, label, , , , , tip]) => `<dt>${label}</dt><dd>${tip}</dd>`).join('')}</dl>
-      <p class="note" style="margin-top:8px">Each movement is a lognormal speed pulse; the next starts before it ends, and the pulses add as vectors along the path, so the pen slows at turns and stops at cusps. Font form keeps the path the font's and changes only what never changes the shape; a hand variant lets the model draw the letter, so flow rounds corners as fast handwriting does.</p></details>
+    <div class="hpresets">${presetsFor(free).map(n => `<button type="button" data-p="${n}" class="${handIs(HAND_PRESETS[n]) ? 'on' : ''}" title="A preset">${n}</button>`).join('')}${mine.map(([hd, i]) => `<button type="button" data-u="${i}" class="mine${handIs(hd.settings) ? ' on' : ''}" title="Your hand: click to use it${HAND.defaultHand === hd.name ? '. ★: the Default of pages made from this project' : ''}">${free ? '' : `<span class="cx star" data-act="star" title="${HAND.defaultHand === hd.name ? 'The Default of pages made from this project (click: the library\'s own again)' : 'Make this the Default of pages made from this project'}">${HAND.defaultHand === hd.name ? '★' : '☆'}</span>`}${esc(hd.name)}<span class="cx" data-act="rename" title="Rename">✎</span><span class="cx" data-act="delete" title="Delete">×</span></button>`).join('')}<button type="button" class="add" id="h-saveas" title="Keep these settings as a hand of your own (${free ? 'a hand variant' : 'font form'})">＋ Save as…</button></div>
+    <div class="hands-io"><button class="linkbtn" id="h-export" title="Download this project's hands as a file" ${HAND.hands.length ? '' : 'disabled'}>Export hands</button><button class="linkbtn" id="h-import" title="Add hands from a file exported from Anulekha">Import…</button><input type="file" id="h-import-file" accept=".json,application/json" hidden></div>
+    ${free ? `<label class="row" title="Ticked, as in the model: σ and μ change the strokes, so how much they overlap; unticked, each start waits for the stroke before it, so σ and μ act like a second Tempo"><input type="checkbox" id="h-resp" ${d.response ? 'checked' : ''}> Keep the start times</label>` : ''}
+    ${shown.filter(([k]) => HAND_MAIN.includes(k)).map(row).join('')}
+    ${shown.some(([k]) => !HAND_MAIN.includes(k)) ? `<details id="h-adv"${handAdvOpen() ? ' open' : ''}><summary>Advanced</summary>${shown.filter(([k]) => !HAND_MAIN.includes(k)).map(row).join('')}</details>` : ''}
     <div class="note" id="hand-msg"></div>`;
   box.querySelectorAll('input[data-h]').forEach(r => {
     const k = r.dataset.h, fmt = HAND_PARAMS.find(x => x[0] === k)[5];
@@ -1408,7 +1417,7 @@ function handPreview(play) {
   HAND.chart = Object.assign(drawSpeed($('hp-speed'), tl, 130), { w });
   const fitErr = tl.free ? Math.max(0, ...tl.items.map(it => it.m.fitError || 0)) : 0;
   $('hp-note').textContent = `${tl.items.length} stroke${tl.items.length === 1 ? '' : 's'}, ${HAND.chart.pulses} pulses, ${(tl.total / 1000).toFixed(2)} s; fastest ${Math.round(HAND.chart.fastest).toLocaleString()} units/s.` +
-    (tl.free ? ` Free hand: the font's outline is the grey; the model, fitted to it within ${fitErr.toFixed(2)} stroke widths, draws the line.` : '');
+    (tl.free ? ` Fitted to the font within ${fitErr.toFixed(2)} stroke widths.` : '');
   if (play) animate(flip, g, tl, r => { HAND.raf = r; }, t => speedHead(HAND.chart, t));
   else handInk(flip, tl, w);
   // free hand with variation or shakiness: several attempts side by side
@@ -1433,7 +1442,7 @@ function handInk(parent, tl, w) {
 // ---------------------------------------------------------------- Compute
 function computeState(job) {
   const running = job && job.running;
-  $('compute').textContent = view.computed ? 'Recompute pen paths' : 'Compute pen paths';
+  computeLabel();
   $('compute').disabled = !!running;
   $('progress').hidden = !running;
   if (running) {
@@ -1449,6 +1458,14 @@ function computeState(job) {
   } else if (!running && job && job.result && job.result.cancelled) $('cmsg').textContent = 'Cancelled.';
   else if (!running && job && job.error) { $('cmsg').textContent = 'Stopped: ' + job.error; $('cmsg').className = 'note bad'; }
   else if (!view.computed && !running) $('cmsg').textContent = 'Press Compute to find the pen paths (about a minute for a large font; later runs only redo what changed).';
+}
+// one Compute: with the ranking settings changed (or the paths computed with others) it applies them first
+const rankChanged = () => !sameProfile(HAB.draft, HAB.saved) || HAB.stale;
+function computeLabel() {
+  if (!$('compute')) return;
+  const ch = rankChanged();
+  $('compute').textContent = ch ? 'Apply & compute' : view.computed ? 'Recompute' : 'Compute pen paths';
+  $('compute-more').classList.toggle('changed', !sameProfile(HAB.draft, HAB.saved));
 }
 async function startCompute(quiet) {
   const unsaved = duUnsavedCount();
@@ -2657,6 +2674,7 @@ function closeWin(quiet) {
   cancelAnimationFrame(duRaf); closePops();
   const name = duName;
   $('win').classList.remove('open');
+  duHandDrawer(false);
   duName = null; setTool('trace');
   if (!quiet) {
     if (WS_PUSHED) { WS_PUSHED = false; history.back(); }
@@ -2671,6 +2689,18 @@ function closeWin(quiet) {
   }
 }
 $('win-close').onclick = () => { if (duMayLeave()) closeWin(); };
+// the Hand drawer: the side panel's Handwriting, moved into the workspace while it is open (change the
+// hand and Play here); closed, it goes back to the side panel
+function duHandDrawer(on) {
+  const dr = $('ws-drawer'), hand = $('hand');
+  if (!hand) return;
+  on = on === undefined ? dr.hidden : !!on;
+  if (on) { document.documentElement.style.setProperty('--wsbar-h', $('ws-bar').offsetHeight + 'px'); dr.appendChild(hand); dr.hidden = false; handPreview(); }
+  else { dr.hidden = true; const aside = $('habits'); if (aside && hand.parentElement !== aside) aside.appendChild(hand); }
+  $('du-hand').setAttribute('aria-pressed', String(on));
+  $('du-hand').textContent = on ? 'Hand ◂' : 'Hand ▸';
+}
+$('du-hand').onclick = () => duHandDrawer();
 $('du-prev').onclick = () => stepWin(-1);
 $('du-next').onclick = () => stepWin(1);
 // the View menu and the help: small pop-overs of the workspace's own
@@ -2695,6 +2725,7 @@ document.addEventListener('keydown', e => {
   if (k === 'Escape') {
     e.preventDefault();
     if (!$('du-view-pop').hidden || !$('du-help-pop').hidden) closePops();
+    else if (!$('ws-drawer').hidden) duHandDrawer(false);
     else if (TOOL !== 'trace' || SK.first) setTool('trace');
     else if (duTrace.length) { duTrace = []; duAfterTrace(); duMsg('Dropped the unfinished trace.'); }
     else closeWin();
@@ -2703,6 +2734,7 @@ document.addEventListener('keydown', e => {
   if (k === 'ArrowLeft' || k === 'ArrowRight') { e.preventDefault(); stepWin(k === 'ArrowLeft' ? -1 : 1); return; }
   if (k === ' ') { e.preventDefault(); if (document.activeElement && document.activeElement.blur) document.activeElement.blur(); duPlay(); return; }
   if (k === '?') { e.preventDefault(); togglePop($('du-help'), $('du-help-pop')); return; }
+  if (k.toLowerCase() === 'h') { e.preventDefault(); duHandDrawer(); return; }
   if (k === 'Enter' && !(e.target.closest && e.target.closest('button, a, input, select, textarea'))) { e.preventDefault(); duLooksRight(false); return; }
   const tool = { t: 'trace', s: 'split', v: 'move', m: 'merge', x: 'delete', c: 'corner' }[k.toLowerCase()];
   if (tool) { e.preventDefault(); setTool(tool === TOOL && !e.shiftKey ? 'trace' : tool, e.shiftKey); return; }
