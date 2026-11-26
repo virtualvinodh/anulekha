@@ -8,7 +8,9 @@ Sharp turns are kept: a pointed apex that thinned into a junction with a short s
 corner at the spur's tip, and wherever the centreline turns sharply (SHARP_DEG, concentrated: not
 a tight curve) it is cut at a corner node, placed where the two arms' lines meet; each piece is
 smoothed on its own, so the corner stays sharp. The cut edges' first pieces keep their ids, the
-others get new ones after the last ("parts": {edge id: [ids in order]}).
+others get new ones after the last ("parts": {edge id: [ids in order]}). Lines run straight into
+junctions (thinning bends them there), and a junction moves to where they meet. CORRECTIONS.md
+lists every correction, with its numbers and what it was measured to do.
 
     build_graph(glyphset, gname, chain) -> {"nodes", "edges", "width", "merged", "parts"} | None
     outline(glyphset, gname, transform) -> contours (lists of points)
@@ -31,7 +33,7 @@ PX = 0.25                       # raster pixels per font unit
 BRIDGE = 1.5                    # merge junctions joined by an edge shorter than this x stroke width
 SPUR = 60                       # font units: thinning spurs shorter than this are dropped
 STUB = 0.75                     # end edges shorter than this x stroke width are dropped after merging
-PINHOLE = 120                   # raster pixels (~ 85 x 85 units): holes smaller than this are filled
+PINHOLE = 120                   # raster pixels (about 44 x 44 units): holes smaller than this are filled
 SHARP_DEG = 75                  # turning over +-1.5 stroke widths above this = sharp corner, if the turn is
 CORNER_TIGHT = 0.45             # ... this much of it within +-0.5 widths (concentrated, not a tight curve)
 CORNER_SPREAD = 0.75            # ... and this much of what it turns over +-3 widths (a curve keeps turning)
@@ -42,6 +44,14 @@ CORNER_ARM = (0.75, 2.0)        # x stroke width: each arm's line fitted over th
                                 # towards it as stays CORNER_DEPTH widths inside the ink (a blunt point)
 CORNER_MOVE = 1.5
 CORNER_DEPTH = 0.4
+JUNCTION_ARM = (0.75, 2.0)      # x stroke width: at a junction each line's direction is fitted this far out
+JUNCTION_MOVE = 1.0             # (thinning bends it nearer in) and runs straight in over the first part; the
+JUNCTION_MEET = 0.25            # junction moves (at most JUNCTION_MOVE widths) to where the lines best meet,
+                                # if they meet that cleanly (RMS distance, widths) and it stays in the ink
+JUNCTION_STRAIGHT = 0.06        # widths: a line this close to its fitted line (RMS) is straight there; a
+                                # curved one keeps its curve (only eased onto the junction if it moves)
+STRAIGHTEN = True               # straighten the lines into junctions (False: as thinning leaves them)
+JUNCTION_LOG = None             # a list to append measurements to (for checking), or None
 APEX_SPUR = 1.5                 # a spur shorter than this x stroke width at a junction ...
 APEX_DEG = 100                  # ... whose other two edges leave it less than this far apart ...
 APEX_AIM = 35                   # ... pointing within this of straight out between them: a pointed apex
@@ -269,6 +279,69 @@ def _corners(P, w):
     return sorted(out)
 
 
+def _straighten_junctions(nodes, edges, w, depth):
+    """Thinning bends every line within about a stroke width of a junction (the ink is wider where
+    strokes meet) and pulls the junction off the strokes' own lines. Each line into a junction is
+    made to run straight into it over its first JUNCTION_ARM[0] widths, along its direction further
+    out; the junction moves to where those lines best meet (least squares), if they meet cleanly,
+    within JUNCTION_MOVE widths and inside the ink. Works on the raw chains (e['raw'])."""
+    a0w, a1w = JUNCTION_ARM[0] * w, JUNCTION_ARM[1] * w
+    for nid, n in nodes.items():
+        if n['kind'] != 'junction': continue
+        arms = []                                   # (edge, from its start?, chain away from the junction, s, line)
+        for e in edges:
+            if e.get('dot'): continue
+            for start in ((True, False) if e['a'] == e['b'] == nid else (e['a'] == nid,) if nid in (e['a'], e['b']) else ()):
+                P = np.asarray(e['raw'], float); P = P if start else P[::-1]
+                s = np.r_[0, np.cumsum(np.linalg.norm(np.diff(P, axis=0), axis=1))]
+                L = s[-1] / (2 if e['a'] == e['b'] else 1)        # a loop: each end has half of it
+                a0, a1 = min(a0w, L / 3), min(a1w, 2 * L / 3)
+                Q = P[(s >= a0) & (s <= a1)]
+                line = _fit_line(Q) if a1 - a0 >= 0.4 * w and len(Q) >= 3 else None
+                if line is not None:                # a curve has no one direction: leave its shape
+                    c, d = line
+                    if np.sqrt(np.mean(((Q - c) @ np.array([-d[1], d[0]])) ** 2)) > JUNCTION_STRAIGHT * w: line = None
+                arms.append((e, start, P, s, a0, line))
+        lines = [a[5] for a in arms if a[5] is not None]
+        J = np.asarray(n['xy'], float)
+        q, moved, resid = J, 0.0, None
+        if len(lines) >= 2:
+            A = np.zeros((2, 2)); b = np.zeros(2)
+            for c, d in lines:
+                M = np.eye(2) - np.outer(d, d); A += M; b += M @ c
+            if np.linalg.cond(A) < 1e6:
+                x = np.linalg.solve(A, b)
+                resid = float(np.sqrt(np.mean([np.linalg.norm((np.eye(2) - np.outer(d, d)) @ (x - c)) ** 2 for c, d in lines]))) / w
+                if resid <= JUNCTION_MEET and np.linalg.norm(x - J) <= JUNCTION_MOVE * w and depth(x) >= 0.3 * w:
+                    q, moved = x, float(np.linalg.norm(x - J)) / w
+        bends, by_edge = [], {}
+        for e, start, P, s, a0, line in arms:
+            if line is not None:
+                c, d = line
+                head = P[(s > 0.05 * w) & (s < a0)]
+                if len(head): bends.append(float(np.max(np.abs((head - c) @ np.array([-d[1], d[0]])))) / w)
+            by_edge.setdefault(id(e), [e, {}])[1][start] = (a0, line is not None)
+        # a straight line: from the junction straight to where its own direction starts, then as it
+        # was; a curved one: its first stretch eased over to where the junction went
+        for e, ends in by_edge.values():
+            P = np.asarray(e['raw'], float).copy()
+            s = np.r_[0, np.cumsum(np.linalg.norm(np.diff(P, axis=0), axis=1))]
+            keep = np.ones(len(P), bool)
+            for start, (a0, straight) in ends.items():
+                t = s if start else s[-1] - s
+                if straight: keep &= t > max(a0, 1e-9)
+                else:
+                    span = max(a0, 1e-9); f = np.clip(1 - t / span, 0, 1); f = f * f * (3 - 2 * f)
+                    P += np.outer(f, q - J)
+                    keep &= t > 1e-9
+            Pn = np.vstack([[q if True in ends else P[0]], P[keep], [q if False in ends else P[-1]]])
+            e['raw'] = Pn[np.r_[True, np.linalg.norm(np.diff(Pn, axis=0), axis=1) > 1e-9]]
+            e['straight'] = True
+        n['xy'] = q
+        if JUNCTION_LOG is not None:
+            JUNCTION_LOG.append(dict(arms=len(arms), fitted=len(lines), moved=moved, resid=resid, bend=max(bends) if bends else 0.0, xy=[round(v) for v in J]))
+
+
 def _fit_line(Q):
     c = Q.mean(0); _, _, vt = np.linalg.svd(Q - c)
     return c, vt[0]
@@ -487,6 +560,7 @@ def build_graph(glyphset, gname, chain):
     def depth(p):                          # how far inside the ink (font units)
         r, c = int(round((y1 - p[1]) * PX - 0.5)), int(round((p[0] - x0) * PX - 0.5))
         return float(dist[r, c]) / PX if 0 <= r < H and 0 <= c < W else 0.0
+    if STRAIGHTEN: _straighten_junctions(nodes, edges, width, depth)
     ne, nn, parts, cut_edges = len(edges), len(nodes), {}, []
     for e in list(edges):
         if e.get('dot'): cut_edges.append(e); continue
@@ -498,7 +572,9 @@ def build_graph(glyphset, gname, chain):
         s = np.r_[0, np.cumsum(np.linalg.norm(np.diff(P, axis=0), axis=1))]
         for i in _corners(P, width):
             if all(abs(s[i] - s[j]) >= 1.5 * width for j in cuts): cuts[i] = None
-        if not cuts: cut_edges.append(e); continue
+        if not cuts:
+            if e.get('straight'): e['pts'] = smooth(P); e['len'] = plen(e['pts'])
+            cut_edges.append(e); continue
         pts, pieces = _cut_corners(P, sorted(cuts.items()), width, depth)
         ids, ends = [e['id']], [e['a']]
         for q in pts:
@@ -511,7 +587,7 @@ def build_graph(glyphset, gname, chain):
                                   level=e['level'], len=plen(piece)))
         parts[e['id']] = ids
     edges = sorted(cut_edges, key=lambda e: int(e['id'][1:]))
-    for e in edges: e.pop('raw', None); e.pop('apex', None)
+    for e in edges: e.pop('raw', None); e.pop('apex', None); e.pop('straight', None)
     return dict(nodes=nodes, edges=edges, width=width, merged=merged, parts=parts)
 
 

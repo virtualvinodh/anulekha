@@ -62,7 +62,7 @@ src/anulekha/
 demo/           demo page + build_demo.py (makes demo/out/demo.anulekha)
 ```
 
-`ALGO` (in `__init__.py` and `build.py`, now **10**) must be bumped whenever the analysis output
+`ALGO` (in `__init__.py` and `build.py`, now **11**) must be bumped whenever the analysis output
 changes, so caches recompute.
 
 ## The method (analysis)
@@ -109,6 +109,12 @@ where two arches meet in many Tigalari letters), or, with the spur pruned, the a
 - Measured on Ikshu (generate_ductus on a copy): 750 / 1,274 glyphs have corners, 271 changed
   shape (apex), retrace flags 844 -> 709, worth checking 216 -> 170.
 - Not converted: a spur that fails the apex test stays (e.g. one in aatutg.alt4); Merge it by hand.
+- **Junctions** (ALGO 11, 2026-11-26; the owner: lines bend into junctions, "make them straight";
+  measured first on Tigalari, then automatic + by hand): each straight line into a junction runs
+  straight in, the junction moves to where they meet (`_straighten_junctions`); curved lines keep
+  their curve. The Corner edit on a junction straightens it by force (`graph._straighten`).
+  **CORRECTIONS.md** is the record of every correction (thinning, nodes, loops, corners,
+  junctions, dots, hand edits) with numbers and measurements: keep it up to date.
 - **By hand** (2026-11-26): the skeleton edit `{"op": "corner", "at"}` (editor tool Corner, key C).
   At a node within CORNER_HIT 0.5 w: two edges -> made sharp (`_sharpen`: lines fitted to the arms
   0.75–2 w out meet there if they turn ≥ 30° and it moves ≤ 1 w; the first 0.75 w runs straight to

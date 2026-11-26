@@ -38,7 +38,7 @@ from .graph import edit
 from .paths import analyse, as_graph, finalize, rank
 from .profile import INDIC
 
-ALGO = 10         # same as anulekha.ALGO
+ALGO = 11         # same as anulekha.ALGO
 
 _W = {}
 

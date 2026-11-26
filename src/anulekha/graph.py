@@ -275,10 +275,46 @@ def _sharpen(nodes, edges, nid, w):
     nodes[nid] = dict(n, x=q[0], y=q[1])
 
 
+def _straighten(nodes, edges, nid, w):
+    """A junction made sharp by hand: every line into it runs straight in over its first
+    CORNER_ARM[0] widths, along its direction further out (CORNER_ARM), and the junction moves to
+    where those lines best meet (least squares, at most CORNER_MOVE widths). Unlike the analysis's
+    own straightening (geometry.STRAIGHTEN), curved lines and lines that meet untidily are done too:
+    it was asked for."""
+    n, lines, ends = nodes[nid], [], []
+    for k, P, end in _ends_at(edges, nid):
+        if edges[k].get("dot"): continue
+        L = _cum(P)[-1] / (2 if edges[k]["a"] == edges[k]["b"] else 1)
+        a0, a1 = min(CORNER_ARM[0] * w, L / 3), min(CORNER_ARM[1] * w, 2 * L / 3)
+        ends.append((k, end, a0))
+        if a1 - a0 >= 0.4 * w: lines.append(_line(P, a0, a1))
+    q = (n["x"], n["y"])
+    if len(lines) >= 2:
+        A = [[0.0, 0.0], [0.0, 0.0]]; b = [0.0, 0.0]
+        for (cx, cy), (dx, dy) in lines:
+            M = [[1 - dx * dx, -dx * dy], [-dx * dy, 1 - dy * dy]]
+            for i in range(2):
+                for j in range(2): A[i][j] += M[i][j]
+                b[i] += M[i][0] * cx + M[i][1] * cy
+        det = A[0][0] * A[1][1] - A[0][1] * A[1][0]
+        if abs(det) > 1e-6:
+            x = ((b[0] * A[1][1] - A[0][1] * b[1]) / det, (A[0][0] * b[1] - A[1][0] * b[0]) / det)
+            if math.hypot(x[0] - q[0], x[1] - q[1]) <= CORNER_MOVE * w: q = x
+    q = [_rnd(q[0]), _rnd(q[1])]
+    rnd = lambda Q: [[_rnd(x), _rnd(y)] for x, y in Q]
+    for k, end, a0 in ends:                    # one end at a time (a loop's two ends both come round)
+        P = edges[k]["points"]; L = _cum(P)[-1]
+        pts = [q] + rnd(_between(P, a0, L)) if end == "a" else rnd(_between(P, 0, L - a0)) + [q]
+        pts = [p for i, p in enumerate(pts) if i == 0 or p != pts[i - 1]]
+        edges[k] = dict(edges[k], points=pts, length=_plen(pts))
+    nodes[nid] = dict(n, x=q[0], y=q[1])
+
+
 def _corner(nodes, edges, at, w, new_edge):
     """The corner edit: a node with two edges, or a place on the line (cut there), becomes a sharp
-    corner; a junction (or a loop's own node) is marked sharp; on a corner or a sharp node it is
-    undone (a corner's two edges join again, the turn rounded). Returns a problem, or None."""
+    corner; a junction is straightened (_straighten) and marked sharp; a loop's own node is marked
+    sharp; on a corner or a sharp node it is undone (a corner's two edges join again, the turn
+    rounded; a junction is no longer sharp, its lines stay straight). Returns a problem, or None."""
     best = None
     for k, n in nodes.items():
         d = math.hypot(n["x"] - at[0], n["y"] - at[1])
@@ -312,8 +348,9 @@ def _corner(nodes, edges, at, w, new_edge):
     elif len(ends) == 2:
         _sharpen(nodes, edges, nid, w)
         if loop: nodes[nid]["sharp"] = True
-    else:
-        nodes[nid] = dict(n, sharp=True)
+    else:                                                   # a junction: straight lines into it, sharp
+        _straighten(nodes, edges, nid, w)
+        nodes[nid] = dict(nodes[nid], sharp=True)
     return None
 
 
@@ -438,8 +475,9 @@ def edit(nodes, edges, ops, w):
     straight (MERGE_STRAIGHT) goes (a curve stays, as a loop), the other's edges come along (two ends
     merged: a gap closed, one continuous edge). move: the node goes there and its edges bend near
     it. corner: a node with two edges, or a place on a line (cut there), becomes a sharp corner (its
-    arms' lines meet there; see _sharpen); a junction, or a loop's own node, is marked "sharp": True
-    (the hand ends a movement there); on a corner or a sharp node it undoes that (a corner's two
+    arms' lines meet there; see _sharpen); a junction has every line run straight into it
+    (_straighten) and is marked "sharp": True (the hand ends a movement there), a loop's own node only
+    marked; on a corner or a sharp node it undoes that (a corner's two
     edges join again, the turn rounded): also how a corner the analysis found is taken away. Afterwards nodes left with no edge go, nodes left with two are dissolved where the line runs
     on through them (turning less than SMOOTH_DEG) and kept as corners where it turns, and the kinds
     are set again (end, corner, junction; dots and a loop's own node keep theirs). New edges get new
