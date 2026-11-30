@@ -40,6 +40,13 @@
                  "why": "the loop's width (stroke widths); skipped where a leg is too short, so the letter never strays" },
   "curve":     { "hard": [0, 3], "span": [0.5, 2], "step": 0.05, "log": true, "unit": "×",
                  "why": "1 keeps the font's bends; 0.5: 1.59 widths, 2: 2.0; 0 straightens them (4.2 widths: hardly a letter), kept allowed as the old slider's end" },
+  "penWidth":  { "hard": [0.2, 4], "span": [0.4, 2.5], "step": 0.05, "log": true, "unit": "×",
+                 "why": "the pen (hand variants): x the font's stroke width; 1.15 inks like the font (measured); below 0.4 a hairline, above 2.5 the strokes run together. The motion does not depend on it" },
+  "flat":      { "bool": true },
+  "nibAngle":  { "hard": [-90, 90], "span": [-90, 90], "step": 1, "unit": "°",
+                 "why": "a flat nib's angle from the horizontal: every angle is a pen someone could hold (Latin italic about 30-45)" },
+  "nibThin":   { "hard": [0, 1], "span": [0, 0.6], "step": 0.01, "scale": 100, "unit": "%",
+                 "why": "a flat nib's thinnest line, a share of its width; 1 makes it round-ish, above 0.6 the nib hardly shows" },
   "free":      { "bool": true },
   "response":  { "bool": true }
 }

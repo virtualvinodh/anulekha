@@ -324,6 +324,13 @@ Delete / Corner, one-shot unless kept; one status line; one undo per glyph (`HIS
 holds the rules: the UI/UX review (2026-11-26) asked for little text on screen; ✓ Looks right marks a
 glyph reviewed, fixes file `reviewed` list, filters "To check" / "Reviewed"), guesses with costs, Play, playback speed ½×–4× or any, edge/node ids,
 speed profile with a per-movement table t0 / lasts / D / μ / σ / θs / θe); Writing habits panel;
+**Pens** (2026-11-30, hand variants): STYLE penWidth (1.15 = the old HAND_PEN), flat, nibAngle, nibThin;
+`penOf(style, w)` -> round {width} | flat {width, hx, hy (the nib's half vector), thin, step}; the ink of a flat nib
+= `nibQuads` over `nibPts` (points ~0.1 w apart: the free line has one per ms, 246 KB of path per glyph before),
+one four-sided piece per step, all wound the same way (nonzero fill), over a thin round line (nibThin); grown as
+the pen goes (writer reveal, the editor's animate), at rest in handInk / hfInk (`penInkSVG`). Dots stay discs.
+Not in font form (FONT_FORM). Defaults: identical ink. Fixed with it: handSave's reply no longer overwrites a
+change made while it was on its way (a tick lost after a kind switch).
 **Setting ranges** (2026-11-30; before: picked by eye, two lists that disagreed): `settings.json` (package data)
 is the one table: hard (server's `HANDWRITING`, derived), span (the slider), step, log, scale / unit / prefix /
 words, why. Measured with a sweep (scratch `sweep.js`: 80 Ikshu strokes, a variant, each setting alone; the

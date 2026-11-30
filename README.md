@@ -95,7 +95,9 @@ what they change (measured: a variant's line and its timing with each setting ch
 the same; **Speed and shape** (Flow smooth / corners, σ, μ, Variation; under More: Bigger takes longer,
 Down-strokes σ / μ, Keep the start times): timing that also moves a variant's line, as overlapping strokes
 round the corners; **Shape** (Curvature, Tilt, Slant, Shakiness, Retrace loop; under More: Smooth joins,
-Corners from): the line itself, the timing as it was. Font form shows Speed only; the letter panel's overrides
+Corners from): the line itself, the timing as it was; **Pen** (hand variants: Pen width, Flat nib, Nib angle,
+Thinnest): what the line is drawn with: round (an even line, 1.15 × the font's stroke width by default) or a flat
+nib held at an angle, thin along it and thick across it, its ink the area it sweeps. Font form shows Speed only; the letter panel's overrides
 use the same groups. Each value can be typed (click it: Enter, Esc, ↑ / ↓ a step, Shift ten), past the slider's
 range up to what is accepted. The ranges are one table, `settings.json` in the package (the server's check and
 the sliders): the slider covers the useful part (measured: the letter within about 1–1.5 stroke widths of the font,

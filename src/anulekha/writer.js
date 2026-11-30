@@ -157,6 +157,7 @@
   const STYLE = Object.freeze({ tempo: 480, sizeLaw: 0.5, ovSmooth: 0.65, ovSharp: 0.35, sigma: 0.45, peak: 0.55,
                                 cutDeg: 50, split: 1, lift: 1, pauses: 1, variation: 0, free: false, curve: 1,
                                 joinSmooth: 0.3, cornerDeg: 100, shake: 0, response: true,
+                                penWidth: 1.15, flat: false, nibAngle: 30, nibThin: 0.15,
                                 downSigma: 1, downMu: 1, tilt: 0, slant: 0, loop: 0 });
   const styleOf = st => (st && st !== STYLE ? Object.assign({}, STYLE, st) : STYLE);
   // Two kinds of hand. A font-form hand (free not set) traces the font: only the settings that
@@ -615,6 +616,39 @@
   // the free hand's pen: this many times the glyph's stroke width (the centreline's estimate), which
   // gives as much ink as the font (Ikshu: the font 15 % more than the width alone)
   const HAND_PEN = 1.15;
+  // The pen a hand variant writes with (font form shows the font's own outline): round, a line penWidth
+  // stroke widths wide (the default 1.15: measured, the same ink as the font); or flat, a broad nib
+  // penWidth wide held at nibAngle (degrees from the horizontal), its ink the area it sweeps: thin
+  // moving along the nib, full width across it, never thinner than nibThin of it (a nib has some body).
+  function penOf(style, w) {
+    const st = styleOf(style), W = (st.penWidth || HAND_PEN) * w;
+    if (!st.flat) return { flat: false, width: W };
+    const a = (st.nibAngle || 0) * Math.PI / 180;
+    return { flat: true, width: W, hx: 0.5 * W * Math.cos(a), hy: 0.5 * W * Math.sin(a), thin: Math.max(st.nibThin || 0, 0.02) * W, step: 0.1 * w };
+  }
+  // the points the nib's sweep is built on: a free-hand line has one every millisecond, far closer than
+  // the ink needs; one about every tenth of a stroke width (and the last) -> [{ p, i }] (i: its index in Q)
+  function nibPts(Q, pen) {
+    const out = [{ p: Q[0], i: 0 }];
+    let last = Q[0];
+    for (let i = 1; i < Q.length; i++) {
+      if (i === Q.length - 1 || Math.hypot(Q[i][0] - last[0], Q[i][1] - last[1]) >= pen.step) { out.push({ p: Q[i], i }); last = Q[i]; }
+    }
+    return out;
+  }
+  // the nib's sweep from point i0 - 1 to i1 of Q: one four-sided piece per step, all wound the same way
+  // (so overlapping pieces fill, nonzero), as SVG path data
+  function nibQuads(Q, i0, i1, pen) {
+    const f = v => Math.round(v * 10) / 10;
+    let d = '';
+    for (let i = Math.max(1, i0); i <= i1; i++) {
+      const p = Q[i - 1], q = Q[i], hx = pen.hx, hy = pen.hy;
+      const A = `${f(p[0] + hx)},${f(p[1] + hy)}`, B = `${f(q[0] + hx)},${f(q[1] + hy)}`, C = `${f(q[0] - hx)},${f(q[1] - hy)}`, E = `${f(p[0] - hx)},${f(p[1] - hy)}`;
+      const turn = (q[0] - p[0]) * (-2 * hy) - (q[1] - p[1]) * (-2 * hx);
+      d += turn >= 0 ? `M${A}L${B}L${C}L${E}Z` : `M${A}L${E}L${C}L${B}Z`;
+    }
+    return d;
+  }
   // a dot (a full stop, the dot of i) is a tap: this share of a short movement's time
   const DOT_TIME = 0.55;
   const lean = (p, slant) => (slant ? [p[0] + p[1] * Math.tan(slant * Math.PI / 180), p[1]] : p);
@@ -1095,12 +1129,18 @@
           const seed = (Math.round(pl.gx) * 73856093) ^ (Math.round(pl.gy) * 19349663) ^ (from[0] * 83492791 | 0) ^ (from[1] * 2654435761 | 0);
           const m = mFree || motion(primList, w, lh, seed), end = t + m.T;
           const Q = F || P, c = cumLen(Q), total = c[c.length - 1];
+          const pen = free ? penOf(lh, w) : null;
+          let nib = null;
+          if (pen && pen.flat) {                  // a flat nib: its sweep, filled as the pen gets there, over a thin line
+            const g2 = el('g', { class: 'ikd-hand', visibility: 'hidden' }, grp), pts = nibPts(Q, pen);
+            nib = { g: g2, path: el('path', { d: '', fill: 'currentColor' }, g2), pen, pts, P: pts.map(x => x.p), j: 0, d: '' };
+          }
           const line = free
-            ? el('polyline', { points: ptsAttr(Q), fill: 'none', stroke: 'currentColor', 'stroke-width': HAND_PEN * w, class: 'ikd-hand',
-                               'stroke-linecap': 'round', 'stroke-linejoin': 'round', visibility: 'hidden' }, grp)
+            ? el('polyline', { points: ptsAttr(Q), fill: 'none', stroke: 'currentColor', 'stroke-width': nib ? pen.thin : pen.width, class: nib ? '' : 'ikd-hand',
+                               'stroke-linecap': 'round', 'stroke-linejoin': 'round', visibility: nib ? 'visible' : 'hidden' }, nib ? nib.g : grp)
             : el('polyline', { points: ptsAttr(P), fill: 'none', stroke: '#fff', 'stroke-width': 1.45 * w,
                                'stroke-linecap': 'round', 'stroke-linejoin': 'round', visibility: 'hidden' }, mask);
-          const item = { line, P: Q, c, total, parts, m, t0: t, t1: end, gx: pl.gx, gy: pl.gy, w, shown: 0,
+          const item = { line, nib, P: Q, c, total, parts, m, t0: t, t1: end, gx: pl.gx, gy: pl.gy, w, shown: 0,
                          free: !!F, own: F ? m.at(m.T) : 0, fontTotal: s0 };
           strokes.push(item);
           parts.forEach((pa, k) => prims.push({ item, k, down: pa.down }));
@@ -1125,10 +1165,17 @@
         }
         const q = Math.min(it.total, Math.round(s * 2) / 2);
         if (q === it.shown) return;
-        if (q <= 0) it.line.setAttribute('visibility', 'hidden');
+        const vis = it.nib ? it.nib.g : it.line;
+        if (q <= 0) vis.setAttribute('visibility', 'hidden');
         else {
-          if (it.shown <= 0) it.line.setAttribute('visibility', 'visible');
+          if (it.shown <= 0) vis.setAttribute('visibility', 'visible');
           it.line.setAttribute('stroke-dasharray', q >= it.total - 0.5 ? 'none' : `${q} ${it.total + 1}`);
+          if (it.nib) {                          // the nib's sweep, as far as the pen has got
+            const nb = it.nib;
+            let j = nb.j;
+            while (j + 1 < nb.pts.length && it.c[nb.pts[j + 1].i] <= q + 1e-6) j++;
+            if (j > nb.j) { nb.d += nibQuads(nb.P, nb.j + 1, j, nb.pen); nb.path.setAttribute('d', nb.d); nb.j = j; }
+          }
         }
         it.shown = q;
       }
@@ -2034,6 +2081,6 @@
     };
   }
 
-  global.Anulekha = { create, GAP, SPEEDS, STYLE, FONT_FORM, handStyle, letterStyle, PRESETS, HAND_PEN, DOT_TIME, segmentStroke, cornerPoints, cumLen, motion, airTime, pulse: progress, lean };
+  global.Anulekha = { create, GAP, SPEEDS, STYLE, FONT_FORM, handStyle, letterStyle, PRESETS, HAND_PEN, penOf, nibPts, nibQuads, DOT_TIME, segmentStroke, cornerPoints, cumLen, motion, airTime, pulse: progress, lean };
   global.IkshuDuctus = global.Anulekha;      // the name the Ikshu pages first used
 })(typeof window !== 'undefined' ? window : this);
