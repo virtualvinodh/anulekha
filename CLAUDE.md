@@ -48,6 +48,7 @@ where things stand** (written 2026-11-25 from a long session that built most of 
 src/anulekha/
   geometry.py   outline -> raster -> Zhang-Suen skeleton -> centreline graph; dots
   paths.py      search (branch and bound over Euler walks + retraces), rank, analyse, finalize
+  minis.py      miniatures: glyphs whose centreline is another's, smaller (structure only)
   graph.py      split points, join (a mark's centreline onto its base), rewrite, edit (skeleton edits)
   profile.py    writing habits (Profile: weights, direction, top_n, close, step_budget)
   compact.py    ductus.json -> the compact page format; page_data(font, d)
@@ -268,6 +269,28 @@ analysis.
 Projects (folders with `anulekha.json`, `fonts/`, `fixes/<font>.json`, `texts/`, `categories/`,
 `build/<font>/`). Drop TTF / OTF / zipped UFO; Compute (parallel, cached); grid with one shared
 scale per font (5th-95th percentile frame) and a Size slider; categories (drag selected glyphs);
+**Miniatures** (2026-11-30; the owner: "use the structural forms", not names or components): `minis.find`
+on the computed centrelines (an edited glyph's `base`): 160 points along each, normalised to its box; shortlist
+by a 12x12 picture; mean nearest distance both ways < MAX_D 0.035 box units; smaller < 0.9 by area; aspect
+0.6–1.67; dots / bars / specks left out (length < 6 w, < 2 edges, box side < 2 w). Checked on Ikshu against its
+541 single scaled components: 505 / 507 findable, 39 extra (some real); right pairs d median 0.007. Grantha
+(CFF, redrawn subjoined forms ~0.65, heavier strokes; the picture and outline tests found nothing): 42 in
+U+E170–E1FF, plus capitals -> small letters and a few look-alikes, hence confirmation. `GET …/miniatures`
+(cached by ductus.json's mtime); the Miniatures tab (✓ / ✗ / Confirm all), fixes `miniatures` {small: big},
+`notMiniatures` ["small>big"]. By hand: `?glyph=NAME` (`minis.suggest`: the closest bigger shapes, no
+threshold, every glyph with a centreline: `clouds(strict=False)`), `?pair=SMALL>BIG` (`minis.measure`); the
+editor's `pickGlyph` dialog (suggestions + search), the workspace's line (`duMiniLine`: miniature of / its
+miniatures / Miniature of…), the tab's + Add a pair and "added by hand" rows. **Following** (step 3, `build.follow`): a confirmed miniature with no own fix (`followers(doc)`, bigs first)
+takes the big glyph's fix: graph ops' and split points' positions through scale + shift (`minis.measure` of the
+two clouds as found); the path: each used big edge -> the small edge its carried line lies along (≤ FOLLOW_TOL
+0.5 w, one to one), kept only if it **draws** like the big path (a loop's way round is only seen drawn), else
+the small's own guess that draws so, else guess #1 + `followNote`. Same as its guess #1 (no splits): no fix
+kept. Entry fields follows / followFix / followNote (compact fo / ff / fn). compute(): after the entries,
+before units; refinalize: the followers of the names (and of changed links: server). Measured with every found
+pair confirmed: Ikshu 487 / 544 carried (all checked drawn), 57 not (mostly skeletons differing: junctions
+merged in the small); Grantha 60 / 98. Editor: `duEff(n)` = own fix || DU[n].ff for every display read;
+`duOps` reads it too, so an edit starts from the followed fix and becomes the glyph's own. No links: output
+byte-identical. Possible later: a Python port of the editor's trace snapper for the 57 that differ.
 **Try it ↗** (2026-11-30): `app/try.html` at `/try?project=&font=` (read fresh per request; no
 query: a font picker), the font's package from `…/package`, the library from `/lib/`, HarfBuzz from
 `/lib/harfbuzz/` (served from the repo's `demo/vendor/harfbuzzjs`, so a source checkout). Write

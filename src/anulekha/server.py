@@ -17,7 +17,8 @@ API (JSON): GET/POST /api/projects; GET /api/projects/P; POST /api/projects/P/fo
 the body, its name in X-Filename: a .ttf / .otf, or a .zip holding a .ufo); DELETE …/fonts/F;
 GET …/fonts/F/glyphs; POST / GET / DELETE …/fonts/F/compute (start, progress, cancel);
 GET /try?project=ID&font=ID: a sample page for a font (its package, written by the library); GET …/fonts/F/ductus; POST …/fonts/F/fixes {ductus, paths, joins, together, apart}; POST …/profile;
-POST …/fonts/F/graph {glyph, graph}: the glyph's centreline with those edits, ranked again (not saved):
+GET …/fonts/F/miniatures: glyphs whose centreline is another's, smaller (minis.find), with the links
+confirmed and turned down; POST …/fonts/F/graph {glyph, graph}: the glyph's centreline with those edits, ranked again (not saved):
 {entry (compact, uncut), problems};
 POST …/fonts/F/preview; GET …/fonts/F/package (the .anulekha for pages); POST …/handwriting {handwriting}; POST …/hands {hands: [{name, settings}]}; GET / POST …/fonts/F/categories {categories: [...]} (the whole list);
 GET / POST /api/projects/P/texts, DELETE …/texts/NAME. The page is app/index.html.
@@ -33,7 +34,7 @@ import threading
 import time
 import zipfile
 from importlib import resources
-from urllib.parse import unquote, urlparse
+from urllib.parse import parse_qs, unquote, urlparse
 from pathlib import Path
 
 from .build import check_fix, compute, edited, refinalize
@@ -59,6 +60,7 @@ class Store:
         os.makedirs(self.root, exist_ok=True)
         self.jobs = {}                       # (project, font) -> job dict
         self.lock = threading.Lock()
+        self._minis = {}                     # (project, font) -> ((ductus.json, mtime), miniatures found)
 
     # ---- projects
     def pdir(self, pid):
@@ -241,7 +243,10 @@ class Store:
         return os.path.join(self.pdir(pid), "build", fid)
 
     # reviewed: the glyphs looked at and found right as they are (the editor's "Looks right")
-    SECTIONS = {"ductus": dict, "joins": dict, "together": list, "apart": list, "paths": dict, "reviewed": list}
+    # miniatures: {smaller glyph: the glyph it is a miniature of}, links confirmed by hand (the
+    # Miniatures tab, from minis.find); notMiniatures: ["small>big", ...], links turned down
+    SECTIONS = {"ductus": dict, "joins": dict, "together": list, "apart": list, "paths": dict, "reviewed": list,
+                "miniatures": dict, "notMiniatures": list}
 
     def doc(self, pid, fid):
         """The font's fixes file, every section present."""
@@ -300,6 +305,10 @@ class Store:
         for k in ("together", "apart"):
             if not all(isinstance(t, str) and t.strip() for t in out[k]): raise ValueError(f"{k}: a list of syllables")
         if not all(isinstance(t, str) and t for t in out["reviewed"]): raise ValueError("reviewed: a list of glyph names")
+        if not all(isinstance(k, str) and k and isinstance(v, str) and v and k != v for k, v in out["miniatures"].items()):
+            raise ValueError("miniatures: {smaller glyph: bigger glyph}")
+        if not all(isinstance(t, str) and t.count(">") == 1 for t in out["notMiniatures"]): raise ValueError('notMiniatures: a list of "small>big"')
+        out["notMiniatures"] = sorted(set(out["notMiniatures"]))
         out["reviewed"] = sorted(set(out["reviewed"]))
         both = set(out["together"]) & set(out["apart"])
         if both: raise ValueError(f"{', '.join(sorted(both))}: both written as one and kept separate")
@@ -604,6 +613,29 @@ def make_handler(store):
                         self.end_headers()
                         self.wfile.write(data)
                         return
+                    if rest == ["miniatures"] and method == "GET":
+                        # found from the computed centrelines (kept while ductus.json is the same);
+                        # ?glyph=NAME: the glyphs most like it and bigger; ?pair=SMALL>BIG: that pair measured
+                        p = os.path.join(bd, "ductus.json")
+                        if not os.path.exists(p): return self.send_json(dict(found=[], computed=False))
+                        key = (p, os.path.getmtime(p))
+                        if store._minis.get((pid, fid), (None,))[0] != key:
+                            from . import minis
+                            with open(p, encoding="utf-8") as fh:
+                                G = json.load(fh)["glyphs"]
+                            store._minis[(pid, fid)] = (key, minis.find(G), minis.clouds(G, strict=False))
+                        _, found, C = store._minis[(pid, fid)]
+                        q = parse_qs(urlparse(self.path).query)
+                        if "glyph" in q:
+                            from .minis import suggest
+                            return self.send_json(dict(suggest=suggest(C, q["glyph"][0])))
+                        if "pair" in q:
+                            from .minis import measure
+                            small, _, big = q["pair"][0].partition(">")
+                            if small not in C or big not in C: raise ValueError("no centreline to compare for one of them")
+                            return self.send_json(dict(mini=small, base=big, **measure(C[big], C[small])))
+                        doc = store.doc(pid, fid)
+                        return self.send_json(dict(found=found, computed=True, confirmed=doc["miniatures"], rejected=doc["notMiniatures"]))
                     if rest == ["ductus"] and method == "GET":
                         p = os.path.join(bd, "ductus.json")
                         d = json.load(open(p, encoding="utf-8")) if os.path.exists(p) else {"glyphs": {}}
@@ -645,6 +677,8 @@ def make_handler(store):
                         doc = store.check_doc(dict(old, **{k: v for k, v in req.items() if k in store.SECTIONS}))
                         store.save_doc(pid, fid, doc)
                         changed = [n for sec in ("ductus", "paths") for n in set(old[sec]) | set(doc[sec]) if old[sec].get(n) != doc[sec].get(n)]
+                        # a miniature linked or unlinked: it follows its big glyph, or no longer
+                        changed += [n for n in set(old["miniatures"]) | set(doc["miniatures"]) if old["miniatures"].get(n) != doc["miniatures"].get(n) and n not in changed]
                         upd = refinalize(bd, doc, changed, store.profile(pid))
                         g_upd = {n: e for n, e in upd.items() if "kind" not in e}
                         u_upd = {n: e for n, e in upd.items() if "kind" in e}

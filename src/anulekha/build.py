@@ -34,8 +34,8 @@ import time
 
 from .fontfile import is_ufo, open_glyphset
 from .geometry import IDENT
-from .graph import edit
-from .paths import analyse, as_graph, finalize, rank
+from .graph import edit, lift_breaks, rewrite, split
+from .paths import analyse, as_graph, finalize, path_geometry, rank
 from .profile import INDIC
 
 ALGO = 11         # same as anulekha.ALGO
@@ -151,6 +151,9 @@ def compute(font_path, glyphs, out_dir, doc, profile=INDIC, progress=None, cance
         res = results.get(g["name"])
         if res:
             out[g["name"]] = _entry(g, res, fixes.get(g["name"]), profile)
+    for small, big in followers(doc):               # miniatures take their big glyph's fix
+        if small in out and big in out:
+            _apply_follow(out[small], out[big], fixes.get(big), profile)
     # written as one: only when there is text to look in, or syllables listed by hand
     units, report, skipped, problems, note = {}, {}, {}, [], None
     if texts or doc.get("together") or doc.get("paths"):
@@ -192,7 +195,7 @@ def refinalize(out_dir, doc, names, profile=INDIC):
             fix = doc.get("ductus", {}).get(n)
             # the centreline edits, applied to the analysis as found (never to an edited one)
             base = dict(e, **e["base"]) if "base" in e else e
-            for k in ("base", "graphEdits", "graphProblems"): e.pop(k, None)
+            for k in ("base", "graphEdits", "graphProblems", "follows", "followFix", "followNote"): e.pop(k, None)
             e.update({k: base[k] for k in BASE})
             res = edited(dict(e), fix, profile)
             e.update({k: res[k] for k in BASE})
@@ -206,8 +209,138 @@ def refinalize(out_dir, doc, names, profile=INDIC):
         if e.get("kind") == "rule" and None in e.get("joints", []): flags.append("not all joined")
         e.update(chosen=chosen, strokes=strokes, flags=flags)
         changed[n] = e
+    # the miniatures that follow these glyphs (or are these glyphs), after their big glyphs
+    for small, big in followers(doc, names):
+        e, b = d["glyphs"].get(small), d["glyphs"].get(big)
+        if not e or not b: continue
+        base = dict(e, **e["base"]) if "base" in e else e
+        for k in ("base", "graphEdits", "graphProblems", "follows", "followFix", "followNote"): e.pop(k, None)
+        e.update({k: base[k] for k in BASE})
+        _apply_follow(e, b, doc.get("ductus", {}).get(big), profile)
+        changed[small] = e
     _write(p, d)
     return changed
+
+
+# ---------------------------------------------------------------- miniatures follow their big glyph
+# A glyph confirmed as a miniature of a bigger one (the fixes file's "miniatures": {small: big}) and
+# with no fix of its own takes the big glyph's: its skeleton edits and split points carried through the
+# pair's scale and shift (minis.measure, box to box), its path mapped edge for edge where the edges
+# correspond, else the miniature's own guess that draws the same way; failing both, guess #1 (noted).
+# The entry says so: follows (the big glyph), followFix (the fix it was given), followNote.
+FOLLOW_TOL = 0.5        # stroke widths: how near a carried line must lie to count as the same
+
+
+def _resample(P, k=24):
+    import numpy as np
+    P = np.asarray(P, float)
+    d = np.r_[0, np.cumsum(np.hypot(*np.diff(P, axis=0).T))]
+    if d[-1] == 0:
+        return np.repeat(P[:1], k, 0)
+    t = np.linspace(0, d[-1], k)
+    return np.c_[np.interp(t, d, P[:, 0]), np.interp(t, d, P[:, 1])]
+
+
+def _mean_d(A, B):
+    import numpy as np
+    return float(np.mean(np.hypot(*(A - B).T)))
+
+
+def _carried_path(big_edges, big_path, T, edges, cands, w):
+    """The big glyph's path (over big_edges) for the small one (over edges, its candidates cands
+    already in those ids): edge for edge if every big edge has one small edge along it, both ways
+    one to one, else the candidate drawn the same way; None if neither."""
+    tol = FOLLOW_TOL * w
+    carried = {k: _resample([T(p) for p in e["points"]]) for k, e in big_edges.items()}
+    small = {k: _resample(e["points"]) for k, e in edges.items()}
+    used = {r[:-1] for st in big_path for r in st}
+    m, flip = {}, {}
+    for k in used:
+        best = min(((min(_mean_d(carried[k], S), _mean_d(carried[k][::-1], S)), j) for j, S in small.items()), default=(None, None))
+        if best[0] is None or best[0] > tol:
+            m = None; break
+        m[k] = best[1]; flip[k] = _mean_d(carried[k][::-1], small[best[1]]) < _mean_d(carried[k], small[best[1]])
+    want = [_resample([T(p) for p in P]) for P in path_geometry(big_edges, big_path)]
+    draws_so = lambda path: (lambda got: len(got) == len(want) and all(_mean_d(a, b) < tol for a, b in zip(want, got)))(
+        [_resample(P) for P in path_geometry(edges, path)])
+    if m is not None and len(set(m.values())) == len(m):
+        path = [[m[r[:-1]] + ("+" if (r[-1] == "+") != flip[r[:-1]] else "-") for r in st] for st in big_path]
+        try:
+            if draws_so(path): return path, "path"      # (a loop's way round is only seen drawn)
+        except ValueError:
+            pass
+    for i, c in enumerate(cands):
+        if draws_so(c):
+            return c, f"guess #{i + 1}" if i else "guess #1"
+    return None, None
+
+
+def follow(small, big, big_fix, profile=INDIC):
+    """(fix for the small glyph, note): the big glyph's fix (big_fix, may be None: then its automatic
+    path) carried onto the small one. small: its entry with the analysis as found (no edits); big:
+    the big glyph's final entry."""
+    from .minis import _cloud, measure
+    cb, cs = _cloud(big, strict=False), _cloud(small, strict=False)
+    if cb is None or cs is None:
+        return None, "no centreline to compare"
+    m = measure(cb, cs)
+    (sx, sy), (tx, ty) = m["scale"], m["shift"]
+    T = lambda p: [p[0] * sx + tx, p[1] * sy + ty]
+    R = lambda p: [round(v) for v in T(p)]
+    fix, w = {}, small["strokeWidth"]
+    ops = [dict(op, **{k: R(op[k]) for k in ("at", "with", "to") if k in op}) for op in (big_fix or {}).get("graph", [])]
+    if ops: fix["graph"] = ops
+    res = edited(small, fix, profile) if ops else small
+    sp = big["chosen"].get("splits")
+    edges, parts, lifts = res["edges"], None, []
+    if sp:
+        fix["splits"] = [R(q) for q in sp]
+        _, edges, parts, lifts = split(res["nodes"], res["edges"], fix["splits"], w)
+    cands = [c["path"] for c in res["candidates"]]
+    if parts is not None:
+        cands = [lift_breaks(rewrite(c, parts), edges, lifts) for c in cands]
+    big_edges = big["edges"]
+    if big["chosen"].get("splits"):
+        _, big_edges, _, _ = split(big["nodes"], big["edges"], big["chosen"]["splits"], big["strokeWidth"])
+    path, how = _carried_path(big_edges, big["chosen"]["path"], T, edges, cands, w)
+    if path is None:
+        return (fix or None), "its path could not be carried over: guess #1"
+    if (how == "guess #1" or path == cands[0]) and not sp:
+        return (fix or None), None                 # its own first guess already: no path to keep
+    fix["path"] = path
+    return fix, None
+
+
+def _apply_follow(e, big, big_fix, profile):
+    """The small glyph's entry e (as found in its BASE fields) given the big glyph's fix."""
+    fix, note = follow(e, big, big_fix, profile)
+    res = edited(dict(e), fix, profile)
+    e.update({k: res[k] for k in BASE})
+    for k in ("base", "graphEdits", "graphProblems"): e.pop(k, None)
+    if "base" in res:
+        e.update(base=res["base"], graphEdits=res["graphEdits"], graphProblems=res["graphProblems"])
+    chosen, strokes, flags = finalize(e, fix, profile=profile)
+    e.update(chosen=chosen, strokes=strokes, flags=flags, follows=big["glyph"])
+    if fix: e["followFix"] = fix
+    if note: e["followNote"] = note
+
+
+def followers(doc, names=None):
+    """The confirmed miniatures with no fix of their own, bigs before their smalls (a chain: a
+    miniature of a miniature), as [(small, big)]; names: only those touching these glyphs."""
+    links = {s: b for s, b in (doc.get("miniatures") or {}).items() if s not in (doc.get("ductus") or {})}
+    order, seen = [], set()
+    def depth(s, k=0):
+        return depth(links[s], k + 1) if s in links and k < 20 else k
+    for s in sorted(links, key=depth):
+        order.append((s, links[s]))
+    if names is None:
+        return order
+    touch, out = set(names), []
+    for s, b in order:
+        if s in touch or b in touch:
+            out.append((s, b)); touch.add(s)
+    return out
 
 
 def check_fix(e):

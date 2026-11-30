@@ -45,6 +45,20 @@ decompression), registers the font for the page's text, shapes with its bytes an
 menu. A page opened from disk cannot fetch: it carries the zip inside, base64 in a script element,
 and says `package="#that-id"` (Ikshu's `ikshu-offline.html` does).
 
+**Miniatures** (a tab beside Glyphs): glyphs whose centreline is another's, smaller (a subjoined
+consonant, a small form), found from the shapes alone (`anulekha.minis`: the centrelines normalised to their
+boxes and compared both ways; names and components are not used, so redrawn miniatures with their own stroke
+weight are found too). Each pair: the bigger glyph and the smaller, scale, how close, whether the skeleton
+matches edge for edge; ✓ Miniature / ✗ Not, Confirm all; saved with the fixes (`miniatures`: {small: big},
+`notMiniatures`). A pair the search missed: **Miniature of…** in the glyph workspace (under its name), or
+**+ Add a pair** in the tab: a picker with the glyphs most like it and bigger first, then a search by name or
+character; such pairs are listed as "added by hand". A confirmed miniature with no fix of its own **follows** the
+bigger glyph: its skeleton edits and split points carried through the pair's scale and shift, its path mapped
+edge for edge, else the miniature's own guess drawn the same way; every carried path is checked to draw like the
+big glyph's (within half a stroke width), and where none does it keeps guess #1, saying so ("⚠ path not
+carried"). It happens on Save and Compute, so packages have it; the workspace shows "follows ‹glyph›", cards ↳.
+Editing a miniature gives it its own fix (starting from the followed one); Revert to Auto (and Save) follows again.
+
 **Try it ↗** (the font page's toolbar) opens a sample page for the font, `/try?project=ID&font=ID`: the
 font as Export package makes it (saved pen paths, fixes and hands), your own text (remembered per font, or one
 of the project's texts) written by the library's elements with the control panel, the ✎ pen, every letter with

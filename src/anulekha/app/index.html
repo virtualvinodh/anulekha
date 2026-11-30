@@ -228,6 +228,36 @@
   .ftab { padding: 6px 14px; border-radius: 8px; border: 1px solid var(--line); background: var(--card); cursor: pointer; }
   .ftab.on { background: var(--ink); color: var(--paper); border-color: var(--ink); }
   .ftab .n { opacity: 0.65; margin-left: 5px; font-variant-numeric: tabular-nums; }
+  .mini-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-bottom: 12px; }
+  .mini-bar .seg .n { opacity: 0.65; font-variant-numeric: tabular-nums; }
+  .mini-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 10px; }
+  .mrow { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; display: flex; flex-direction: column; gap: 4px; }
+  .mrow.yes { border-color: var(--ink); }
+  .mrow.no { opacity: 0.55; border-style: dashed; }
+  .mpair { display: flex; align-items: center; gap: 6px; }
+  .mpair .mg { flex: 1; }
+  .mpair .mg svg { width: 100%; height: auto; display: block; }
+  .marr { color: var(--dim); }
+  .mnames { font: 0.74rem ui-monospace, Menlo, monospace; word-break: break-all; }
+  .mbtns { display: flex; gap: 6px; margin-top: 2px; }
+  .mbtns .btn { padding: 4px 10px; font-size: 0.8rem; }
+  .mbtns .btn[aria-pressed="true"] { background: var(--ink); color: var(--paper); border-color: var(--ink); }
+  .mini-bar .btn.add { border-style: dashed; }
+  .mrow .hand { font-size: 0.7rem; color: var(--dim); border: 1px dashed var(--line); border-radius: 999px; padding: 0 7px; align-self: flex-start; }
+  dialog#pick { border: 1px solid var(--line); border-radius: 14px; background: var(--card); color: var(--ink); padding: 16px 18px; width: min(640px, 92vw); max-height: 86vh; }
+  dialog#pick::backdrop { background: var(--backdrop); }
+  .pick-head { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
+  #pick h3 { margin: 0; font-size: 1rem; }
+  #pick p { margin: 4px 0 8px; }
+  #pick input[type=search] { width: 100%; font-size: 0.92rem; padding: 7px 10px; margin: 10px 0 8px; }
+  #pick input[type=search]:focus { outline: 2px solid var(--ink); outline-offset: -1px; }
+  .pick-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 6px; max-height: 38vh; overflow-y: auto; }
+  .pick-grid button { all: unset; box-sizing: border-box; cursor: pointer; border: 1px solid var(--line); border-radius: 8px; padding: 4px; background: var(--paper); display: flex; flex-direction: column; gap: 2px; }
+  .pick-grid button:hover, .pick-grid button:focus-visible { border-color: var(--ink); }
+  .pick-grid svg { width: 100%; aspect-ratio: 1; display: block; }
+  .pick-grid .pn { font: 0.66rem ui-monospace, Menlo, monospace; color: var(--dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #du-mini { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; font-size: 0.78rem; color: var(--dim); }
+  #du-mini .linkbtn { font-size: 0.78rem; }
   #wao { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; margin-bottom: 14px; font-size: 0.86rem; }
   #wao h3 { margin: 14px 0 6px; font-size: 0.72rem; letter-spacing: 0.07em; text-transform: uppercase; color: var(--dim); }
   #wao h3:first-child { margin-top: 0; }
@@ -350,6 +380,13 @@
 </header>
 <main id="app"></main>
 <div id="dragimg" aria-hidden="true"></div>
+<dialog id="pick" aria-labelledby="pick-title">
+  <div class="pick-head"><h3 id="pick-title"></h3><button type="button" class="linkbtn" id="pick-cancel">Cancel</button></div>
+  <p id="pick-text" class="note"></p>
+  <div id="pick-sug-wrap"><div class="lab">Most alike, and bigger</div><div class="pick-grid" id="pick-sug"></div></div>
+  <input type="search" id="pick-q" placeholder="Search a glyph by name or character" autocomplete="off">
+  <div class="pick-grid" id="pick-res"></div>
+</dialog>
 <dialog id="dlg" aria-labelledby="dlg-title">
   <form method="dialog" id="dlg-form">
     <h3 id="dlg-title"></h3>
@@ -416,7 +453,7 @@
     </div>
     <div id="ws-drawer" hidden aria-label="Handwriting"></div>
     <aside id="du-info" aria-label="This glyph">
-      <div class="ws-head"><h3 id="du-name"></h3><div id="du-chars"></div><div id="du-fix-state"></div></div>
+      <div class="ws-head"><h3 id="du-name"></h3><div id="du-chars"></div><div id="du-fix-state"></div><div id="du-mini"></div></div>
       <div>
         <div class="lab">Guesses</div>
         <div id="du-guesses" role="listbox" aria-label="Guesses"></div>
@@ -484,7 +521,7 @@ function ask({ title, text = '', value, ok = 'OK', check }) {
     if (value !== undefined) { inp.focus(); inp.select(); } else $('dlg-ok').focus();
   });
 }
-const dlgOpen = () => $('dlg').open;
+const dlgOpen = () => $('dlg').open || $('pick').open;
 // a small menu under a button: items [[label, count, fn], ...]
 function popMenu(btn, items) {
   closeMenus();
@@ -530,6 +567,7 @@ async function route() {
     history.replaceState(null, '', lastHash);
     if (!await ask({ title: 'Leave without saving?', text: `${n} fix${n === 1 ? ' is' : 'es are'} not saved.`, ok: 'Leave' })) return;
     duFixes = JSON.parse(JSON.stringify(duSaved)); REVIEWED = new Set(REVIEWED_SAVED);
+    MINI.confirmed = JSON.parse(MINI.savedC || '{}'); MINI.rejected = new Set(MINI.savedR);
     history.replaceState(null, '', to);
   }
   lastHash = location.hash;
@@ -638,6 +676,7 @@ async function showFont(pid, fid) {
     </div>
     <div class="ftabs" id="ftabs"></div>
     <div id="wao" hidden></div>
+    <div id="mini" hidden></div>
     <div id="catbar"><div class="cats" id="cats"></div><div id="selbar" hidden></div></div>
     <div class="toolbar" id="gtools"><input type="search" id="q" placeholder="Search name or character" size="26"><div class="chips" id="chips"></div>
       <span class="ws-popwrap gopt-wrap"><button type="button" class="btn" id="gopt-btn" aria-haspopup="true" aria-expanded="false" title="How the grid shows the glyphs: size, playing on hover, what the cards draw">Grid ▾</button>
@@ -692,6 +731,9 @@ async function loadDuctus() {
   DU = Object.assign({}, d.glyphs, d.units); UNITS = Object.keys(d.units || {});
   duFixes = Object.assign({}, d.doc.ductus, d.doc.paths); duSaved = JSON.parse(JSON.stringify(duFixes));
   REVIEWED = new Set(d.doc.reviewed || []); REVIEWED_SAVED = new Set(REVIEWED);
+  MINI.confirmed = Object.assign({}, d.doc.miniatures || {}); MINI.rejected = new Set(d.doc.notMiniatures || []);
+  MINI.savedC = JSON.stringify(MINI.confirmed); MINI.savedR = new Set(MINI.rejected);
+  loadMinis();
   WAO = { joins: d.doc.joins || {}, together: d.doc.together || [], apart: d.doc.apart || [] }; WAO_SAVED = JSON.parse(JSON.stringify(WAO));
   JR = d.joinReport || {}; WAO_INFO = { skipped: d.unitsSkipped || {}, problems: d.unitsProblems || [], note: d.unitsNote };
   view.computed = d.computed;
@@ -767,8 +809,8 @@ function cardSVG(g) {
   const showPath = DU[g.name] && GOPT.cardPath;
   let ink = `<path d="${g.d}" fill="var(--glyph)" fill-opacity="${showPath ? 0.22 : 0.9}"/>`;
   if (showPath) {
-    const gr = duGraph(g.name, (duFixes[g.name] && duFixes[g.name].splits) || []), w = gr.w;
-    const path = duPathOf(gr, duFixes[g.name]);
+    const gr = duGraph(g.name, (duEff(g.name) || {}).splits || []), w = gr.w;
+    const path = duPathOf(gr, duEff(g.name));
     let ok = true;
     try { ok = !duCheck(gr, path).err; } catch (e) { ok = false; }
     if (ok) path.forEach(stroke => {
@@ -785,10 +827,13 @@ function cardHTML(g) {
   const ops = ((duFixes[g.name] || {}).graph || []).length, sk = ops ? ` (skeleton: ${ops} edit${ops > 1 ? 's' : ''})` : '';
   const badge = unsaved ? `<span class="badge unsaved" title="Fix not saved${sk}">✎${ops ? '⋔' : ''}•</span>` : fixed ? `<span class="badge fix" title="Hand-fixed${sk}">✎${ops ? '⋔' : ''}</span>`
     : isReviewed(g.name) ? '<span class="badge rev" title="Reviewed: looks right">✓</span>'
+    : duFollows(g.name) ? `<span class="badge rev" title="A miniature: follows ${esc(DU[g.name].fo)}${DU[g.name].fn ? ' (' + esc(DU[g.name].fn) + ')' : ''}">↳${DU[g.name].fn ? '?' : ''}</span>`
     : isCheck(g.name) ? `<span class="badge check" title="Worth checking: ${esc(DU[g.name].f.filter(f => REVIEW_FLAGS.includes(f)).join(', '))}">?</span>` : '';
   return `${g.empty ? '' : cardSVG(g)}<span class="cp">${esc(uplus(g))}</span>${badge}<span class="nm" title="${esc(g.name)}">${esc(g.name)}</span>`;
 }
 function renderGrid() {
+  $('grid').hidden = FTAB === 'mini';
+  if (FTAB === 'mini') { $('empty').hidden = true; return renderMinis(); }
   if (FTAB === 'wao') return renderUnitGrid();
   $('gtools').hidden = false; $('catbar').hidden = false;
   const fn = FILTERS.find(f => f[0] === FILTER)[2];
@@ -997,10 +1042,11 @@ window.addEventListener('resize', setHH); setHH();
 // syllables listed by hand. Only the syllables in the project's texts are checked.
 function renderTabs() {
   const n = UNITS.length;
-  $('ftabs').innerHTML = [['glyphs', 'Glyphs', GLYPHS.length], ['wao', 'Written as one', n]]
+  $('ftabs').innerHTML = [['glyphs', 'Glyphs', GLYPHS.length], ['wao', 'Written as one', n], ['mini', 'Miniatures', MINI.loaded ? MINI.found.length : '…']]
     .map(([id, t, c]) => `<button class="ftab${FTAB === id ? ' on' : ''}" data-t="${id}">${t}<span class="n">${c}</span></button>`).join('');
   $('ftabs').querySelectorAll('.ftab').forEach(b => b.onclick = () => { if (FTAB !== b.dataset.t) { FTAB = b.dataset.t; renderTabs(); renderGrid(); } });
   $('wao').hidden = FTAB !== 'wao';
+  $('mini').hidden = FTAB !== 'mini';
   if (FTAB === 'wao') renderWao();
 }
 const glyphLabel = n => n.replace(/-tutg$/, '');
@@ -1011,7 +1057,7 @@ function unitLabel(n) {
 function unitSVG(n) {
   const u = DU[n];
   let ink = u.pt.filter(([g]) => GLYPH[g]).map(([g, dx, dy]) => `<path d="${GLYPH[g].d}" transform="translate(${dx},${dy})" fill="var(--glyph)" fill-opacity="0.22"/>`).join('');
-  const gr = duGraph(n, (duFixes[n] && duFixes[n].splits) || []), w = gr.w, path = duPathOf(gr, duFixes[n]);
+  const gr = duGraph(n, (duEff(n) || {}).splits || []), w = gr.w, path = duPathOf(gr, duEff(n));
   let ok = true; try { ok = !duCheck(gr, path).err; } catch (e) { ok = false; }
   if (ok) path.forEach(stroke => {
     const P = duStrokePoints(gr, stroke), dt = duDotOf(gr, stroke);
@@ -1048,6 +1094,150 @@ function renderUnitGrid() {
   grid.appendChild(frag);
   $('empty').hidden = shown.length > 0;
   $('empty').textContent = view.computed ? 'Nothing is written as one yet: switch a sign on above (or list a syllable), then Save & compute.' : 'Compute first.';
+  updateSaveAll();
+}
+// ---- miniatures: glyphs whose centreline is another's, smaller (a subjoined consonant, a small form),
+// found from the shapes alone by the server (minis.find); confirmed (✓) or turned down (✗) here, saved
+// with the fixes (miniatures: {small: big}, notMiniatures: ["small>big"]). A confirmed miniature will
+// follow its bigger glyph's path (next step).
+const MINI = { found: [], confirmed: {}, rejected: new Set(), savedC: '{}', savedR: new Set(), loaded: false, view: 'todo' };
+async function loadMinis() {
+  const v = view;
+  MINI.found = []; MINI.loaded = false;
+  try {
+    const r = await api(`/${enc(v.pid)}/fonts/${enc(v.fid)}/miniatures`);
+    if (view !== v) return;
+    MINI.found = r.found || []; MINI.loaded = true;
+  } catch (e) { MINI.found = []; MINI.loaded = true; }
+  if ($('ftabs')) renderTabs();
+  if (FTAB === 'mini') renderMinis();
+}
+const miniKey = f => f.mini + '>' + f.base;
+// a glyph picked from a dialog: the glyphs most like suggestFor and bigger first (the server's
+// comparison, whatever the threshold), then any glyph by name or character. -> name, or null
+function pickGlyph({ title, text, suggestFor, exclude = [] }) {
+  const dlg = $('pick'), skip = new Set(exclude);
+  $('pick-title').textContent = title; $('pick-text').textContent = text || '';
+  $('pick-q').value = ''; $('pick-res').innerHTML = ''; $('pick-sug').innerHTML = '';
+  $('pick-sug-wrap').hidden = !suggestFor;
+  const card = (n, sub) => `<button type="button" data-n="${esc(n)}" title="${esc(n)}">${miniSVG(n)}<span class="pn">${esc(n)}</span>${sub ? `<span class="pn">${esc(sub)}</span>` : ''}</button>`;
+  return new Promise(done => {
+    const finish = v => { dlg.close(); done(v); };
+    const wire = box => box.querySelectorAll('[data-n]').forEach(b => b.onclick = () => finish(b.dataset.n));
+    if (suggestFor) {
+      $('pick-sug').innerHTML = '<span class="note">Comparing…</span>';
+      api(`/${enc(view.pid)}/fonts/${enc(view.fid)}/miniatures?glyph=${enc(suggestFor)}`).then(r => {
+        $('pick-sug').innerHTML = (r.suggest || []).filter(x => !skip.has(x.base) && GLYPH[x.base]).map(x => card(x.base, `×${x.scale[0].toFixed(2)} · ${x.close ? 'close' : x.d < 0.035 ? 'alike' : 'loose'}`)).join('') || '<span class="note">Nothing bigger alike.</span>';
+        wire($('pick-sug'));
+      }).catch(e => { $('pick-sug').innerHTML = `<span class="note">${esc(e.message)}</span>`; });
+    }
+    $('pick-q').oninput = () => {
+      const q = $('pick-q').value.trim().toLowerCase();
+      if (!q) { $('pick-res').innerHTML = ''; return; }
+      const hits = GLYPHS.filter(g => !skip.has(g.name) && !g.empty && (g.name.toLowerCase().includes(q) || chars(g).includes(q) || uplus(g).toLowerCase() === q)).slice(0, 40);
+      $('pick-res').innerHTML = hits.map(g => card(g.name)).join('') || '<span class="note">No glyph like that.</span>';
+      wire($('pick-res'));
+    };
+    $('pick-cancel').onclick = () => finish(null);
+    dlg.oncancel = e => { e.preventDefault(); finish(null); };
+    dlg.showModal(); $('pick-q').focus();
+  });
+}
+// a pair made by hand: confirmed like a found one
+function miniLink(small, big) {
+  Object.keys(MINI.confirmed).forEach(k => { if (k === small) delete MINI.confirmed[k]; });
+  MINI.rejected.delete(small + '>' + big);
+  MINI.confirmed[small] = big;
+  updateSaveAll();
+}
+// the workspace's line: what this glyph is a miniature of, its own miniatures, "Miniature of…"
+function duMiniLine(g) {
+  const box = $('du-mini'), n = duName;
+  if (g.pt) { box.innerHTML = ''; return; }
+  const big = MINI.confirmed[n], smalls = Object.keys(MINI.confirmed).filter(k => MINI.confirmed[k] === n);
+  box.innerHTML = (big ? `<span>miniature of <button type="button" class="linkbtn" data-open="${esc(big)}">${esc(big)}</button> <button type="button" class="linkbtn" id="du-mini-x" title="Not a miniature of it">×</button></span>` : '')
+    + (smalls.length ? `<span>miniatures: ${smalls.map(k => `<button type="button" class="linkbtn" data-open="${esc(k)}">${esc(k)}</button>`).join(', ')}</span>` : '')
+    + `<button type="button" class="linkbtn" id="du-mini-add" title="This glyph is a smaller form of a bigger one: it will follow that glyph's path">${big ? 'Change…' : 'Miniature of…'}</button>`;
+  box.querySelectorAll('[data-open]').forEach(b => b.onclick = () => { if (DU[b.dataset.open]) openWin(b.dataset.open); });
+  if ($('du-mini-x')) $('du-mini-x').onclick = () => { MINI.rejected.add(n + '>' + big); delete MINI.confirmed[n]; updateSaveAll(); duInfo(); };
+  $('du-mini-add').onclick = async () => {
+    const b = await pickGlyph({ title: `${n} is a miniature of…`, text: 'The bigger glyph it is a smaller form of: it will follow that glyph\'s path.', suggestFor: n, exclude: [n] });
+    if (!b || duName !== n) return;
+    miniLink(n, b); duMsg(`${n}: a miniature of ${b}. Save to keep it.`, 'good'); duInfo();
+  };
+}
+const miniState = f => MINI.confirmed[f.mini] === f.base ? 'yes' : MINI.rejected.has(miniKey(f)) ? 'no' : 'todo';
+function miniUnsaved() {
+  const c = JSON.parse(MINI.savedC || '{}');
+  let n = 0;
+  new Set([...Object.keys(c), ...Object.keys(MINI.confirmed)]).forEach(k => { if (c[k] !== MINI.confirmed[k]) n++; });
+  new Set([...MINI.rejected, ...MINI.savedR]).forEach(k => { if (MINI.rejected.has(k) !== MINI.savedR.has(k)) n++; });
+  return n;
+}
+function miniSet(f, st) {
+  const k = miniKey(f);
+  if (MINI.confirmed[f.mini] === f.base) delete MINI.confirmed[f.mini];
+  MINI.rejected.delete(k);
+  if (st === 'yes') MINI.confirmed[f.mini] = f.base;
+  if (st === 'no') MINI.rejected.add(k);
+}
+// a glyph drawn small: its outline faint, its centreline (the shape the match compared)
+function miniSVG(n) {
+  const g = GLYPH[n];
+  if (!g) return '';
+  let ink = `<path d="${g.d}" fill="var(--glyph)" fill-opacity="0.18"/>`;
+  if (DU[n]) {
+    const w = DU[n].w;
+    Object.values(duEdges(DU[n])).forEach(e => { ink += `<polyline points="${duPts(e.points)}" fill="none" stroke="var(--accent)" stroke-width="${0.3 * w}" stroke-linecap="round" stroke-linejoin="round"/>`; });
+  }
+  return frameSVG(g.bounds || [0, 0, 500, 700], ink);
+}
+function renderMinis() {
+  const box = $('mini');
+  $('gtools').hidden = true; $('catbar').hidden = true;
+  if (!MINI.loaded) { box.innerHTML = '<div class="note">Looking for miniatures…</div>'; return; }
+  if (!view.computed) { box.innerHTML = '<div class="note">Compute the pen paths first: miniatures are found from them.</div>'; return; }
+  // pairs confirmed by hand that the search did not find: measured by the server, listed too
+  const known = new Set(MINI.found.map(miniKey)), extra = Object.entries(MINI.confirmed).map(([m, b]) => ({ mini: m, base: b })).filter(f => !known.has(miniKey(f)));
+  MINI.extra = MINI.extra || {};
+  extra.forEach(f => {
+    const k = miniKey(f);
+    if (!(k in MINI.extra)) { MINI.extra[k] = null; api(`/${enc(view.pid)}/fonts/${enc(view.fid)}/miniatures?pair=${enc(k)}`).then(r => { MINI.extra[k] = r; if (FTAB === 'mini') renderMinis(); }).catch(() => { MINI.extra[k] = { d: 1, scale: [0, 0], same: false, close: false }; }); }
+  });
+  const all = MINI.found.concat(extra.map(f => Object.assign({ hand: true, d: 1, scale: [0, 0], same: false, close: false }, MINI.extra[miniKey(f)] || {}, f)));
+  const cnt = { todo: 0, yes: 0, no: 0 };
+  all.forEach(f => cnt[miniState(f)]++);
+  const views = [['todo', 'To confirm', cnt.todo], ['yes', 'Miniatures ✓', cnt.yes], ['no', 'Not ✗', cnt.no], ['all', 'All', all.length]];
+  const list = all.filter(f => MINI.view === 'all' || miniState(f) === MINI.view);
+  shown = [...new Set(list.flatMap(f => [f.base, f.mini]))].filter(n => DU[n]);     // the workspace walks them in pairs
+  box.innerHTML = `<div class="mini-bar"><div class="seg">${views.map(([id, t, n]) => `<button type="button" data-v="${id}" class="${MINI.view === id ? 'on' : ''}">${t} <span class="n">${n}</span></button>`).join('')}</div>
+      ${MINI.view === 'todo' && cnt.todo ? `<button type="button" class="btn" id="mini-all" title="Confirm every pair in this list">✓ Confirm all ${cnt.todo}</button>` : ''}
+      <button type="button" class="btn add" id="mini-add" title="A pair the search missed: pick the smaller glyph, then the bigger">+ Add a pair</button>
+      <span class="note">Glyphs whose centreline is another's, smaller, found from the shapes. Confirm the real ones; a confirmed miniature will follow the bigger glyph's path.</span></div>
+    <div class="mini-list">${list.map(f => {
+      const st = miniState(f), sc = !f.scale[0] ? '' : f.scale[0] === f.scale[1] || Math.abs(f.scale[0] - f.scale[1]) < 0.01 ? `×${f.scale[0].toFixed(2)}` : `×${f.scale[0].toFixed(2)} across, ×${f.scale[1].toFixed(2)} up`;
+      return `<div class="mrow ${st}" data-k="${esc(miniKey(f))}">
+        <div class="mpair"><div class="mg" title="${esc(f.base)}">${miniSVG(f.base)}</div><span class="marr">→</span><div class="mg" title="${esc(f.mini)}">${miniSVG(f.mini)}</div></div>
+        <div class="mnames"><button type="button" class="linkbtn" data-open="${esc(f.base)}">${esc(f.base)}</button> → <button type="button" class="linkbtn" data-open="${esc(f.mini)}">${esc(f.mini)}</button></div>
+        <div class="note">${sc ? sc + ' · ' : ''}${f.close ? 'close match' : f.d < 0.035 ? 'looser match' : 'shapes differ'}${f.same ? ' · same skeleton' : ''}</div>
+        ${f.hand ? '<span class="hand">added by hand</span>' : ''}
+        <div class="mbtns"><button type="button" class="btn" data-a="yes" aria-pressed="${st === 'yes'}" title="Yes: a miniature of it">✓ Miniature</button><button type="button" class="btn" data-a="no" aria-pressed="${st === 'no'}" title="No: only looks alike">✗ Not</button></div>
+      </div>`;
+    }).join('') || `<div class="note">${MINI.found.length ? 'Nothing in this list.' : 'No miniatures found in this font.'}</div>`}</div>`;
+  box.querySelectorAll('.mini-bar .seg button').forEach(b => b.onclick = () => { MINI.view = b.dataset.v; renderMinis(); });
+  if ($('mini-all')) $('mini-all').onclick = () => { MINI.found.filter(f => miniState(f) === 'todo').forEach(f => miniSet(f, 'yes')); renderMinis(); updateSaveAll(); };
+  $('mini-add').onclick = async () => {
+    const small = await pickGlyph({ title: 'Add a pair: the smaller glyph', text: 'The miniature: a smaller form of another glyph.' });
+    if (!small) return;
+    const big = await pickGlyph({ title: `${small} is a miniature of…`, text: 'The bigger glyph it is a smaller form of.', suggestFor: small, exclude: [small] });
+    if (!big) return;
+    miniLink(small, big); MINI.view = 'yes'; renderMinis();
+  };
+  box.querySelectorAll('.mrow').forEach(row => {
+    const f = all.find(x => miniKey(x) === row.dataset.k);
+    row.querySelectorAll('[data-a]').forEach(b => b.onclick = () => { miniSet(f, miniState(f) === b.dataset.a ? 'todo' : b.dataset.a); renderMinis(); updateSaveAll(); });
+  });
+  box.querySelectorAll('[data-open]').forEach(b => b.onclick = () => { if (DU[b.dataset.open]) openWin(b.dataset.open); });
   updateSaveAll();
 }
 const waoChanged = () => JSON.stringify(WAO) !== JSON.stringify(WAO_SAVED);
@@ -1449,9 +1639,10 @@ function renderLetter() {
 }
 // Path: what its fix is, the guesses (click: that one), Save
 function renderLetterPath(n, body) {
-  const splits = (duFixes[n] && duFixes[n].splits) || [], g = duGraph(n, splits), entry = duFixes[n] || null;
-  const cur = JSON.stringify(duPathOf(g, entry)), ops = ((entry || {}).graph || []).length, chips = [];
-  if (!entry) chips.push(['Auto', 'dim']);
+  const splits = (duEff(n) || {}).splits || [], g = duGraph(n, splits), entry = duFixes[n] || null;
+  const cur = JSON.stringify(duPathOf(g, duEff(n))), ops = ((entry || {}).graph || []).length, chips = [];
+  if (duFollows(n)) { chips.push([`follows ${DU[n].fo}`, 'solid']); if (DU[n].fn) chips.push(['⚠ path not carried', 'dash']); }
+  else if (!entry) chips.push(['Auto', 'dim']);
   else {
     if (entry.path) chips.push(['Traced', 'solid']);
     else if (entry.candidate) chips.push([`Guess #${entry.candidate}`, 'solid']);
@@ -1489,7 +1680,7 @@ function letterPick(n, i) {
 function cardMarksOn(c, n) {
   const svg = c.querySelector('svg'), gl = GLYPH[n], d = DU[n];
   if (!GOPT.hoverMarks || !svg || !d || svg.querySelector('.cm')) return;
-  const gr = duGraph(n, (duFixes[n] && duFixes[n].splits) || []), w = gr.w, path = duPathOf(gr, duFixes[n]);
+  const gr = duGraph(n, (duEff(n) || {}).splits || []), w = gr.w, path = duPathOf(gr, duEff(n));
   try { if (duCheck(gr, path).err) return; } catch (e) { return; }
   const [x0, y0, x1, y1] = gl ? frameBox(gl.bounds || gr.b) : gr.b, H = y1 - y0, sz = Math.max(0.75 * w, 0.03 * H), E = duEdges(gr);
   let ink = '', txt = '';
@@ -1561,9 +1752,9 @@ function cardPlay(c, n) {
     const svg = c.querySelector('svg'), flip = svg && svg.querySelector('g');
     if (!flip || !DU[n] || !c.matches(':hover')) return;
     flip.querySelectorAll('.cm.play').forEach(x => x.remove());
-    const gr = duGraph(n, (duFixes[n] && duFixes[n].splits) || []);
+    const gr = duGraph(n, (duEff(n) || {}).splits || []);
     let tl;
-    try { tl = timeline(gr, duPathOf(gr, duFixes[n]), HAND.draft, hashStr(n)); } catch (e) { return; }
+    try { tl = timeline(gr, duPathOf(gr, duEff(n)), HAND.draft, hashStr(n)); } catch (e) { return; }
     if (!tl || !tl.total) return;
     const layer = duEl('g', { class: 'cm play' }, flip);
     c.classList.add('playing');
@@ -1581,8 +1772,8 @@ function cardPlay(c, n) {
 const HF = { key: null, mode: false, done: new Map(), queue: [], seen: new Set(), io: null, t: 0, busy: false };
 const hfKey = () => (HAND.draft && HAND.draft.free && GOPT.handForms ? JSON.stringify(HAND.draft) : null);
 function hfInk(n) {
-  const gr = duGraph(n, (duFixes[n] && duFixes[n].splits) || []), w = gr.w;
-  const tl = timeline(gr, duPathOf(gr, duFixes[n]), HAND.draft, hashStr(n));
+  const gr = duGraph(n, (duEff(n) || {}).splits || []), w = gr.w;
+  const tl = timeline(gr, duPathOf(gr, duEff(n)), HAND.draft, hashStr(n));
   return tl.items.map(it => it.dot ? `<circle cx="${it.dot.c[0]}" cy="${it.dot.c[1]}" r="${it.dot.r}" fill="var(--ink)"/>`
     : `<polyline points="${duPts(it.F || it.P)}" fill="none" stroke="var(--ink)" stroke-width="${(it.F ? Anulekha.HAND_PEN : 0.35) * w}" stroke-linecap="round" stroke-linejoin="round"/>`).join('');
 }
@@ -1717,7 +1908,7 @@ function handPreview(play) {
   if (!name) { $('hp-name').textContent = 'Compute pen paths first.'; $('hp-play').disabled = true; return; }
   $('hp-play').disabled = false;
   $('hp-name').textContent = (DU[name].pt ? unitLabel(name) : name) + (HAND.preview ? '' : ' (click a letter to see it)');
-  const g = duGraph(name, (duFixes[name] && duFixes[name].splits) || []), w = g.w, [x0, y0, x1, y1] = g.b, pad = 1.2 * w;
+  const g = duGraph(name, (duEff(name) || {}).splits || []), w = g.w, [x0, y0, x1, y1] = g.b, pad = 1.2 * w;
   svg.setAttribute('viewBox', `${x0 - pad} ${-(y1 + pad)} ${x1 - x0 + 2 * pad} ${y1 - y0 + 2 * pad}`);
   const flip = duEl('g', { transform: 'scale(1,-1)' }, svg);
   const outline = parent => {
@@ -1727,7 +1918,7 @@ function handPreview(play) {
   outline(flip);
   if (play && (HAND.draft.variation > 0 || (HAND.draft.free && HAND.draft.shake > 0))) handPlays++;
   let tl;
-  try { tl = timeline(g, duPathOf(g, duFixes[name]), HAND.draft, hashStr(name) + handPlays); } catch (e) { tl = null; }
+  try { tl = timeline(g, duPathOf(g, duEff(name)), HAND.draft, hashStr(name) + handPlays); } catch (e) { tl = null; }
   if (!tl || !tl.total) { $('hp-note').textContent = 'Its path is not complete.'; return; }
   if (tl.free) {                         // frame the free-hand line too (tilt, slant, a slip may leave the outline)
     let [a0, b0, a1, b1] = [x0, y0, x1, y1];
@@ -1749,7 +1940,7 @@ function handPreview(play) {
       const sv = duEl('svg', { viewBox: svg.getAttribute('viewBox'), class: 'hp-attempt', role: 'img', 'aria-label': 'Attempt ' + j }, box);
       const fl = duEl('g', { transform: 'scale(1,-1)' }, sv);
       outline(fl);
-      try { handInk(fl, timeline(g, duPathOf(g, duFixes[name]), HAND.draft, hashStr(name) + handPlays + 1009 * j), w); } catch (e) { }
+      try { handInk(fl, timeline(g, duPathOf(g, duEff(name)), HAND.draft, hashStr(name) + handPlays + 1009 * j), w); } catch (e) { }
     }
   }
 }
@@ -1933,7 +2124,7 @@ function duGraph(name, splits) {
   delete d._cuts;
   return (g._cuts[key] = d);
 }
-const duSplitsOf = name => (duFixes[name] && duFixes[name].splits) || [];
+const duSplitsOf = name => (duEff(name) || {}).splits || [];
 const duG = () => duGraph(duName, duSplitsOf(duName));
 const duFrom = (E, r) => { const e = E[r.slice(0, -1)]; return r.endsWith('+') ? e.a : e.b; };
 const duTo = (E, r) => { const e = E[r.slice(0, -1)]; return r.endsWith('+') ? e.b : e.a; };
@@ -2186,7 +2377,11 @@ function duSnap(g) {
 // ---- the skeleton: the centreline edited by hand (the fix's "graph", applied by the server:
 // anulekha.graph.edit, then ranked again). A node is named by where it is.
 const SK = { mode: null, first: null, drag: null, live: null, undo: {}, busy: false };
-const duOps = (name = duName) => ((duFixes[name] || {}).graph) || [];
+const duOps = (name = duName) => ((duEff(name) || {}).graph) || [];
+// the fix in effect: the glyph's own, else (a confirmed miniature) the one it follows from its big
+// glyph (the server's build.follow; DU[n].ff). Editing it makes it its own (the edit starts from it)
+const duEff = n => duFixes[n] || (DU[n] && DU[n].fo && DU[n].ff) || null;
+const duFollows = n => !duFixes[n] && DU[n] && DU[n].fo;
 const duWithGraph = (entry, name = duName) => { const ops = duOps(name); return ops.length ? Object.assign({}, entry || {}, { graph: ops }) : entry; };
 function duSkelStatus(text, cls) { if (text) duMsg(text, cls); }
 // the nearest place on g's centreline to p: { d, q }
@@ -2312,7 +2507,7 @@ async function duSkelApply(ops, note) {
     const before = Object.keys(prevEntry.e), after = Object.keys(r.entry.e);
     const gone = before.filter(k => !after.includes(k)), made = after.filter(k => !before.includes(k));
     note += (gone.length ? ` Gone: ${gone.join(', ')}.` : '') + (made.length ? ` New: ${made.join(', ')}.` : '');
-    const old = prevFix || {}, fx = {};
+    const old = duEff(name) || prevFix || {}, fx = {};
     if (old.splits && old.splits.length) fx.splits = old.splits;
     if (ops.length) fx.graph = ops;
     if (Object.keys(fx).length) duFixes[name] = fx; else delete duFixes[name];
@@ -2355,7 +2550,7 @@ $('du-skel-banner').onclick = () => setTool('trace');
 
 // drawing the editor
 let duPeek = null;                          // a guess hovered in the list: shown on the canvas meanwhile
-function duCurrentPath(g) { return duPeek !== null && g.k[duPeek] ? g.k[duPeek][1] : duPathOf(g, duFixes[duName]); }
+function duCurrentPath(g) { return duPeek !== null && g.k[duPeek] ? g.k[duPeek][1] : duPathOf(g, duEff(duName)); }
 function duDraw() {
   cancelAnimationFrame(duRaf);
   const g = SK.live || duG(), w = g.w, [x0, y0, x1, y1] = g.b, pad = 1.6 * w;
@@ -2442,7 +2637,7 @@ function duInfo() {
   $('du-prev').disabled = i <= 0; $('du-next').disabled = i < 0 || i >= shown.length - 1;
   // the guesses, drawn: where each stroke starts (a dot) and which way it goes; the cost under it, the
   // rest in the tooltip. Hover: shown on the canvas; click or 1–9: picked
-  const box = $('du-guesses'), cur = JSON.stringify(duPathOf(g, entry));
+  const box = $('du-guesses'), cur = JSON.stringify(duPathOf(g, duEff(duName)));
   box.innerHTML = '';
   g.k.forEach((c, i) => {
     const b = document.createElement('button');
@@ -2457,7 +2652,10 @@ function duInfo() {
   $('du-path').textContent = duCurrentPath(g).map(s => s.join(' ')).join(' | ');
   // what this glyph's fix is, in a few chips
   const saved = JSON.stringify(duSaved[duName] || null), now = JSON.stringify(entry), ops = duOps(duName), chips = [];
-  if (!entry) chips.push(['Auto', 'dim']);
+  if (duFollows(duName)) {
+    chips.push([`follows ${DU[duName].fo}`, 'solid', 'A miniature: it takes this glyph\'s path (edit it to give it its own)']);
+    if (DU[duName].fn) chips.push(['⚠ path not carried', 'dash', DU[duName].fn]);
+  } else if (!entry) chips.push(['Auto', 'dim']);
   else {
     if (entry.path) chips.push(['Traced', 'solid']);
     else if (entry.candidate) chips.push([`Guess #${entry.candidate}`, 'solid']);
@@ -2475,7 +2673,8 @@ function duInfo() {
   if (g.x) chips.push(['⚠ saved fix not applied', 'dash', g.x]);
   if (DU[duName].gx) chips.push(['⚠ skeleton', 'dash', DU[duName].gx.join('; ')]);
   $('du-fix-state').innerHTML = chips.map(([t, c, tip]) => `<span class="chip ${c}"${tip ? ` title="${esc(tip)}"` : ''}>${esc(t)}</span>`).join('');
-  $('du-revert').disabled = !entry && !DU[duName].ge;
+  $('du-revert').disabled = !entry && (!DU[duName].ge || !!DU[duName].fo);
+  duMiniLine(g);
   duUndoState();
   const unsaved = duUnsavedCount();
   $('du-save').textContent = unsaved ? `Save ${unsaved} change${unsaved === 1 ? '' : 's'}` : 'All saved';
@@ -2510,6 +2709,7 @@ function duThumb(g, path, name = duName) {
 // the name of the list the workspace walks: the grid's filter, category, search
 function queueName() {
   if (FTAB === 'wao') return 'Written as one';
+  if (FTAB === 'mini') return 'Miniatures';
   const f = FILTERS.find(x => x[0] === FILTER), parts = [];
   if (CAT !== 'all') parts.push(CAT);
   parts.push(f ? f[1].replace(/\s*[?✎]$/, '') : 'All');
@@ -2557,6 +2757,7 @@ function duUnsavedCount() {
   let n = 0;
   new Set([...Object.keys(duFixes), ...Object.keys(duSaved)]).forEach(k => { if (JSON.stringify(duFixes[k]) !== JSON.stringify(duSaved[k])) n++; });
   if (WAO_SAVED) ['joins', 'together', 'apart'].forEach(k => { if (JSON.stringify(WAO[k]) !== JSON.stringify(WAO_SAVED[k])) n++; });
+  n += miniUnsaved();
   new Set([...REVIEWED, ...REVIEWED_SAVED]).forEach(k => { if (REVIEWED.has(k) !== REVIEWED_SAVED.has(k)) n++; });
   return n;
 }
@@ -3073,10 +3274,12 @@ async function duSave(status) {
   Object.entries(duFixes).forEach(([k, v]) => { ((DU[k] && DU[k].kd === 'syllable') || (!GLYPH[k] && !DU[k]) ? paths : ductus)[k] = v; });
   try {
     const r = await api(`/${enc(view.pid)}/fonts/${enc(view.fid)}/fixes`, { method: 'POST',
-      body: JSON.stringify({ ductus, paths, joins: WAO.joins, together: WAO.together, apart: WAO.apart, reviewed: [...REVIEWED] }) });
+      body: JSON.stringify({ ductus, paths, joins: WAO.joins, together: WAO.together, apart: WAO.apart, reviewed: [...REVIEWED],
+                             miniatures: MINI.confirmed, notMiniatures: [...MINI.rejected] }) });
     Object.assign(DU, r.glyphs, r.units);
     Object.keys(r.glyphs).concat(Object.keys(r.units)).forEach(k => { if (DU[k]) delete DU[k]._cuts; });
     duSaved = JSON.parse(JSON.stringify(duFixes)); WAO_SAVED = JSON.parse(JSON.stringify(WAO)); REVIEWED_SAVED = new Set(REVIEWED);
+    MINI.savedC = JSON.stringify(MINI.confirmed); MINI.savedR = new Set(MINI.rejected); if (FTAB === 'mini') renderMinis();
     status.textContent = `Saved ${r.saved} fix${r.saved === 1 ? '' : 'es'} (${r.changed} changed, applied).` + (r.needsCompute ? ' What is written as one changed: Compute to rebuild it.' : '');
     status.className = base + ' good';
     Object.keys(r.glyphs).concat(Object.keys(r.units)).forEach(refreshCard);
