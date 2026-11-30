@@ -365,7 +365,7 @@
   #du-status { min-height: 1.4em; text-align: center; }
   #du-status.bad { color: var(--ink); font-weight: 600; }
   #du-canvas-wrap:focus { outline: none; }
-  #du-speed { width: 100%; flex: 0 1 auto; max-height: 48%; overflow-y: auto; border-top: 1px solid var(--line); padding-top: 8px; }
+  #du-speed { width: 100%; flex: 0 0 auto; max-height: 48%; overflow-y: auto; border-top: 1px solid var(--line); padding-top: 8px; }
   #du-speed-svg { width: 100%; height: 170px; display: block; cursor: crosshair; touch-action: none; }
   #du-speed-svg text { font: 11px system-ui, sans-serif; fill: var(--dim); }
   #du-speed-svg text.lbl { fill: var(--ink); }
@@ -373,7 +373,8 @@
   #du-speed-svg .jn { cursor: ew-resize; outline: none; }
   #du-speed-svg .jn:hover { stroke: var(--dim); stroke-width: 1; }
   #du-speed-svg .jn:focus-visible { stroke: var(--ink); stroke-width: 1.5; }
-  #du-join { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; padding: 2px 4px; font-size: 0.8rem; }
+  #du-join { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; padding: 0 4px 6px; font-size: 0.8rem; position: sticky; top: -8px; background: var(--paper); }
+  #du-join button:disabled { color: var(--dim); opacity: 0.6; cursor: default; border-color: var(--line); }
   #du-join .jn-btns { display: inline-flex; gap: 4px; }
   #du-join button { font: inherit; padding: 3px 9px; border-radius: 6px; border: 1px solid var(--line); background: var(--card); color: var(--ink); cursor: pointer; }
   #du-join button:hover { border-color: var(--ink); }
@@ -499,7 +500,7 @@
       <button type="button" id="du-skel-banner" hidden title="Back to Trace (Esc)"></button>
       <svg id="du-svg" role="img" aria-label="The glyph and its pen path"></svg>
       <div id="du-status" class="du-note" aria-live="polite"></div>
-      <div id="du-speed" hidden><svg id="du-speed-svg" role="img" aria-label="The pen's speed over time"></svg><div id="du-join" hidden></div><div class="du-note" id="du-speed-note"></div></div>
+      <div id="du-speed" hidden><div id="du-join" hidden></div><svg id="du-speed-svg" role="img" aria-label="The pen's speed over time"></svg><div class="du-note" id="du-speed-note"></div></div>
     </div>
     <aside id="du-info" aria-label="This glyph">
       <div class="ws-head"><h3 id="du-name"></h3><div id="du-chars"></div><div id="du-fix-state"></div><div id="du-mini"></div></div>
@@ -3612,7 +3613,7 @@ function duSpeedDraw() {
     'Bold: the pen\'s speed along the path. Thin: each lognormal pulse (added as vectors, so they cancel where the path turns back). ○: where two pulses meet (drag one to time it; ●: timed). Shaded: the pen in the air.';
 }
 // ---- the joins' timing, in the workspace's speed profile: a join's marker is dragged (or stepped with
-// ← →, Delete: as the hand), or given one of JD_NAMES below the chart. Kept in the letter's fix
+// ← →, Delete: as the hand), or given one of JD_NAMES above the chart. Kept in the letter's fix
 // ("timing"), so it is the same in every hand, at each hand's own speed: the fix's undo, save, revert
 const JD_NAMES = [['Carry through', 0.9],      // (0.9: the most any hand overlaps, so never less than the hand's own)
                    ['Short pause', -0.3], ['Full stop', -1]], JD_MIN = -3, JD_MAX = 0.9;
@@ -3649,11 +3650,12 @@ function jdSet(i, flow, play = true) {
   duSetTiming(jdWith(st.tl, x.si, x.j, flow), flow === null ? 'That join is as the hand again.' : `${jdWord({ set: true, flow })} at that join, in every hand.`);
   if (play) duPlay();
 }
-// the bar under the chart: the join picked, and the timed joins this path does not have
+// the bar above the chart (always there, so picking a join moves nothing): the join picked, or how to
+// pick one, and the timed joins this path does not have
 function jdBar(tl) {
   const bar = $('du-join'), st = duSpeedState, i = st.joins.findIndex(x => x.on), own = (duEff(duName) || {}).timing;
   const lost = own && !JD.drag ? tl.lost : [];
-  bar.hidden = i < 0 && !lost.length;
+  bar.hidden = !st.joins.length && !lost.length;
   duSvg.querySelectorAll('.jn-at').forEach(e => e.remove());
   if (i >= 0 && duFlip) {
     const { si, j } = st.joins[i], P = tl.strokes[si], c = duCum(P), w = duG().w;
@@ -3663,9 +3665,11 @@ function jdBar(tl) {
   }
   if (bar.hidden) { bar.innerHTML = ''; return; }
   const x = i >= 0 ? st.joins[i] : null, kind = x && { cusp: 'a cusp', junction: 'a junction', join: x.j.turn >= 60 ? 'a corner' : 'smooth' }[x.j.kind];
-  bar.innerHTML = (x ? `<span class="jn-what"><b>Join ${tl.items.length > 1 ? x.si + 1 + '.' : ''}${x.j.i}</b>, ${kind}: ${jdWord(x.j)}</span><span class="jn-btns">` +
-      `<button type="button" data-f="" class="${x.j.set ? '' : 'on'}" title="This join as each hand times it">As the hand</button>` +
-      JD_NAMES.map(([n, f]) => `<button type="button" data-f="${f}" class="${x.j.set && jdClose(f, x.j.flow) ? 'on' : ''}" title="In every hand, at its own speed">${n}</button>`).join('') + '</span>' : '') +
+  const off = x ? '' : ' disabled';
+  bar.innerHTML = (st.joins.length ? `<span class="jn-btns">` +
+      `<button type="button" data-f="" class="${x && !x.j.set ? 'on' : ''}" title="This join as each hand times it"${off}>As the hand</button>` +
+      JD_NAMES.map(([n, f]) => `<button type="button" data-f="${f}" class="${x && x.j.set && jdClose(f, x.j.flow) ? 'on' : ''}" title="In every hand, at its own speed"${off}>${n}</button>`).join('') + '</span>' +
+      `<span class="jn-what">${x ? `<b>Join ${tl.items.length > 1 ? x.si + 1 + '.' : ''}${x.j.i}</b>, ${kind}: ${jdWord(x.j)}` : 'Click a join\'s ○ to time it, or drag it.'}</span>` : '') +
     (lost.length ? `<span class="jn-what">${lost.length} timed join${lost.length > 1 ? 's are' : ' is'} not on this path, so not used.</span><span class="jn-btns"><button type="button" data-a="lost">Remove</button></span>` : '');
   bar.querySelectorAll('[data-f]').forEach(b => b.onclick = () => jdSet(i, b.dataset.f === '' ? null : +b.dataset.f));
   const rm = bar.querySelector('[data-a="lost"]');
