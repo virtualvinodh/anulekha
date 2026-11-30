@@ -393,10 +393,13 @@ def finalize(res, fix, profile=INDIC):
     """Apply a hand fix (if any) and segment the chosen path. A fix's split points cut the
     edges first (graph.split); the path then uses the cut edges' ids. Split points with no path
     or guess: guess #1, the pen lifting at them. (A fix's "graph", the centreline's own edits, is
-    applied before this: res is the edited analysis.)"""
+    applied before this: res is the edited analysis.) A fix's "timing" (how some joins are timed, for the
+    page's writer) does not touch the path: it is kept as it is, alone too (then the path is
+    automatic)."""
     cands = res['candidates']
     chosen, source, err, edges, splits = cands[0]['path'], 'auto', None, res['edges'], None
-    fix = {k: v for k, v in (fix or {}).items() if k != 'graph'}
+    timing = (fix or {}).get('timing')
+    fix = {k: v for k, v in (fix or {}).items() if k not in ('graph', 'timing')}
     if fix:
         try:
             lifts = []
@@ -434,7 +437,7 @@ def finalize(res, fix, profile=INDIC):
         if starts(cands[0]) != starts(cands[1]): flags.insert(0, 'close call')
     if len(ids) > len(set(ids)): flags.append('retrace')
     if len(chosen) > 1: flags.append(f'{len(chosen)} pen strokes')
-    return dict(source=source, path=chosen, **({'splits': splits} if splits else {}),
+    return dict(source=source, path=chosen, **({'splits': splits} if splits else {}), **({'timing': timing} if timing else {}),
                 **({'fixError': err} if err else {})), strokes, flags
 
 

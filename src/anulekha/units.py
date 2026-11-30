@@ -72,6 +72,27 @@ def compile_ufo(ufo_path, out_dir):
     return target
 
 
+def parts_timing(parts, glyphs):
+    """The joined glyphs' own timing (their fixes' "timing"), moved to where each glyph sits. A place
+    its path no longer comes to, joined, is not used (writer.js timedJoins)."""
+    out = []
+    for p in parts:
+        for t in (glyphs.get(p["name"]) or {}).get("chosen", {}).get("timing") or []:
+            out.append(dict(t, at=[t["at"][0] + p["dx"], t["at"][1] + p["dy"]]))
+    return out
+
+
+def apply_parts_timing(u, fix, glyphs):
+    """A unit's timing, after finalize: its own fix's, if that says any (an empty list: none), else its
+    glyphs' (partsTiming, kept either way)."""
+    u.pop("partsTiming", None)
+    ti = parts_timing(u["parts"], glyphs)
+    if ti: u["partsTiming"] = ti
+    if "timing" not in (fix or {}):
+        u["chosen"].pop("timing", None)
+        if ti: u["chosen"]["timing"] = ti
+
+
 def build_units(compiled_path, glyphs, bounds, doc, texts, profile=INDIC, cache=None, progress=None):
     """glyphs: {name: ductus.json glyph entry}; bounds: {name: [x0, y0, x1, y1]}; doc: the fixes file
     ({ductus, joins, together, apart, paths}); texts: list of strings. Returns (units, report,
@@ -187,5 +208,6 @@ def build_units(compiled_path, glyphs, bounds, doc, texts, profile=INDIC, cache=
         if u["kind"] == "rule" and None in u["joints"]: flags.append("not all joined")
         final[name] = dict(u, nodes=res["nodes"], edges=res["edges"], candidates=res["candidates"],
                            chosen=chosen, strokes=strokes, flags=flags, searchFlags=res["searchFlags"])
+        apply_parts_timing(final[name], fix, glyphs)
     problems += [f"together: {t}: not built, {why}" for t, why in skipped.items()]
     return final, {s: dict(sorted(h.items())) for s, h in sorted(report.items())}, skipped, problems

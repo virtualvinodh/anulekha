@@ -14,7 +14,10 @@ Computing a font's pen paths (the editor's Compute button) and applying hand fix
                          {"path": [["e1+", ...], ...]}, either optionally with "splits": [[x, y], ...]
                          and "graph": [{"op": "delete" | "merge" | "move" | "corner", "at": [x, y], ...}]
                          (merge: "with", optionally "to"; move: "to")
-                         (the centreline edited by hand: graph.edit); splits or graph alone: guess #1
+                         (the centreline edited by hand: graph.edit); splits or graph alone: guess #1;
+                         and "timing": [{"at": [x, y], "dir": degrees, "nth": k, "flow": f}], how the letter
+                         times some of its joins in every hand (writer.js timedJoins; alone: the
+                         automatic path; a unit's empty list: none, not its glyphs')
 
 A glyph whose fix edits its centreline keeps the analysis as found in its entry's "base" (nodes,
 edges, candidates, searchFlags), so the edits are always applied to the original, never to an
@@ -28,6 +31,7 @@ Each glyph is analysed on its own (no "built from" start hints yet).
 import concurrent.futures
 import hashlib
 import json
+import math
 import os
 import re
 import time
@@ -218,6 +222,14 @@ def refinalize(out_dir, doc, names, profile=INDIC):
         e.update({k: base[k] for k in BASE})
         _apply_follow(e, b, doc.get("ductus", {}).get(big), profile)
         changed[small] = e
+    # the units changed, and those with one of these glyphs in them: their glyphs' timing
+    from .units import apply_parts_timing
+    for n, u in d.get("units", {}).items():
+        if n not in changed and not any(p["name"] in changed for p in u["parts"]): continue
+        fix = (doc.get("paths", {}) if u["kind"] == "syllable" else doc.get("ductus", {})).get(n)
+        was = (u["chosen"].get("timing"), u.get("partsTiming"))
+        apply_parts_timing(u, fix, d["glyphs"])
+        if (u["chosen"].get("timing"), u.get("partsTiming")) != was: changed[n] = u
     _write(p, d)
     return changed
 
@@ -290,6 +302,9 @@ def follow(small, big, big_fix, profile=INDIC):
     fix, w = {}, small["strokeWidth"]
     ops = [dict(op, **{k: R(op[k]) for k in ("at", "with", "to") if k in op}) for op in (big_fix or {}).get("graph", [])]
     if ops: fix["graph"] = ops
+    if big["chosen"].get("timing"):              # where it times its joins; the direction through the scale too
+        turned = lambda a: round(math.degrees(math.atan2(math.sin(math.radians(a)) * sy, math.cos(math.radians(a)) * sx)))
+        fix["timing"] = [dict(t, at=R(t["at"]), dir=turned(t["dir"])) for t in big["chosen"]["timing"]]
     res = edited(small, fix, profile) if ops else small
     sp = big["chosen"].get("splits")
     edges, parts, lifts = res["edges"], None, []
@@ -343,10 +358,13 @@ def followers(doc, names=None):
     return out
 
 
+FLOW = (-3, 0.9)        # a timed join's flow: from a wait of three times the tempo to as much overlap as a hand may have
+
+
 def check_fix(e):
-    if not isinstance(e, dict) or not e or set(e) - {"candidate", "path", "splits", "graph"} \
+    if not isinstance(e, dict) or not e or set(e) - {"candidate", "path", "splits", "graph", "timing"} \
             or ("candidate" in e and "path" in e):
-        raise ValueError("a fix is {candidate} or {path}, optionally with splits and graph (or those alone)")
+        raise ValueError("a fix is {candidate} or {path}, optionally with splits, graph and timing (or those alone)")
     if "candidate" in e and (not isinstance(e["candidate"], int) or isinstance(e["candidate"], bool) or e["candidate"] < 1):
         raise ValueError("candidate is a number from 1")
     if "path" in e:
@@ -359,6 +377,18 @@ def check_fix(e):
         if not (isinstance(sp, list) and sp and all(isinstance(q, list) and len(q) == 2 and
                 all(isinstance(v, (int, float)) and not isinstance(v, bool) for v in q) for q in sp)):
             raise ValueError("splits is a list of [x, y] points")
+    if "timing" in e:
+        num = lambda v: isinstance(v, (int, float)) and not isinstance(v, bool) and math.isfinite(v)
+        if not isinstance(e["timing"], list) or len(e["timing"]) > 500:
+            raise ValueError("timing is a list of joins")
+        for t in e["timing"]:
+            if not (isinstance(t, dict) and {"at", "dir", "flow"} <= set(t) <= {"at", "dir", "flow", "nth"}
+                    and isinstance(t["at"], list) and len(t["at"]) == 2 and all(map(num, t["at"])) and num(t["dir"]) and abs(t["dir"]) <= 360):
+                raise ValueError('a timed join is {"at": [x, y], "dir": degrees, "flow": f}, with "nth" if the pen comes there that way more than once')
+            if not num(t["flow"]) or not FLOW[0] <= t["flow"] <= FLOW[1]:
+                raise ValueError(f"timing: flow: {FLOW[0]} to {FLOW[1]}")
+            if "nth" in t and not (isinstance(t["nth"], int) and not isinstance(t["nth"], bool) and 0 <= t["nth"] <= 100):
+                raise ValueError("timing: nth is a number from 0")
     if "graph" in e:
         pt = lambda q: isinstance(q, list) and len(q) == 2 and all(isinstance(v, (int, float)) and not isinstance(v, bool) for v in q)
         g = e["graph"]

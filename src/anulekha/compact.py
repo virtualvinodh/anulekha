@@ -10,7 +10,8 @@ segments a path with the same rule as paths.segment).
 Entry fields: n (name), cp, w (stroke width), b (bounds), nd (nodes: id -> [x, y]),
 e (edges: id -> [from, to, level, [x0, y0, dx1, dy1, ...]], a dot's radius 5th: a tap, not a line), k (guesses: [cost, path, extra
 travel, turning, direction]), p (chosen path), s ("fix" when a hand fix chose it), x (why a
-hand fix was ignored), f (flags), bf (built from: chain of names), sp (split points), fo / ff / fn (the big glyph
+hand fix was ignored), f (flags), bf (built from: chain of names), sp (split points), tm (the letter's own timing at some joins: [{at, dir, nth, flow}],
+writer.js timedJoins), ti (a unit: the part of it that is its glyphs'), fo / ff / fn (the big glyph
 a miniature follows, the fix it was given, why its path was not carried), ge (how many
 hand edits of the centreline the entry has), gx (those edits' problems), cn (the nodes that are
 corners, or junctions marked sharp: the line turns sharply there, a movement of the hand ends).
@@ -41,6 +42,8 @@ def entry(name, g, cut=True):
     if g["chosen"].get("fixError"): out["x"] = g["chosen"]["fixError"]
     if g.get("builtFrom"): out["bf"] = g["builtFrom"]
     if sp: out["sp"] = sp
+    if g["chosen"].get("timing"): out["tm"] = g["chosen"]["timing"]
+    if g.get("partsTiming"): out["ti"] = g["partsTiming"]
     if g.get("graphEdits"): out["ge"] = g["graphEdits"]
     if g.get("graphProblems"): out["gx"] = g["graphProblems"]
     if g.get("follows"):                       # a miniature following its big glyph (build.follow)

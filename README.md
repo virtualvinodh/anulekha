@@ -92,7 +92,8 @@ overlap (off: each start waits for the changed stroke before it, and σ and μ a
 tempo; the default hand is the same either way; Hand variants only). The settings are in three groups, by
 what they change (measured: a variant's line and its timing with each setting changed alone): **Speed**
 (Tempo, Pen-up time, Pauses; in font form also New movement at and Pieces): the timing only, the letter stays
-the same; **Speed and shape** (Flow smooth / corners, σ, μ, Variation; under More: Bigger takes longer,
+the same; **Speed and shape** (Flow smooth / corners, σ, μ, Variation; under More: Flow at cusps
+and at junctions, linked to those two until set apart, Bigger takes longer,
 Keep the start times; σ and μ each have a link: closed, up- and down-strokes share the value; click it and each
 has its own): timing that also moves a variant's line, as overlapping strokes
 round the corners; **Shape** (Curvature, Tilt, Slant, Shakiness, Retrace loop; under More: Smooth joins,
@@ -106,7 +107,12 @@ the timing within about ×2), the accepted range a little beyond; tempo, μ, pen
 curvature slide on a ratio scale; each setting's tooltip gives its reason. Variants have Tilt (every direction turned), Slant
 (a lean, like italics) and Retrace loop (where the pen goes straight back over a line, as at the foot of
 Y's stem, it comes back beside it instead: a loop that opens towards where the pen goes next; it shows
-open from about 1.3 stroke widths). The glyph window's **Movements** tab lists every movement's six values in
+open from about 1.3 stroke widths). A letter can also time some of its joins itself, as part of how it is
+written, in every hand: in the workspace's speed profile (P) click a join's marker and pick Carry through, Short
+pause or Full stop, or drag it (left: the next movement starts earlier, right: later). A pause goes by the hand's
+Tempo, so a fast hand pauses briefly, and the letter keeps its shape. It is saved with the glyph's fix
+(`"timing": [{"at": [x, y], "dir": degrees, "flow": f}]`), followed by its miniatures and by the letters written as
+one with it, and travels in packages. The glyph window's **Movements** tab lists every movement's six values in
 the model (t₀ from its stroke's start, D, μ, σ, θs, θe; hover a row to see it on the glyph and the speed
 profile). In a hand variant each can be typed over, or stepped with ↑ ↓ (Shift: ×10), and is kept for that
 letter in that hand (empty the box, or ↺, for the hand's own value). Only that number changes; later movements

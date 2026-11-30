@@ -124,6 +124,9 @@
   //   ovSmooth  overlap of the next movement where the path carries on smoothly (0..0.9; low: the pen
   //             slows at every join, a learner; high: it carries through, fluent)
   //   ovSharp   the same at a corner (120° or sharper)
+  //   ovCusp    the same at a cusp, where the pen turns right back (CUSP_DEG, 150°, or more); -1: as ovSharp
+  //   ovJunction   in place of ovSmooth where the pen passes a junction (a place where three or more
+  //             lines of the letter meet); -1: as ovSmooth
   //   sigma     σ, each lognormal pulse's spread (small: brisk, it stops as quickly as it starts;
   //             large: sluggish, a long slow ending)
   //   peak      e^μ, the system's delay (μ = ln peak): larger, every movement slower
@@ -165,7 +168,7 @@
                                 cutDeg: 50, split: 1, lift: 1, pauses: 1, variation: 0, free: false, curve: 1,
                                 joinSmooth: 0.3, cornerDeg: 100, shake: 0, response: true,
                                 penWidth: 1.15, flat: false, nibAngle: 30, nibThin: 0.15,
-                                sigmaDown: 0, peakDown: 0, downSigma: 1, downMu: 1, tilt: 0, slant: 0, loop: 0 });
+                                ovCusp: -1, ovJunction: -1, sigmaDown: 0, peakDown: 0, downSigma: 1, downMu: 1, tilt: 0, slant: 0, loop: 0 });
   const styleOf = st => (st && st !== STYLE ? Object.assign({}, STYLE, st) : STYLE);
   // Two kinds of hand. A font-form hand (free not set) traces the font: only the settings that
   // change the speed and never the shape apply (FONT_FORM; the measured shift of the free-hand line
@@ -233,6 +236,61 @@
       e.at.every((p, i) => Math.hypot(p[0] - mark.at[i][0], p[1] - mark.at[i][1]) <= 0.5 * w)) || null;
   }
 
+  // The letter's own timing at some joins, part of its ductus (its entry's tm, from the fix's "timing"),
+  // in every hand: [{ at: [x, y], dir, nth, flow }]. flow takes the place of the hand's Flow there: how
+  // much of a movement's time (the shorter of the two) the next one starts early (0.9, the most a hand does: carry through;
+  // 0: it starts as the one before ends), or, negative, how long the pen waits, times the hand's tempo
+  // (-0.3: a short pause, -1: a full stop). Tempo, not the movements beside it: font form has a few
+  // long ones where a hand variant has many, and a pause is as long in both; a fast hand pauses
+  // briefly. Where:
+  // the point, dir (degrees) the way the pen comes to it, and, if it comes that way more than once,
+  // the nth time (from 0, over the whole path).
+  // passesAt: the times the pen comes to `at` that way: [[stroke, arc length], ...], strokes: each
+  // stroke's points (null: a dot)
+  const AT_TOL = 0.5, DIR_TOL = 60;
+  const arriving = (P, c, s, w) => {               // the way the pen comes to s (at the start: the way it leaves)
+    const h = 0.75 * w, total = c[c.length - 1], a = pointAt(P, c, Math.max(0, s - h)), b = pointAt(P, c, s > 1e-6 ? s : Math.min(total, h));
+    return Math.atan2(b[1] - a[1], b[0] - a[0]) * 180 / Math.PI;
+  };
+  function passesAt(strokes, at, dir, w) {
+    const out = [];
+    strokes.forEach((P, si) => {
+      if (!P || P.length < 2) return;
+      const c = cumLen(P);
+      let best = null;
+      const end = () => { if (best) out.push([si, best.s]); best = null; };
+      for (let i = 1; i < P.length; i++) {
+        const [ax, ay] = P[i - 1], vx = P[i][0] - ax, vy = P[i][1] - ay, L2 = vx * vx + vy * vy;
+        const u = L2 ? Math.max(0, Math.min(1, ((at[0] - ax) * vx + (at[1] - ay) * vy) / L2)) : 0;
+        const d = Math.hypot(at[0] - ax - u * vx, at[1] - ay - u * vy), s = c[i - 1] + u * Math.sqrt(L2);
+        const off = d <= AT_TOL * w ? Math.abs(((arriving(P, c, s, w) - dir) % 360 + 540) % 360 - 180) : 999;
+        if (off > DIR_TOL) { end(); continue; }
+        if (!best || d < best.d - 1e-6) best = { d, s };
+      }
+      end();
+    });
+    return out;
+  }
+  // each stroke's timed joins, [[arc length, flow], ...] in order, for strokes (their points) and tm;
+  // out.lost: the entries whose place the path no longer comes to
+  function timedJoins(strokes, tm, w) {
+    const out = strokes.map(() => []);
+    out.lost = [];
+    (Array.isArray(tm) ? tm : []).forEach(e => {
+      const hit = e && Array.isArray(e.at) && typeof e.flow === 'number' ? passesAt(strokes, e.at, e.dir || 0, w)[e.nth || 0] : null;
+      if (hit) out[hit[0]].push([hit[1], e.flow, e]); else out.lost.push(e);
+    });
+    out.forEach(l => l.sort((a, b) => a[0] - b[0]));
+    return out;
+  }
+  // the entry for a join at arc length s of stroke si (without its flow)
+  function joinPlace(strokes, si, s, w) {
+    const P = strokes[si], c = cumLen(P), at = pointAt(P, c, s).map(v => Math.round(v)), dir = Math.round(arriving(P, c, s, w));
+    let nth = 0, best = Infinity;
+    passesAt(strokes, at, dir, w).forEach(([k, x], i) => { if (k === si && Math.abs(x - s) < best) { best = Math.abs(x - s); nth = i; } });
+    return nth ? { at, dir, nth } : { at, dir };
+  }
+
   function cumLen(P) {
     const c = [0];
     for (let i = 1; i < P.length; i++) c.push(c[i - 1] + Math.hypot(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1]));
@@ -249,9 +307,15 @@
   // the line passes a corner (a node in cn, the entry's corner nodes): there a movement of the hand
   // always ends, and the free hand keeps the turn sharp; and .retraces: [[s0, s1, s2], ...] where the
   // pen goes out along edges (s0 to s1) and straight back over them (s1 to s2), for the free hand's
-  // retrace loop (STYLE.loop).
+  // retrace loop (STYLE.loop). Also .junctions: how far along it passes a node where three or more
+  // edges meet (STYLE.ovJunction).
+  const DEGREES = new WeakMap();
+  function degreesOf(E) {
+    if (!DEGREES.has(E)) { const d = {}; Object.values(E).forEach(e => { d[e.a] = (d[e.a] || 0) + 1; d[e.b] = (d[e.b] || 0) + 1; }); DEGREES.set(E, d); }
+    return DEGREES.get(E);
+  }
   function cornerPoints(E, stroke, cn) {
-    const out = [], corners = [], isCorner = cn && cn.length ? new Set(cn) : null, at = [];
+    const out = [], corners = [], junctions = [], deg = degreesOf(E), isCorner = cn && cn.length ? new Set(cn) : null, at = [];
     let len = 0;
     stroke.forEach((ref, k) => {
       at.push(len);
@@ -263,9 +327,11 @@
         }
       });
       if (isCorner && k < stroke.length - 1 && isCorner.has(fwd ? e.b : e.a)) corners.push(len);
+      if (k < stroke.length - 1 && deg[fwd ? e.b : e.a] >= 3) junctions.push(len);
     });
     at.push(len);
     if (corners.length) out.corners = corners;
+    if (junctions.length) out.junctions = junctions;
     // back and forth: ref i then its reverse, and so on outwards (out along a spur and straight back)
     const id = r => r.slice(0, -1), back = (a, b) => id(a) === id(b) && a !== b && E[id(a)].a !== E[id(a)].b;
     const retraces = [];
@@ -281,10 +347,13 @@
   }
   // Primitive strokes of one pen stroke: the same rule as generate_ductus.segment (cut where the
   // vertical movement reverses by more than half a stroke width; 210-330 degrees = down-stroke).
-  // The points' corners (P.corners) come along as the result's .corners.
+  // The points' corners (P.corners) come along as the result's .corners, so do its junctions and
+  // timed joins (P.joins: [[arc length, flow], ...], timedJoins).
   function segmentStroke(P, w) {
     const prims = segmentPrims(P, w);
     if (P.corners) prims.corners = P.corners;
+    if (P.junctions) prims.junctions = P.junctions;
+    if (P.joins && P.joins.length) prims.joins = P.joins;
     if (P.retraces) prims.retraces = P.retraces;
     return prims;
   }
@@ -385,11 +454,29 @@
     }
     return out;
   }
-  // the movements of a stroke and their timing: lengths, start times, durations, pulse shapes
+  // the movements' ends (b) with the stroke's timed joins (prims.joins) in them: each is the join within
+  // h of it, else a join of its own (if h or more from the ends and the other joins), so it is a join in
+  // every hand. Returns { b, flow: { join: its flow } }
+  function withTimed(b, prims, h) {
+    const total = b[b.length - 1], flow = {};
+    if (!prims.joins || !prims.joins.length) return { b, flow };
+    const out = b.slice(), set = [];
+    prims.joins.forEach(([s, v]) => {
+      if (s < h || total - s < h) return;
+      const near = out.slice(1, -1).reduce((m, x) => (m === null || Math.abs(x - s) < Math.abs(m - s) ? x : m), null);
+      if (near !== null && Math.abs(near - s) < h) { set.push([near, v]); return; }
+      out.push(s); out.sort((x, y) => x - y); set.push([s, v]);
+    });
+    set.forEach(([x, v]) => { flow[out.indexOf(x)] = v; });
+    return { b: out, flow };
+  }
+  const CUSP_DEG = 150;         // a turn this sharp or more is a cusp (Ikshu's joins: 0.1 % turn 110-170°, 5 % more)
+  // the movements of a stroke and their timing: lengths, start times, durations, pulse shapes. near: the
+  // junctions along it; flow: { join: its own flow } (the letter's timing, in place of the hand's)
   // own (free hand): { movement: its own t0, mu, sigma }: each replaces that one number as the model has
   // it (σ alone keeps μ, so the rise changes); variation still varies around μ and σ. The movements
   // after it that have no t₀ of their own follow it, as the rule below says
-  function timing(P, c, b, h, st, gauss, vary, own) {
+  function timing(P, c, b, h, st, gauss, vary, near, flow, own) {
     const shapeOf = (sg, pk) => (sg === STYLE.sigma && pk === STYLE.peak ? SHAPE : pulseShape(sg, pk));
     const up = { sigma: st.sigma, peak: st.peak }, down = { sigma: st.sigmaDown > 0 ? st.sigmaDown : st.sigma * st.downSigma, peak: st.peakDown > 0 ? st.peakDown : st.peak * st.downMu };
     const shapeUp = shapeOf(up.sigma, up.peak), shapeDown = down.sigma === up.sigma && down.peak === up.peak ? shapeUp : shapeOf(down.sigma, down.peak);
@@ -417,16 +504,22 @@
         sh = pulseShape(sigma, sh.peak);
         T = 1000 * Math.exp(mu) * sh.span / sh.peak;
       }
-      let t0 = 0;
+      let t0 = 0, join = null;
       if (i) {
-        const q = pulses[i - 1], turn = turnAt(P, c, b[i], h);
-        const ov = Math.min(0.9, Math.max(0, st.ovSmooth - (st.ovSmooth - st.ovSharp) * Math.min(1, turn / SHARP_DEG) + ovJ));
-        t0 = st.response ? q.t0 + q.Tc - ov * Math.min(q.Tc, Tc) : q.t0 + q.T - ov * Math.min(q.T, T);
+        const q = pulses[i - 1], turn = turnAt(P, c, b[i], h), set = flow && flow[i] !== undefined;
+        const kind = turn >= CUSP_DEG ? 'cusp' : near && near.some(x => Math.abs(x - b[i]) <= h) ? 'junction' : 'join';
+        const smooth = kind === 'junction' && st.ovJunction >= 0 ? st.ovJunction : st.ovSmooth;
+        const rule = kind === 'cusp' && st.ovCusp >= 0 ? st.ovCusp : smooth - (smooth - st.ovSharp) * Math.min(1, turn / SHARP_DEG);
+        const ov = set && flow[i] <= 0 ? Math.min(0, flow[i] + ovJ) : Math.min(0.9, Math.max(0, (set ? flow[i] : rule) + ovJ));
+        join = { turn, kind, set, flow: set ? flow[i] : rule, unit: st.response ? Math.min(q.Tc, Tc) : Math.min(q.T, T), wait: st.tempo };
+        // a timed stop: from when every movement before it has really ended, whatever σ and μ made of them
+        if (set && flow[i] <= 0) t0 = Math.max(q.t0 + (st.response ? q.Tc : 0), ...pulses.map(p => p.t0 + p.T)) - ov * st.tempo;
+        else t0 = st.response ? q.t0 + q.Tc - ov * Math.min(q.Tc, Tc) : q.t0 + q.T - ov * Math.min(q.T, T);
         // never peak before the movement before it has (else there is no moment where they meet)
         t0 = Math.max(t0, q.t0 + q.uPeak * q.T + 0.1 * Math.min(q.T, T) - sh.uPeak * T);
       }
       if (o && o.t0 !== undefined) t0 = o.t0;
-      pulses.push({ s0: b[i], L, t0, T, Tc, prog: sh.prog, uPeak: sh.uPeak, span: sh.span, sigma: sh.sigma, peak: sh.peak, down: isDown });
+      pulses.push({ s0: b[i], L, t0, T, Tc, join, prog: sh.prog, uPeak: sh.uPeak, span: sh.span, sigma: sh.sigma, peak: sh.peak, down: isDown });
     }
     return pulses;
   }
@@ -456,12 +549,25 @@
     }
     return pins;
   }
+  // the joins between the movements, for showing and setting them: { i, s: where along the stroke, t: ms
+  // (the slowest moment between the two peaks), flow: how it is timed, set: by the letter (its ductus),
+  // unit: the movement's time an overlap is a share of, wait: the tempo a pause is (ms), kind: 'cusp' | 'junction' | 'join', turn }
+  function joinList(pulses, V, K, dt, where = s => s) {
+    return pulses.slice(1).map((n, j) => {
+      const q = pulses[j], pk = [q.t0 + q.uPeak * q.T, n.t0 + n.uPeak * n.T], k0 = Math.max(0, Math.round(pk[0] / dt)), k1 = Math.min(K, Math.round(pk[1] / dt));
+      let km = k0, last = k0;
+      for (let k = k0 + 1; k <= k1; k++) { if (V[k] < V[km] - 1e-9) { km = k; last = k; } else if (V[k] <= V[km] + 1e-9 && last === k - 1) last = k; }
+      return { i: j + 1, s: where(n.s0), t: k0 > k1 ? (pk[0] + pk[1]) / 2 : (km + last) / 2 * dt, flow: n.join.flow, set: n.join.set, unit: n.join.unit, wait: n.join.wait, kind: n.join.kind, turn: n.join.turn };
+    });
+  }
   const cornersOf = (prims, total, h) => (prims.corners || []).filter(s => s > h && s < total - h);
   // The free hand's retrace loop: the stroke P (arc lengths c) with each retrace (prims.retraces:
   // out s0..s1, back s1..s2) coming back d beside the way out: a half circle at the turn, then the
   // way back offset by d, easing onto the line again over its last stretch (at most 2 widths). The
   // loop opens towards where the pen goes next (or, at the stroke's end, away from where it came).
-  // Returns { P, corners } (corners moved along by what the loops add), or null.
+  // Returns { P, corners (moved along by what the half circles add), along, back }, or null. along: an
+  // arc length of the stroke on the new line, back: the other way, both by its measured lengths (the
+  // way back is longer or shorter than the way out where it bends).
   function loopLine(P, c, prims, d, h) {
     const total = c[c.length - 1], w = h / 0.75;
     const R = (prims.retraces || []).filter(([s0, s1, s2]) => s1 - s0 > 2 * d && s2 - s1 > 2 * d);
@@ -470,6 +576,7 @@
     const out = [], step = Math.max(2, h / 4);
     let s = 0, added = 0;
     const shifts = [];                           // [arc length on P, length added before it]
+    const knots = [[0, 0]];                      // [arc length on P, index in out]
     R.forEach(([s0, s1, s2]) => {
       for (let i = 0; i < P.length && c[i] <= s1; i++) if (c[i] >= s) out.push(P[i]);
       const p1 = pointAt(P, c, s1), fwd = dir(Math.max(s0, s1 - h), s1), bk = dir(s1, Math.min(s2, s1 + h));
@@ -484,12 +591,14 @@
       const a0 = Math.atan2(p1[1] - ctr[1], p1[0] - ctr[0]), turn = -side * Math.PI;
       const k = Math.max(6, Math.ceil(Math.PI * d / 2 / step));
       out.push(p1);
+      knots.push([s1, out.length - 1]);
       // turning the way that passes through the forward direction first
       const mid = [ctr[0] + Math.cos(a0 + turn / 2) * d / 2, ctr[1] + Math.sin(a0 + turn / 2) * d / 2];
       const sgn = ((mid[0] - p1[0]) * fwd[0] + (mid[1] - p1[1]) * fwd[1]) >= 0 ? 1 : -1;
       for (let j = 1; j <= k; j++) { const a = a0 + sgn * turn * j / k; out.push([ctr[0] + Math.cos(a) * d / 2, ctr[1] + Math.sin(a) * d / 2]); }
       added += Math.PI * d / 2;
       shifts.push([s1, added]);
+      knots.push([s1, out.length - 1]);
       // the way back, beside the way out, easing back onto the line
       const ease = Math.min(2 * w, (s2 - s1) / 2);
       for (let t = s1 + step; t < s2; t += step) {
@@ -498,10 +607,18 @@
         out.push([p[0] + n[0] * d * f, p[1] + n[1] * d * f]);
       }
       s = s2;
+      knots.push([s2, out.length]);
     });
     for (let i = 0; i < P.length; i++) if (c[i] >= s) out.push(P[i]);
     const corners = (prims.corners || []).map(x => x + shifts.filter(([at]) => at < x).reduce((m, [, a]) => Math.max(m, a), 0));
-    return { P: out, corners };
+    const lo = cumLen(out), K = knots.map(([x, i]) => [x, lo[Math.min(i, lo.length - 1)]]).concat([[total, lo[lo.length - 1]]]);
+    const read = (from, to) => v => {
+      let i = 1;
+      while (i < K.length - 1 && K[i][from] < v) i++;
+      const a = K[i - 1], b = K[i], u = b[from] > a[from] ? Math.min(1, Math.max(0, (v - a[from]) / (b[from] - a[from]))) : 0;
+      return a[to] + u * (b[to] - a[to]);
+    };
+    return { P: out, corners, along: read(0, 1), back: read(1, 0) };
   }
   function motion(prims, w, style, seed) {
     const st = handStyle(style), gauss = st.variation > 0 ? rng(seed || 1) : null, vary = st.variation;
@@ -515,7 +632,7 @@
     const c = cumLen(P), total = c[c.length - 1], h = Math.max(0.75 * w, 8);
     if (P.length < 2 || total < 1) {
       const T = primTime(0, st);
-      return { T, total, pulses: 1, at: t => (t >= T ? total : 0), free: st.free === true ? { dt: T, at: () => [0, 0], points: () => [[0, 0]], end: [0, 0] } : null,
+      return { T, total, pulses: 1, joins: () => [], at: t => (t >= T ? total : 0), free: st.free === true ? { dt: T, at: () => [0, 0], points: () => [[0, 0]], end: [0, 0] } : null,
                profile: () => ({ dt: T, speed: [0, 0], joins: [], pulses: [] }),
                movements: () => [{ t0: 0, T, planned: T, s0: 0, L: 0, D: 0, mu: Math.log(st.peak * (T / 1000) / LOGN_SPAN), sigma: st.sigma, thS: 0, thE: 0, down: false, dot: true }] };
     }
@@ -524,8 +641,10 @@
       if (L) {
         const p2 = segmentPrims(L.P, w), P2 = [];
         p2.corners = L.corners;
+        if (prims.junctions) p2.junctions = prims.junctions.map(L.along);
+        if (prims.joins) p2.joins = prims.joins.map(([s, v]) => [L.along(s), v]);
         p2.forEach(pr => pr.points.forEach((p, j) => { if (j || !P2.length) P2.push(p); }));
-        return freeMotion(p2, P2, cumLen(P2), w, h, st, gauss, vary, seed, strokeMark(P));
+        return freeMotion(p2, P2, cumLen(P2), w, h, st, gauss, vary, seed, strokeMark(P), L.back);
       }
     }
     if (st.free === true) return freeMotion(prims, P, c, w, h, st, gauss, vary, seed, strokeMark(P));
@@ -551,7 +670,9 @@
       for (let i = 0; i + 1 < b.length; i++) { arcCuts(P, c, b[i], b[i + 1], h, Math.max(ARC_TOL * w, 3), 0, nb); nb.push(b[i + 1]); }
       b = nb;
     }
-    const pulses = timing(P, c, b, h, st, gauss, vary);
+    const timed = withTimed(b, prims, h);
+    b = timed.b;
+    const pulses = timing(P, c, b, h, st, gauss, vary, prims.junctions, timed.flow);
     const K = Math.ceil(Math.max(...pulses.map(q => q.t0 + q.T)) / DT);
     const S = new Float64Array(K + 1), V = new Float64Array(K + 1);
     // each pulse's direction at each step (where along the path it has got to): the same every pass
@@ -618,7 +739,8 @@
     }
     return {
       T: K * DT, total, pulses: pulses.length, free: null,
-      ref: st.free === 'ref' ? { pulses, A, K, b, D, P, c } : undefined,
+      ref: st.free === 'ref' ? { pulses, A, K, b, D, P, c, flow: timed.flow } : undefined,
+      joins: () => joinList(pulses, V, K, DT),
       at(t) {
         if (t <= 0) return 0;
         if (t >= K * DT) return total;
@@ -692,7 +814,9 @@
   // hand, held to the path, is the target; each pulse's start direction θs, turn Δθ and length D are
   // fitted to it by least squares, Levenberg-Marquardt), so the default hand gives back the font.
   // A different hand then changes only the timing (tempo, flow, σ, μ, variation) and the turn
-  // (curve), and the shape follows from the model: more overlap rounds corners, and so on.
+  // (curve), and the shape follows from the model: more overlap rounds corners, and so on. The
+  // letter's own timing (prims.joins) is part of how the letter is written, not of a hand: the
+  // default hand it is fitted to writes it with that timing, so a pause keeps the letter's shape.
   const FITS = new Map();
   const ARC_TOL = 0.6;          // a movement is one arc within this many stroke widths (the fit does the rest)
   const FDT = 1;                // free hand: the line drawn every this many ms (fine enough for fast curves)
@@ -701,10 +825,10 @@
   const joinWeight = s => (s > 0 ? Math.pow(10, -2 + 2.5 * s) : 0);
   function fitArcs(prims, P, c, w, h, smooth = 0, cornerDeg = 180) {
     const corners = cornersOf(prims, c[c.length - 1], h), atCorner = s => corners.some(x => Math.abs(x - s) < 2 * h);
-    const key = w + '|' + P.length + '|' + P[0] + '|' + P[P.length - 1] + '|' + P[P.length >> 1] + '|' + smooth + '|' + cornerDeg + '|' + corners;
+    const key = w + '|' + P.length + '|' + P[0] + '|' + P[P.length - 1] + '|' + P[P.length >> 1] + '|' + smooth + '|' + cornerDeg + '|' + corners + (prims.joins ? '|' + prims.joins.map(([s, v]) => s + ':' + v) : '');
     if (FITS.has(key)) return FITS.get(key);
     const ref = motion(prims, w, Object.assign({}, STYLE, { free: 'ref' })).ref;
-    const { pulses, A, K, b, D } = ref, n = pulses.length, m = 3 * n;
+    const { pulses, A, K, b, D, flow } = ref, n = pulses.length, m = 3 * n;
     const tx = new Float64Array(K + 1), ty = new Float64Array(K + 1);
     for (let k = 0; k <= K; k++) { const p = pointAt(P, c, A[k]); tx[k] = p[0] - P[0][0]; ty[k] = p[1] - P[0][1]; }
     const act = pulses.map(q => steps(q, K));
@@ -764,7 +888,7 @@
     // how far apart the directions still are at the smooth joins (degrees), all joins but corners
     const smoothJoins = b.slice(1, -1).map((s, i) => [i + 1, turnAt(P, c, s, h), s]).filter(([, t, s]) => t < cornerDeg && !atCorner(s));
     const joinOff = smoothJoins.reduce((mx, [j]) => { let d = par[j][0] - par[j - 1][0] - par[j - 1][1]; d -= Math.round(d / (2 * Math.PI)) * 2 * Math.PI; return Math.max(mx, Math.abs(d) * 180 / Math.PI); }, 0);
-    const fit = { b, par, err: worst / w, joinOff, turns: b.slice(1, -1).map(s => turnAt(P, c, s, h)) };
+    const fit = { b, par, flow, err: worst / w, joinOff, turns: b.slice(1, -1).map(s => turnAt(P, c, s, h)) };
     if (FITS.size > 3000) FITS.clear();
     FITS.set(key, fit);
     return fit;
@@ -824,10 +948,10 @@
     const shaken = base.map((q, i) => ({ th0: q.th0 + shakeT[i], dth: q.dth + shakeT[i + 1] - shakeT[i], d: q.d * q.sv }));
     return { base, shaken: shaky ? shaken : null };
   }
-  function freeMotion(prims, P, c, w, h, st, gauss, vary, seed, at) {
+  function freeMotion(prims, P, c, w, h, st, gauss, vary, seed, at, where) {
     const fit = fitArcs(prims, P, c, w, h, st.joinSmooth, st.cornerDeg), total = c[c.length - 1];
     const mark = { at, n: fit.b.length - 1 }, entry = movesOf(st.moves, mark, w), own = entry ? entry.set : null;
-    const pulses = timing(P, c, fit.b, h, st, gauss, vary, own);
+    const pulses = timing(P, c, fit.b, h, st, gauss, vary, prims.junctions, fit.flow, own);
     const heads = freeHeadings(fit.par, st, gauss, vary, st.shake > 0 ? rng((seed || 1) ^ 0x5bd1e995) : null, own);
     const arcs = heads.shaken || heads.base;
     const K = Math.ceil(Math.max(...pulses.map(q => q.t0 + q.T)) / FDT);
@@ -857,6 +981,7 @@
       T: K * FDT, total, pulses: pulses.length, fitError: fit.err, joinOff: fit.joinOff,
       mark, own,                                // which stroke this is, and its movements' own values (movesOf)
       movements: () => pulses.map((q, i) => movement(q, arcs[i].d, P, c, h, arcs[i])),
+      joins: () => joinList(pulses, V, K, FDT, where),
       free: {
         dt: FDT,
         at(t) {
@@ -924,14 +1049,20 @@
     }
     // a pen stroke's primitives; a dot (a stroke of one dot edge) is one primitive at its centre,
     // with its radius: written as a tap
-    const strokesFor = (g, path) => path.map(stroke => {
-      const e = stroke.length === 1 && edgesOf(g)[stroke[0].slice(0, -1)];
-      if (e && e.dot) {
-        const P = e.points, c = [(P[0][0] + P[P.length - 1][0]) / 2, (P[0][1] + P[P.length - 1][1]) / 2];
-        return [{ points: [c, c], down: false, dot: e.dot }];
-      }
-      return segmentStroke(strokePoints(g, stroke), g.w);
-    });
+    // (g.tm: the letter's own timing at some joins, see timedJoins)
+    const strokesFor = (g, path) => {
+      const dotOf = stroke => { const e = stroke.length === 1 && edgesOf(g)[stroke[0].slice(0, -1)]; return e && e.dot ? e : null; };
+      const pts = path.map(stroke => dotOf(stroke) ? null : strokePoints(g, stroke));
+      if (g.tm) timedJoins(pts, g.tm, g.w).forEach((l, i) => { if (l.length) pts[i].joins = l; });
+      return path.map((stroke, i) => {
+        const e = dotOf(stroke);
+        if (e) {
+          const P = e.points, c = [(P[0][0] + P[P.length - 1][0]) / 2, (P[0][1] + P[P.length - 1][1]) / 2];
+          return [{ points: [c, c], down: false, dot: e.dot }];
+        }
+        return segmentStroke(pts[i], g.w);
+      });
+    };
     const strokeCache = new Map();
     const chosenStrokes = key => {
       if (!strokeCache.has(key)) strokeCache.set(key, strokesFor(data.glyphs[key], data.glyphs[key].p));
@@ -2127,6 +2258,6 @@
     };
   }
 
-  global.Anulekha = { create, GAP, SPEEDS, STYLE, FONT_FORM, handStyle, letterStyle, PRESETS, HAND_PEN, penOf, nibPts, nibQuads, DOT_TIME, segmentStroke, cornerPoints, cumLen, movesOf, motion, airTime, pulse: progress, lean };
+  global.Anulekha = { create, GAP, SPEEDS, STYLE, FONT_FORM, handStyle, letterStyle, PRESETS, HAND_PEN, penOf, nibPts, nibQuads, DOT_TIME, segmentStroke, cornerPoints, cumLen, movesOf, timedJoins, joinPlace, motion, airTime, pulse: progress, lean };
   global.IkshuDuctus = global.Anulekha;      // the name the Ikshu pages first used
 })(typeof window !== 'undefined' ? window : this);

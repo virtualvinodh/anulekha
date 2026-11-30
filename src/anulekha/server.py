@@ -132,7 +132,7 @@ class Store:
     # each setting's accepted range: the hard limits of the package's settings.json (the editor's sliders
     # read the same table: their span, step, scale, and why)
     HANDWRITING = {k: bool if v.get("bool") else tuple(v["hard"]) for k, v in SETTINGS.items() if not k.startswith("_")}
-    LINKED = {k for k, v in SETTINGS.items() if not k.startswith("_") and v.get("linked")}     # 0: as its partner
+    LINKED = {k: v.get("unset", 0) for k, v in SETTINGS.items() if not k.startswith("_") and v.get("linked")}     # this value: as its partner
     LETTERS_MAX = 20000         # a hand's own settings for single letters: {glyph name: {setting: value}}
     MOVES = {k: tuple(v["hard"]) for k, v in SETTINGS["_moves"].items()}      # a movement's own values
     MOVES_MAX, MOVEMENTS_MAX = 200, 1000                                      # strokes a letter, movements a stroke
@@ -186,8 +186,8 @@ class Store:
                 if not isinstance(v, bool): raise ValueError(f"{k}: true or false")
                 out[k] = v
                 continue
-            if k in cls.LINKED and v == 0 and not isinstance(v, bool):
-                out[k] = 0
+            if k in cls.LINKED and v == cls.LINKED[k] and not isinstance(v, bool):
+                out[k] = cls.LINKED[k]
                 continue
             lo, hi = cls.HANDWRITING[k]
             if not isinstance(v, (int, float)) or isinstance(v, bool) or not lo <= v <= hi: raise ValueError(f"{k}: {lo} to {hi}")
@@ -246,7 +246,7 @@ class Store:
                 for n, e in list(doc[sec].items()):
                     g = entries.get(n)
                     if "candidate" in e and g and g["chosen"].get("source") == "fix":
-                        doc[sec][n] = dict(path=g["chosen"]["path"], **({"splits": e["splits"]} if e.get("splits") else {}))
+                        doc[sec][n] = dict({k: v for k, v in e.items() if k != "candidate"}, path=g["chosen"]["path"])
                         changed = True; frozen += 1
             if changed:
                 self.save_doc(pid, f["id"], doc)

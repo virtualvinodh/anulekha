@@ -347,6 +347,27 @@ cases): own values typed back = the same line (1e-13 w), each typed value change
 Fixed with it: pages (`normHands`) and the editor's Import dropped a hand's `letters`, so per-letter settings
 never reached pages. `letterOwn` = a letter's settings without `moves` (`letterRaw` = all). The canvas's frame
 (`duFrame`) takes in the hand's whole line and stays put during a trace or drag.
+**Joins' timing** (2026-12-01; the owner's "B, then A"): B, **the letter's own**, part of its ductus, in every hand:
+a fix's `"timing"`: `[{at, dir, nth?, flow}]` (check_fix; alone = the automatic path, source `auto`; kept by `finalize` in
+`chosen.timing`, compact `tm`). flow replaces Flow at that join: > 0 an overlap (share of the shorter movement), <= 0 the pen
+waits −flow × the hand's **tempo** after every earlier movement has ended (not × the movements beside the join: font form
+has few long ones; measured still 570 ms in the default font form, 550 in the default variant, 175 Fluent). Named: Carry
+through 0.9 (the most any hand does, so never less than the hand's own), Short pause −0.3, Full stop −1 (`JD_NAMES`). Placed by the point + the way
+the pen arrives (± 60°, within 0.5 w) + `nth` pass (`passesAt`, `timedJoins`, `joinPlace`; a place the path no longer comes to
+is `lost`, not used, the editor offers Remove). `withTimed` gives it to the join within 0.75 w, else makes a join there, so
+every hand has it. **The shape stays**: the reference pen the free hand is fitted to writes with the same timing (`fitArcs`'s
+key has it), which is why font form may take it too. Measured on 114 strokes x 8 hands: a full stop stops in all; worst stray
+(median / 90 %) default variant 0.16 / 0.25 widths, full stop 0.17 / 0.26, carry 0.22 / 0.55; 17,619 joins placed and all
+found again. Retrace loops: places go through `loopLine`'s measured `along` / `back` (its `corners` as before, so looped hands
+draw the same). Miniatures take it through `follow` (dir through the scale); a unit takes its glyphs' (`partsTiming`, compact
+`ti`; refinalize too) unless its own fix says (an empty list: none; also for a confirmed miniature). Editor: `JD`,
+`duSetTiming`, `jdBar`; `duWithGraph` keeps it through traces, guesses, splits; skeleton edits too. A new join can change the
+number of movements, so Movements changes of that stroke go unused.
+A, **the hand's**: ovCusp (turn >= CUSP_DEG 150°; Ikshu's joins: almost none at 120–170°) and ovJunction (in place of ovSmooth within
+0.75 w of a node of 3+ edges, `cornerPoints`' `.junctions`; 16 % of joins); −1 = linked to ovSharp / ovSmooth (settings.json `unset`),
+hand variants, per letter too, under Speed and shape › More. C (one letter in one hand) is the Movements tab.
+Nothing timed: byte-identical ductus.json, identical drawing. Fixed with it: a change of the writing habits dropped the
+skeleton edits of fixes that had picked a guess (`set_profile`).
 **Up / down link** (2026-12-01; the owner: "have them have a link and it can be broken and they're independent"):
 σ and μ each have a chain button (`linkRow`, `.lk`); linked (default) one value, broken two rows (↑ up = sigma / peak,
 ↓ down = sigmaDown / peakDown), neither moves the other. Linking again: both take the up value. Per letter too (0 = linked in
@@ -420,8 +441,8 @@ light/dark, own dialogs.
 2. One source of truth for Ikshu's ductus (the project vs Ikshu's pipeline).
 3. Ductus variants per font (several stroke orders shipped in one package, a second menu).
 4. "Load hands…" inside the library's hand menu (the demo has its own button).
-5. Copy / paste of a letter's hand settings and movements; per-letter timing for every hand (kept in the ductus,
-   font form too) and a cusp setting (proposed, not decided; per-movement editing is done: Movements); per-letter ranking
+5. Copy / paste of a letter's hand settings and movements (per-movement editing, the letter's own timing and the cusp /
+   junction settings are done: Movements, Joins' timing); per-letter ranking
    weights (the Path tab only picks guesses); one letter panel for several selected letters.
 6. Pens: ink thinner at speed, nib angle; slant/tilt exist.
 7. A font export of a hand (stroked free-hand paths -> OTF), skipped for now.
