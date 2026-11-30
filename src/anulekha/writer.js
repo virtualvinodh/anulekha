@@ -145,7 +145,11 @@
   //             further into the next movement (smoother, rounder), a quicker one leaves a pause. Off:
   //             each start waits for the stretched stroke before it (σ and μ then act like a second
   //             tempo). Identical at the default σ and μ
-  //   downSigma, downMu   down-strokes' σ and e^μ, times these (1: as up-strokes)
+  //   sigmaDown, peakDown   down-strokes' own σ and e^μ (a movement that ends lower than it starts; the
+  //             model has no up and down, only a σ and μ for each movement); 0: linked, as sigma and
+  //             peak, which are then the up-strokes' alone once these are set
+  //   downSigma, downMu   before those: down-strokes' σ and e^μ as a multiple of sigma and peak. Still
+  //             drawn where sigmaDown / peakDown is 0 (the editor turns them into those)
   //   tilt      free hand, degrees: every movement's direction turned by this (the whole letter tilts)
   //   slant     free hand, degrees: the drawn letter leans by this (a shear, applied by the page with
   //             Anulekha.lean(point, slant); uprights lean, the baseline stays)
@@ -153,12 +157,15 @@
   //             drawn (a retrace), it comes back beside it, a loop this wide that opens towards where
   //             the pen goes next (0: back over the same line)
   //   letters   { glyph name: { setting: value } }: this hand's own settings for single letters, on
-  //             top of the rest (a font-form hand: only its FONT_FORM ones apply); letterStyle()
+  //             top of the rest (a font-form hand: only its FONT_FORM ones apply); letterStyle().
+  //             A letter may also carry moves (hand variants only): its movements' own t₀, D, μ, σ, θs,
+  //             θe, [{ at, n, set: { movement: { t0, D, mu, sigma, thS, thE } } }], one entry per
+  //             stroke: at, n say which (strokeMark); see movesOf
   const STYLE = Object.freeze({ tempo: 480, sizeLaw: 0.5, ovSmooth: 0.65, ovSharp: 0.35, sigma: 0.45, peak: 0.55,
                                 cutDeg: 50, split: 1, lift: 1, pauses: 1, variation: 0, free: false, curve: 1,
                                 joinSmooth: 0.3, cornerDeg: 100, shake: 0, response: true,
                                 penWidth: 1.15, flat: false, nibAngle: 30, nibThin: 0.15,
-                                downSigma: 1, downMu: 1, tilt: 0, slant: 0, loop: 0 });
+                                sigmaDown: 0, peakDown: 0, downSigma: 1, downMu: 1, tilt: 0, slant: 0, loop: 0 });
   const styleOf = st => (st && st !== STYLE ? Object.assign({}, STYLE, st) : STYLE);
   // Two kinds of hand. A font-form hand (free not set) traces the font: only the settings that
   // change the speed and never the shape apply (FONT_FORM; the measured shift of the free-hand line
@@ -211,6 +218,20 @@
     return () => Math.sqrt(-2 * Math.log(u() || 1e-12)) * Math.cos(2 * Math.PI * u());
   }
   let maskSeq = 0;
+
+  // Which stroke a letter's changed movements (moves) belong to: five points along it, evenly spaced
+  // (so a closed stroke written the other way round is another one), and how many movements it has.
+  // movesOf: the entry for this stroke, or null. A letter whose path changed since is simply not matched,
+  // so a change never lands on another movement.
+  function strokeMark(P) {
+    const c = cumLen(P), total = c[c.length - 1];
+    return [0, 0.25, 0.5, 0.75, 1].map(u => pointAt(P, c, u * total).map(v => Math.round(v * 10) / 10));
+  }
+  function movesOf(moves, mark, w) {
+    if (!Array.isArray(moves) || !mark) return null;
+    return moves.find(e => e && e.set && e.n === mark.n && Array.isArray(e.at) && e.at.length === mark.at.length &&
+      e.at.every((p, i) => Math.hypot(p[0] - mark.at[i][0], p[1] - mark.at[i][1]) <= 0.5 * w)) || null;
+  }
 
   function cumLen(P) {
     const c = [0];
@@ -365,16 +386,20 @@
     return out;
   }
   // the movements of a stroke and their timing: lengths, start times, durations, pulse shapes
-  function timing(P, c, b, h, st, gauss, vary) {
+  // own (free hand): { movement: its own t0, mu, sigma }: each replaces that one number as the model has
+  // it (σ alone keeps μ, so the rise changes); variation still varies around μ and σ. The movements
+  // after it that have no t₀ of their own follow it, as the rule below says
+  function timing(P, c, b, h, st, gauss, vary, own) {
     const shapeOf = (sg, pk) => (sg === STYLE.sigma && pk === STYLE.peak ? SHAPE : pulseShape(sg, pk));
-    const up = { sigma: st.sigma, peak: st.peak }, down = { sigma: st.sigma * st.downSigma, peak: st.peak * st.downMu };
-    const shapeUp = shapeOf(up.sigma, up.peak), shapeDown = st.downSigma === 1 && st.downMu === 1 ? shapeUp : shapeOf(down.sigma, down.peak);
+    const up = { sigma: st.sigma, peak: st.peak }, down = { sigma: st.sigmaDown > 0 ? st.sigmaDown : st.sigma * st.downSigma, peak: st.peakDown > 0 ? st.peakDown : st.peak * st.downMu };
+    const shapeUp = shapeOf(up.sigma, up.peak), shapeDown = down.sigma === up.sigma && down.peak === up.peak ? shapeUp : shapeOf(down.sigma, down.peak);
     const pulses = [];
     for (let i = 0; i + 1 < b.length; i++) {
       const L = b[i + 1] - b[i];
       const pa = pointAt(P, c, b[i]), pb = pointAt(P, c, b[i + 1]), isDown = pb[1] < pa[1];
       const base = isDown ? down : up;
       let T = primTime(L, st), sh = isDown ? shapeDown : shapeUp, ovJ = 0;
+      const o = own && own[i], sh0 = sh, T0 = T;
       if (gauss) {                              // this movement's own tempo, shape and overlap
         T *= Math.exp(0.2 * vary * gauss());
         sh = pulseShape(Math.min(1.2, Math.max(0.1, base.sigma * Math.exp(0.2 * vary * gauss()))), Math.min(0.95, Math.max(0.2, base.peak * Math.exp(0.1 * vary * gauss()))));
@@ -384,6 +409,14 @@
       // Response timing: the next command follows Tc; else it waits for the stretched response
       const Tc = T;
       T *= sh.tm;
+      if (o && (o.mu !== undefined || o.sigma !== undefined)) {
+        // the hand's μ and σ, replaced where set, then what variation did to them; the time is what they say
+        const mu = (o.mu !== undefined ? o.mu : Math.log(sh0.peak * (T0 * sh0.tm / 1000) / sh0.span)) + Math.log(Tc / T0) + Math.log(sh.peak / sh0.peak);
+        let sigma = (o.sigma !== undefined ? o.sigma : sh0.sigma) * (sh.sigma / sh0.sigma);
+        if (gauss) sigma = Math.min(1.2, Math.max(0.05, sigma));
+        sh = pulseShape(sigma, sh.peak);
+        T = 1000 * Math.exp(mu) * sh.span / sh.peak;
+      }
       let t0 = 0;
       if (i) {
         const q = pulses[i - 1], turn = turnAt(P, c, b[i], h);
@@ -392,6 +425,7 @@
         // never peak before the movement before it has (else there is no moment where they meet)
         t0 = Math.max(t0, q.t0 + q.uPeak * q.T + 0.1 * Math.min(q.T, T) - sh.uPeak * T);
       }
+      if (o && o.t0 !== undefined) t0 = o.t0;
       pulses.push({ s0: b[i], L, t0, T, Tc, prog: sh.prog, uPeak: sh.uPeak, span: sh.span, sigma: sh.sigma, peak: sh.peak, down: isDown });
     }
     return pulses;
@@ -491,10 +525,10 @@
         const p2 = segmentPrims(L.P, w), P2 = [];
         p2.corners = L.corners;
         p2.forEach(pr => pr.points.forEach((p, j) => { if (j || !P2.length) P2.push(p); }));
-        return freeMotion(p2, P2, cumLen(P2), w, h, st, gauss, vary, seed);
+        return freeMotion(p2, P2, cumLen(P2), w, h, st, gauss, vary, seed, strokeMark(P));
       }
     }
-    if (st.free === true) return freeMotion(prims, P, c, w, h, st, gauss, vary, seed);
+    if (st.free === true) return freeMotion(prims, P, c, w, h, st, gauss, vary, seed, strokeMark(P));
     let b = [0];
     // a sharp turn within two half-widths of an up / down split is the same turn (else a sliver of a
     // movement is left between them, e.g. just after the point of a V); a corner of the centreline
@@ -760,7 +794,9 @@
   //   variation   a slow random turn added at each join (shared by both movements there) and slow
   //               changes in length, more on the bends: AR(1) series, as a hand wanders rather than jerks
   // A corner (a cusp, a sharp turn) stays as it is: the drift only adds to the headings on both sides.
-  function freeHeadings(par, st, gauss, vary, shaky) {
+  // own: { movement: its own D, thS, thE (degrees) }: they replace the fitted ones after tilt and
+  // curvature (so they are what is drawn), the other movements stay; variation and shaking come on top.
+  function freeHeadings(par, st, gauss, vary, shaky, own) {
     const n = par.length;
     const ar = () => { let x = gauss ? gauss() : 0; const rho = 0.75; return () => (x = gauss ? rho * x + Math.sqrt(1 - rho * rho) * gauss() : 0); };
     const oN = ar(), dN = ar(), cN = ar();
@@ -772,18 +808,27 @@
     const base = par.map(([th0, dth, d], i) => {
       const bend = Math.min(1, Math.abs(dth) / (Math.PI / 2));
       const tight = Math.pow(Math.max(0.05, st.curve) * Math.exp(0.2 * vary * cN()), bend);
+      const o = own && own[i];
+      if (o && (o.thS !== undefined || o.thE !== undefined)) {
+        const s = o.thS !== undefined ? o.thS * Math.PI / 180 : th0 + tilt, e = o.thE !== undefined ? o.thE * Math.PI / 180 : th0 + tilt + dth;
+        th0 = s - tilt; dth = e - s;
+      }
       return { th0: th0 + tilt + drift[i], dth: dth + drift[i + 1] - drift[i], d: d / tight, dv: Math.exp(0.06 * vary * dN()), sv: shaky ? Math.exp(0.2 * st.shake * shaky()) : 1 };
     });
     // the stroke keeps its length: what the bends gain or lose, the rest gives back
     const before = par.reduce((a, q) => a + q[2], 0), after = base.reduce((a, q) => a + q.d, 0);
-    base.forEach(q => { q.d *= (after > 0 ? before / after : 1) * q.dv; });
+    base.forEach((q, i) => {
+      const o = own && own[i];
+      if (o && o.D !== undefined) q.d = o.D * q.dv; else q.d *= (after > 0 ? before / after : 1) * q.dv;
+    });
     const shaken = base.map((q, i) => ({ th0: q.th0 + shakeT[i], dth: q.dth + shakeT[i + 1] - shakeT[i], d: q.d * q.sv }));
     return { base, shaken: shaky ? shaken : null };
   }
-  function freeMotion(prims, P, c, w, h, st, gauss, vary, seed) {
+  function freeMotion(prims, P, c, w, h, st, gauss, vary, seed, at) {
     const fit = fitArcs(prims, P, c, w, h, st.joinSmooth, st.cornerDeg), total = c[c.length - 1];
-    const pulses = timing(P, c, fit.b, h, st, gauss, vary);
-    const heads = freeHeadings(fit.par, st, gauss, vary, st.shake > 0 ? rng((seed || 1) ^ 0x5bd1e995) : null);
+    const mark = { at, n: fit.b.length - 1 }, entry = movesOf(st.moves, mark, w), own = entry ? entry.set : null;
+    const pulses = timing(P, c, fit.b, h, st, gauss, vary, own);
+    const heads = freeHeadings(fit.par, st, gauss, vary, st.shake > 0 ? rng((seed || 1) ^ 0x5bd1e995) : null, own);
     const arcs = heads.shaken || heads.base;
     const K = Math.ceil(Math.max(...pulses.map(q => q.t0 + q.T)) / FDT);
     const X = new Float64Array(K + 1), Y = new Float64Array(K + 1), V = new Float64Array(K + 1), S = new Float64Array(K + 1);
@@ -810,6 +855,7 @@
     const pins = meetings(pulses, V, K, FDT);
     return {
       T: K * FDT, total, pulses: pulses.length, fitError: fit.err, joinOff: fit.joinOff,
+      mark, own,                                // which stroke this is, and its movements' own values (movesOf)
       movements: () => pulses.map((q, i) => movement(q, arcs[i].d, P, c, h, arcs[i])),
       free: {
         dt: FDT,
@@ -2081,6 +2127,6 @@
     };
   }
 
-  global.Anulekha = { create, GAP, SPEEDS, STYLE, FONT_FORM, handStyle, letterStyle, PRESETS, HAND_PEN, penOf, nibPts, nibQuads, DOT_TIME, segmentStroke, cornerPoints, cumLen, motion, airTime, pulse: progress, lean };
+  global.Anulekha = { create, GAP, SPEEDS, STYLE, FONT_FORM, handStyle, letterStyle, PRESETS, HAND_PEN, penOf, nibPts, nibQuads, DOT_TIME, segmentStroke, cornerPoints, cumLen, movesOf, motion, airTime, pulse: progress, lean };
   global.IkshuDuctus = global.Anulekha;      // the name the Ikshu pages first used
 })(typeof window !== 'undefined' ? window : this);

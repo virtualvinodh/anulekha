@@ -93,7 +93,8 @@ tempo; the default hand is the same either way; Hand variants only). The setting
 what they change (measured: a variant's line and its timing with each setting changed alone): **Speed**
 (Tempo, Pen-up time, Pauses; in font form also New movement at and Pieces): the timing only, the letter stays
 the same; **Speed and shape** (Flow smooth / corners, σ, μ, Variation; under More: Bigger takes longer,
-Down-strokes σ / μ, Keep the start times): timing that also moves a variant's line, as overlapping strokes
+Keep the start times; σ and μ each have a link: closed, up- and down-strokes share the value; click it and each
+has its own): timing that also moves a variant's line, as overlapping strokes
 round the corners; **Shape** (Curvature, Tilt, Slant, Shakiness, Retrace loop; under More: Smooth joins,
 Corners from): the line itself, the timing as it was; **Pen** (hand variants: Pen width, Flat nib, Nib angle,
 Thinnest): what the line is drawn with: round (an even line, 1.15 × the font's stroke width by default) or a flat
@@ -101,12 +102,16 @@ nib held at an angle, thin along it and thick across it, its ink the area it swe
 use the same groups. Each value can be typed (click it: Enter, Esc, ↑ / ↓ a step, Shift ten), past the slider's
 range up to what is accepted. The ranges are one table, `settings.json` in the package (the server's check and
 the sliders): the slider covers the useful part (measured: the letter within about 1–1.5 stroke widths of the font,
-the timing within about ×2), the accepted range a little beyond; tempo, μ, pen-up time, down-strokes and
+the timing within about ×2), the accepted range a little beyond; tempo, μ, pen-up time and
 curvature slide on a ratio scale; each setting's tooltip gives its reason. Variants have Tilt (every direction turned), Slant
 (a lean, like italics) and Retrace loop (where the pen goes straight back over a line, as at the foot of
 Y's stem, it comes back beside it instead: a loop that opens towards where the pen goes next; it shows
-open from about 1.3 stroke widths). Under the speed profile, the glyph window lists every movement in the model's terms:
-t₀, duration, D, μ, σ, θs, θe. Smooth joins sets how strictly two movements share their direction where they meet (against
+open from about 1.3 stroke widths). The glyph window's **Movements** tab lists every movement's six values in
+the model (t₀ from its stroke's start, D, μ, σ, θs, θe; hover a row to see it on the glyph and the speed
+profile). In a hand variant each can be typed over, or stepped with ↑ ↓ (Shift: ×10), and is kept for that
+letter in that hand (empty the box, or ↺, for the hand's own value). Only that number changes; later movements
+without a t₀ of their own move along. After a new path the changes to its strokes are no longer used, and the tab
+offers to remove them. Font form only shows the values: its line is the font's. Smooth joins sets how strictly two movements share their direction where they meet (against
 following the font as closely as possible), Corners from the angle at which a join stays a corner. A plain pen line for now; other pens later.
 
 ## Status
@@ -151,7 +156,7 @@ profile, the path as text) and "?" (the rules); tools down the side: **Trace** (
 it as written, fitted onto the centreline; double-click the line to split it), **Split** (a tap),
 **Move**, **Merge**, **Delete**, **Corner** (make a turn sharp, mark a junction sharp, or undo a corner); one status line under the canvas; on the right the glyph's name and
 character, chips for its state (Auto, Guess #2, Traced, splits, skeleton edits, not saved, flags), **Ductus** at the top
-(always shown, below), and under it two tabs, **Font form** and **Hand** (the handwriting's settings of that kind:
+(always shown, below), and under it three tabs, **Font form**, **Hand** and **Movements** (its movements, above; the first two: the handwriting's settings of that kind:
 picking one makes the hand being edited that kind, so the canvas shows the chosen ductus that way, the font traced or
 the hand's own form; under them "This letter only", the letter's own settings, as in the letter panel); with a hand
 variant the letter is shown as the hand draws it, at rest (hidden while it plays, back after; redrawn when the hand

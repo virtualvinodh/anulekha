@@ -173,6 +173,9 @@
   .hrow.own > span:first-child { font-weight: 700; }
   .hrow .rs { border: none; background: none; color: var(--dim); cursor: pointer; padding: 0 0 0 4px; font-size: 0.85rem; }
   .hrow .rs:hover { color: var(--ink); }
+  .hrow .lk { border: none; background: none; color: var(--dim); cursor: pointer; padding: 1px 2px; margin-left: 3px; border-radius: 4px; line-height: 0; vertical-align: middle; }
+  .hrow .lk svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+  .hrow .lk:hover, .hrow .lk[aria-pressed="false"] { color: var(--ink); }
   .hrow.lrow { grid-template-columns: 104px 1fr 78px 16px; }
   #lp-chips { display: flex; flex-wrap: wrap; gap: 4px; }
   .gcard .cm { pointer-events: none; }
@@ -222,11 +225,22 @@
   #h-adv .hrow + .hrow { margin-top: 10px; }
   #hand dl { margin: 0; }
   /* the movement table under the speed profile */
-  #du-moves { margin-top: 8px; max-height: 220px; overflow-y: auto; }
+  #du-moves { display: flex; flex-direction: column; gap: 8px; }
+  #du-moves .mvwrap { overflow-x: auto; }
   #du-moves table { width: 100%; border-collapse: collapse; font-size: 0.74rem; font-variant-numeric: tabular-nums; }
-  #du-moves th { text-align: right; font-weight: 500; color: var(--dim); padding: 2px 5px; position: sticky; top: 0; background: var(--paper); }
-  #du-moves td { text-align: right; padding: 3px 5px; border-top: 1px solid var(--line); }
-  #du-moves th:nth-child(-n+2), #du-moves td:nth-child(-n+2) { text-align: left; }
+  #du-moves th { text-align: right; font-weight: 500; color: var(--dim); padding: 2px 3px; }
+  #du-moves td { text-align: right; padding: 2px 0; border-top: 1px solid var(--line); }
+  #du-moves th:first-child, #du-moves td:first-child { text-align: left; white-space: nowrap; padding-right: 2px; }
+  #du-moves tr.st td { border-top: none; padding-top: 8px; color: var(--dim); text-align: left; }
+  #du-moves .ro td { padding: 3px; }
+  #du-moves input { width: 100%; min-width: 38px; border: 1px solid transparent; border-radius: 4px; background: transparent; color: var(--ink); font: inherit; text-align: right; padding: 2px 2px; }
+  #du-moves input:hover { border-color: var(--line); }
+  #du-moves input:focus { border-color: var(--ink); outline: none; background: var(--card); }
+  #du-moves input.own { font-weight: 700; text-decoration: underline; text-underline-offset: 3px; }
+  #du-moves input.bad { border-color: var(--ink); border-style: dashed; }
+  #du-moves .rs { border: none; background: none; color: var(--dim); cursor: pointer; padding: 0 0 0 2px; font-size: 0.85rem; }
+  #du-moves .rs:hover { color: var(--ink); }
+  #du-moves .rs.off { visibility: hidden; }
   #du-moves tr.mv:hover td { background: var(--hover); cursor: default; } #hand dt { font-weight: 600; margin-top: 6px; } #hand dd { margin: 0; color: var(--dim); }
   .seg { display: inline-flex; border: 1px solid var(--line); border-radius: 7px; overflow: hidden; }
   .seg button { border: none; background: transparent; padding: 5px 10px; cursor: pointer; font-size: 0.8rem; }
@@ -355,7 +369,6 @@
   #du-speed-svg text { font: 11px system-ui, sans-serif; fill: var(--dim); }
   #du-speed-svg text.lbl { fill: var(--ink); }
   #du-speed-note { margin-top: 4px; }
-  #du-moves { max-height: 140px !important; }
   #win-panel { position: relative; }
   #du-info { min-height: 0; overflow-y: auto; border-left: 1px solid var(--line); background: var(--card); padding: 16px 16px 0; display: flex; flex-direction: column; gap: 14px; font-size: 0.84rem; }
   #du-info h3 { font: 600 1rem/1.3 ui-monospace, "SF Mono", Menlo, monospace; margin: 0; word-break: break-all; }
@@ -454,6 +467,8 @@
           <p>Move, Merge, Delete, Corner and Split act once, then it is Trace again; Shift-click a tool (or Shift with its key) to keep it. Where an edit leaves two edges meeting at a turn, the node stays, a corner. A skeleton edit takes a traced or picked path back to guess #1 (it named the old edges); split points stay.</p>
           <h4>Guesses</h4>
           <p>Every way to walk the centreline, ranked by cost = w₁·extra travel + w₂·turning + w₃·direction (the weights: the side panel's Writing habits). Click one, or press 1–5.</p>
+          <h4>Movements</h4>
+          <p>The Movements tab lists the model's six values for each movement: t₀ when it starts (ms from its stroke's start), D its length, μ and σ its pulse, θs and θe its directions at the start and end (θe − θs is how far it turns). In a hand variant, type over one, or step it with ↑ ↓ (Shift: ×10). It is kept for this letter in this hand. Empty the box, or press ↺, for the hand's own value. Only that number changes, except that later movements without a t₀ of their own move along. Font form only shows them, as the line is the font's.</p>
           <h4>Reviewing</h4>
           <p>✓ Looks right (<kbd>Enter</kbd>) marks a glyph reviewed and goes to the next; the grid's "To check" lists the ones worth checking that are neither reviewed nor fixed. Saved with the fixes.</p>
           <h4>Keys</h4>
@@ -473,7 +488,7 @@
       <button type="button" id="du-skel-banner" hidden title="Back to Trace (Esc)"></button>
       <svg id="du-svg" role="img" aria-label="The glyph and its pen path"></svg>
       <div id="du-status" class="du-note" aria-live="polite"></div>
-      <div id="du-speed" hidden><svg id="du-speed-svg" role="img" aria-label="The pen's speed over time"></svg><div class="du-note" id="du-speed-note"></div><div id="du-moves"></div></div>
+      <div id="du-speed" hidden><svg id="du-speed-svg" role="img" aria-label="The pen's speed over time"></svg><div class="du-note" id="du-speed-note"></div></div>
     </div>
     <aside id="du-info" aria-label="This glyph">
       <div class="ws-head"><h3 id="du-name"></h3><div id="du-chars"></div><div id="du-fix-state"></div><div id="du-mini"></div></div>
@@ -489,7 +504,8 @@
       <div class="du-path" id="du-path" hidden></div>
       <div class="du-row"><button type="button" id="du-revert" title="Take this glyph's fix away: its traced path or guess, split points and skeleton edits">Revert to Auto</button></div>
       </div>
-      <div class="seg ws-tabs" role="tablist" aria-label="Kind of hand"><button type="button" role="tab" data-wt="font" title="The hand's font-form settings: the font's own shape, traced at this speed (the canvas shows it so)">Font form</button><button type="button" role="tab" data-wt="hand" title="The hand-variant settings: the model draws the letter (the canvas shows it so)">Hand</button></div>
+      <div class="seg ws-tabs" role="tablist" aria-label="Kind of hand"><button type="button" role="tab" data-wt="font" title="The hand's font-form settings: the font's own shape, traced at this speed (the canvas shows it so)">Font form</button><button type="button" role="tab" data-wt="hand" title="The hand-variant settings: the model draws the letter (the canvas shows it so)">Hand</button><button type="button" role="tab" data-wt="moves" title="This letter's movements, one by one: the model's six values of each (t₀, D, μ, σ, θs, θe), to change in a hand variant">Movements</button></div>
+      <div id="du-tab-moves" hidden><div id="du-moves"></div></div>
       <div id="du-tab-hand"><div id="du-hand-slot"></div><details id="du-own"><summary>This letter only</summary><div id="du-own-body"></div></details></div>
       <div class="ws-foot"><button type="button" id="du-looks" class="looks" aria-pressed="false" title="This glyph is right as it is: mark it reviewed and go to the next (Enter)">✓ Looks right</button>
         <button type="button" id="du-save" class="primary" title="Save every fix of this font (⌘S)">Save fixes</button><div class="du-note" id="du-save-status"></div></div>
@@ -690,7 +706,7 @@ async function showFont(pid, fid) {
   crumbs([[`#/p/${enc(pid)}`, p.name], [`#/p/${enc(pid)}/f/${enc(fid)}`, fid]]);
   HAB.saved = normProfile(p.profile); HAB.draft = JSON.parse(JSON.stringify(HAB.saved)); HAB.stale = !!f.stale;
   await loadSettings();
-  HAND.draft = Object.assign({}, Anulekha.STYLE, p.handwriting || {}); HAND.preview = null; HAND.hands = p.hands || []; HAND.defaultHand = p.defaultHand || null;
+  HAND.draft = Object.assign({}, Anulekha.STYLE, unmultiplied(p.handwriting || {})); HAND.preview = null; HAND.hands = (p.hands || []).map(h => ({ name: h.name, settings: unmultiplied(h.settings || {}) })); HAND.defaultHand = p.defaultHand || null;
   app.innerHTML = `<div class="fontpage"><section id="handbar" aria-label="Handwriting"><div id="hand"></div></section><div class="fmain"><div class="fhead"><div class="toolbar">
       <span class="ws-popwrap"><span class="splitbtn"><button class="btn primary" id="compute"></button><button class="btn primary" id="compute-more" aria-haspopup="true" aria-expanded="false" title="How the pen paths are ranked (writing direction, weights)">▾</button></span>
         <div class="ws-pop rank-pop" id="rank-pop" hidden><div id="rank"></div></div></span>
@@ -1494,8 +1510,8 @@ const HAND_PARAMS = [
   ['cornerDeg', 'Corners from', 45, 180, 5, v => v >= 180 ? 'none' : v + '°', 'Free hand: where the font turns more sharply than this, a join is a corner (a cusp, a sharp turn) and stays one; Smooth joins leaves it alone.'],
   ['tilt', 'Tilt', -30, 30, 1, v => v + '°', 'Free hand: every movement\'s direction (θ, the model\'s own) turned by this, so the whole letter tilts, baseline and all.'],
   ['slant', 'Slant', -30, 30, 1, v => v + '°', 'Free hand: the letter leans like italics, uprights leaning and the baseline staying (a shear of the drawn letter, not a model parameter). Positive: to the right.'],
-  ['downSigma', 'Down-strokes σ', 0.5, 2, 0.05, v => v.toFixed(2) + '×', 'Down-strokes\' σ, times this; up-strokes keep σ. Writers often move differently going down than up.'],
-  ['downMu', 'Down-strokes μ', 0.5, 2, 0.05, v => v.toFixed(2) + '×', 'Down-strokes\' response time (e^μ), times this; above 1, slower down-strokes.'],
+  ['sigmaDown', 'σ ↓ down', 0.1, 0.8, 0.01, v => v.toFixed(2), 'The down-strokes\' own σ (a movement that ends lower than it starts). Up and down are Anulekha\'s grouping: the model has only a σ for each movement.'],
+  ['peakDown', 'μ ↓ down', 0.2, 1, 0.01, v => 'ln ' + v.toFixed(2), 'The down-strokes\' own μ = ln of this (a movement that ends lower than it starts). Up and down are Anulekha\'s grouping: the model has only a μ for each movement.'],
   ['loop', 'Retrace loop', 0, 3, 0.1, v => v > 0 ? v.toFixed(1) + ' w' : 'off', 'Free hand: where the pen goes straight back over a line it has just drawn (a retrace), it comes back beside it instead, a loop this many stroke widths wide (centre to centre) that opens towards where the pen goes next. It shows open from about 1.3 (the pen is 1.15 wide); below that it fills in. Off: back over the same line.'],
   ['penWidth', 'Pen width', 0.4, 2.5, 0.05, v => v.toFixed(2) + '×', 'Free hand: how wide the pen is, times the font\'s stroke width (1.15: the same ink as the font). A flat nib: its full width.'],
   ['nibAngle', 'Nib angle', -90, 90, 1, v => v + '°', 'A flat nib: the angle it is held at, from the horizontal. Strokes along the nib come out thin, across it thick (an edged pen: about 30° in Latin italic).'],
@@ -1518,10 +1534,48 @@ const handShown = free => HAND_PARAMS.filter(([k]) => free ? !HAND_PINNED_ONLY.i
 // main: always shown; more: under the group's More. Font form shows only what its kind uses (Speed).
 const HAND_GROUPS = [
   { id: 'speed', title: 'Speed', cap: 'how fast; the letter stays the same', main: ['tempo', 'lift', 'pauses', 'cutDeg', 'split'], more: [] },
-  { id: 'both', title: 'Speed and shape', cap: 'how the pen moves, and so how the letter comes out', main: ['ovSmooth', 'ovSharp', 'sigma', 'peak', 'variation'], more: ['sizeLaw', 'downSigma', 'downMu', 'response'] },
+  { id: 'both', title: 'Speed and shape', cap: 'how the pen moves, and so how the letter comes out', main: ['ovSmooth', 'ovSharp', 'sigma', 'sigmaDown', 'peak', 'peakDown', 'variation'], more: ['sizeLaw', 'response'] },
   { id: 'shape', title: 'Shape', cap: 'the line itself; the timing stays', main: ['curve', 'tilt', 'slant', 'shake', 'loop'], more: ['joinSmooth', 'cornerDeg'] },
   { id: 'pen', title: 'Pen', cap: 'what the line is drawn with', main: ['penWidth', 'flat', 'nibAngle', 'nibThin'], more: [] },
 ];
+// σ and μ, each linked or not: linked, up- and down-strokes share it (the down one is 0); not linked, the
+// up-strokes' (sigma / peak) and the down-strokes' (sigmaDown / peakDown) are each their own. Before, a
+// down-stroke's was a multiple of the up-strokes' (downSigma / downMu): unmultiplied turns a hand's, and its
+// letters', into its own values, exactly what it drew with
+const LINK_DOWN = { sigma: 'sigmaDown', peak: 'peakDown' }, LINK_UP = { sigmaDown: 'sigma', peakDown: 'peak' };
+const LINK_OLD = { sigmaDown: 'downSigma', peakDown: 'downMu' };
+const oldMult = (st, dk) => { const m = st[LINK_OLD[dk]]; return typeof m === 'number' ? m : 1; };
+const isLinked = (st, dk) => !(st[dk] > 0) && oldMult(st, dk) === 1;
+const downVal = (st, dk) => st[dk] > 0 ? st[dk] : st[LINK_UP[dk]] * oldMult(st, dk);
+function unmultiplied(settings) {
+  const out = Object.assign({}, settings);
+  Object.entries(LINK_UP).forEach(([dk, k]) => {
+    const old = LINK_OLD[dk], H = Object.assign({}, Anulekha.STYLE, out), m = oldMult(H, dk), hard = setDef(dk, 0, Infinity, 0.01).hard;
+    const letters = Object.entries(out.letters || {}).filter(([, o]) => o && !(o[dk] > 0) && (old in o || (k in o && m !== 1 && !(H[dk] > 0))));
+    if (m === 1 && !letters.length) return;
+    const val = (o, mm) => mm === 1 ? 0 : (k in o ? o[k] : H[k]) * mm;
+    const hand = H[dk] > 0 ? H[dk] : val({}, m), own = letters.map(([n, o]) => [n, H[dk] > 0 ? null : val(o, old in o ? o[old] : m)]);
+    if ([hand, ...own.map(x => x[1])].some(v => v && (v < hard[0] || v > hard[1]))) return;      // beyond what is accepted: left as it is (it draws the same)
+    if (hand) out[dk] = hand;
+    if (old in out) out[old] = 1;
+    if (own.length) out.letters = Object.assign({}, out.letters);
+    own.forEach(([n, v]) => { const o = Object.assign({}, out.letters[n]); delete o[old]; if (v !== null && v !== hand) o[dk] = v; out.letters[n] = o; if (!Object.keys(o).length) delete out.letters[n]; });
+    if (out.letters && !Object.keys(out.letters).length) delete out.letters;
+  });
+  return out;
+}
+// σ's or μ's row(s) for the values st (the hand's, or a letter's on top of them): up with its link, down when
+// not linked; another setting's row as it is. make(param, value, link button) -> html
+const LINK_ICON = { true: '<path d="M6.5 9.5l3-3M7.5 4.8l1.3-1.3a2.6 2.6 0 0 1 3.7 3.7l-1.3 1.3M8.5 11.2l-1.3 1.3a2.6 2.6 0 0 1-3.7-3.7l1.3-1.3"/>',
+  false: '<path d="M8.6 3.7l.2-.2a2.6 2.6 0 0 1 3.7 3.7l-.2.2M7.4 12.3l-.2.2a2.6 2.6 0 0 1-3.7-3.7l.2-.2M5 2.5v2M2.5 5h2M11 13.5v-2M13.5 11h-2"/>' };
+function linkRow(param, st, make) {
+  const k = param[0], dk = LINK_DOWN[k];
+  if (LINK_UP[k]) return isLinked(st, k) ? '' : make(param, downVal(st, k), '');
+  if (!dk || !st.free) return make(param, st[k], '');
+  const on = isLinked(st, dk), s = k === 'sigma' ? 'σ' : 'μ';
+  const btn = `<button type="button" class="lk" data-link="${dk}" aria-pressed="${on}" aria-label="${s}: up- and down-strokes linked" title="${on ? `Linked: up- and down-strokes share ${s}. Click to set them apart` : `Not linked: up- and down-strokes each have their own ${s}. Click to link them (both take the up-strokes')`}"><svg viewBox="0 0 16 16" aria-hidden="true">${LINK_ICON[on]}</svg></button>`;
+  return make(on ? param : Object.assign(param.slice(), { 1: `${s} ↑ up` }), st[k], btn);
+}
 const HAND_MAIN = HAND_GROUPS.flatMap(gr => gr.main);
 // each setting's limits and why (the package's settings.json, also the server's check): hard (what is
 // accepted), span (the slider's: the useful part), step, log (the slider a ratio scale), scale / unit /
@@ -1545,10 +1599,10 @@ const ctlVal = (D, pos) => D.log ? stepRound(D.span[0] * Math.pow(D.span[1] / D.
 const ctlShow = (D, v) => String(+(v * D.scale).toFixed(4));
 const ctlBeyond = (D, v) => v < D.span[0] - 1e-9 || v > D.span[1] + 1e-9;
 // a row: label, slider, typed value (+ unit, + a word for a special value); attr: the data attribute naming it
-function ctlRow(param, v, attr, cls = '', extra = '') {
+function ctlRow(param, v, attr, cls = '', extra = '', link = '') {
   const [k, label, lo, hi, step, , tip] = param, D = setDef(k, lo, hi, step), [a, b] = D.span;
   const word = D.words[String(v)] || '';
-  return `<div class="hrow ${cls}" title="${esc(tip)}${D.why ? '\n\nRange: ' + esc(D.why) : ''}"><span>${label}</span>
+  return `<div class="hrow ${cls}" title="${esc(tip)}${D.why ? '\n\nRange: ' + esc(D.why) : ''}"><span>${label}${link}</span>
     <input type="range" ${D.log ? 'min="0" max="1000" step="1"' : `min="${a}" max="${b}" step="${D.step}"`} value="${ctlPos(D, v)}" ${attr}="${k}" class="${ctlBeyond(D, v) ? 'beyond' : ''}" aria-label="${esc(label)}">
     <span class="vf">${D.prefix ? `<span class="u">${D.prefix}</span>` : ''}<input type="text" inputmode="decimal" class="hval" ${attr}-v="${k}" value="${ctlShow(D, v)}" aria-label="${esc(label)}, typed"><span class="u"${word ? ' hidden' : ''}>${D.unit}</span><span class="w">${word}</span></span>${extra}</div>`;
 }
@@ -1608,19 +1662,21 @@ const lettersKey = st => JSON.stringify(Object.entries((st && st.letters) || {})
   .map(([n, o]) => [n, Object.entries(o).sort()]).sort());
 const handIs = pr => (pr === HAND_PRESETS.Default || isVariant(pr) === !!HAND.draft.free) &&
   handShown(!!HAND.draft.free).every(([k]) => Math.abs(HAND.draft[k] - Object.assign({}, Anulekha.STYLE, pr)[k]) < 1e-9) &&
-  (!HAND.draft.free || !!HAND.draft.flat === !!Object.assign({}, Anulekha.STYLE, pr).flat) &&
+  (!HAND.draft.free || (!!HAND.draft.flat === !!Object.assign({}, Anulekha.STYLE, pr).flat &&
+    Object.keys(LINK_OLD).every(dk => oldMult(HAND.draft, dk) === oldMult(pr, dk)))) &&
   lettersKey(HAND.draft) === lettersKey(pr);
 const handPreset = name => Object.assign({}, Anulekha.STYLE, HAND_PRESETS[name], { free: !!HAND.draft.free, response: HAND.draft.response });
 // saved hands: the project's own named settings. A font-form hand keeps only its speed settings; a
 // variant every setting and free: true. Keep the start times is the workbench's, not a hand's
-const handKeys = () => HAND_PARAMS.map(([k]) => k).concat(['flat']);
+const handKeys = () => HAND_PARAMS.map(([k]) => k).concat(['flat'], Object.values(LINK_OLD));
 // a letter's own settings kept with the hand: those of its kind (font form: speed, lifts, pauses, cuts)
 const lettersFor = (st, keys) => {
   const L = {};
   Object.entries(st.letters || {}).forEach(([n, o]) => { const x = Object.fromEntries(Object.entries(o || {}).filter(([k]) => keys.includes(k))); if (Object.keys(x).length) L[n] = x; });
   return Object.keys(L).length ? { letters: L } : {};
 };
-const handOf = st => isVariant(st) ? Object.assign(Object.fromEntries(handKeys().map(k => [k, st[k]])), { free: true }, lettersFor(st, handKeys()))
+const letterKeys = free => free ? handKeys().concat(['moves']) : Anulekha.FONT_FORM;
+const handOf = st => isVariant(st) ? Object.assign(Object.fromEntries(handKeys().map(k => [k, st[k]])), { free: true }, lettersFor(st, letterKeys(true)))
   : Object.assign(Object.fromEntries(Anulekha.FONT_FORM.map(k => [k, st[k]])), lettersFor(st, Anulekha.FONT_FORM));
 const handApply = settings => Object.assign({}, Anulekha.STYLE, settings, { free: isVariant(settings), response: HAND.draft.response });
 function handAdvOpen() { try { return localStorage.getItem('anulekha.handAdvanced') === '1'; } catch (e) { return false; } }
@@ -1630,7 +1686,7 @@ function renderHand() {
   const d = HAND.draft;
   const free = !!d.free, shown = handShown(free);
   const mine = HAND.hands.map((hd, i) => [hd, i]).filter(([hd]) => isVariant(hd.settings) === free);
-  const row = param => ctlRow(param, d[param[0]], 'data-h');
+  const row = param => linkRow(param, d, (p, v, link) => ctlRow(p, v, 'data-h', '', '', link));
   const using = HAND.hands.find(hd => handIs(hd.settings)) || null, preset = presetsFor(free).find(n => handIs(HAND_PRESETS[n]));
   const nLetters = Object.keys(d.letters || {}).length;
   const sum = `${free ? 'Hand variant' : 'Font form'} · ${using ? esc(using.name) + (HAND.defaultHand === using.name ? ' ★' : '') : preset ? preset : 'own settings'}`
@@ -1643,12 +1699,19 @@ function renderHand() {
     <div class="hands-io"><button class="linkbtn" id="h-export" title="Download this project's hands as a file" ${HAND.hands.length ? '' : 'disabled'}>Export hands</button><button class="linkbtn" id="h-import" title="Add hands from a file exported from Anulekha">Import…</button><input type="file" id="h-import-file" accept=".json,application/json" hidden></div>
     <div class="note" id="hand-msg"></div></div>
     <div class="hcol">${handGroupsHTML(free, row, k => k === 'flat' && free ? `<label class="row hbox" title="A broad, flat nib: the line thin along the nib, thick across it (round: an even line)"><input type="checkbox" id="h-flat" ${d.flat ? 'checked' : ''}> Flat nib</label>` : k === 'response' && free ? `<label class="row hbox" title="Ticked, as in the model: σ and μ change the strokes, so how much they overlap; unticked, each start waits for the stroke before it, so σ and μ act like a second Tempo"><input type="checkbox" id="h-resp" ${d.response ? 'checked' : ''}> Keep the start times</label>` : '')}</div>`;
+  box.querySelectorAll('.lk').forEach(b => b.onclick = () => {
+    const dk = b.dataset.link, on = isLinked(HAND.draft, dk);
+    HAND.draft[dk] = on ? HAND.draft[LINK_UP[dk]] : 0; HAND.draft[LINK_OLD[dk]] = 1;
+    renderHand(); handSave();
+    const again = box.querySelector(`.lk[data-link="${dk}"]`); if (again) again.focus();
+  });
   ctlWire(box, 'data-h', (k, v, final) => {
     HAND.draft[k] = v;
+    if (LINK_UP[k]) HAND.draft[LINK_OLD[k]] = 1;
     box.querySelectorAll('.hpresets button[data-p]').forEach(b => b.classList.toggle('on', handIs(HAND_PRESETS[b.dataset.p])));
     box.querySelectorAll('.hpresets button[data-u]').forEach(b => b.classList.toggle('on', handIs(HAND.hands[+b.dataset.u].settings)));
     handPreview();
-    if (final) { handSave(); renderLetter(); }
+    if (final) { handSave(); renderLetter(); duOwnDraw(); }
   });
   box.querySelectorAll('.hpresets button[data-p]').forEach(b => b.onclick = () => {
     HAND.draft = handPreset(b.dataset.p); HAND.from = null;
@@ -1676,7 +1739,7 @@ function renderHand() {
   box.querySelectorAll('details.hmore').forEach(dt => dt.ontoggle = () => { try { localStorage.setItem('anulekha.handMore.' + dt.dataset.g, dt.open ? '1' : '0'); } catch (e) { } });
   $('h-fold').onclick = () => { const f = !handFolded(); try { localStorage.setItem('anulekha.handFolded', f ? '1' : '0'); } catch (e) { } renderHand(); };
   if ($('handbar')) $('handbar').classList.toggle('folded', handFolded());
-  renderLetter(); handPreview();
+  renderLetter(); duOwnDraw(); handPreview();
 }
 function handFolded() { try { return localStorage.getItem('anulekha.handFolded') === '1'; } catch (e) { return false; } }
 
@@ -1702,12 +1765,32 @@ function initLetter() {
     renderLetter();
   });
 }
-const letterOwn = n => ((HAND.draft && HAND.draft.letters) || {})[n] || {};
-function setLetterOwn(n, k, v) {
-  const L = Object.assign({}, HAND.draft.letters || {}), o = Object.assign({}, L[n] || {});
-  if (v === null || Math.abs(v - HAND.draft[k]) < 1e-9) delete o[k]; else o[k] = v;
+// (its movements' own values, moves, are kept beside them: the Movements tab)
+const letterRaw = n => ((HAND.draft && HAND.draft.letters) || {})[n] || {};
+const letterOwn = n => { const o = Object.assign({}, letterRaw(n)); delete o.moves; return o; };
+// what the hand being edited keeps for a letter: o (nothing in it: the letter is as the hand writes it)
+function setLetterRaw(n, o) {
+  const L = Object.assign({}, HAND.draft.letters || {});
   if (Object.keys(o).length) L[n] = o; else delete L[n];
   if (Object.keys(L).length) HAND.draft.letters = L; else delete HAND.draft.letters;
+}
+function setLetterOwn(n, k, v) {
+  const o = Object.assign({}, letterRaw(n));
+  // (the same as the hand's: not its own; but a down-strokes' value set apart stays set where the hand's is a multiple)
+  if (v === null || (Math.abs(v - HAND.draft[k]) < 1e-9 && !(LINK_UP[k] && oldMult(HAND.draft, k) !== 1))) delete o[k]; else o[k] = v;
+  if (LINK_UP[k]) delete o[LINK_OLD[k]];
+  setLetterRaw(n, o);
+}
+// keep the handwriting as it is now in the saved hand it came from: the button when it has changed, and its click
+const handKeepBtn = n => {
+  const from = HAND.from && HAND.hands.find(h => h.name === HAND.from);
+  return from && !handIs(from.settings) ? `<button class="btn primary" data-a="keep" title="Keep the handwriting as it is now, what is set for ${esc(n)} too, in the saved hand ${esc(from.name)}">Save to ${esc(from.name)}</button>` : '';
+};
+function handKeep() {
+  const i = HAND.hands.findIndex(h => h.name === HAND.from);
+  if (i < 0) return;
+  HAND.hands[i] = { name: HAND.from, settings: handOf(HAND.draft) };
+  handsSave(`Saved the hand ${HAND.from}.`).then(() => { if (duName) duMovesDraw(); });
 }
 function renderLetter() {
   const body = $('lp-body');
@@ -1729,28 +1812,31 @@ function renderLetter() {
 // after a change (the letter panel: its preview; the workspace: its canvas too)
 function renderLetterHand(n, body, redraw) {
   const free = !!HAND.draft.free, own = letterOwn(n), from = HAND.from && HAND.hands.find(h => h.name === HAND.from);
-  const lrow = param => {
-    const k = param[0], has = k in own;
-    return ctlRow(param, has ? own[k] : HAND.draft[k], 'data-l', 'lrow' + (has ? ' own' : ''),
-      has ? `<button type="button" class="rs" data-r="${k}" title="The hand's own setting again">↺</button>` : '');
-  };
-  const changed = from && !handIs(from.settings);
+  const st = Object.assign({}, HAND.draft, own);
+  const lrow = param => linkRow(param, st, (p, v, link) => {
+    // (a letter linked where the hand is not: that is its own too, with the up-strokes' ↺)
+    const k = p[0], dk = LINK_DOWN[k], tied = !!dk && own[dk] === 0, has = k in own || tied;
+    return ctlRow(p, v, 'data-l', 'lrow' + (has ? ' own' : ''),
+      has ? `<button type="button" class="rs" data-r="${k}" title="The hand's own setting again">↺</button>` : '', link);
+  });
   const nOwn = Object.keys(own).length;
   body.innerHTML = `<h4 class="lp-title">Overrides for ${esc(n)}${nOwn ? ` (${nOwn})` : ''}</h4>
     <div class="note">How ${free ? 'this hand variant' : 'this font-form hand'}${from ? ` (${esc(from.name)})` : ''} writes it alone: an override is bold; ↺ gives it the hand's setting again.${free ? '' : ' Font form: only the speed, pen lifts, pauses and cuts.'}</div>
     ${handGroupsHTML(free, lrow, null, false)}
     <div class="row" style="gap:6px;flex-wrap:wrap">${nOwn ? '<button class="btn" data-a="reset" title="Every setting the hand\'s again, for this letter">Clear the overrides</button>' : ''}
-      ${changed ? `<button class="btn primary" data-a="keep" title="Keep the handwriting as it is now, this letter's settings too, in the saved hand ${esc(from.name)}">Save to ${esc(from.name)}</button>` : ''}</div>`;
+      ${handKeepBtn(n)}</div>`;
+  body.querySelectorAll('.lk').forEach(b => b.onclick = () => {
+    const dk = b.dataset.link;
+    // set apart: the hand's own down-strokes' if it has them, else from what they share now; linked: 0
+    setLetterOwn(n, dk, !isLinked(st, dk) ? 0 : !isLinked(HAND.draft, dk) ? null : st[LINK_UP[dk]]);
+    handSave(); renderHand(); redraw(); renderLetterHand(n, body, redraw);
+    const again = body.querySelector(`.lk[data-link="${dk}"]`); if (again) again.focus();
+  });
   ctlWire(body, 'data-l', (k, v, final) => { setLetterOwn(n, k, v); redraw(); if (final) { handSave(); renderHand(); renderLetterHand(n, body, redraw); } });
-  body.querySelectorAll('button[data-r]').forEach(b => b.onclick = () => { setLetterOwn(n, b.dataset.r, null); handSave(); renderHand(); redraw(); renderLetterHand(n, body, redraw); });
+  body.querySelectorAll('button[data-r]').forEach(b => b.onclick = () => { const k = b.dataset.r; setLetterOwn(n, k, null); if (LINK_DOWN[k] && own[LINK_DOWN[k]] === 0) setLetterOwn(n, LINK_DOWN[k], null); handSave(); renderHand(); redraw(); renderLetterHand(n, body, redraw); });
   const reset = body.querySelector('[data-a="reset"]'), keep = body.querySelector('[data-a="keep"]');
-  if (reset) reset.onclick = () => { const L = Object.assign({}, HAND.draft.letters || {}); delete L[n]; if (Object.keys(L).length) HAND.draft.letters = L; else delete HAND.draft.letters; handSave(); renderHand(); redraw(); renderLetterHand(n, body, redraw); };
-  if (keep) keep.onclick = () => {
-    const i = HAND.hands.findIndex(h => h.name === from.name);
-    if (i < 0) return;
-    HAND.hands[i] = { name: from.name, settings: handOf(HAND.draft) };
-    handsSave(`Saved the hand ${from.name}.`);
-  };
+  if (reset) reset.onclick = () => { const m = letterRaw(n).moves; setLetterRaw(n, m ? { moves: m } : {}); handSave(); renderHand(); redraw(); renderLetterHand(n, body, redraw); };
+  if (keep) keep.onclick = handKeep;
 }
 // Path: what its fix is, the guesses (click: that one), Save
 function renderLetterPath(n, body) {
@@ -2012,7 +2098,8 @@ async function handImport(file) {
     const keys = handKeys();         // only settings this version knows
     const st = Object.fromEntries(Object.entries(h.settings).filter(([k]) => keys.includes(k)));
     if (h.settings.free === true) st.free = true;
-    HAND.hands.push({ name, settings: st }); added++;
+    Object.assign(st, lettersFor(h.settings, letterKeys(st.free === true)));
+    HAND.hands.push({ name, settings: unmultiplied(st) }); added++;
   });
   handsSave(`Imported ${added} hand${added === 1 ? '' : 's'}.`);
 }
@@ -2677,18 +2764,24 @@ $('du-skel-banner').onclick = () => setTool('trace');
 // drawing the editor
 let duPeek = null;                          // a guess hovered in the list: shown on the canvas meanwhile
 function duCurrentPath(g) { return duPeek !== null && g.k[duPeek] ? g.k[duPeek][1] : duPathOf(g, duEff(duName)); }
+let duFrame = null;                     // the canvas's frame: { name, box [x0, y0, x1, y1] }, font units
 function duDraw() {
   cancelAnimationFrame(duRaf);
   const g = SK.live || duG(), w = g.w, [x0, y0, x1, y1] = g.b, pad = 1.6 * w;
-  duSvg.setAttribute('viewBox', `${x0 - pad} ${-(y1 + pad)} ${x1 - x0 + 2 * pad} ${y1 - y0 + 2 * pad}`);
+  // a hand variant: the letter as the hand draws it, at rest (not while a node is dragged or a trace drawn,
+  // when the frame stays as it was); the frame takes in all of its line, which may leave the letter's
+  let form = null;
+  if (HAND.draft.free && !SK.live && !duTrace.length) { try { form = duTimeline(g); } catch (e) { } }
+  let box = [x0 - pad, y0 - pad, x1 + pad, y1 + pad];
+  if (form) form.items.forEach(it => (it.F || []).forEach(([x, y]) => { box = [Math.min(box[0], x - w), Math.min(box[1], y - w), Math.max(box[2], x + w), Math.max(box[3], y + w)]; }));
+  else if (HAND.draft.free && duFrame && duFrame.name === duName) box = duFrame.box;
+  duFrame = { name: duName, box };
+  duSvg.setAttribute('viewBox', `${box[0]} ${-box[3]} ${box[2] - box[0]} ${box[3] - box[1]}`);
   duSvg.textContent = '';
   const flip = duFlip = duEl('g', { transform: 'scale(1,-1)' }, duSvg);
   if (g.pt) g.pt.forEach(([n, dx, dy]) => { if (GLYPH[n]) duEl('path', { d: GLYPH[n].d, transform: `translate(${dx},${dy})`, fill: 'var(--glyph)', 'fill-opacity': 0.16 }, flip); });
   else duEl('path', { d: GLYPH[duName].d, fill: 'var(--glyph)', 'fill-opacity': 0.16 }, flip);
-  // a hand variant: the letter as the hand draws it, at rest (not while a node is dragged or a trace drawn)
-  if (HAND.draft.free && !SK.live && !duTrace.length) {
-    try { handInk(duEl('g', { class: 'du-handform' }, flip), duTimeline(g), w); } catch (e) { }
-  }
+  if (form) handInk(duEl('g', { class: 'du-handform' }, flip), form, w);
   const E = duEdges(g), sz = 0.5 * w;
   const arrow = (P, parent, color) => {
     if (P.length < 3) return;
@@ -2753,6 +2846,7 @@ function duDraw() {
   duDrawing = null;
   duUndoState();
   duSpeedDraw();
+  duMovesDraw();
 }
 function duInfo() {
   const g = duG(), entry = duFixes[duName] || null, gl = GLYPH[duName], hex = cp => cp.toString(16).toUpperCase().padStart(4, '0');
@@ -2776,7 +2870,7 @@ function duInfo() {
     b.innerHTML = duThumb(g, c[1]) + `<span class="gl"><span>#${i + 1}</span><b>${fmt(c[0], 3)}</b></span>`;
     b.onclick = () => { duPeek = null; duPickGuess(i); };
     b.onmouseenter = () => { duPeek = i; cancelAnimationFrame(duRaf); duPlay(); };
-    b.onmouseleave = () => { if (duPeek === i) { duPeek = null; duDraw(); } };
+    b.onmouseleave = () => { if (duPeek === i) { duPeek = null; if (duName) duDraw(); } };     // (closed with Esc while over it: no letter to draw)
     box.appendChild(b);
   });
   $('du-path').textContent = duCurrentPath(g).map(s => s.join(' ')).join(' | ');
@@ -2850,15 +2944,25 @@ function queueName() {
 // the workspace's tabs: Ductus (its path) and Hand (this letter's own settings in the hand being edited)
 // below the ductus: the hand's two kinds as tabs; the tab is the kind of the hand being edited (a click
 // makes it so; the canvas shows the letter that way: the font traced, or the hand's own form)
-const wsTab = () => (HAND.draft && HAND.draft.free ? 'hand' : 'font');
+// Movements: a third tab, beside either kind (the kind stays as it is)
+let WS_MOVES = false;
+const wsKind = () => (HAND.draft && HAND.draft.free ? 'hand' : 'font');
+const wsTab = () => (WS_MOVES ? 'moves' : wsKind());
 function wsSetTab(t) {
-  if (!!HAND.draft.free !== (t === 'hand')) { HAND.draft.free = t === 'hand'; renderHand(); handSave(); handPreview(); }
+  WS_MOVES = t === 'moves';
+  if (!WS_MOVES && !!HAND.draft.free !== (t === 'hand')) { HAND.draft.free = t === 'hand'; renderHand(); handSave(); handPreview(); }
   duWsTabs();
 }
 function duWsTabs() {
   const t = wsTab();
   document.querySelectorAll('.ws-tabs [data-wt]').forEach(b => { const on = b.dataset.wt === t; b.classList.toggle('on', on); b.setAttribute('aria-selected', String(on)); });
   duHandHere(true);
+  $('du-tab-hand').hidden = WS_MOVES; $('du-tab-moves').hidden = !WS_MOVES;
+  duMovesDraw();
+  duOwnDraw();
+}
+// "This letter only": the letter's own settings, over the hand's as they are now
+function duOwnDraw() {
   $('du-own').hidden = !duName;
   if (duName) {
     const head = () => { const own = Object.keys(letterOwn(duName)).length; $('du-own').querySelector('summary').textContent = `This letter only${own ? ` (${own})` : ''}`; };
@@ -3271,31 +3375,149 @@ $('du-speed-on').onchange = () => {
   duSpeedDraw();
 };
 window.addEventListener('resize', () => { if (duName && $('du-speed-on').checked) duSpeedDraw(); });
-// each movement in the model's terms (t₀, how long, D, μ, σ, θs, θe); hover one to see it on the
-// glyph and on the chart
-function duMovesDraw(tl) {
+// ---- the Movements tab: each movement's six values in the model (t₀ from its stroke's start). In a
+// hand variant each can be typed over: kept for this letter in the hand being edited, as
+// letters[name].moves (writer.js: movesOf; each entry knows its stroke by where it runs, so after a
+// new path it is not used). Hovering, or typing in, a row shows its movement on the glyph and the chart.
+const MV_COLS = [['t0', 't₀', 'When it starts, ms from its stroke\'s start. Later movements without a t₀ of their own move along'],
+  ['D', 'D', 'Its length, font units'],
+  ['mu', 'μ', 'Its delay: ln of seconds (a time scale: larger, slower)'],
+  ['sigma', 'σ', 'Its spread (larger: a longer, slower ending). μ stays as it is'],
+  ['thS', 'θs', 'Its direction at the start, degrees (0: right, 90: up)'],
+  ['thE', 'θe', 'Its direction at the end, degrees. θe − θs is how far it turns']];
+const mvDef = k => Object.assign({ hard: [-Infinity, Infinity], step: 1, digits: 2, unit: '' }, ((SETTINGS || {})._moves || {})[k]);
+const mvShow = (k, v) => { const t = v.toFixed(mvDef(k).digits); return +t === 0 ? (0).toFixed(mvDef(k).digits) : t; };
+const mvOwnShow = (k, v) => String(+v.toFixed(mvDef(k).digits + 1));
+const MV = { key: '', rows: [], cur: -1 };
+function mvClear() { duSvg.querySelectorAll('.mv-hl').forEach(e => e.remove()); $('du-speed-svg').querySelectorAll('.mv-hl').forEach(e => e.remove()); }
+function mvMark(i) {
+  mvClear();
+  if (!MV.rows[i] || !duName) return;
+  const { it, q } = MV.rows[i], g = duG();
+  let pts;
+  if (it.F) { const a = Math.floor(q.t0 / it.Fdt), b = Math.ceil((q.t0 + q.T) / it.Fdt); pts = it.F.slice(a, b + 1); }
+  else { pts = []; for (let j = 0; j < it.P.length; j++) if (it.c[j] >= q.s0 && it.c[j] <= q.s0 + q.L) pts.push(it.P[j]); }
+  if (it.dot && duFlip) duEl('circle', { class: 'mv-hl', cx: it.dot.c[0], cy: it.dot.c[1], r: it.dot.r * 1.3, fill: 'var(--ink)', 'fill-opacity': 0.3 }, duFlip);
+  if (!it.dot && pts.length > 1 && duFlip) duEl('polyline', { class: 'mv-hl', points: duPts(pts), fill: 'none', stroke: 'var(--trace)', 'stroke-opacity': 0.7, 'stroke-width': 0.9 * g.w, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }, duFlip);
+  const st = duSpeedState;
+  if (st) duEl('rect', { class: 'mv-hl', x: st.X(it.t0 + q.t0), y: 20, width: Math.max(1, st.X(it.t0 + q.t0 + q.T) - st.X(it.t0 + q.t0)), height: 146, fill: 'var(--ink)', 'fill-opacity': 0.08 }, $('du-speed-svg'));
+}
+// one value of a movement (row i) its own (v), or the hand's again (null; k null: all six)
+function mvSet(i, k, v) {
+  const { it, k: at } = MV.rows[i], mark = it.m.mark, w = duG().w;
+  const o = Object.assign({}, letterRaw(duName)), list = JSON.parse(JSON.stringify(o.moves || []));
+  let e = Anulekha.movesOf(list, mark, w);
+  if (!e) { e = { at: mark.at, n: mark.n, set: {} }; list.push(e); }
+  const vals = k === null ? {} : Object.assign({}, e.set[at]);
+  if (k !== null) { if (v === null) delete vals[k]; else vals[k] = v; }
+  if (Object.keys(vals).length) e.set[at] = vals; else delete e.set[at];
+  mvKeep(o, list.filter(x => Object.keys(x.set).length));
+}
+function mvKeep(o, list) {
+  o = Object.assign({}, o);
+  if (list.length) o.moves = list; else delete o.moves;
+  setLetterRaw(duName, o);
+  handSave(); renderHand();                      // (renderHand: the preview, the canvas and this table too)
+}
+function duMovesDraw() {
   const box = $('du-moves');
-  const rows = [];
-  tl.items.forEach((it, si) => it.m.movements().forEach((q, k) => rows.push({ it, si, k, q })));
-  const f0 = v => Math.round(v).toLocaleString();
-  box.innerHTML = `<table><thead><tr><th>#</th><th></th><th title="When its command starts (ms)">t₀</th><th title="How long it lasts (ms)">lasts</th><th title="Its length (font units)">D</th>
-    <th title="Its response time: ln of seconds, as fitted in the literature">μ</th><th title="Its spread">σ</th><th title="Its direction at the start">θs</th><th title="Its direction at the end">θe</th></tr></thead><tbody>` +
-    rows.map(({ it, si, k, q }, i) => `<tr class="mv" data-i="${i}"><td>${tl.items.length > 1 ? (si + 1) + '.' : ''}${k + 1}</td><td>${it.dot ? 'dot' : q.down ? 'down' : 'up'}</td><td>${f0(it.t0 + q.t0)}</td><td>${f0(it.dot ? it.T : q.T)}</td><td>${f0(q.D)}</td>
-      <td title="${(Math.exp(q.mu) * 1000).toFixed(0)} ms">${q.mu.toFixed(2)}</td><td>${q.sigma.toFixed(2)}</td><td>${q.thS.toFixed(0)}°</td><td>${q.thE.toFixed(0)}°</td></tr>`).join('') + '</tbody></table>';
-  const clear = () => { duSvg.querySelectorAll('.mv-hl').forEach(e => e.remove()); $('du-speed-svg').querySelectorAll('.mv-hl').forEach(e => e.remove()); };
+  if (!WS_MOVES || !duName || SK.live || !$('win').classList.contains('open')) return;
+  let tl = null, plain = null;
+  const free = !!HAND.draft.free, raw = letterRaw(duName), moves = free ? raw.moves || [] : [], g = duG();
+  try {
+    tl = duTimeline(g);
+    // the same without the changes, to say what each value would be
+    if (moves.length) { const o = Object.assign({}, raw); delete o.moves; plain = timeline(g, duCurrentPath(g), Object.assign({}, HAND.draft, { letters: Object.assign({}, HAND.draft.letters, { [duName]: o }) }), hashStr(duName) + duPlays); }
+  } catch (e) { tl = null; }
+  if (!tl || !tl.items.length || !tl.total) { MV.key = ''; MV.rows = []; box.innerHTML = '<div class="du-note">No pen path to time yet.</div>'; return; }
+  const was = plain ? plain.items.map(it => it.m.movements()) : null;
+  MV.rows = [];
+  tl.items.forEach((it, si) => it.m.movements().forEach((q, k) => MV.rows.push({ it, si, k, q, own: (!it.dot && it.m.own && it.m.own[k]) || {}, was: was && was[si] && was[si][k] })));
+  const nOwn = MV.rows.reduce((n, r) => n + Object.keys(r.own).length, 0);
+  const stale = moves.filter(e => !tl.items.some(it => !it.dot && it.m.mark && Anulekha.movesOf([e], it.m.mark, g.w)));
+  const key = JSON.stringify([view.pid, view.fid, duName, free, tl.items.map(it => it.dot ? 0 : it.m.movements().length)]);
+  if (key !== MV.key) {                          // another letter, path or kind: a new table (else only its values, so the box typed in keeps the focus)
+    MV.key = key; MV.cur = -1;
+    const many = tl.items.length > 1;
+    box.innerHTML = `<div class="du-note" id="mv-kind"></div><div class="mvwrap"><table class="${free ? '' : 'ro'}"><thead><tr><th></th>${MV_COLS.map(([k, label, tip]) => {
+        const D = mvDef(k); return `<th title="${esc(tip)}${free ? esc(`\n\n${D.hard[0]} to ${D.hard[1]}${D.unit ? ' ' + D.unit : ''}${D.why ? ': ' + D.why : ''}`) : ''}">${label}</th>`; }).join('')}<th></th></tr></thead><tbody>` +
+      MV.rows.map((r, i) => (many && r.k === 0 ? `<tr class="st"><td colspan="8">Stroke ${r.si + 1}<span data-st="${r.si}"></span></td></tr>` : '') +
+        (r.it.dot ? `<tr class="mv" data-i="${i}"><td>•</td><td colspan="7" style="text-align:left">a dot (a tap)</td></tr>`
+          : `<tr class="mv" data-i="${i}"><td></td>${MV_COLS.map(([k, label]) => `<td>${free ? `<input type="text" inputmode="decimal" data-k="${k}" aria-label="Movement ${many ? r.si + 1 + '.' : ''}${r.k + 1}: ${label}">` : `<span data-k="${k}"></span>`}</td>`).join('')}` +
+            `<td>${free ? '<button type="button" class="rs" title="All six the hand\'s own again" aria-label="Reset this movement">↺</button>' : ''}</td></tr>`)).join('') +
+      '</tbody></table></div><div class="du-note" id="mv-note" aria-live="polite"></div><div class="row" id="mv-btns" style="gap:6px;flex-wrap:wrap"></div>';
+    box.querySelectorAll('tr.mv').forEach(tr => mvWire(tr, +tr.dataset.i));
+  }
+  // the values
+  tl.items.forEach((it, si) => { const e = box.querySelector(`[data-st="${si}"]`); if (e) e.textContent = ` · from ${Math.round(it.t0).toLocaleString()} ms`; });
   box.querySelectorAll('tr.mv').forEach(tr => {
-    tr.onmouseenter = () => {
-      clear();
-      const { it, q } = rows[+tr.dataset.i], g = duG();
-      let pts;
-      if (it.F) { const a = Math.floor(q.t0 / it.Fdt), b = Math.ceil((q.t0 + q.T) / it.Fdt); pts = it.F.slice(a, b + 1); }
-      else { pts = []; for (let i = 0; i < it.P.length; i++) if (it.c[i] >= q.s0 && it.c[i] <= q.s0 + q.L) pts.push(it.P[i]); }
-      if (it.dot && duFlip) duEl('circle', { class: 'mv-hl', cx: it.dot.c[0], cy: it.dot.c[1], r: it.dot.r * 1.3, fill: 'var(--ink)', 'fill-opacity': 0.3 }, duFlip);
-      if (!it.dot && pts.length > 1 && duFlip) duEl('polyline', { class: 'mv-hl', points: duPts(pts), fill: 'none', stroke: 'var(--ink)', 'stroke-opacity': 0.45, 'stroke-width': 0.9 * g.w, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }, duFlip);
-      const st = duSpeedState;
-      if (st) duEl('rect', { class: 'mv-hl', x: st.X(it.t0 + q.t0), y: 20, width: Math.max(1, st.X(it.t0 + q.t0 + q.T) - st.X(it.t0 + q.t0)), height: 146, fill: 'var(--ink)', 'fill-opacity': 0.08 }, $('du-speed-svg'));
+    const r = MV.rows[+tr.dataset.i];
+    if (r.it.dot) return;
+    const c = tr.firstElementChild;
+    c.textContent = `${r.k + 1}${r.q.down ? '↓' : '↑'}`; c.title = `${r.q.down ? 'Down' : 'Up'}, lasts ${Math.round(r.q.T)} ms`;
+    tr.querySelectorAll('[data-k]').forEach(f => {
+      const k = f.dataset.k, has = k in r.own;
+      if (f.tagName !== 'INPUT') { f.textContent = mvShow(k, r.q[k]); return; }
+      f.classList.toggle('own', has);
+      f.title = has && r.was ? `Yours. Without your changes: ${mvShow(k, r.was[k])}` : '';
+      if (!(f === document.activeElement && f.dataset.typing)) f.value = has ? mvOwnShow(k, r.own[k]) : mvShow(k, r.q[k]);
+    });
+    const rs = tr.querySelector('.rs');
+    if (rs) rs.classList.toggle('off', !Object.keys(r.own).length);
+  });
+  const from = HAND.from && HAND.hands.find(h => h.name === HAND.from);
+  $('mv-kind').innerHTML = free ? `How this hand variant${from ? ` (${esc(from.name)})` : ''} writes ${esc(duName)}: yours in bold. Empty a box for the hand's own value.`
+    : 'Font form: the line is the font\'s, so these are only shown. <button type="button" class="linkbtn" data-a="hand">Change them in a hand variant</button>';
+  $('mv-btns').innerHTML = (nOwn ? `<button type="button" class="btn" data-a="clear" title="Every movement of this letter the hand's own again">Clear ${nOwn === 1 ? 'the change' : `all ${nOwn} changes`}</button>` : '') +
+    (stale.length ? `<span class="du-note">Changes to ${stale.length} stroke${stale.length > 1 ? 's' : ''} fit another path of this letter (or another Retrace loop), so they are not used.</span><button type="button" class="btn" data-a="stale">Remove them</button>` : '') +
+    (free && raw.moves ? handKeepBtn(duName) : '');
+  const on = (a, f) => { const b = box.querySelector(`[data-a="${a}"]`); if (b) b.onclick = f; };
+  on('hand', () => { HAND.draft.free = true; renderHand(); handSave(); duWsTabs(); });
+  on('clear', () => mvKeep(letterRaw(duName), stale));
+  on('stale', () => mvKeep(letterRaw(duName), moves.filter(e => !stale.includes(e))));
+  on('keep', handKeep);
+  if (MV.cur >= 0) mvMark(MV.cur);               // (the canvas was drawn again)
+}
+function mvWire(tr, i) {
+  tr.onmouseenter = () => mvMark(i);
+  tr.onmouseleave = () => { if (MV.cur >= 0) mvMark(MV.cur); else mvClear(); };
+  tr.addEventListener('focusin', () => { MV.cur = i; mvMark(i); });
+  tr.addEventListener('focusout', () => { if (MV.cur === i) { MV.cur = -1; mvClear(); } });
+  const rs = tr.querySelector('.rs');
+  if (rs) rs.onclick = () => mvSet(i, null, null);
+  tr.querySelectorAll('input').forEach(f => {
+    const k = f.dataset.k, D = mvDef(k);
+    const note = t => { $('mv-note').textContent = t; };
+    const back = () => { delete f.dataset.typing; const r = MV.rows[i]; f.value = k in r.own ? mvOwnShow(k, r.own[k]) : mvShow(k, r.q[k]); };
+    const set = v => { delete f.dataset.typing; note(''); mvSet(i, k, v); };
+    const commit = () => {
+      if (!f.dataset.typing) return;             // nothing typed: a look is not a change
+      const t = f.value.trim().replace(',', '.').replace('−', '-');
+      if (t === '') { if (k in MV.rows[i].own) set(null); else back(); return; }
+      const v = Number(t);
+      if (!isFinite(v) || v < D.hard[0] || v > D.hard[1]) {
+        back(); f.classList.add('bad'); setTimeout(() => f.classList.remove('bad'), 1600);
+        note(`${MV_COLS.find(c => c[0] === k)[1]}: ${D.hard[0]} to ${D.hard[1]}${D.unit ? ' ' + D.unit : ''}`);
+        return;
+      }
+      set(+v.toFixed(D.digits + 1));
     };
-    tr.onmouseleave = clear;
+    f.onfocus = () => f.select();
+    f.oninput = () => { f.dataset.typing = '1'; };
+    f.onblur = commit;
+    f.onkeydown = e => {
+      if (e.key === 'Tab') return;
+      e.stopPropagation();                       // typing here is not a shortcut
+      if (e.key === 'Enter') { e.preventDefault(); commit(); f.blur(); }
+      else if (e.key === 'Escape') { e.preventDefault(); back(); f.blur(); }
+      else if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
+        e.preventDefault();
+        const r = MV.rows[i], typed = f.dataset.typing ? Number(f.value.trim().replace(',', '.').replace('−', '-')) : NaN;
+        const cur = isFinite(typed) && f.value.trim() ? typed : k in r.own ? r.own[k] : r.q[k];
+        const v = cur + (e.key === 'ArrowUp' ? 1 : -1) * D.step * (e.shiftKey ? 10 : 1);
+        set(+Math.min(D.hard[1], Math.max(D.hard[0], v)).toFixed(D.digits + (k in r.own ? 1 : 0)));
+      }
+    };
   });
 }
 function duSpeedDraw() {
@@ -3305,9 +3527,8 @@ function duSpeedDraw() {
   if (box.hidden) return;
   let tl;
   try { tl = duTimeline(duG()); } catch (e) { tl = null; }
-  if (!tl || !tl.items.length || !tl.total) { $('du-speed-svg').textContent = ''; $('du-moves').innerHTML = ''; note.textContent = 'No pen path to time yet.'; return; }
+  if (!tl || !tl.items.length || !tl.total) { $('du-speed-svg').textContent = ''; note.textContent = 'No pen path to time yet.'; return; }
   const st = duSpeedState = drawSpeed($('du-speed-svg'), tl, 190);
-  duMovesDraw(tl);
   note.textContent = `${tl.items.length} stroke${tl.items.length === 1 ? '' : 's'}, ${st.pulses} pulse${st.pulses === 1 ? '' : 's'}, ${(tl.total / 1000).toFixed(2)} s; fastest ${Math.round(st.fastest).toLocaleString()} units/s (the panel's Handwriting). ` +
     'Bold: the pen\'s speed along the path. Thin: each lognormal pulse (added as vectors, so they cancel where the path turns back). ○: where two pulses meet. Shaded: the pen in the air.';
 }
@@ -3417,7 +3638,7 @@ document.addEventListener('keydown', e => {
   if (k === 'ArrowLeft' || k === 'ArrowRight') { e.preventDefault(); stepWin(k === 'ArrowLeft' ? -1 : 1); return; }
   if (k === ' ') { e.preventDefault(); if (document.activeElement && document.activeElement.blur) document.activeElement.blur(); duPlay(); return; }
   if (k === '?') { e.preventDefault(); togglePop($('du-help'), $('du-help-pop')); return; }
-  if (k.toLowerCase() === 'h') { e.preventDefault(); wsSetTab(wsTab() === 'hand' ? 'font' : 'hand'); return; }
+  if (k.toLowerCase() === 'h') { e.preventDefault(); wsSetTab(wsKind() === 'hand' ? 'font' : 'hand'); return; }
   if (k === 'Enter' && !(e.target.closest && e.target.closest('button, a, input, select, textarea'))) { e.preventDefault(); duLooksRight(false); return; }
   const tool = { t: 'trace', s: 'split', v: 'move', m: 'merge', x: 'delete', c: 'corner' }[k.toLowerCase()];
   if (tool) { e.preventDefault(); setTool(tool === TOOL && !e.shiftKey ? 'trace' : tool, e.shiftKey); return; }

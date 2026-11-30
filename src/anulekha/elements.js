@@ -275,6 +275,8 @@ body.anulekha-pen-mode anulekha-text[pen] :is(input[type="text"], textarea) { cu
       .map(h => {
         const settings = Object.fromEntries(Object.entries(h.settings).filter(([k]) => k in A.STYLE && k !== 'free'));
         if (h.settings.free === true) settings.free = true;          // a hand variant
+        const L = h.settings.letters;                                // its own settings for single letters
+        if (L && typeof L === 'object' && !Array.isArray(L)) settings.letters = L;
         return { name: h.name.trim(), settings };
       });
   }

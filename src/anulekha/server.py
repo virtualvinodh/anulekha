@@ -26,6 +26,7 @@ GET / POST /api/projects/P/texts, DELETE …/texts/NAME. The page is app/index.h
 import http.server
 import io
 import json
+import math
 import os
 import re
 import shutil
@@ -131,7 +132,37 @@ class Store:
     # each setting's accepted range: the hard limits of the package's settings.json (the editor's sliders
     # read the same table: their span, step, scale, and why)
     HANDWRITING = {k: bool if v.get("bool") else tuple(v["hard"]) for k, v in SETTINGS.items() if not k.startswith("_")}
+    LINKED = {k for k, v in SETTINGS.items() if not k.startswith("_") and v.get("linked")}     # 0: as its partner
     LETTERS_MAX = 20000         # a hand's own settings for single letters: {glyph name: {setting: value}}
+    MOVES = {k: tuple(v["hard"]) for k, v in SETTINGS["_moves"].items()}      # a movement's own values
+    MOVES_MAX, MOVEMENTS_MAX = 200, 1000                                      # strokes a letter, movements a stroke
+
+    @classmethod
+    def check_moves(cls, name, moves):
+        """A letter's changed movements in a hand: [{"at": [5 points along the stroke], "n": how many
+        movements it has, "set": {movement (from 0): {"t0" | "D" | "mu" | "sigma" | "thS" | "thE": value}}}]."""
+        num = lambda v: isinstance(v, (int, float)) and not isinstance(v, bool) and math.isfinite(v)
+        bad = lambda what: ValueError(f"letters: {name}: moves: {what}")
+        if not isinstance(moves, list) or len(moves) > cls.MOVES_MAX: raise bad("a list, one entry per stroke")
+        out = []
+        for e in moves:
+            if not isinstance(e, dict) or set(e) - {"at", "n", "set"}: raise bad("an entry has at, n and set")
+            at, n, sets = e.get("at"), e.get("n"), e.get("set")
+            if not isinstance(at, list) or len(at) != 5 or not all(isinstance(p, list) and len(p) == 2 and all(map(num, p)) for p in at):
+                raise bad("at: five points")
+            if not isinstance(n, int) or isinstance(n, bool) or not 1 <= n <= cls.MOVEMENTS_MAX: raise bad("n: how many movements the stroke has")
+            if not isinstance(sets, dict): raise bad("set: a map of movement to values")
+            keep = {}
+            for i, vals in sets.items():
+                if not (i.isascii() and i.isdigit() and str(int(i)) == i and int(i) < n): raise bad(f"no movement {i!r} of {n}")
+                if not isinstance(vals, dict): raise bad(f"movement {i}: a map of values")
+                for k, v in vals.items():
+                    if k not in cls.MOVES: raise bad(f"no value {k!r}")
+                    lo, hi = cls.MOVES[k]
+                    if not num(v) or not lo <= v <= hi: raise bad(f"{k}: {lo} to {hi}")
+                if vals: keep[i] = dict(vals)
+            if keep: out.append(dict(at=at, n=n, set=keep))
+        return out
 
     @classmethod
     def check_handwriting(cls, h):
@@ -144,7 +175,9 @@ class Store:
                 for name, st in v.items():
                     if not isinstance(name, str) or not name or len(name) > 200: raise ValueError("letters: a glyph name")
                     if not isinstance(st, dict) or {"free", "response", "letters"} & set(st): raise ValueError(f"letters: {name}: a map of settings")
-                    st = cls.check_handwriting(st)
+                    moves = cls.check_moves(name, st["moves"]) if "moves" in st else []
+                    st = cls.check_handwriting({k2: v2 for k2, v2 in st.items() if k2 != "moves"})
+                    if moves: st["moves"] = moves
                     if st: letters[name] = st
                 if letters: out[k] = letters
                 continue
@@ -152,6 +185,9 @@ class Store:
             if cls.HANDWRITING[k] is bool:
                 if not isinstance(v, bool): raise ValueError(f"{k}: true or false")
                 out[k] = v
+                continue
+            if k in cls.LINKED and v == 0 and not isinstance(v, bool):
+                out[k] = 0
                 continue
             lo, hi = cls.HANDWRITING[k]
             if not isinstance(v, (int, float)) or isinstance(v, bool) or not lo <= v <= hi: raise ValueError(f"{k}: {lo} to {hi}")

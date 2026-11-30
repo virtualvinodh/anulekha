@@ -169,8 +169,8 @@ stroke widths); with it off they barely change shape.
 Other hand settings (`writer.js` STYLE): sizeLaw, ovSmooth/ovSharp (Flow), cutDeg, split, lift,
 pauses, variation (slow AR(1) drift at joins, shared by both movements), shake (fresh turns,
 high-passed so the line wobbles without wandering), curve (bends tighter/wider, stroke keeps its
-length), tilt (every θ turned), slant (a shear, `Anulekha.lean`), downSigma/downMu (down-strokes'
-own σ, μ), joinSmooth, cornerDeg, loop. Dots: a tap of `DOT_TIME` (0.55) × a short movement's time.
+length), tilt (every θ turned), slant (a shear, `Anulekha.lean`), sigmaDown/peakDown (down-strokes'
+own σ, μ; 0 = linked, see **Up / down link**), joinSmooth, cornerDeg, loop. Dots: a tap of `DOT_TIME` (0.55) × a short movement's time.
 
 **Retrace loop** (`loop`, stroke widths, hand variants only; 2026-11-26): `cornerPoints` finds each
 back-and-forth in a stroke (an edge then its reverse, extended outwards: out s0..s1, back s1..s2);
@@ -323,7 +323,7 @@ panel's `HAND.peekPath`); the letter preview keeps the letter after playing. Gly
 Delete / Corner, one-shot unless kept; one status line; one undo per glyph (`HIST`); chips; Save n fixes; "?"
 holds the rules: the UI/UX review (2026-11-26) asked for little text on screen; ✓ Looks right marks a
 glyph reviewed, fixes file `reviewed` list, filters "To check" / "Reviewed"), guesses with costs, Play, playback speed ½×–4× or any, edge/node ids,
-speed profile with a per-movement table t0 / lasts / D / μ / σ / θs / θe); Writing habits panel;
+speed profile; the per-movement table is the Movements tab, below); Writing habits panel;
 **Pens** (2026-11-30, hand variants): STYLE penWidth (1.15 = the old HAND_PEN), flat, nibAngle, nibThin;
 `penOf(style, w)` -> round {width} | flat {width, hx, hy (the nib's half vector), thin, step}; the ink of a flat nib
 = `nibQuads` over `nibPts` (points ~0.1 w apart: the free line has one per ms, 246 KB of path per glyph before),
@@ -331,6 +331,33 @@ one four-sided piece per step, all wound the same way (nonzero fill), over a thi
 the pen goes (writer reveal, the editor's animate), at rest in handInk / hfInk (`penInkSVG`). Dots stay discs.
 Not in font form (FONT_FORM). Defaults: identical ink. Fixed with it: handSave's reply no longer overwrites a
 change made while it was on its way (a tick lost after a kind switch).
+**Movements** (2026-11-30; the owner: "expose the 6 parameters in a separate tab", editable; hand variants only):
+the workspace's third tab (`WS_MOVES`, beside either kind; `duMovesDraw`, `MV`, `mvSet`). Kept as
+`letters[glyph].moves` = `[{at, n, set: {"i": {t0, D, mu, sigma, thS, thE}}}]`, one entry per stroke, found by
+geometry, not by its place in the path: `at` = 5 points along it (so a closed stroke written the other way is
+another), `n` = its number of movements (`movesOf`, within 0.5 w). No match = not used (the tab says so and
+offers Remove); a changed Retrace loop can change n too. Values are absolute and literal (θ not wrapped; θe − θs is the turn;
+t0 from the stroke's start), and each replaces only its own number: σ alone keeps μ (pure model, so the rise
+changes, unlike the hand's σ slider); D, θ after tilt and curvature, without the length rebalancing; later movements
+without a t0 follow by the usual rule; Tc (so Keep the start times) is unchanged by μ / σ; no peak guard on a set t0;
+variation / shake come on top (not on a set t0). Font form drops `moves` (`handStyle`) and the tab is read-only. Limits:
+`settings.json` `_moves` (measured over 3,679 Ikshu movements), server `check_moves`. Checked (302 stroke × hand
+cases): own values typed back = the same line (1e-13 w), each typed value changes nothing else but later t0s; without
+`moves` identical to before; editor's line = a page's, exactly, through save, package and Try it.
+Fixed with it: pages (`normHands`) and the editor's Import dropped a hand's `letters`, so per-letter settings
+never reached pages. `letterOwn` = a letter's settings without `moves` (`letterRaw` = all). The canvas's frame
+(`duFrame`) takes in the hand's whole line and stays put during a trace or drag.
+**Up / down link** (2026-12-01; the owner: "have them have a link and it can be broken and they're independent"):
+σ and μ each have a chain button (`linkRow`, `.lk`); linked (default) one value, broken two rows (↑ up = sigma / peak,
+↓ down = sigmaDown / peakDown), neither moves the other. Linking again: both take the up value. Per letter too (0 = linked in
+that letter; breaking it where the hand is broken gives the hand's down value back). Up / down is **ours** (a movement
+that ends lower than it starts is down), the model only has a σ, μ per movement; the slider's σ also moves the model's μ
+(keeps the rise time). The old multipliers downSigma / downMu are still drawn (library) and accepted (server), used only
+where sigmaDown / peakDown is 0; the editor turns them into values when hands come in (project, import:
+`unmultiplied`, letters too; left alone if a value would be out of range), saved with the next save. Checked: six
+hands with the owner's own multipliers, with and without variation, identical as multipliers and as values; up
+changed: 948 down-strokes unchanged. Pages need this library for hands with sigmaDown / peakDown (an older one draws them linked).
+`duOwnDraw` refreshes "This letter only" when the hand changes.
 **Setting ranges** (2026-11-30; before: picked by eye, two lists that disagreed): `settings.json` (package data)
 is the one table: hard (server's `HANDWRITING`, derived), span (the slider), step, log, scale / unit / prefix /
 words, why. Measured with a sweep (scratch `sweep.js`: 80 Ikshu strokes, a variant, each setting alone; the
@@ -393,7 +420,8 @@ light/dark, own dialogs.
 2. One source of truth for Ikshu's ductus (the project vs Ikshu's pipeline).
 3. Ductus variants per font (several stroke orders shipped in one package, a second menu).
 4. "Load hands…" inside the library's hand menu (the demo has its own button).
-5. Per-movement editing in the table (per-letter settings are done: `letters`); per-letter ranking
+5. Copy / paste of a letter's hand settings and movements; per-letter timing for every hand (kept in the ductus,
+   font form too) and a cusp setting (proposed, not decided; per-movement editing is done: Movements); per-letter ranking
    weights (the Path tab only picks guesses); one letter panel for several selected letters.
 6. Pens: ink thinner at speed, nib angle; slant/tilt exist.
 7. A font export of a hand (stroked free-hand paths -> OTF), skipped for now.
