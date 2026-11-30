@@ -633,6 +633,7 @@ async function showFont(pid, fid) {
       <span class="note" id="cmsg"></span>
       <span style="flex:1"></span>
       <button class="btn" id="saveall" hidden></button>
+      <a class="btn" id="try-font" target="_blank" rel="noopener" title="A sample page: type text and watch this font written, as a page would show it (saved fixes and hands)">Try it ↗</a>
       <a class="btn" id="export-pkg" title="One file for web pages: this font, its pen paths and the project's hands">Export package</a>
     </div>
     <div class="ftabs" id="ftabs"></div>
@@ -667,6 +668,7 @@ async function showFont(pid, fid) {
     .then(ff => { document.fonts.add(ff); document.documentElement.style.setProperty('--projfont', `"${fam}"`); }).catch(() => {});
   $('compute').onclick = () => (rankChanged() ? applyHabits() : startCompute());
   $('compute-more').onclick = () => togglePop($('compute-more'), $('rank-pop'));
+  $('try-font').href = `/try?project=${enc(pid)}&font=${enc(fid)}`;
   $('export-pkg').href = `/api/projects/${enc(pid)}/fonts/${enc(fid)}/package`;
   $('export-pkg').setAttribute('download', `${fid}.anulekha`);
   $('pcancel').onclick = () => api(`/${enc(pid)}/fonts/${enc(fid)}/compute`, { method: 'DELETE' });

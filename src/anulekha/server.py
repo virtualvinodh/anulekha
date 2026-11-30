@@ -16,7 +16,7 @@ anulekha serve: the editor as a local app. Projects are folders under one direct
 API (JSON): GET/POST /api/projects; GET /api/projects/P; POST /api/projects/P/fonts (the file as
 the body, its name in X-Filename: a .ttf / .otf, or a .zip holding a .ufo); DELETE …/fonts/F;
 GET …/fonts/F/glyphs; POST / GET / DELETE …/fonts/F/compute (start, progress, cancel);
-GET …/fonts/F/ductus; POST …/fonts/F/fixes {ductus, paths, joins, together, apart}; POST …/profile;
+GET /try?project=ID&font=ID: a sample page for a font (its package, written by the library); GET …/fonts/F/ductus; POST …/fonts/F/fixes {ductus, paths, joins, together, apart}; POST …/profile;
 POST …/fonts/F/graph {glyph, graph}: the glyph's centreline with those edits, ranked again (not saved):
 {entry (compact, uncut), problems};
 POST …/fonts/F/preview; GET …/fonts/F/package (the .anulekha for pages); POST …/handwriting {handwriting}; POST …/hands {hands: [{name, settings}]}; GET / POST …/fonts/F/categories {categories: [...]} (the whole list);
@@ -34,12 +34,16 @@ import time
 import zipfile
 from importlib import resources
 from urllib.parse import unquote, urlparse
+from pathlib import Path
 
 from .build import check_fix, compute, edited, refinalize
 from .paths import finalize
 from .compact import compact, compact_units, entry as compact_entry
 from .fontfile import read_glyphs
 from .profile import INDIC, Profile
+
+# HarfBuzz for the sample page (/try): the repository's copy, beside the package in a source checkout
+HARFBUZZ = Path(str(resources.files(__package__))).parent.parent / "demo" / "vendor" / "harfbuzzjs"
 
 FONT_EXT = (".ttf", ".otf")
 
@@ -511,6 +515,17 @@ def make_handler(store):
                 return self.send_file(app_dir.joinpath("index.html").read_bytes(), "text/html; charset=utf-8")
             if method == "GET" and path in ("/lib/writer.js", "/lib/elements.js"):
                 return self.send_file(pkg.joinpath(path[5:]).read_bytes(), "text/javascript; charset=utf-8")
+            # the sample page for a font (?project=ID&font=ID) and the HarfBuzz it shapes with (the
+            # repository's demo/vendor copy: there in a source checkout)
+            if method == "GET" and path in ("/try", "/try/"):
+                return self.send_file(app_dir.joinpath("try.html").read_bytes(), "text/html; charset=utf-8")
+            if method == "GET" and path.startswith("/lib/harfbuzz/"):
+                name = path.rsplit("/", 1)[1]
+                types = {"index.mjs": "text/javascript; charset=utf-8", "harfbuzz.js": "text/javascript; charset=utf-8", "harfbuzz.wasm": "application/wasm"}
+                f = HARFBUZZ / name
+                if name not in types or not f.is_file():
+                    return self.send_json({"error": "HarfBuzz is not here (demo/vendor/harfbuzzjs)"}, 404)
+                return self.send_file(f.read_bytes(), types[name])
             parts = [unquote(p) for p in path.strip("/").split("/")]
             if parts[:2] != ["api", "projects"]:
                 return self.send_json({"error": "not found"}, 404)

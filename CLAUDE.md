@@ -268,6 +268,12 @@ analysis.
 Projects (folders with `anulekha.json`, `fonts/`, `fixes/<font>.json`, `texts/`, `categories/`,
 `build/<font>/`). Drop TTF / OTF / zipped UFO; Compute (parallel, cached); grid with one shared
 scale per font (5th-95th percentile frame) and a Size slider; categories (drag selected glyphs);
+**Try it ↗** (2026-11-30): `app/try.html` at `/try?project=&font=` (read fresh per request; no
+query: a font picker), the font's package from `…/package`, the library from `/lib/`, HarfBuzz from
+`/lib/harfbuzz/` (served from the repo's `demo/vendor/harfbuzzjs`, so a source checkout). Write
+writes only the text box's output (`write="#output"`); the pen works on the letter grid too. The
+font's own script = the 128-character block with most letters, Latin / Latin-1 / general
+punctuation only if nothing else.
 the font page (2026-11-26, the owner's layout): the Handwriting on top (`#handbar`; settings left,
 sliders in columns; folds to a summary line), the grid below, and beside it the letter clicked
 (`#letter`: its preview, the hand's preview moved here, played at once on a click and on picking a

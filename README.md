@@ -45,6 +45,11 @@ decompression), registers the font for the page's text, shapes with its bytes an
 menu. A page opened from disk cannot fetch: it carries the zip inside, base64 in a script element,
 and says `package="#that-id"` (Ikshu's `ikshu-offline.html` does).
 
+**Try it ↗** (the font page's toolbar) opens a sample page for the font, `/try?project=ID&font=ID`: the
+font as Export package makes it (saved pen paths, fixes and hands), your own text (remembered per font, or one
+of the project's texts) written by the library's elements with the control panel, the ✎ pen, every letter with
+a pen path (the font's own script first). Save in the editor, then Reload font.
+
 **On a page** (the elements): `<anulekha-font … hands="hands.json" presets>` offers hands (the
 editor's Export hands file; `presets`: the library's Fluent, Careful, Unsteady too), and
 `<anulekha-controls>` then has a hand menu beside the speed: Default, then **Font form** and **Hand
