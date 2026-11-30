@@ -22,4 +22,4 @@ anulekha = "anulekha.cli:main"
 where = ["src"]
 
 [tool.setuptools.package-data]
-anulekha = ["writer.js", "elements.js", "app/*"]
+anulekha = ["writer.js", "elements.js", "settings.json", "app/*"]

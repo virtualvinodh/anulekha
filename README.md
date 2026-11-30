@@ -89,9 +89,18 @@ Saved in `anulekha.json` (`hands`).
 **Keep the start times** (a tick box, on by default): as in the model, when each stroke starts
 comes from Tempo and Flow, and σ and μ change only the strokes, so they change how much the strokes
 overlap (off: each start waits for the changed stroke before it, and σ and μ act like a second
-tempo; the default hand is the same either way; Hand variants only). The variants tab shows the
-main settings; the rest (size law, pen-up time, pauses, down-strokes' own σ and μ, the free-hand
-fit's joins and corners) are under Advanced. Variants have Tilt (every direction turned), Slant
+tempo; the default hand is the same either way; Hand variants only). The settings are in three groups, by
+what they change (measured: a variant's line and its timing with each setting changed alone): **Speed**
+(Tempo, Pen-up time, Pauses; in font form also New movement at and Pieces): the timing only, the letter stays
+the same; **Speed and shape** (Flow smooth / corners, σ, μ, Variation; under More: Bigger takes longer,
+Down-strokes σ / μ, Keep the start times): timing that also moves a variant's line, as overlapping strokes
+round the corners; **Shape** (Curvature, Tilt, Slant, Shakiness, Retrace loop; under More: Smooth joins,
+Corners from): the line itself, the timing as it was. Font form shows Speed only; the letter panel's overrides
+use the same groups. Each value can be typed (click it: Enter, Esc, ↑ / ↓ a step, Shift ten), past the slider's
+range up to what is accepted. The ranges are one table, `settings.json` in the package (the server's check and
+the sliders): the slider covers the useful part (measured: the letter within about 1–1.5 stroke widths of the font,
+the timing within about ×2), the accepted range a little beyond; tempo, μ, pen-up time, down-strokes and
+curvature slide on a ratio scale; each setting's tooltip gives its reason. Variants have Tilt (every direction turned), Slant
 (a lean, like italics) and Retrace loop (where the pen goes straight back over a line, as at the foot of
 Y's stem, it comes back beside it instead: a loop that opens towards where the pen goes next; it shows
 open from about 1.3 stroke widths). Under the speed profile, the glyph window lists every movement in the model's terms:
@@ -139,7 +148,12 @@ history per glyph: strokes, guesses, splits, skeleton edits), View (edge ids, no
 profile, the path as text) and "?" (the rules); tools down the side: **Trace** (the default: draw
 it as written, fitted onto the centreline; double-click the line to split it), **Split** (a tap),
 **Move**, **Merge**, **Delete**, **Corner** (make a turn sharp, mark a junction sharp, or undo a corner); one status line under the canvas; on the right the glyph's name and
-character, chips for its state (Auto, Guess #2, Traced, splits, skeleton edits, not saved, flags),
+character, chips for its state (Auto, Guess #2, Traced, splits, skeleton edits, not saved, flags), **Ductus** at the top
+(always shown, below), and under it two tabs, **Font form** and **Hand** (the handwriting's settings of that kind:
+picking one makes the hand being edited that kind, so the canvas shows the chosen ductus that way, the font traced or
+the hand's own form; under them "This letter only", the letter's own settings, as in the letter panel); with a hand
+variant the letter is shown as the hand draws it, at rest (hidden while it plays, back after; redrawn when the hand
+changes); hovering a guess plays it (the letter panel's guesses too),
 the guesses as small drawings (where each stroke starts, which way it goes, what is walked twice,
 dashed; the cost under each; hover shows one on the canvas; click or 1–9 picks), Revert to Auto, **✓ Looks right** (Enter: marks the glyph reviewed and goes
 to the next; the grid's "To check" lists those worth checking that are neither reviewed nor fixed,

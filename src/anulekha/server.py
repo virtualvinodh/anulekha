@@ -43,6 +43,8 @@ from .compact import compact, compact_units, entry as compact_entry
 from .fontfile import read_glyphs
 from .profile import INDIC, Profile
 
+# the handwriting settings' limits (hard, the slider's span, step, why): one table for this check and the editor
+SETTINGS = json.loads(resources.files(__package__).joinpath("settings.json").read_text(encoding="utf-8"))
 # HarfBuzz for the sample page (/try): the repository's copy, beside the package in a source checkout
 HARFBUZZ = Path(str(resources.files(__package__))).parent.parent / "demo" / "vendor" / "harfbuzzjs"
 
@@ -126,10 +128,9 @@ class Store:
             return INDIC
 
     # the handwriting: how the pen moves (writer.js STYLE); no recompute, the paths stay
-    HANDWRITING = {"tempo": (80, 1500), "sizeLaw": (0, 1), "ovSmooth": (0, 0.9), "ovSharp": (0, 0.9), "sigma": (0.1, 1.2),
-                   "peak": (0.2, 0.95), "cutDeg": (10, 180), "split": (1, 4), "lift": (0.2, 4), "pauses": (0, 4), "variation": (0, 1),
-                   "curve": (0, 2), "free": bool, "joinSmooth": (0, 1), "cornerDeg": (30, 180), "shake": (0, 1), "response": bool,
-                   "downSigma": (0.3, 3), "downMu": (0.3, 3), "tilt": (-45, 45), "slant": (-45, 45), "loop": (0, 3)}
+    # each setting's accepted range: the hard limits of the package's settings.json (the editor's sliders
+    # read the same table: their span, step, scale, and why)
+    HANDWRITING = {k: bool if v.get("bool") else tuple(v["hard"]) for k, v in SETTINGS.items() if not k.startswith("_")}
     LETTERS_MAX = 20000         # a hand's own settings for single letters: {glyph name: {setting: value}}
 
     @classmethod
@@ -522,6 +523,8 @@ def make_handler(store):
             path = urlparse(self.path).path
             if method == "GET" and path in ("/", "/index.html"):
                 return self.send_file(app_dir.joinpath("index.html").read_bytes(), "text/html; charset=utf-8")
+            if method == "GET" and path == "/lib/settings.json":
+                return self.send_file(pkg.joinpath("settings.json").read_bytes(), "application/json")
             if method == "GET" and path in ("/lib/writer.js", "/lib/elements.js"):
                 return self.send_file(pkg.joinpath(path[5:]).read_bytes(), "text/javascript; charset=utf-8")
             # the sample page for a font (?project=ID&font=ID) and the HarfBuzz it shapes with (the

@@ -311,13 +311,30 @@ JSON(HAND.draft); `handPreview` calls `hfRefresh`, 250 ms debounce; switching ki
 grid). The Hand tab is titled "Overrides for NAME". **Grid ▾** (`GRID_OPTS`, one entry per setting:
 group, key, label, kind check | choice, def, tip, redraw; `GOPT` in localStorage `anulekha.grid`;
 Size stays `anulekha.zoom`): hover play / speed (`animate`'s `speed`) / keep playing / arrows and
-dots; cards: pen path, hand forms. Add new grid settings there. The workspace's Hand drawer (H) borrows `#hand` and gives it back to
-`#handbar`. Glyph workspace (in place of the grid, `…/g/NAME` in the address; tools Trace / Split / Move / Merge /
+dots; cards: pen path, hand forms. Add new grid settings there. The workspace's Font form / Hand tabs (H switches; the Hand drawer and its top-bar button are gone, 2026-11-30)
+borrow `#hand` (`duHandHere`) and give it back to
+`#handbar`. The workspace's right column: Ductus always on top, under it tabs Font form / Hand (`duWsTabs`; the tab
+is HAND.draft.free, a click sets it), so a ductus picked shows in the kind chosen; the panel's own kind tabs hidden there;
+"This letter only" under them (`renderLetterHand(n, body, redraw)`, the letter panel's Hand tab too, renamed
+Path -> Ductus there); a hand variant's letter at rest on the canvas
+(`.du-handform`, handInk of duTimeline; hidden while `duPlay` animates, back when `animate` ends with setRaf(0);
+`handPreview` redraws the canvas when the workspace is open); guess hover plays (`duPeek` + duPlay; the letter
+panel's `HAND.peekPath`); the letter preview keeps the letter after playing. Glyph workspace (in place of the grid, `…/g/NAME` in the address; tools Trace / Split / Move / Merge /
 Delete / Corner, one-shot unless kept; one status line; one undo per glyph (`HIST`); chips; Save n fixes; "?"
 holds the rules: the UI/UX review (2026-11-26) asked for little text on screen; ✓ Looks right marks a
 glyph reviewed, fixes file `reviewed` list, filters "To check" / "Reviewed"), guesses with costs, Play, playback speed ½×–4× or any, edge/node ids,
 speed profile with a per-movement table t0 / lasts / D / μ / σ / θs / θe); Writing habits panel;
-Handwriting panel (tabs Font form / Hand variants, each with its presets and saved hands, ★ on
+**Setting ranges** (2026-11-30; before: picked by eye, two lists that disagreed): `settings.json` (package data)
+is the one table: hard (server's `HANDWRITING`, derived), span (the slider), step, log, scale / unit / prefix /
+words, why. Measured with a sweep (scratch `sweep.js`: 80 Ikshu strokes, a variant, each setting alone; the
+free-hand points are relative to the stroke's start: add it). Span: worst stray ≲ 1–1.5 w and timing ≲ ×2;
+hard a little past. Literature found nothing handwriting-specific for σ / μ (speech fits σ 0.12–0.15, μ −1.5;
+a calligraphy model fixes σ 0.1), so the measurement decides. Curvature keeps hard 0 (Grantha's workbench has
+it). Editor: `ctlRow` / `ctlWire` (slider over the span, log where marked; the value typed, to a tenth of the
+step; beyond the span: slider pinned, `.beyond`), `/lib/settings.json` loaded with the font page.
+Handwriting panel (settings in `HAND_GROUPS`: Speed / Speed and shape / Shape, each its More, by what they
+change: measured 2026-11-30, a variant's line and timing per setting; add a new setting to its group; the
+letter panel's overrides use them too) (tabs Font form / Hand variants, each with its presets and saved hands, ★ on
 font form only, keep the start times on variants, preview with attempts); Written as one (texts -> joins); Export package. Monochrome
 light/dark, own dialogs.
 
