@@ -109,11 +109,11 @@ changes), so a change shows across the whole grid. **Grid ▾** (beside the filt
 shows them: Size; on hover, Play it, its speed (½×–8×), Keep playing, Arrows and start dots; on the
 cards, Pen path (font form) and Hand forms (hand variants). Kept in the browser, not the project. The **Handwriting** sits above the grid (Hide folds it to one
 line: the kind of hand, which hand, how many letters have their own settings). A click on a glyph
-shows it beside the grid: written in the current hand (Play, its speed profile), with two tabs:
-**Hand**, "Overrides for …": how this hand writes that letter alone (every setting of its kind; an override is bold,
+shows it beside the grid, written in the current hand at once (Play again, its speed profile), with two tabs:
+**Path** (first: its fix in chips and its guesses as small drawings; a click picks one and writes it
+in the preview; Save fixes) and **Hand**, "Overrides for …": how this hand writes that letter alone (every setting of its kind; an override is bold,
 ↺ gives it the hand's again; kept with the hand, so each saved hand has its own; "Save to …" keeps it
-in the saved hand it came from), and **Path**, its fix in chips and its guesses as small drawings (a
-click picks one; Save fixes). A double-click (or Enter, or Workspace ↗) opens the **glyph workspace** in place of the grid (its address,
+in the saved hand it came from). A double-click (or Enter, or Workspace ↗) opens the **glyph workspace** in place of the grid (its address,
 `#/p/…/f/…/g/NAME`, reopens it; Back returns to the grid): the canvas always fits the glyph; a bar
 with the list being walked ("Worth checking 12 / 393", ← →), Play and its speed, Undo / Redo (one
 history per glyph: strokes, guesses, splits, skeleton edits), View (edge ids, node ids, the speed

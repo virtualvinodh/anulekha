@@ -270,8 +270,9 @@ Projects (folders with `anulekha.json`, `fonts/`, `fixes/<font>.json`, `texts/`,
 scale per font (5th-95th percentile frame) and a Size slider; categories (drag selected glyphs);
 the font page (2026-11-26, the owner's layout): the Handwriting on top (`#handbar`; settings left,
 sliders in columns; folds to a summary line), the grid below, and beside it the letter clicked
-(`#letter`: its preview, the hand's preview moved here, and tabs Hand = its own settings in the hand
-being edited, Path = chips + guesses to pick + Save fixes; `HAND.from` is the saved hand last taken
+(`#letter`: its preview, the hand's preview moved here, played at once on a click and on picking a
+guess; tabs Path (first, the default: chips + guesses to pick + Save fixes) and Hand = its own
+settings in the hand being edited; `HAND.from` is the saved hand last taken
 up, for "Save to …"). Cards: click = that letter, double-click / Enter = the workspace, Cmd/Shift-click
 = select for categories, hover = arrows on each edge walked (40 % along, so both ways show apart)
 and numbered start dots, then (180 ms) it plays once in the current hand (`cardPlay`, the editor's

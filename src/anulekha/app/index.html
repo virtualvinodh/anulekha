@@ -650,7 +650,7 @@ async function showFont(pid, fid) {
       <div id="hp-attempts" hidden></div>
       <svg id="hp-speed" role="img" aria-label="Its speed over time"></svg>
       <div class="note" id="hp-note"></div>
-      <div class="seg lp-tabs" role="tablist" aria-label="This letter"><button type="button" role="tab" data-t="hand" title="How this hand writes this letter alone">Hand</button><button type="button" role="tab" data-t="path" title="Which way its pen path goes">Path</button></div>
+      <div class="seg lp-tabs" role="tablist" aria-label="This letter"><button type="button" role="tab" data-t="path" title="Which way its pen path goes: pick a guess">Path</button><button type="button" role="tab" data-t="hand" title="How this hand writes this letter alone">Hand</button></div>
       <div id="lp-body"></div><div class="note" id="lp-msg"></div>
     </aside></div>`;
   GLYPHS = await (await fetch(`/api/projects/${enc(pid)}/fonts/${enc(fid)}/glyphs`)).json();
@@ -1379,12 +1379,12 @@ function handFolded() { try { return localStorage.getItem('anulekha.handFolded')
 // hand being edited (HAND.draft.letters[name], saved with the workbench; a saved hand keeps its own:
 // Save to … or Save as…), the writer's letterStyle. Path: its guesses and what its fix is.
 let LETTER = null;
-const lpTab = () => { try { return localStorage.getItem('anulekha.letterTab') || 'hand'; } catch (e) { return 'hand'; } };
+const lpTab = () => { try { return localStorage.getItem('anulekha.letterTab2') || 'path'; } catch (e) { return 'path'; } };
 function setLetter(n) {
   LETTER = n; HAND.preview = n;
   document.querySelectorAll('#grid .gcard').forEach(c => c.classList.toggle('cur', c.dataset.name === n));
   $('lp-msg').textContent = '';
-  renderLetter(); handPreview();
+  renderLetter(); handPreview(true);
 }
 function initLetter() {
   $('hp-play').onclick = () => handPreview(true);
@@ -1392,7 +1392,7 @@ function initLetter() {
   speedHover($('hp-speed'), () => HAND.chart, () => $('hp-glyph').querySelector('g'), () => (HAND.chart ? HAND.chart.w : 10));
   $('lp-open').onclick = () => { if (LETTER) openWin(LETTER); };
   document.querySelectorAll('.lp-tabs button').forEach(b => b.onclick = () => {
-    try { localStorage.setItem('anulekha.letterTab', b.dataset.t); } catch (e) { }
+    try { localStorage.setItem('anulekha.letterTab2', b.dataset.t); } catch (e) { }
     renderLetter();
   });
 }
@@ -1480,7 +1480,7 @@ function letterPick(n, i) {
   duRecord(n);
   const entry = duWithGraph(i === 0 ? null : { candidate: i + 1 }, n);
   if (entry) duFixes[n] = entry; else delete duFixes[n];
-  refreshCard(n); updateSaveAll(); renderLetter(); handPreview();
+  refreshCard(n); updateSaveAll(); renderLetter(); handPreview(true);
   $('lp-msg').textContent = `Guess #${i + 1}${i ? '' : ' (automatic)'} for ${n}. Save to keep it.`; $('lp-msg').className = 'note good';
 }
 // a card, hovered: which way its pen goes (an arrow on every edge it walks) and where each stroke starts (numbered)
