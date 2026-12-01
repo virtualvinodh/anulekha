@@ -166,6 +166,21 @@
   #letter .hgroups { grid-template-columns: 1fr; gap: 10px; }
   #handbar.folded #hand .hcol { display: none; }
   @media (max-width: 980px) { #handbar #hand { grid-template-columns: 1fr; } }
+  /* a wide window: the handwriting a column of its own on the left, scrolling by itself (the grid and the
+     letter clicked stay where they are while the settings are tried); folded, it is only its heading */
+  @media (min-width: 1180px) {
+    main:has(> .fontpage) { max-width: 1760px; }
+    .fontpage { grid-template-columns: 320px minmax(0, 1fr) 330px; }
+    .fontpage:has(> #handbar.folded) { grid-template-columns: auto minmax(0, 1fr) 330px; }
+    .fontpage > #handbar { grid-column: auto; position: sticky; top: calc(var(--hh, 50px) + 12px); max-height: calc(100vh - var(--hh, 50px) - 24px);
+      overflow-y: auto; overscroll-behavior: contain; padding: 14px 14px 16px; }
+    #handbar #hand { display: flex; flex-direction: column; gap: 10px; }
+    #handbar #hand .hhead { flex-wrap: wrap; row-gap: 2px; }
+    #handbar #hand .hhead .hsum { order: 3; flex-basis: 100%; }
+    #handbar.folded #hand .hhead .hsum { display: none; }
+    #handbar .hgroups { grid-template-columns: 1fr; gap: 12px; }
+    #handbar .hrow { grid-template-columns: 92px 1fr 66px; gap: 6px; }
+  }
   /* the letter clicked: its preview, its own settings in this hand, its path */
   .lp-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
   .lp-head h3 { margin: 0; font: 600 1rem/1.3 ui-monospace, "SF Mono", Menlo, monospace; word-break: break-all; }

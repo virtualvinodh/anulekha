@@ -297,8 +297,9 @@ query: a font picker), the font's package from `…/package`, the library from `
 writes only the text box's output (`write="#output"`); the pen works on the letter grid too. The
 font's own script = the 128-character block with most letters, Latin / Latin-1 / general
 punctuation only if nothing else.
-the font page (2026-11-26, the owner's layout): the Handwriting on top (`#handbar`; settings left,
-sliders in columns; folds to a summary line), the grid below, and beside it the letter clicked
+the font page (2026-11-26, the owner's layout; 2026-12-01: "make the top panel a side panel", to scroll the settings
+while trying them): from 1180 px the Handwriting (`#handbar`) is a left column of its own, sticky, scrolling by itself
+(folded: only its heading, the grid widens), else on top as before (settings left, sliders in columns), the grid in the middle, and beside it the letter clicked
 (`#letter`: its preview, the hand's preview moved here, played at once on a click and on picking a
 guess; tabs Path (first, the default: chips + guesses to pick + Save fixes) and Hand = its own
 settings in the hand being edited; `HAND.from` is the saved hand last taken
