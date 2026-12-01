@@ -1442,15 +1442,27 @@ function renderWao() {
   box.appendChild(h('h3', '', 'Syllables'));
   const bar = h('div', 'row'), inp = h('input'); inp.type = 'text'; inp.className = 'syl'; inp.placeholder = 'Syllables, separated by spaces or commas'; inp.size = 32;
   const one = h('button', 'btn', 'Write as one'), sep = h('button', 'btn', 'Keep separate');
-  const addSyl = (list, other) => {
-    const items = [...new Set(inp.value.split(/[\s,;\u3001\uFF0C]+/u).filter(Boolean))];
+  // what is typed, split into syllables as Compute shapes them (a run typed without spaces is several);
+  // a syllable that is one glyph already has nothing to join
+  const addSyl = async (list, other) => {
+    let items = [...new Set(inp.value.split(/[\s,;\u3001\uFF0C]+/u).filter(Boolean))], note = '';
+    if (!items.length) return;
+    try {
+      const r = await api(`/${enc(view.pid)}/fonts/${enc(view.fid)}/syllables`, { method: 'POST', body: JSON.stringify({ text: items.join(' ') }) });
+      const split = items.filter(t => !r.syllables.some(s => s.text === t));
+      const one = [...new Set(r.syllables.filter(s => s.glyphs.length < 2).map(s => s.text))];
+      const all = [...new Set(r.syllables.map(s => s.text))];
+      items = list === 'together' ? all.filter(t => !one.includes(t)) : all;
+      if (split.length) note += ` ${split.join(', ')}: ${split.length > 1 ? 'are' : 'is'} several syllables, listed one by one.`;
+      if (list === 'together' && one.length) note += ` ${one.join(', ')}: one glyph already, nothing to join (left out).`;
+    } catch (e) { note = ` (Not split into syllables: ${e.message}.)`; }
     items.forEach(t => {
       WAO[other] = WAO[other].filter(x => x !== t);
       if (!WAO[list].includes(t)) WAO[list] = [...WAO[list], t];
       if (list === 'apart' && duFixes[t]) delete duFixes[t];
     });
     inp.value = ''; renderWao(); updateSaveAll();
-    if (items.length) waoMsg(`Listed ${items.length}. Save & compute to build ${list === 'together' ? 'them' : 'without them'}.`);
+    waoMsg((items.length ? `Listed ${items.length}: ${items.join(' ')}. Save & compute to build ${list === 'together' ? 'them' : 'without them'}.` : 'Nothing listed.') + note, items.length ? '' : 'bad');
   };
   one.onclick = () => addSyl('together', 'apart'); sep.onclick = () => addSyl('apart', 'together');
   bar.append(inp, one, sep); box.appendChild(bar);
@@ -1473,8 +1485,18 @@ function renderWao() {
     });
     box.appendChild(line);
   });
-  const sk = Object.entries(WAO_INFO.skipped || {});
-  if (sk.length) box.appendChild(h('div', 'note bad syl', 'Not built: ' + sk.map(([t, why]) => `${t} (${why})`).join('; ') + '.'));
+  const sk = Object.entries((WAO_INFO && WAO_INFO.skipped) || {});
+  if (sk.length) {
+    const nb = h('div', 'note bad syl', 'Not built: ' + sk.map(([t, why]) => `${t} (${why})`).join('; ') + '.');
+    // listed before typed syllables were split: several syllables in one entry, listed one by one
+    const many = sk.filter(([t, why]) => /shapes as \d+ syllables/.test(why) && WAO.together.includes(t)).map(([t]) => t);
+    if (many.length) {
+      const b = h('button', 'linkbtn', ` List ${many.length > 1 ? 'them' : 'it'} syllable by syllable`);
+      b.onclick = () => { WAO.together = WAO.together.filter(t => !many.includes(t)); WAO_INFO.skipped = {}; inp.value = many.join(' '); addSyl('together', 'apart'); };
+      nb.appendChild(b);
+    }
+    box.appendChild(nb);
+  }
   const act = h('div', 'row'); act.style.marginTop = '12px';
   const save = h('button', 'btn', 'Save'), sc = h('button', 'btn primary', 'Save & compute');
   const st = h('span', 'note'); st.id = 'wao-msg';

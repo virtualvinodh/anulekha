@@ -24,20 +24,16 @@ from pathlib import Path
 LIB = resources.files(__package__)
 HARFBUZZ = Path(str(LIB)).parent.parent / "demo" / "vendor" / "harfbuzzjs"
 HB_FILES = ("index.mjs", "harfbuzz.js", "harfbuzz.wasm", "LICENSE")
-EUROPE = ("LATIN", "GREEK", "CYRILLIC")
+EUROPE = ("Latin", "Greek", "Cyrillic")
 PANGRAM = "The quick brown fox jumps over the lazy dog"
 
 
-NOT_SCRIPTS = {"COMBINING", "MODIFIER", "SUPERSCRIPT", "SUBSCRIPT", "FULLWIDTH", "HALFWIDTH", "CIRCLED", "PARENTHESIZED", "MATHEMATICAL"}
-
-
 def _script(ch):
-    """The script of a letter or mark, by its Unicode name's first word (TAMIL, LATIN, ...), or None."""
-    try:
-        w = unicodedata.name(ch).split(" ")[0]
-    except ValueError:
-        return None
-    return None if w in NOT_SCRIPTS or unicodedata.category(ch)[0] not in "LM" else w
+    """The Unicode Script of a letter or mark (its name: "Tamil", "Latin", ...; fontTools' copy of the
+    Unicode data), or None for Common and Inherited (digits, punctuation, combining marks)."""
+    from fontTools import unicodedata as ud
+    sc = ud.script(ch)
+    return None if sc in ("Zyyy", "Zinh", "Zzzz") else ud.script_name(sc)
 
 
 def main_script(letters, name=""):
@@ -52,8 +48,8 @@ def main_script(letters, name=""):
     if not by: return None, []
     order = sorted(by, key=lambda s: -len(by[s]))
     flat = re.sub(r"[\s_-]", "", name).upper()
-    pick = next((s for s in order if s in flat), None) or next((s for s in order if s not in EUROPE and len(by[s]) >= 20), None) \
-        or ("LATIN" if "LATIN" in by else order[0])
+    pick = next((s for s in order if s.replace(" ", "").upper() in flat), None) or next((s for s in order if s not in EUROPE and len(by[s]) >= 20), None) \
+        or ("Latin" if "Latin" in by else order[0])
     return pick, by[pick]
 
 
@@ -62,7 +58,7 @@ def sample_text(letters, texts=(), name=""):
     project text mostly in the font's script, else its first letters."""
     script, own = main_script(letters, name)
     have = set(letters)
-    if script == "LATIN" and all(c in have or c == " " for c in PANGRAM):
+    if script == "Latin" and all(c in have or c == " " for c in PANGRAM):
         return PANGRAM
     for t in texts:
         L = [c for c in t if _script(c) and not c.isspace()]
@@ -107,7 +103,7 @@ PAGE = """<!doctype html>
   anulekha-controls {{ display: inline-block; --anulekha-controls-bg: var(--ink); --anulekha-controls-fg: var(--paper); }}
   .line {{ font-size: clamp(2rem, 6vw, 3.4rem); line-height: 1.6; margin: 20px 0 34px; }}
   h2 {{ font-family: system-ui, -apple-system, sans-serif; font-size: 0.78rem; letter-spacing: 0.06em; text-transform: uppercase; color: var(--dim); margin: 0 0 8px; }}
-  .letters {{ font-size: 2rem; line-height: 1.8; word-break: break-all; }}
+  .letters {{ font-size: 2rem; line-height: 1.8; word-break: break-all; margin: 0 0 22px; }}
   footer {{ margin-top: 40px; color: var(--dim); font-size: 0.8rem; }}
 </style>
 </head>
@@ -118,8 +114,7 @@ PAGE = """<!doctype html>
 {controls}
   <anulekha-text id="anulekha-text" pen exclude="h2" pen-exclude="h2" style="font-family: '{family}'">
     <p class="line">{text}</p>
-    <h2>Every letter</h2>
-    <p class="letters">{letters}</p>
+{letters}
   </anulekha-text>
   <footer>Written with Anulekha: press Write, or turn on the pen (✎) and click a word.</footer>
 </main>
@@ -149,6 +144,18 @@ HarfBuzz (harfbuzz/) is harfbuzzjs, under its own licence (harfbuzz/LICENSE).
 """
 
 
+def groups(letters):
+    """Every letter, grouped by its Unicode script ([(name, letters)], most first; digits and
+    punctuation: Common; marks on their own: Combining marks, last)."""
+    from fontTools import unicodedata as ud
+    by = {}
+    for ch in letters:
+        sc = ud.script(ch)
+        k = "Combining marks" if sc == "Zinh" else "Common" if sc == "Zyyy" else "Other (private use)" if sc == "Zzzz" else ud.script_name(sc)
+        by.setdefault(k, []).append(ch)
+    return sorted(by.items(), key=lambda kv: (kv[0] in ("Common", "Combining marks", "Other (private use)"), -len(kv[1])))
+
+
 def build(package_bytes, manifest, hand=None, outline="auto", speed=1, texts=(), title=None):
     """The kit as zip bytes. hand: the name the page opens in (a saved hand of the package, or None:
     its Default)."""
@@ -161,8 +168,9 @@ def build(package_bytes, manifest, hand=None, outline="auto", speed=1, texts=(),
     font = (f'  <anulekha-font name="{html.escape(name)}" package="{html.escape(name)}.anulekha" register="{html.escape(family)}" '
             f'family="{html.escape(family)}" harfbuzz="harfbuzz/index.mjs"></anulekha-font>')
     controls = f'  <anulekha-controls for="anulekha-text"{_attrs(hand=hand, outline=None if outline == "auto" else outline, speed=None if float(speed) == 1 else speed)}></anulekha-controls>'
+    every = "\n".join(f'    <h2>{html.escape(k)} · {len(chs)}</h2>\n    <p class="letters">{html.escape("".join(chs))}</p>' for k, chs in groups(letters))
     page = PAGE.format(title=html.escape(title or family), font=font, controls=controls, family=html.escape(family),
-                       text=html.escape(text), letters=html.escape("".join(own or list(letters))))
+                       text=html.escape(text), letters=every)
     hands = manifest.get("hands") or []
     readme = README.format(name=name, rule="=" * (len(name) + 31), snippet=snippet(name, family, hand, outline, speed, text),
                            hand=hand or (f"Default ({manifest['defaultHand']})" if manifest.get("defaultHand") else "the library's Default"),

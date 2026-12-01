@@ -655,6 +655,19 @@ def make_handler(store):
                         self.end_headers()
                         self.wfile.write(data)
                         return
+                    if rest == ["syllables"] and method == "POST":
+                        # text split into syllables as Compute shapes it (HarfBuzz clusters), each with its glyphs:
+                        # what "Write as one" lists (a run of syllables typed without spaces is several)
+                        from .units import clusters, hb_font, compile_ufo
+                        from .fontfile import is_ufo
+                        from fontTools.ttLib import TTFont
+                        text = (json.loads(self.body() or b"{}").get("text") or "")[:20000]
+                        path = store.fpath(pid, fid)
+                        if is_ufo(path): os.makedirs(bd, exist_ok=True); path = compile_ufo(path, bd)
+                        order = TTFont(path, lazy=True).getGlyphOrder()
+                        out = [dict(text=c, glyphs=[g for g, _, _ in gl]) for w in re.split(r"[\s,;、，]+", text) if w
+                               for c, gl in clusters(hb_font(path), order, w)]
+                        return self.send_json(dict(syllables=out))
                     if rest == ["sitekit"] and method in ("GET", "POST"):
                         # a site kit (sitekit.py): the package, a page, the library and HarfBuzz in one zip;
                         # GET ?hand=&outline=&speed= : the zip; POST {hand, outline, speed}: the snippet and the sample

@@ -32,6 +32,8 @@
   textarea { width: 100%; min-height: 76px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--card);
     color: inherit; font: 1.4rem/1.5 var(--font, system-ui), system-ui, sans-serif; resize: vertical; }
   .out { font-family: var(--font, system-ui), system-ui, sans-serif; font-size: var(--size, 2.6rem); line-height: 1.75; padding: 10px 2px; min-height: 2em; white-space: pre-wrap; }
+  #letters h2 { margin: 18px 0 8px; }
+  #letters h2 small { font-weight: 400; text-transform: none; letter-spacing: 0; }
   .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(64px, 1fr)); gap: 8px; }
   .grid div { border: 1px solid var(--line); border-radius: 8px; background: var(--card); text-align: center; font-family: var(--font, system-ui), system-ui, sans-serif; font-size: 2rem; line-height: 1.9; }
   .note { color: var(--dim); font-size: 0.85rem; }
@@ -58,7 +60,6 @@
     <div class="bar">
       <anulekha-controls for="sample"></anulekha-controls>
       <label class="size">Size <input type="range" id="size" min="1.2" max="6" step="0.1" value="2.6"></label>
-      <select id="script" title="The script to try: its letters first, and a sample of it"></select>
       <select id="texts" title="A text of this project (the editor's Written as one › Texts)"><option value="">Project texts…</option></select>
       <button class="btn" id="reload" type="button" title="Build the package again (after saving fixes or hands in the editor)">Reload font</button>
     </div>
@@ -71,7 +72,7 @@
       <div class="out" id="output"></div>
 
       <h2>Every letter with a pen path</h2>
-      <div class="grid" id="letters"></div>
+      <div id="letters"></div>
     </anulekha-text>
   </div>
   <p class="note" id="status">Loading…</p>
@@ -128,10 +129,9 @@
     // ---- the text: remembered per font in this browser; the project's texts to load
     const key = `anulekha-try-text.${pid}/${fid}`;
     let saved = null; try { saved = localStorage.getItem(key); } catch (e) { }
-    // the font's own script: a font made for a script usually carries Latin (and often Greek and Cyrillic)
-    // as well, and a Latin font often carries Greek and Cyrillic. So: a script named in the font's name;
-    // else the script with most letters other than those three (if it has 20 or more); else Latin; else
-    // the one with most letters. A menu to pick another, remembered per font in this browser
+    // every letter with a pen path, grouped by its Unicode script (most letters first; digits and punctuation:
+    // Common; marks on their own: Combining). The sample line only: the font's own script (named in the font's
+    // name; else the largest other than Latin, Greek and Cyrillic, with 20 or more; else Latin)
     const NAMES = ['Latin', 'Greek', 'Cyrillic', 'Armenian', 'Hebrew', 'Arabic', 'Syriac', 'Thaana', 'Nko', 'Devanagari', 'Bengali', 'Gurmukhi',
       'Gujarati', 'Oriya', 'Tamil', 'Telugu', 'Kannada', 'Malayalam', 'Sinhala', 'Thai', 'Lao', 'Tibetan', 'Myanmar', 'Georgian', 'Hangul', 'Ethiopic',
       'Cherokee', 'Khmer', 'Mongolian', 'Han', 'Hiragana', 'Katakana', 'Grantha', 'Tulu_Tigalari', 'Brahmi', 'Kharoshthi', 'Sharada', 'Siddham',
@@ -140,6 +140,8 @@
       'Canadian_Aboriginal', 'Runic', 'Ogham', 'Coptic', 'Gothic'];
     const RX = NAMES.map(n => { try { return [n, new RegExp(`\\p{Script=${n}}`, 'u')]; } catch (e) { return null; } }).filter(Boolean);
     const COMMON = /[\p{Script=Common}\p{Script=Inherited}]/u, EUROPE = ['Latin', 'Greek', 'Cyrillic'];
+    const groupOf = ch => /\p{Script=Inherited}/u.test(ch) ? 'Combining marks' : /\p{Script=Common}/u.test(ch) ? 'Common (digits, punctuation, symbols)'
+      : /\p{Script=Unknown}/u.test(ch) ? 'Other (private use)' : scriptOf(ch);
     const scriptOf = ch => { if (COMMON.test(ch)) return null; const r = RX.find(([, x]) => x.test(ch)); return r ? r[0] : 'U+' + (ch.codePointAt(0) >> 7 << 7).toString(16).toUpperCase().padStart(4, '0') + ' block'; };
     const all = [...(data.letters || '')], by = {};
     all.forEach(ch => { const k = scriptOf(ch); if (k) (by[k] = by[k] || []).push(ch); });
@@ -148,12 +150,7 @@
     const named = (fid + ' ' + ((fontEl.manifest || {}).family || '')).toLowerCase().replace(/[\s_-]/g, '');
     const guess = sorted.find(k => named.includes(k.toLowerCase().replace(/_/g, ''))) ||
       sorted.find(k => !EUROPE.includes(k) && by[k].length >= 20) || (by.Latin ? 'Latin' : sorted[0]);
-    const skey = `anulekha-try-script.${pid}/${fid}`;
-    let script = null; try { script = localStorage.getItem(skey); } catch (e) { }
-    if (!by[script]) script = guess;
-    $('script').innerHTML = sorted.map(k => `<option value="${k}">${label(k)} (${by[k].length})</option>`).join('');
-    $('script').hidden = sorted.length < 2;
-    $('script').value = script || '';
+    const script = guess;
     let texts = [];
     const sampleOf = k => {
       const own = new Set(by[k] || []), has = t => [...t].filter(ch => scriptOf(ch)).every(ch => own.has(ch) || own.has(ch.toLowerCase()));
@@ -166,15 +163,13 @@
     };
     const render = () => { $('output').textContent = $('input').value; };
     const showLetters = () => {
-      const first = by[script] || [], ordered = first.concat(all.filter(ch => !first.includes(ch)));
-      $('letters').innerHTML = ordered.map(ch => `<div>${ch.replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]))}</div>`).join('');
+      const groups = {};
+      all.forEach(ch => { const k = groupOf(ch); (groups[k] = groups[k] || []).push(ch); });
+      const order = Object.keys(groups).sort((a, b) => (/^(Common|Combining|Other)/.test(a) - /^(Common|Combining|Other)/.test(b)) || groups[b].length - groups[a].length);
+      const cell = ch => `<div>${ch.replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]))}</div>`;
+      $('letters').innerHTML = order.map(k => `<h2>${label(k)} <small>${groups[k].length}</small></h2><div class="grid">${groups[k].map(cell).join('')}</div>`).join('');
     };
     $('input').addEventListener('input', () => { render(); try { localStorage.setItem(key, $('input').value); } catch (e) { } });
-    $('script').onchange = () => {
-      script = $('script').value;
-      try { localStorage.setItem(skey, script); localStorage.removeItem(key); } catch (e) { }
-      $('input').value = sampleOf(script); render(); showLetters();
-    };
     try { texts = await api('/' + enc(pid) + '/texts'); } catch (e) { texts = []; }
     $('input').value = saved || sampleOf(script);
     render(); showLetters();

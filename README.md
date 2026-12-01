@@ -68,8 +68,9 @@ Editing a miniature gives it its own fix (starting from the followed one); Rever
 **Try it ↗** (the font page's toolbar) opens a sample page for the font, `/try?project=ID&font=ID`: the
 font as Export package makes it (saved pen paths, fixes and hands), your own text (remembered per font, or one
 of the project's texts) written by the library's elements with the control panel, the ✎ pen, every letter with
-a pen path (the font's own script first: the one named in the font's name, else the largest other than Latin, Greek
-and Cyrillic, else Latin; a menu picks another). Save in the editor, then Reload font.
+a pen path, grouped by Unicode script (most letters first; then Common: digits and punctuation, private use, combining
+marks). The sample line is in the font's own script: the one named in the font's name, else the largest other than
+Latin, Greek and Cyrillic, else Latin. Save in the editor, then Reload font.
 
 **On a page** (the elements): `<anulekha-font … hands="hands.json" presets>` offers hands (the
 editor's Export hands file; `presets`: the library's Fluent, Careful, Unsteady too), and

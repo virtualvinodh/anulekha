@@ -392,7 +392,14 @@ units (written as one) keep split points.
 `snippet` (POST, the dialog). The page opens in the hand picked (controls' `hand` attribute, so a variant too). The font's
 script: `main_script` (Unicode names' first word; named in the font's name, else the largest non-European with ≥ 20
 letters, else Latin), sample: the pangram for Latin, a project text in the script, else its first letters (letters
-before signs). Try it does the same in JS (`\p{Script=…}`) with a script menu (remembered per font).
+before signs). Try it does the same in JS (`\p{Script=…}`). Every letter is shown, grouped by Unicode script, in Try it and in
+the kit (`sitekit.groups`, fontTools' Script data; the owner: "pick all glyphs, just group them by Unicode script name"; the
+script menu that ordered them is gone).
+**Written as one, typed syllables** (2026-12-01; the owner: a list typed in the box "doesn't get decomposed"): Write as
+one / Keep separate split what is typed into syllables as Compute shapes it (POST `…/fonts/F/syllables`: HarfBuzz
+clusters of each word, with their glyphs; a UFO compiled first), so "காகிகீ" is கா, கி, கீ, not one entry skipped as "it
+shapes as 3 syllables"; a syllable of one glyph (கீ, க்ஷ) is left out of Write as one (nothing to join), with a note.
+Entries listed before: "List it syllable by syllable" beside the Not built line.
 **Fixes from the personas' reports** (2026-12-01): Try it showed Cyrillic for a Latin font and Latin for a Tamil one
 (the script rule, above); "Save to …" lost after a reload (`HAND.from` kept per project in localStorage, `setFrom`);
 a preset or saved hand silently replaced the letters' own settings (`handReplace`: Undo); a change to a fix clears
