@@ -114,13 +114,16 @@ class Store:
         if not (isinstance(top_n, int) and 1 <= top_n <= 10): raise ValueError("guesses kept: 1 to 10")
         if not (isinstance(close, (int, float)) and 0 <= close <= 1): raise ValueError("close call: 0 to 1")
         if not (isinstance(budget, int) and 1000 <= budget <= 5000000): raise ValueError("search budget: 1,000 to 5,000,000 steps")
+        lift = p.get("lift")
+        if lift is not None and not (isinstance(lift, (int, float)) and not isinstance(lift, bool) and 0 <= lift <= 1):
+            raise ValueError("pen lift: a cost from 0 to 1, or none (never by choice)")
         return Profile(weights=w, horizontal=p.get("horizontal", "ltr"), vertical=p.get("vertical", "ttb"),
-                       top_n=top_n, close=float(close), step_budget=budget)
+                       top_n=top_n, close=float(close), step_budget=budget, lift=None if lift is None else float(lift))
 
     @staticmethod
     def profile_json(pr):
         return dict(horizontal=pr.horizontal, vertical=pr.vertical, weights=list(pr.weights), top_n=pr.top_n,
-                    close=pr.close, step_budget=pr.step_budget)
+                    close=pr.close, step_budget=pr.step_budget, **({"lift": pr.lift} if pr.lift is not None else {}))
 
     def profile(self, pid):
         try:
@@ -651,6 +654,35 @@ def make_handler(store):
                         self.send_header("Cache-Control", "no-store")
                         self.end_headers()
                         self.wfile.write(data)
+                        return
+                    if rest == ["sitekit"] and method in ("GET", "POST"):
+                        # a site kit (sitekit.py): the package, a page, the library and HarfBuzz in one zip;
+                        # GET ?hand=&outline=&speed= : the zip; POST {hand, outline, speed}: the snippet and the sample
+                        from . import sitekit
+                        from .package import from_project
+                        q = {k: v[0] for k, v in parse_qs(urlparse(self.path).query).items()} if method == "GET" else json.loads(self.body() or b"{}")
+                        hand, outline, speed = q.get("hand") or None, q.get("outline") or "auto", q.get("speed") or 1
+                        if outline not in ("auto", "font", "hand", "off"): raise ValueError("outline: auto, font, hand or off")
+                        try: speed = float(speed); assert 0.5 <= speed <= 8
+                        except (ValueError, AssertionError, TypeError): raise ValueError("speed: 0.5 to 8")
+                        speed = int(speed) if speed == int(speed) else speed
+                        names = [h["name"] for h in store.meta(pid).get("hands", [])]
+                        if hand and hand not in names: raise ValueError(f"no saved hand {hand!r}")
+                        data = from_project(store.pdir(pid), fid)
+                        import zipfile as _zf
+                        manifest = json.loads(_zf.ZipFile(io.BytesIO(data)).read("manifest.json"))
+                        texts = [t["text"] for t in store.texts(pid)]
+                        if method == "POST":
+                            text = sitekit.sample_text(manifest.get("letters", ""), texts, manifest.get("name", ""))
+                            return self.send_json(dict(snippet=sitekit.snippet(manifest["name"], manifest.get("family") or manifest["name"], hand, outline, speed, text)))
+                        z = sitekit.build(data, manifest, hand, outline, speed, texts)
+                        self.send_response(200)
+                        self.send_header("Content-Type", "application/zip")
+                        self.send_header("Content-Disposition", f'attachment; filename="{fid}-site.zip"')
+                        self.send_header("Content-Length", str(len(z)))
+                        self.send_header("Cache-Control", "no-store")
+                        self.end_headers()
+                        self.wfile.write(z)
                         return
                     if rest == ["miniatures"] and method == "GET":
                         # found from the computed centrelines (kept while ductus.json is the same);

@@ -8,7 +8,7 @@ level, length, points}}).
                                          their centrelines touch (one graph, written as one)
 
     edit(nodes, edges, ops, w)        -> (nodes, edges, problems): the centreline edited by hand (delete,
-                                         merge, move nodes, mark corners; a glyph fix's "graph")
+                                         merge, move nodes, mark corners, lift the pen; a glyph fix's "graph")
     lift_breaks(path, edges, lifts)   -> a path broken where it reaches a lift point
 
 split() is the one rule for split points: a viewer that cuts edges itself must do the same.
@@ -192,7 +192,10 @@ CORNER_HIT = 0.5        # stroke widths: a corner edit this near a node is that 
 CORNER_REACH = 1.0      # line within this; a corner is made sharp: lines fitted to its two arms
 CORNER_ARM = (0.75, 2.0)  # (this far out, in widths) meet at the corner, the rounded stretch
 CORNER_MOVE = 1.0       # (the first CORNER_ARM[0]) runs straight to it; it moves at most this far
-OPS = ("delete", "merge", "move", "corner")
+LIFT_HIT = 0.6          # stroke widths: a lift this near a node is at that node;
+LIFT_NEAR = 1.5         # a lift on a line this near a junction takes that line off the junction
+LIFT_STRAIGHT = 60      # degrees: at a junction, two lines carrying on through it within this stay one stroke
+OPS = ("delete", "merge", "move", "corner", "lift")
 
 
 def _cum(P):
@@ -354,6 +357,72 @@ def _corner(nodes, edges, at, w, new_edge):
     return None
 
 
+def _lift(nodes, edges, at, w, new_edge):
+    """The pen lifts here (the Split tool): the centreline is taken apart there, so every way to walk
+    it lifts the pen there and the letter is ranked again. On a line: cut, each side its own end. At a
+    node with two edges: they part. At a junction: the lines that carry straight on through it stay
+    together (a bowl the stem meets), the others come off it; on a line near a junction (LIFT_NEAR):
+    that line comes off it. Returns a problem, or None."""
+    new_node = lambda: f"n{max(map(_num, nodes), default=0) + 1}"
+    def detach(k, end, nid):
+        n = new_node(); nodes[n] = dict(x=nodes[nid]["x"], y=nodes[nid]["y"], kind="end"); edges[k][end] = n
+    best = None
+    for k, n in nodes.items():
+        d = math.hypot(n["x"] - at[0], n["y"] - at[1])
+        if best is None or d < best[0]: best = (d, k)
+    nid = best[1] if best and best[0] <= LIFT_HIT * w else None
+    if nid is None:
+        d, eid, q = _closest(at, edges)
+        if eid is None or d > CORNER_REACH * w: return "no node or line there (skipped)"
+        e = edges[eid]
+        if e.get("dot"): return "a dot is a tap already (skipped)"
+        deg = _deg(nodes, edges)
+        for end in ("a", "b"):                       # near a junction: that line off it
+            n = nodes[e[end]]
+            if deg.get(e[end], 0) >= 3 and math.hypot(n["x"] - q[0], n["y"] - q[1]) <= LIFT_NEAR * w:
+                detach(eid, end, e[end]); return None
+        P = e["points"]
+        i = min(range(1, len(P)), key=lambda i: _seg_dist(q, P[i - 1], P[i]))
+        q = [_rnd(q[0]), _rnd(q[1])]
+        first = [list(p) for p in P[:i]] + ([q] if q != list(P[i - 1]) else [])
+        rest = ([q] if q != list(P[i]) else []) + [list(p) for p in P[i:]]
+        if len(first) < 2 or len(rest) < 2: return "too near the end of the line (skipped)"
+        n1 = new_node(); nodes[n1] = dict(x=q[0], y=q[1], kind="end")
+        n2 = new_node(); nodes[n2] = dict(x=q[0], y=q[1], kind="end")
+        new = new_edge()
+        edges[new] = dict(e, a=n2, b=e["b"], length=_plen(rest), points=rest)
+        edges[eid] = dict(e, b=n1, length=_plen(first), points=first)
+        return None
+    ends = _ends_at(edges, nid)
+    if any(edges[k].get("dot") for k, _, _ in ends): return "a dot is a tap already (skipped)"
+    if len(ends) <= 1: return "an end: the pen lifts there anyway (skipped)"
+    if len(ends) == 2:
+        k, _, end = ends[1]; detach(k, end, nid); return None
+    # a junction: pair the lines that carry straight on through it
+    def heading(P):
+        L, s, q = _cum(P)[-1], 0.0, P[-1]
+        reach = min(w, 0.5 * L)
+        for i in range(1, len(P)):
+            s += math.hypot(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1])
+            if s >= reach: q = P[i]; break
+        return math.atan2(q[1] - nodes[nid]["y"], q[0] - nodes[nid]["x"])
+    hd = [heading(P) for _, P, _ in ends]
+    pairs = sorted(((abs(180 - abs((math.degrees(hd[i] - hd[j]) + 180) % 360 - 180)), i, j)
+                    for i in range(len(ends)) for j in range(i + 1, len(ends))))
+    taken, keep = set(), []
+    for dev, i, j in pairs:
+        if dev <= LIFT_STRAIGHT and i not in taken and j not in taken: keep.append((i, j)); taken |= {i, j}
+    for i, (k, _, end) in enumerate(ends):           # the rest: each line off it
+        if i not in taken: detach(k, end, nid)
+    for i, j in keep[1:]:                             # a second line through it: its own crossing
+        n = new_node(); nodes[n] = dict(x=nodes[nid]["x"], y=nodes[nid]["y"], kind="corner")
+        for x in (i, j): k, _, end = ends[x]; edges[k][end] = n
+    for n in [nid] + [edges[ends[i][0]][ends[i][2]] for i, _ in keep[1:]]:
+        if n in nodes and len(_ends_at(edges, n)) == 2 and _turn_at(nodes, edges, n, w) < SMOOTH_DEG:
+            _join_at(nodes, edges, n, new_edge())
+    return None
+
+
 def _deg(nodes, edges):
     d = {n: 0 for n in nodes}
     for e in edges.values():
@@ -478,7 +547,8 @@ def edit(nodes, edges, ops, w):
     arms' lines meet there; see _sharpen); a junction has every line run straight into it
     (_straighten) and is marked "sharp": True (the hand ends a movement there), a loop's own node only
     marked; on a corner or a sharp node it undoes that (a corner's two
-    edges join again, the turn rounded): also how a corner the analysis found is taken away. Afterwards nodes left with no edge go, nodes left with two are dissolved where the line runs
+    edges join again, the turn rounded): also how a corner the analysis found is taken away. lift:
+    the pen lifts there, the centreline taken apart (see _lift; the Split tool). Afterwards nodes left with no edge go, nodes left with two are dissolved where the line runs
     on through them (turning less than SMOOTH_DEG) and kept as corners where it turns, and the kinds
     are set again (end, corner, junction; dots and a loop's own node keep theirs). New edges get new
     ids (e<largest + 1>). Returns (nodes, edges, problems): an operation that finds no node where
@@ -497,6 +567,10 @@ def edit(nodes, edges, ops, w):
         where = f"{kind} at ({_rnd(at[0])}, {_rnd(at[1])})" if at else str(kind)
         if kind == "corner" and at:
             problem = _corner(nodes, edges, at, w, new_edge)
+            if problem: problems.append(f"{where}: {problem}")
+            continue
+        if kind == "lift" and at:
+            problem = _lift(nodes, edges, at, w, new_edge)
             if problem: problems.append(f"{where}: {problem}")
             continue
         nid = _nearest(nodes, at, w) if at else None

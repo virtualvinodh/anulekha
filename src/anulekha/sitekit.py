@@ -1,0 +1,180 @@
+"""
+A site kit: everything a web page needs to write a font's text with its pen paths, in one zip that
+works as it is (the editor's "Put on a site"). A designer uploads the folder, or copies the snippet
+into a page of their own.
+
+    build(package_bytes, manifest, hand=None, outline="auto", speed=1, sample=None, title=None) -> zip bytes
+    snippet(name, hand=None, outline="auto", speed=1)                                           -> the HTML to paste
+    sample_text(letters, texts, name)                                                           -> a line to show
+
+The kit (folder NAME-site/): index.html (a page: a heading, the controls, a line of text, every letter),
+NAME.anulekha (the package), anulekha/writer.js and anulekha/elements.js (the library), harfbuzz/ (the
+shaping engine, harfbuzzjs: index.mjs, harfbuzz.js, harfbuzz.wasm and its licence), README.txt. A page
+has to be opened from a web server (a browser does not load a package or the engine from a file
+opened directly).
+"""
+import html
+import io
+import re
+import unicodedata
+import zipfile
+from importlib import resources
+from pathlib import Path
+
+LIB = resources.files(__package__)
+HARFBUZZ = Path(str(LIB)).parent.parent / "demo" / "vendor" / "harfbuzzjs"
+HB_FILES = ("index.mjs", "harfbuzz.js", "harfbuzz.wasm", "LICENSE")
+EUROPE = ("LATIN", "GREEK", "CYRILLIC")
+PANGRAM = "The quick brown fox jumps over the lazy dog"
+
+
+NOT_SCRIPTS = {"COMBINING", "MODIFIER", "SUPERSCRIPT", "SUBSCRIPT", "FULLWIDTH", "HALFWIDTH", "CIRCLED", "PARENTHESIZED", "MATHEMATICAL"}
+
+
+def _script(ch):
+    """The script of a letter or mark, by its Unicode name's first word (TAMIL, LATIN, ...), or None."""
+    try:
+        w = unicodedata.name(ch).split(" ")[0]
+    except ValueError:
+        return None
+    return None if w in NOT_SCRIPTS or unicodedata.category(ch)[0] not in "LM" else w
+
+
+def main_script(letters, name=""):
+    """The font's own script, as Try it finds it: named in the font's name; else the script with most
+    letters other than Latin, Greek and Cyrillic (20 or more); else Latin; else the largest."""
+    by = {}
+    for ch in letters:
+        s = _script(ch)
+        if s: by.setdefault(s, []).append(ch)
+    for s in by:                                  # letters first, then marks (a sample starts with letters)
+        by[s].sort(key=lambda c: unicodedata.category(c)[0] != "L")
+    if not by: return None, []
+    order = sorted(by, key=lambda s: -len(by[s]))
+    flat = re.sub(r"[\s_-]", "", name).upper()
+    pick = next((s for s in order if s in flat), None) or next((s for s in order if s not in EUROPE and len(by[s]) >= 20), None) \
+        or ("LATIN" if "LATIN" in by else order[0])
+    return pick, by[pick]
+
+
+def sample_text(letters, texts=(), name=""):
+    """A line of text to show: the pangram for a Latin font that has its letters, else the start of a
+    project text mostly in the font's script, else its first letters."""
+    script, own = main_script(letters, name)
+    have = set(letters)
+    if script == "LATIN" and all(c in have or c == " " for c in PANGRAM):
+        return PANGRAM
+    for t in texts:
+        L = [c for c in t if _script(c) and not c.isspace()]
+        if L and sum(_script(c) == script for c in L) / len(L) > 0.5:
+            s = " ".join(t.split())[:60]
+            return s.rsplit(" ", 1)[0] if " " in s else s
+    return "".join(own[:12]) or "".join(list(letters)[:12])
+
+
+def _attrs(**kw):
+    return "".join(f' {k}="{html.escape(str(v))}"' for k, v in kw.items() if v not in (None, "", False))
+
+
+def snippet(name, family, hand=None, outline="auto", speed=1, text="…"):
+    return (f'<!-- in <head> or anywhere before the text: the font, its pen paths and hands -->\n'
+            f'<anulekha-font name="{html.escape(name)}" package="{html.escape(name)}.anulekha" register="{html.escape(family)}" '
+            f'family="{html.escape(family)}" harfbuzz="harfbuzz/index.mjs"></anulekha-font>\n\n'
+            f'<!-- the Write button, speed, hand, outline and pen -->\n'
+            f'<anulekha-controls for="anulekha-text"{_attrs(hand=hand, outline=None if outline == "auto" else outline, speed=None if float(speed) == 1 else speed)}></anulekha-controls>\n\n'
+            f'<!-- the text to write: anything inside, in the font -->\n'
+            f'<anulekha-text id="anulekha-text" pen style="font-family: \'{html.escape(family)}\'">\n'
+            f'  <p>{html.escape(text)}</p>\n'
+            f'</anulekha-text>\n\n'
+            f'<!-- the library, once, at the end of <body> -->\n'
+            f'<script src="anulekha/writer.js"></script>\n'
+            f'<script src="anulekha/elements.js"></script>')
+
+
+PAGE = """<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{title}</title>
+<style>
+  :root {{ --paper: #fbfaf7; --ink: #1b1a17; --dim: #77716a; --line: #e2ddd4; }}
+  @media (prefers-color-scheme: dark) {{ :root {{ --paper: #161513; --ink: #ece8e1; --dim: #9b948a; --line: #35322d; }} }}
+  * {{ box-sizing: border-box; }}
+  body {{ margin: 0; background: var(--paper); color: var(--ink); font: 16px/1.5 system-ui, -apple-system, sans-serif; }}
+  main {{ max-width: 960px; margin: 0 auto; padding: 32px 16px 80px; }}
+  h1 {{ font-size: 1.4rem; margin: 0 0 18px; }}
+  anulekha-controls {{ display: inline-block; --anulekha-controls-bg: var(--ink); --anulekha-controls-fg: var(--paper); }}
+  .line {{ font-size: clamp(2rem, 6vw, 3.4rem); line-height: 1.6; margin: 20px 0 34px; }}
+  h2 {{ font-family: system-ui, -apple-system, sans-serif; font-size: 0.78rem; letter-spacing: 0.06em; text-transform: uppercase; color: var(--dim); margin: 0 0 8px; }}
+  .letters {{ font-size: 2rem; line-height: 1.8; word-break: break-all; }}
+  footer {{ margin-top: 40px; color: var(--dim); font-size: 0.8rem; }}
+</style>
+</head>
+<body>
+<main>
+{font}
+  <h1>{title}</h1>
+{controls}
+  <anulekha-text id="anulekha-text" pen exclude="h2" pen-exclude="h2" style="font-family: '{family}'">
+    <p class="line">{text}</p>
+    <h2>Every letter</h2>
+    <p class="letters">{letters}</p>
+  </anulekha-text>
+  <footer>Written with Anulekha: press Write, or turn on the pen (✎) and click a word.</footer>
+</main>
+<script src="anulekha/writer.js"></script>
+<script src="anulekha/elements.js"></script>
+</body>
+</html>
+"""
+
+README = """{name}: a page that writes this font
+{rule}
+
+Open index.html from a web server, not by double-clicking it: a browser does not load the font's
+package or the shaping engine from a file opened directly. To try it on your computer, in this folder:
+
+    python3 -m http.server 8000        then open  http://localhost:8000/
+
+On your site: upload the whole folder (index.html, {name}.anulekha, anulekha/, harfbuzz/), or copy
+the files into a page of your own and paste this where the page should write:
+
+{snippet}
+
+The hand: {hand}. Readers can pick another from the controls' hand menu{hands}.
+Settings on <anulekha-controls>: hand="NAME", speed="2" (½ to 8), outline="font" | "hand" | "off".
+
+HarfBuzz (harfbuzz/) is harfbuzzjs, under its own licence (harfbuzz/LICENSE).
+"""
+
+
+def build(package_bytes, manifest, hand=None, outline="auto", speed=1, texts=(), title=None):
+    """The kit as zip bytes. hand: the name the page opens in (a saved hand of the package, or None:
+    its Default)."""
+    if not (HARFBUZZ / "index.mjs").is_file():
+        raise ValueError("HarfBuzz (demo/vendor/harfbuzzjs) is not here: the kit needs it (a source checkout has it)")
+    name, family = manifest.get("name") or "font", manifest.get("family") or manifest.get("name") or "font"
+    letters = manifest.get("letters", "")
+    text = sample_text(letters, texts, name)
+    _, own = main_script(letters, name)
+    font = (f'  <anulekha-font name="{html.escape(name)}" package="{html.escape(name)}.anulekha" register="{html.escape(family)}" '
+            f'family="{html.escape(family)}" harfbuzz="harfbuzz/index.mjs"></anulekha-font>')
+    controls = f'  <anulekha-controls for="anulekha-text"{_attrs(hand=hand, outline=None if outline == "auto" else outline, speed=None if float(speed) == 1 else speed)}></anulekha-controls>'
+    page = PAGE.format(title=html.escape(title or family), font=font, controls=controls, family=html.escape(family),
+                       text=html.escape(text), letters=html.escape("".join(own or list(letters))))
+    hands = manifest.get("hands") or []
+    readme = README.format(name=name, rule="=" * (len(name) + 31), snippet=snippet(name, family, hand, outline, speed, text),
+                           hand=hand or (f"Default ({manifest['defaultHand']})" if manifest.get("defaultHand") else "the library's Default"),
+                           hands=f" ({', '.join(hands)})" if hands else "")
+    buf = io.BytesIO()
+    root = f"{name}-site/"
+    with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
+        z.writestr(root + "index.html", page)
+        z.writestr(root + "README.txt", readme)
+        z.writestr(root + f"{name}.anulekha", package_bytes)
+        for f in ("writer.js", "elements.js"):
+            z.writestr(root + "anulekha/" + f, LIB.joinpath(f).read_bytes())
+        for f in HB_FILES:
+            if (HARFBUZZ / f).is_file(): z.write(HARFBUZZ / f, root + "harfbuzz/" + f)
+    return buf.getvalue()

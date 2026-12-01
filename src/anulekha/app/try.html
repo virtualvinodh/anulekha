@@ -58,6 +58,7 @@
     <div class="bar">
       <anulekha-controls for="sample"></anulekha-controls>
       <label class="size">Size <input type="range" id="size" min="1.2" max="6" step="0.1" value="2.6"></label>
+      <select id="script" title="The script to try: its letters first, and a sample of it"></select>
       <select id="texts" title="A text of this project (the editor's Written as one › Texts)"><option value="">Project texts…</option></select>
       <button class="btn" id="reload" type="button" title="Build the package again (after saving fixes or hands in the editor)">Reload font</button>
     </div>
@@ -127,23 +128,58 @@
     // ---- the text: remembered per font in this browser; the project's texts to load
     const key = `anulekha-try-text.${pid}/${fid}`;
     let saved = null; try { saved = localStorage.getItem(key); } catch (e) { }
-    // the font's own script first (a font may carry Latin, punctuation, joiners too): the 128-character
-    // block with the most letters in it, then the rest in order
-    // (Latin, Latin-1 and general punctuation only when there is nothing else)
-    const all = [...(data.letters || '')], blocks = {}, common = cp => cp < 0x100 || (cp >= 0x2000 && cp < 0x2070);
-    const count = ch => { const b = ch.codePointAt(0) >> 7; blocks[b] = (blocks[b] || 0) + 1; };
-    all.filter(ch => !common(ch.codePointAt(0))).forEach(count);
-    if (!Object.keys(blocks).length) all.forEach(count);
-    const main = +Object.keys(blocks).sort((a, b) => blocks[b] - blocks[a])[0];
-    const own = all.filter(ch => ch.codePointAt(0) >> 7 === main), ordered = own.concat(all.filter(ch => ch.codePointAt(0) >> 7 !== main));
-    $('input').value = saved || own.slice(0, 12).join('');
+    // the font's own script: a font made for a script usually carries Latin (and often Greek and Cyrillic)
+    // as well, and a Latin font often carries Greek and Cyrillic. So: a script named in the font's name;
+    // else the script with most letters other than those three (if it has 20 or more); else Latin; else
+    // the one with most letters. A menu to pick another, remembered per font in this browser
+    const NAMES = ['Latin', 'Greek', 'Cyrillic', 'Armenian', 'Hebrew', 'Arabic', 'Syriac', 'Thaana', 'Nko', 'Devanagari', 'Bengali', 'Gurmukhi',
+      'Gujarati', 'Oriya', 'Tamil', 'Telugu', 'Kannada', 'Malayalam', 'Sinhala', 'Thai', 'Lao', 'Tibetan', 'Myanmar', 'Georgian', 'Hangul', 'Ethiopic',
+      'Cherokee', 'Khmer', 'Mongolian', 'Han', 'Hiragana', 'Katakana', 'Grantha', 'Tulu_Tigalari', 'Brahmi', 'Kharoshthi', 'Sharada', 'Siddham',
+      'Modi', 'Tirhuta', 'Newa', 'Takri', 'Khojki', 'Mahajani', 'Kaithi', 'Syloti_Nagri', 'Saurashtra', 'Chakma', 'Limbu', 'Lepcha', 'Tai_Tham',
+      'Javanese', 'Balinese', 'Sundanese', 'Batak', 'Buginese', 'Cham', 'Meetei_Mayek', 'Ol_Chiki', 'Adlam', 'Vai', 'Bamum', 'Tifinagh',
+      'Canadian_Aboriginal', 'Runic', 'Ogham', 'Coptic', 'Gothic'];
+    const RX = NAMES.map(n => { try { return [n, new RegExp(`\\p{Script=${n}}`, 'u')]; } catch (e) { return null; } }).filter(Boolean);
+    const COMMON = /[\p{Script=Common}\p{Script=Inherited}]/u, EUROPE = ['Latin', 'Greek', 'Cyrillic'];
+    const scriptOf = ch => { if (COMMON.test(ch)) return null; const r = RX.find(([, x]) => x.test(ch)); return r ? r[0] : 'U+' + (ch.codePointAt(0) >> 7 << 7).toString(16).toUpperCase().padStart(4, '0') + ' block'; };
+    const all = [...(data.letters || '')], by = {};
+    all.forEach(ch => { const k = scriptOf(ch); if (k) (by[k] = by[k] || []).push(ch); });
+    const label = k => k.replace(/_/g, ' ');
+    const sorted = Object.keys(by).sort((a, b) => by[b].length - by[a].length);
+    const named = (fid + ' ' + ((fontEl.manifest || {}).family || '')).toLowerCase().replace(/[\s_-]/g, '');
+    const guess = sorted.find(k => named.includes(k.toLowerCase().replace(/_/g, ''))) ||
+      sorted.find(k => !EUROPE.includes(k) && by[k].length >= 20) || (by.Latin ? 'Latin' : sorted[0]);
+    const skey = `anulekha-try-script.${pid}/${fid}`;
+    let script = null; try { script = localStorage.getItem(skey); } catch (e) { }
+    if (!by[script]) script = guess;
+    $('script').innerHTML = sorted.map(k => `<option value="${k}">${label(k)} (${by[k].length})</option>`).join('');
+    $('script').hidden = sorted.length < 2;
+    $('script').value = script || '';
+    let texts = [];
+    const sampleOf = k => {
+      const own = new Set(by[k] || []), has = t => [...t].filter(ch => scriptOf(ch)).every(ch => own.has(ch) || own.has(ch.toLowerCase()));
+      if (k === 'Latin' && has('The quick brown fox jumps over the lazy dog')) return 'The quick brown fox jumps over the lazy dog';
+      // a project text mostly in this script, its start
+      const t = texts.find(t => { const L = [...t.text].filter(ch => scriptOf(ch)); return L.length && L.filter(ch => scriptOf(ch) === k).length / L.length > 0.5; });
+      if (t) return [...t.text.trim()].slice(0, 60).join('').replace(/\s+\S*$/, '');
+      const L = (by[k] || all).filter(ch => /\p{L}/u.test(ch));      // letters, not signs on their own
+      return (L.length ? L : by[k] || all).slice(0, 12).join('');
+    };
     const render = () => { $('output').textContent = $('input').value; };
+    const showLetters = () => {
+      const first = by[script] || [], ordered = first.concat(all.filter(ch => !first.includes(ch)));
+      $('letters').innerHTML = ordered.map(ch => `<div>${ch.replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]))}</div>`).join('');
+    };
     $('input').addEventListener('input', () => { render(); try { localStorage.setItem(key, $('input').value); } catch (e) { } });
-    render();
-    $('letters').innerHTML = ordered.map(ch => `<div>${ch.replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]))}</div>`).join('');
+    $('script').onchange = () => {
+      script = $('script').value;
+      try { localStorage.setItem(skey, script); localStorage.removeItem(key); } catch (e) { }
+      $('input').value = sampleOf(script); render(); showLetters();
+    };
+    try { texts = await api('/' + enc(pid) + '/texts'); } catch (e) { texts = []; }
+    $('input').value = saved || sampleOf(script);
+    render(); showLetters();
     $('size').oninput = () => document.documentElement.style.setProperty('--size', $('size').value + 'rem');
     try {
-      const texts = await api('/' + enc(pid) + '/texts');
       texts.forEach((t, i) => { const o = document.createElement('option'); o.value = i; o.textContent = t.name.replace(/\.txt$/, '') + ` (${t.text.length} characters)`; $('texts').appendChild(o); });
       $('texts').hidden = !texts.length;
       $('texts').onchange = () => { const t = texts[+$('texts').value]; if (t) { $('input').value = t.text; render(); try { localStorage.setItem(key, t.text); } catch (e) { } } $('texts').value = ''; };

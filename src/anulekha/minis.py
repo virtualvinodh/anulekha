@@ -32,6 +32,7 @@ from scipy.spatial import cKDTree
 POINTS = 160          # points per centreline
 SHORTLIST = 8         # closest pictures compared closely
 MAX_SCALE = 0.9       # the smaller's size (square root of its box area) under this x the bigger's
+MAX_AXIS = 0.97       # and no wider or taller than this x (a variant of the same size is not a miniature)
 ASPECT = (0.6, 1 / 0.6)
 MAX_D = 0.035         # mean nearest distance, in box units
 CLOSE_D = 0.015       # under this: a close match (the editor says so)
@@ -122,7 +123,7 @@ def find(glyphs, C=None):
             b = names[j]
             Nb, _, sb, eb, db = C[b]
             r = float(np.sqrt(np.prod(sb) / np.prod(sa)))           # b's size against a's
-            if r > MAX_SCALE:
+            if r > MAX_SCALE or max(sb[0] / sa[0], sb[1] / sa[1]) > MAX_AXIS:
                 continue
             aspect = float((sb[0] / sb[1]) / (sa[0] / sa[1]))
             if not ASPECT[0] < aspect < ASPECT[1]:

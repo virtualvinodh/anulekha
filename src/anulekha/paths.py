@@ -88,11 +88,19 @@ def best_pairing(nodes, D):
     return f(0)
 
 
-def augmentations(comp):
-    """Retraces that make one walk possible: for each choice of the two nodes left odd (where
-    the pen starts and ends), the cheapest pairing of the other odd nodes, each pair joined by
-    retracing the shortest route between them. Cheapest first."""
+AIR = 0.25              # the pen's way through the air between strokes, as a share of extra travel
+LIFT_COMBOS = 4000      # at most this many choices of where strokes start and end, per number of lifts
+
+
+def augmentations(comp, max_lifts=0, price=None):
+    """Retraces that make the walk possible: for each choice of the nodes left odd (where the pen
+    starts and ends: two for one stroke, four for two, ...), the cheapest pairing of the other odd
+    nodes, each pair joined by retracing the shortest route between them. Without lifts (max_lifts
+    0), one stroke: [extra edges], cheapest first. With lifts: [(extra edges, lifts)], up to
+    max_lifts lifts, in the order price(retrace length, lifts) gives (cheapest first)."""
     odd = odd_nodes(comp['nodes'], comp['edges'])
+    if max_lifts:
+        return _augmentations_lifting(comp, odd, max_lifts, price)
     if len(odd) <= 2:
         return [[]]
     paths = {s: dijkstra(comp['edges'], s) for s in odd}
@@ -107,6 +115,27 @@ def augmentations(comp):
         out.append((cost, extra))
     out.sort(key=lambda c: c[0])
     return [e for _, e in out]
+
+
+def _augmentations_lifting(comp, odd, max_lifts, price):
+    if len(odd) <= 2:
+        return [([], 0)]
+    paths = {s: dijkstra(comp['edges'], s) for s in odd}
+    D = {a: {b: paths[a][0].get(b, 1e9) for b in odd} for a in odd}
+    out = []
+    for k in range(0, max_lifts + 1):
+        free = 2 * (k + 1)
+        if free > len(odd): break
+        if k and math.comb(len(odd), free) > LIFT_COMBOS: break
+        for keep in itertools.combinations(odd, free):
+            rest = [n for n in odd if n not in keep]
+            cost, pairing = best_pairing(rest, D) if len(rest) <= 14 else (0.0, list(zip(rest[::2], rest[1::2])))
+            extra = []
+            for s, t in pairing:
+                extra += [dict(comp['edges'][i], dup=True) for i in route(paths[s][1], s, t)]
+            out.append((price(cost, k), k, extra))
+    out.sort(key=lambda c: c[0])
+    return [(e, k) for _, k, e in out]
 
 
 def search(comp, g, bbox, hint, keep=None, ordered=True, profile=INDIC):
@@ -124,8 +153,11 @@ def search(comp, g, bbox, hint, keep=None, ordered=True, profile=INDIC):
     hx = 1 if profile.horizontal == 'ltr' else -1      # +1: moving left is against the script
     vy = 1 if profile.vertical == 'ttb' else -1        # +1: moving up is against it
     budget = [profile.step_budget]
-    for extra in augmentations(comp):
+    lifting = profile.lift is not None
+    price = lambda retrace, k: W_LEN * min(1.0, retrace / ink) + profile.lift * k if ink else 0.0
+    for aug in augmentations(comp, profile.max_lifts if lifting else 0, price):
         if budget[0] <= 0: break
+        extra, allowed = aug if lifting else (aug, 0)
         E = comp['edges'] + extra
         len_term = min(1.0, sum(e['len'] for e in E) / ink - 1) if ink else 0.0
         geo = []
@@ -147,21 +179,34 @@ def search(comp, g, bbox, hint, keep=None, ordered=True, profile=INDIC):
         odd = odd_nodes(comp['nodes'], E)
         starts = odd if odd else [n for n in comp['nodes'] if adj[n]]
         used = [False] * len(E)
+        left = {n: len(adj[n]) + sum(1 for i in adj[n] if E[i]['a'] == E[i]['b']) for n in comp['nodes']}   # unused edge ends at each node
+        ends = {n for n in comp['nodes'] if left[n] % 2}           # where strokes may start and end (odd)
+        lifts = dict(n=0, air=0.0, starts=0.0, breaks=[])
 
         def bound():
             return -best[0][0] if len(best) >= keep else 1e18
 
+        def corner_term(n):
+            x, y = nodes[n]['xy']
+            fx = (x - xmin) if hx == 1 else (xmax - x)
+            fy = (ymax - y) if vy == 1 else (y - ymin)
+            return (fx / max(xmax - xmin, 1) + fy / max(ymax - ymin, 1)) / 2
+
         def dfs(u, trail, turn, against, start_term, prev):
             budget[0] -= 1
             if budget[0] <= 0: return
-            base = W_LEN * len_term + W_TURN * turn / (math.pi * n_edges) + W_DIR * (0.5 * start_term + 0.5 * against / total_move)
+            # (with lifts: their cost, the way through the air, and where each later stroke starts, at half weight)
+            st = start_term + 0.5 * lifts['starts']
+            ln = len_term + (AIR * lifts['air'] / ink if ink else 0.0)
+            base = W_LEN * ln + W_TURN * turn / (math.pi * n_edges) + W_DIR * (0.5 * st + 0.5 * against / total_move) + (profile.lift or 0) * lifts['n']
             if base >= bound(): return
             if len(trail) == len(E):
-                key = tuple((E[i]['id'], f) for i, f in trail)
+                key = tuple((E[i]['id'], f) for i, f in trail) + tuple(lifts['breaks'])
                 if key in seen: return
                 seen.add(key)
-                res = dict(cost=base, trail=[(E[i], f) for i, f in trail], len=len_term,
-                           turn=turn, dir=0.5 * start_term + 0.5 * against / total_move)
+                res = dict(cost=base, trail=[(E[i], f) for i, f in trail], len=ln,
+                           turn=turn, dir=0.5 * st + 0.5 * against / total_move)
+                if lifts['breaks']: res['breaks'] = list(lifts['breaks'])
                 heapq.heappush(best, (-base, len(seen), res))
                 if len(best) > keep: heapq.heappop(best)
                 return
@@ -177,29 +222,40 @@ def search(comp, g, bbox, hint, keep=None, ordered=True, profile=INDIC):
             moves.sort(key=lambda m: m[0])
             for t, i, fwd, gi in moves:
                 e = E[i]
-                used[i] = True; remaining[e['level']] -= 1; trail.append((i, fwd))
+                used[i] = True; remaining[e['level']] -= 1; trail.append((i, fwd)); left[e['a']] -= 1; left[e['b']] -= 1
                 dfs(e['b'] if fwd else e['a'], trail, turn + t, against + gi['against'], start_term, gi['inn'])
-                trail.pop(); remaining[e['level']] += 1; used[i] = False
+                trail.pop(); remaining[e['level']] += 1; used[i] = False; left[e['a']] += 1; left[e['b']] += 1
+            # the pen lifts (if it may), where it can go no further or at a node strokes may end at (a stem
+            # written whole after the bowl that meets it), and starts again where a stroke can
+            if lifting and lifts['n'] < allowed and trail and (not moves or u in ends):
+                todo = [n for n in comp['nodes'] if left[n] > 0 and (not ordered or any(not used[i] and E[i]['level'] == low for i in adj[n]))]
+                nxt = [n for n in todo if left[n] % 2] or todo
+                ux, uy = nodes[u]['xy']
+                for s in sorted(nxt, key=lambda n: corner_term(n)):
+                    x, y = nodes[s]['xy']
+                    lifts['n'] += 1; lifts['air'] += math.hypot(x - ux, y - uy); lifts['starts'] += corner_term(s); lifts['breaks'].append(len(trail))
+                    dfs(s, trail, turn, against, start_term, None)
+                    lifts['n'] -= 1; lifts['air'] -= math.hypot(x - ux, y - uy); lifts['starts'] -= corner_term(s); lifts['breaks'].pop()
 
         for s in starts:
             x, y = nodes[s]['xy']
             if hint is not None:
                 start_term = min(1.0, math.hypot(x - hint[0], y - hint[1]) / diag)
             else:
-                fx = (x - xmin) if hx == 1 else (xmax - x)
-                fy = (ymax - y) if vy == 1 else (y - ymin)
-                start_term = (fx / max(xmax - xmin, 1) + fy / max(ymax - ymin, 1)) / 2
+                start_term = corner_term(s)
             dfs(s, [], 0.0, 0.0, start_term, None)
     return [r for _, _, r in sorted(best, key=lambda t: -t[0])]
 
 
-def walk_to_path(trail):
-    out = []
-    for e, fwd in trail:
+def walk_to_path(trail, breaks=()):
+    """The walk as pen strokes of edge refs; breaks: where in the walk the pen lifts."""
+    strokes, out = [], []
+    for k, (e, fwd) in enumerate(trail):
+        if k in breaks and out: strokes.append(out); out = []
         seq = e.get('expand') or [(e['id'], True)]
         if not fwd: seq = [(i, not f) for i, f in reversed(seq)]
         out += [i + ('+' if f else '-') for i, f in seq]
-    return [out]
+    return strokes + [out]
 
 
 def _flip(e):
@@ -273,7 +329,7 @@ def rank(g, hint, ordered=True, profile=INDIC):
             if all(parts):
                 trail_paths = [p[0] for p in parts]
                 r = [dict(cost=sum(p['cost'] for p in trail_paths) / len(trail_paths),
-                          trail=None, paths=[s for p in trail_paths for s in walk_to_path(p['trail'])],
+                          trail=None, paths=[s for p in trail_paths for s in walk_to_path(p['trail'], p.get('breaks', ()))],
                           len=sum(p['len'] for p in trail_paths) / len(trail_paths),
                           turn=sum(p['turn'] for p in trail_paths), dir=sum(p['dir'] for p in trail_paths) / len(trail_paths))]
                 flags.append('pen lift between parts')
@@ -283,7 +339,7 @@ def rank(g, hint, ordered=True, profile=INDIC):
         if not r:
             return None
         for x in r:
-            if x.get('trail') is not None: x['paths'] = walk_to_path(x['trail'])
+            if x.get('trail') is not None: x['paths'] = walk_to_path(x['trail'], x.get('breaks', ()))
         per_comp.append(r)
     # guess #1 = every piece's best walk; the others swap in the cheapest single-piece
     # alternatives (the full product explodes on many-piece glyphs like the dotted circle)

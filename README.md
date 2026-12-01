@@ -45,6 +45,12 @@ decompression), registers the font for the page's text, shapes with its bytes an
 menu. A page opened from disk cannot fetch: it carries the zip inside, base64 in a script element,
 and says `package="#that-id"` (Ikshu's `ikshu-offline.html` does).
 
+**Put on a site…** (the font page's toolbar) makes a **site kit**: one zip with a page that writes the font as it
+is (`index.html`: a line of text in the font's own script, every letter, the controls), the package, the library
+(`anulekha/writer.js`, `anulekha/elements.js`), HarfBuzz (`harfbuzz/`, from a source checkout) and a README. Pick the
+hand it opens in (a hand variant too), its outline and speed; the dialog also shows the snippet to paste into a page of
+your own. Open the page from a web server (`python3 -m http.server` in its folder to try it), not by double-clicking.
+
 **Miniatures** (a tab beside Glyphs): glyphs whose centreline is another's, smaller (a subjoined
 consonant, a small form), found from the shapes alone (`anulekha.minis`: the centrelines normalised to their
 boxes and compared both ways; names and components are not used, so redrawn miniatures with their own stroke
@@ -62,7 +68,8 @@ Editing a miniature gives it its own fix (starting from the followed one); Rever
 **Try it ↗** (the font page's toolbar) opens a sample page for the font, `/try?project=ID&font=ID`: the
 font as Export package makes it (saved pen paths, fixes and hands), your own text (remembered per font, or one
 of the project's texts) written by the library's elements with the control panel, the ✎ pen, every letter with
-a pen path (the font's own script first). Save in the editor, then Reload font.
+a pen path (the font's own script first: the one named in the font's name, else the largest other than Latin, Greek
+and Cyrillic, else Latin; a menu picks another). Save in the editor, then Reload font.
 
 **On a page** (the elements): `<anulekha-font … hands="hands.json" presets>` offers hands (the
 editor's Export hands file; `presets`: the library's Fluent, Careful, Unsteady too), and
@@ -159,7 +166,9 @@ in the saved hand it came from). A double-click (or Enter, or Workspace ↗) ope
 with the list being walked ("Worth checking 12 / 393", ← →), Play and its speed, Undo / Redo (one
 history per glyph: strokes, guesses, splits, skeleton edits), View (edge ids, node ids, the speed
 profile, the path as text) and "?" (the rules); tools down the side: **Trace** (the default: draw
-it as written, fitted onto the centreline; double-click the line to split it), **Split** (a tap),
+it as written, fitted onto the centreline; double-click the line to split it), **Split** (a tap where the pen lifts: the
+letter is planned again around the lift, so the guesses change; at a junction the lines carrying straight on stay one
+stroke and the others come off, a tap on a line just by a junction takes that line off it; a ◆ again takes it away),
 **Move**, **Merge**, **Delete**, **Corner** (make a turn sharp, mark a junction sharp, or undo a corner); one status line under the canvas; on the right the glyph's name and
 character, chips for its state (Auto, Guess #2, Traced, splits, skeleton edits, not saved, flags), **Ductus** at the top
 (always shown, below), and under it three tabs, **Font form**, **Hand** and **Movements** (its movements, above; the first two: the handwriting's settings of that kind:
@@ -211,7 +220,10 @@ font). Saved at once in `categories/<font>.json`.
 
 **Writing habits** (the panel beside the grid, for the whole project): writing direction (left →
 right or right → left, top → bottom or bottom → top), the three weights of the cost, how many
-guesses to keep, and "How it's calculated" in plain words. The glyph window shows each guess's
+guesses to keep, **Lift the pen** (Never, the thesis's walk, which goes back over a line where the centreline
+branches; Rarely, Sometimes, Readily: a lift costs 0.16, 0.12, 0.08, and the pen's way through the air a quarter of
+its length, so the pen lifts where that is cheaper than going back), an Indic and a Latin preset (Latin: lifts
+readily), and "How it's calculated" in plain words. The glyph window shows each guess's
 cost and its three parts, and **Preview with the panel's settings** re-ranks the open glyph before
 anything is applied. **Apply** recomputes the font; a fix naming a guess ("#2") is first kept as
 the path it stands for.

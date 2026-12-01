@@ -239,6 +239,8 @@ body.anulekha-pen-mode anulekha-text[pen] :is(input[type="text"], textarea) { cu
       return own.concat(pre, this.hands);
     }
     get hand() { return this._hand || 'Default'; }
+    // a hand's name as shown: the Default says which saved hand it is, if the package names one
+    handLabel(name) { const d = this._manifest && this._manifest.defaultHand; return name === 'Default' && d ? `Default (${d})` : name; }
     set hand(name) { this.setHand(name); }
     setHand(name) {
       const h = this.handList.find(x => x.name === name);
@@ -521,8 +523,8 @@ body.anulekha-pen-mode anulekha-text[pen] :is(input[type="text"], textarea) { cu
       // the hand menu: Default, then Font form and Hand variants (each under its heading)
       menu(this, this.querySelector('.anulekha-hand'), () => {
         const f = this.fontEl, list = f ? f.handList : [], isVar = h => h.settings.free === true;
-        if (!list.some(isVar)) return list.map(h => ({ value: h.name, label: h.name, on: h.name === f.hand }));
-        const [d, ...rest] = list, item = h => ({ value: h.name, label: h.name, on: h.name === f.hand });
+        if (!list.some(isVar)) return list.map(h => ({ value: h.name, label: f.handLabel(h.name), on: h.name === f.hand }));
+        const [d, ...rest] = list, item = h => ({ value: h.name, label: f.handLabel(h.name), on: h.name === f.hand });
         return [item(d)].concat(rest.some(h => !isVar(h)) ? [{ head: 'Font form' }] : [], rest.filter(h => !isVar(h)).map(item),
                                 [{ head: 'Hand variants' }], rest.filter(isVar).map(item));
       }, v => { const f = this.fontEl; if (f) { f.setHand(v); try { localStorage.setItem('anulekha.hand.' + (f.getAttribute('name') || ''), v); } catch (e) { } } });
@@ -583,7 +585,7 @@ body.anulekha-pen-mode anulekha-text[pen] :is(input[type="text"], textarea) { cu
       const f = this.fontEl, t = this.textEl, list = f ? f.handList : [];
       const hb = this.querySelector('.anulekha-hand');
       hb.hidden = list.length < 2;
-      hb.querySelector('.v').textContent = f ? f.hand : '';
+      hb.querySelector('.v').textContent = f ? f.handLabel(f.hand) : '';
       hb.setAttribute('aria-label', 'Hand: ' + (f ? f.hand : ''));
       const g = t ? t.outline : 'font', gl = (GUIDES.find(x => x[0] === g) || GUIDES[0])[1];
       const gb = this.querySelector('.anulekha-guide');

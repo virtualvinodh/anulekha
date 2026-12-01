@@ -295,7 +295,13 @@
   .mini-bar .btn.add { border-style: dashed; }
   .mrow .hand { font-size: 0.7rem; color: var(--dim); border: 1px dashed var(--line); border-radius: 999px; padding: 0 7px; align-self: flex-start; }
   dialog#pick { border: 1px solid var(--line); border-radius: 14px; background: var(--card); color: var(--ink); padding: 16px 18px; width: min(640px, 92vw); max-height: 86vh; }
-  dialog#pick::backdrop { background: var(--backdrop); }
+  dialog#pick::backdrop, dialog#embed::backdrop { background: var(--backdrop); }
+  dialog#embed { border: 1px solid var(--line); border-radius: 14px; background: var(--card); color: var(--ink); padding: 16px 18px; width: min(720px, 94vw); max-height: 88vh; }
+  #embed h3 { margin: 0; font-size: 1rem; }
+  .embed-opts { display: flex; flex-wrap: wrap; gap: 10px 18px; font-size: 0.85rem; }
+  .embed-opts label { display: inline-flex; align-items: center; gap: 6px; }
+  #embed-snippet { margin: 6px 0; padding: 10px 12px; background: var(--paper); border: 1px solid var(--line); border-radius: 8px; font: 0.74rem/1.45 ui-monospace, Menlo, monospace;
+    white-space: pre-wrap; word-break: break-word; max-height: 34vh; overflow: auto; }
   .pick-head { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
   #pick h3 { margin: 0; font-size: 1rem; }
   #pick p { margin: 4px 0 8px; }
@@ -450,6 +456,21 @@
   <input type="search" id="pick-q" placeholder="Search a glyph by name or character" autocomplete="off">
   <div class="pick-grid" id="pick-res"></div>
 </dialog>
+<dialog id="embed" aria-labelledby="embed-title">
+  <div class="pick-head"><h3 id="embed-title">Put it on a site</h3><button type="button" class="linkbtn" id="embed-close">Close</button></div>
+  <p class="note">A page that writes this font, ready as it is: download the kit and upload the folder, or paste the snippet into a page of your own
+    (with the kit's files beside it). Saved fixes and saved hands go in; save first.</p>
+  <div class="embed-opts">
+    <label>Opens in <select id="embed-hand"></select></label>
+    <label>Outline <select id="embed-outline"><option value="auto">As the hand (auto)</option><option value="font">The font's form</option><option value="hand">The hand's own line</option><option value="off">None</option></select></label>
+    <label>Speed <select id="embed-speed"><option value="0.5">½×</option><option value="1" selected>1×</option><option value="2">2×</option><option value="3">3×</option><option value="4">4×</option></select></label>
+  </div>
+  <div class="row" style="gap:8px;margin:10px 0"><a class="btn primary" id="embed-zip">Download the site kit (.zip)</a><a class="btn" id="embed-try" target="_blank" rel="noopener">Try it ↗</a></div>
+  <div class="lab">The snippet <button type="button" class="linkbtn" id="embed-copy">Copy</button> <span class="note" id="embed-msg"></span></div>
+  <pre id="embed-snippet"></pre>
+  <p class="note">Open the page from a web server, not by double-clicking it (a browser won't load the package from a file): to try it on your computer,
+    <code>python3 -m http.server</code> in the kit's folder. The kit's README.txt says the same.</p>
+</dialog>
 <dialog id="dlg" aria-labelledby="dlg-title">
   <form method="dialog" id="dlg-form">
     <h3 id="dlg-title"></h3>
@@ -483,7 +504,7 @@
           <h4>Tools</h4>
           <dl>
             <dt>Trace <kbd>T</kbd></dt><dd>Draw over the glyph the way it is written; releasing lifts the pen; start the next stroke where you stopped to carry on. A rough line is fitted onto the centreline (the thin line). Double-click the line to split it there.</dd>
-            <dt>Split <kbd>S</kbd></dt><dd>Click the line where the pen lifts (◆), a junction dot to lift the pen there (ring), a ◆ or ring again to take it away.</dd>
+            <dt>Split <kbd>S</kbd></dt><dd>Click where the pen lifts (◆): on a line, at a dot, or on a line just by a junction to take that line off it. At a junction the lines carrying straight through stay one stroke. The letter is planned again around the lift (the guesses change). A ◆ again takes it away.</dd>
             <dt>Move <kbd>V</kbd></dt><dd>Drag a node; its edges bend near it. Drop it on another node to merge the two there.</dd>
             <dt>Merge <kbd>M</kbd></dt><dd>Click two nodes: a crossing found as two junctions (halfway), an end with its junction (the corner goes to the end), a gap between two ends.</dd>
             <dt>Delete <kbd>X</kbd></dt><dd>Click a node: an end takes its spur, a junction all its edges, a dot the dot.</dd>
@@ -491,7 +512,7 @@
           </dl>
           <p>Move, Merge, Delete, Corner and Split act once, then it is Trace again; Shift-click a tool (or Shift with its key) to keep it. Where an edit leaves two edges meeting at a turn, the node stays, a corner. A skeleton edit takes a traced or picked path back to guess #1 (it named the old edges); split points stay.</p>
           <h4>Guesses</h4>
-          <p>Every way to walk the centreline, ranked by cost = w₁·extra travel + w₂·turning + w₃·direction (the weights: the side panel's Writing habits). Click one, or press 1–5.</p>
+          <p>Every way to walk the centreline, ranked by cost = w₁·extra travel + w₂·turning + w₃·direction (the weights: Writing habits, under ▾ beside Compute). Click one, or press 1–5.</p>
           <h4>Timing</h4>
           <p>How a letter times a join is part of how it is written, like a pen lift, and holds in every hand. In the speed profile (<kbd>P</kbd>) click a join's ○ and pick Carry through, Short pause or Full stop, or drag it: left starts the next movement earlier, right later (<kbd>←</kbd> <kbd>→</kbd> on it, Shift ×5; Delete: as the hand). A pause goes by the hand's Tempo (Short pause 0.3 ×, Full stop 1 ×), so a fast hand pauses briefly; the letter keeps its shape. Marked on the letter (‖ a pause, » carried through), saved with the fixes, and followed by its miniatures. For every cusp or junction of a hand instead: Flow (cusps) and Flow (junctions), under Speed and shape › More.</p>
           <h4>Movements</h4>
@@ -504,7 +525,7 @@
     </div>
     <div id="ws-tools" role="toolbar" aria-orientation="vertical" aria-label="Tools">
       <button type="button" data-tool="trace" title="Trace: draw it as written (T)" aria-pressed="true"><span class="ic">✎</span><kbd>T</kbd></button>
-      <button type="button" data-tool="split" title="Split: click where the pen lifts (S)" aria-pressed="false"><span class="ic">◆</span><kbd>S</kbd></button>
+      <button type="button" data-tool="split" title="Split: click where the pen lifts; the letter is planned again (S)" aria-pressed="false"><span class="ic">◆</span><kbd>S</kbd></button>
       <span class="ws-tsep"></span>
       <button type="button" data-tool="move" title="Move a node: drag it (V)" aria-pressed="false"><span class="ic">✥</span><kbd>V</kbd></button>
       <button type="button" data-tool="merge" title="Merge two nodes: click both (M)" aria-pressed="false"><span class="ic">⋈</span><kbd>M</kbd></button>
@@ -522,7 +543,7 @@
       <div id="du-tab-ductus"><div class="lab ws-sec">Ductus</div>
       <div>
         <div id="du-guesses" role="listbox" aria-label="Guesses"></div>
-        <div class="du-row"><button type="button" id="du-preview" title="Rank this glyph with the side panel's Writing habits as they are now, without applying them">Rank with the panel's settings</button></div>
+        <div class="du-row"><button type="button" id="du-preview" title="Rank this glyph with the Writing habits (▾ beside Compute) as they are now, without applying them">Rank with the panel's settings</button></div>
         <div id="du-preview-box" hidden>
           <div class="du-note" id="du-preview-note"></div>
           <table class="gtable" id="du-preview-table"></table>
@@ -743,6 +764,7 @@ async function showFont(pid, fid) {
       <button class="btn" id="saveall" hidden></button>
       <a class="btn" id="try-font" target="_blank" rel="noopener" title="A sample page: type text and watch this font written, as a page would show it (saved fixes and hands)">Try it ↗</a>
       <a class="btn" id="export-pkg" title="One file for web pages: this font, its pen paths and the project's hands">Export package</a>
+      <button class="btn" id="embed-open" type="button" title="A page that writes this font, ready to upload, and the snippet for a page of your own">Put on a site…</button>
     </div>
     <div class="ftabs" id="ftabs"></div>
     <div id="wao" hidden></div>
@@ -753,7 +775,7 @@ async function showFont(pid, fid) {
         <div class="ws-pop gopt-pop" id="gopt-pop" hidden><div class="gopt-row" title="Every glyph is drawn at the same scale, so small signs stay small"><span>Size</span><input type="range" id="zoom" min="0.8" max="2.6" step="0.1"></div><div id="gopt-rows"></div></div></span></div></div>
     <div id="grid"></div><div id="empty" hidden>Nothing matches.</div></div>
     <aside id="letter" aria-label="This letter">
-      <div class="lp-head"><div><h3 id="lp-name">No letter yet</h3><div class="note" id="lp-chars">Click one to see it written and to change it alone; double-click to open it in the workspace.</div></div>
+      <div class="lp-head"><div><h3 id="lp-name">No letter picked</h3><div class="note" id="lp-chars">Below: the first letter of the grid. Click one to see it written and to change it alone; double-click to open it in the workspace.</div></div>
         <button class="btn" id="lp-open" title="Trace it, split it, edit its skeleton (or double-click the letter)" disabled>Workspace ↗</button></div>
       <div class="row" style="justify-content:space-between"><span class="note" id="hp-name"></span><span class="row" style="gap:6px"><span class="pspeed" title="Playback speed"></span><button class="btn" id="hp-play">▶ Play</button></span></div>
       <svg id="hp-glyph" role="img" aria-label="The letter, written"></svg>
@@ -780,6 +802,7 @@ async function showFont(pid, fid) {
   $('try-font').href = `/try?project=${enc(pid)}&font=${enc(fid)}`;
   $('export-pkg').href = `/api/projects/${enc(pid)}/fonts/${enc(fid)}/package`;
   $('export-pkg').setAttribute('download', `${fid}.anulekha`);
+  $('embed-open').onclick = openEmbed;
   $('pcancel').onclick = () => api(`/${enc(pid)}/fonts/${enc(fid)}/compute`, { method: 'DELETE' });
   $('saveall').onclick = () => duSave($('cmsg'));
   let cz = 1.3;
@@ -791,7 +814,8 @@ async function showFont(pid, fid) {
   $('q').value = QUERY;
   $('q').oninput = () => { QUERY = $('q').value; renderGrid(); };
   loadFontFace();
-  LETTER = null; HAND.from = null; initLetter();
+  LETTER = null; HAND.undo = null; initLetter();
+  { let f0 = null; try { f0 = localStorage.getItem(fromKey()); } catch (e) { } HAND.from = HAND.hands.some(h => h.name === f0) ? f0 : null; }
   renderTabs(); renderCats(); renderChips(); renderGrid(); computeState(f.job || null); renderHabits(); renderHand();
   if (f.job && f.job.running) poll();
 }
@@ -1063,7 +1087,8 @@ function cardClick(e, n) {
     e.preventDefault(); window.getSelection().removeAllRanges();
     return paintSel();
   }
-  SEL.clear(); SEL.add(n); selAnchor = n; paintSel();
+  if (SEL.size) { SEL.clear(); paintSel(); }
+  selAnchor = n;
   setLetter(n);
 }
 function cardDrag(e, n) {
@@ -1185,6 +1210,31 @@ async function loadMinis() {
 const miniKey = f => f.mini + '>' + f.base;
 // a glyph picked from a dialog: the glyphs most like suggestFor and bigger first (the server's
 // comparison, whatever the threshold), then any glyph by name or character. -> name, or null
+// ---- Put on a site: the site kit (anulekha.sitekit: a page, the package, the library, HarfBuzz) and the snippet
+function openEmbed() {
+  const d = $('embed'), base = `/api/projects/${enc(view.pid)}/fonts/${enc(view.fid)}/sitekit`;
+  const star = HAND.defaultHand;
+  $('embed-hand').innerHTML = `<option value="">Default${star ? ` (${esc(star)})` : ''}</option>` +
+    HAND.hands.filter(h => h.name !== star).map(h => `<option value="${esc(h.name)}">${esc(h.name)}${isVariant(h.settings) ? ' (hand variant)' : ''}</option>`).join('');
+  const opts = () => ({ hand: $('embed-hand').value, outline: $('embed-outline').value, speed: $('embed-speed').value });
+  const update = async () => {
+    const o = opts();
+    $('embed-zip').href = `${base}?${new URLSearchParams(o)}`; $('embed-zip').setAttribute('download', `${view.fid}-site.zip`);
+    $('embed-try').href = `/try?project=${enc(view.pid)}&font=${enc(view.fid)}`;
+    $('embed-msg').textContent = '';
+    try { $('embed-snippet').textContent = (await api(`/${enc(view.pid)}/fonts/${enc(view.fid)}/sitekit`, { method: 'POST', body: JSON.stringify(o) })).snippet; }
+    catch (e) { $('embed-snippet').textContent = ''; $('embed-msg').textContent = 'No snippet: ' + e.message; return; }
+    if (duUnsavedCount()) $('embed-msg').textContent = `${duUnsavedCount()} change(s) not saved: the kit has what is saved.`;
+  };
+  ['embed-hand', 'embed-outline', 'embed-speed'].forEach(id => { $(id).onchange = update; });
+  $('embed-copy').onclick = async () => {
+    try { await navigator.clipboard.writeText($('embed-snippet').textContent); $('embed-msg').textContent = 'Copied.'; }
+    catch (e) { const r = document.createRange(); r.selectNodeContents($('embed-snippet')); getSelection().removeAllRanges(); getSelection().addRange(r); $('embed-msg').textContent = 'Selected: press ⌘C.'; }
+  };
+  $('embed-close').onclick = () => d.close();
+  update();
+  d.showModal();
+}
 function pickGlyph({ title, text, suggestFor, exclude = [] }) {
   const dlg = $('pick'), skip = new Set(exclude);
   $('pick-title').textContent = title; $('pick-text').textContent = text || '';
@@ -1436,14 +1486,20 @@ function renderWao() {
 function waoMsg(t, cls) { const el = $('wao-msg'); if (el) { el.textContent = t; el.className = 'note' + (cls ? ' ' + cls : ''); } }
 
 // ---------------------------------------------------------------- the writing-habits panel (anulekha.profile)
-const PRESET = { horizontal: 'ltr', vertical: 'ttb', weights: [0.4, 0.4, 0.2], top_n: 5, close: 0.03, step_budget: 120000 };
+const PRESET = { horizontal: 'ltr', vertical: 'ttb', weights: [0.4, 0.4, 0.2], top_n: 5, close: 0.03, step_budget: 120000, lift: null };
+// pen lifts (anulekha.profile: what a lift costs; null: never by choice). Measured: Latin t, f, x, A, E, F, H, k, R, 4, 7, 1
+// lift from 0.12 on, Tamil அ, ஆ, ஞ only from 0.08 (where y also lifts, both strokes from the top); round letters never
+const LIFTS = [[null, 'Never', 'The walk goes back over a line where the centreline branches (the thesis)'], [0.16, 'Rarely', 'Only where going back would be long'],
+               [0.12, 'Sometimes', 'Latin crossbars and arms (t, f, x, E, F, H, k, R)'], [0.08, 'Readily', 'Also a stem written after the bowl it meets (Tamil அ, ஆ)']];
+const PRESETS_RANK = { Indic: {}, Latin: { lift: 0.08 } };
 const HAB = { saved: null, draft: null, stale: false };
 const normProfile = p => Object.assign({}, PRESET, p || {}, { weights: ((p && p.weights) || PRESET.weights).slice() });
 const shares = w => { const t = w.reduce((a, b) => a + b, 0) || 1; return w.map(v => v / t); };
 const pct = v => Math.round(100 * v);
 function describe(p) {
   const w = shares(p.weights).map(pct).join(' / ');
-  return `${p.horizontal === 'ltr' ? 'left → right' : 'right → left'}, ${p.vertical === 'ttb' ? 'top → bottom' : 'bottom → top'}, weights ${w}`;
+  const lf = LIFTS.find(x => x[0] === (p.lift == null ? null : p.lift));
+  return `${p.horizontal === 'ltr' ? 'left → right' : 'right → left'}, ${p.vertical === 'ttb' ? 'top → bottom' : 'bottom → top'}, weights ${w}, pen lifts: ${lf ? lf[1].toLowerCase() : 'cost ' + p.lift}`;
 }
 const sameProfile = (a, b) => JSON.stringify(Object.assign({}, a, { weights: shares(a.weights).map(v => +v.toFixed(4)) })) ===
                               JSON.stringify(Object.assign({}, b, { weights: shares(b.weights).map(v => +v.toFixed(4)) }));
@@ -1462,6 +1518,8 @@ function renderHabits() {
     ${wrow(0, 'Extra travel', 'w₁: walking more than the ink (retraces) costs')}
     ${wrow(1, 'Turning', 'w₂: sharp turns at junctions cost')}
     ${wrow(2, 'Direction', 'w₃: starting far from the preferred corner, and moving against the writing direction, cost')}
+    <div class="lab" title="Where the centreline branches, the pen either goes back over a line or lifts">Lift the pen</div>
+    <div class="seg" id="h-lift">${LIFTS.map(([v, t, tip]) => `<button type="button" data-lift="${v}" class="${(d.lift == null ? null : d.lift) === v ? 'on' : ''}" title="${tip}">${t}</button>`).join('')}</div>
     <div class="row"><span>Guesses kept</span><input type="number" min="1" max="10" value="${d.top_n}" id="h-topn"></div>
     <details><summary>Advanced</summary>
       <div class="row" title="A runner-up this close in cost to #1, starting elsewhere, marks the glyph worth checking"><span>Close call under</span><input type="number" min="0" max="1" step="0.005" value="${d.close}" id="h-close"></div>
@@ -1472,6 +1530,7 @@ function renderHabits() {
       <button class="btn primary" id="h-apply" ${changed || HAB.stale ? '' : 'disabled'}>Apply & compute</button>
       <button class="btn" id="h-undo" ${changed ? '' : 'disabled'}>Undo changes</button>
       <button class="btn" id="h-preset" title="The thesis's settings for Indic scripts">Indic preset</button>
+      <button class="btn" id="h-preset-latin" title="The same, with the pen lifting readily (crossbars, arms, a stem after its bowl)">Latin preset</button>
     </div>
     <div class="note" id="hmsg"></div>
     <details class="explain"><summary>How it's calculated</summary>
@@ -1481,6 +1540,7 @@ function renderHabits() {
         <b>cost = ${pct(w[0])}% × extra travel + ${pct(w[1])}% × turning + ${pct(w[2])}% × direction</b></p>
       <p><b>Extra travel</b>: how much more the pen walks than there is ink (retraces count twice), 0 to 1.</p>
       <p><b>Turning</b>: the turns at the junctions passed through, summed and divided by π × the number of edges: carrying straight on is cheap, doubling back costly.</p>
+      <p><b>Pen lifts</b>: ${d.lift == null ? 'never by choice: where the centreline branches the walk goes back over a line' : `each costs ${d.lift}, and the pen's way through the air counts a quarter of its length as extra travel; a lift is made where that is cheaper than going back over a line`}.</p>
       <p><b>Direction</b>: half for where the path starts (the ${d.vertical === 'ttb' ? 'top' : 'bottom'}-${d.horizontal === 'ltr' ? 'left' : 'right'} corner is best),
         half for the share of movement ${d.horizontal === 'ltr' ? 'leftward' : 'rightward'} or ${d.vertical === 'ttb' ? 'upward' : 'downward'}, against the writing direction.</p>
       <p>The cheapest walks are the <b>guesses</b>, #1 the automatic choice. These settings are the project's, for every font; applying recomputes this one
@@ -1498,7 +1558,9 @@ function renderHabits() {
   const num = (id, k, lo, hi, int) => { $(id).onchange = () => { let v = +$(id).value; if (!isFinite(v)) return; v = Math.min(hi, Math.max(lo, int ? Math.round(v) : v)); HAB.draft[k] = v; renderHabits(); }; };
   num('h-topn', 'top_n', 1, 10, true); num('h-close', 'close', 0, 1, false); num('h-budget', 'step_budget', 1000, 5000000, true);
   $('h-undo').onclick = () => { HAB.draft = JSON.parse(JSON.stringify(HAB.saved)); renderHabits(); };
-  $('h-preset').onclick = () => { HAB.draft = normProfile(PRESET); renderHabits(); };
+  $('h-preset').onclick = () => { HAB.draft = normProfile(Object.assign({}, PRESET, PRESETS_RANK.Indic)); renderHabits(); };
+  $('h-preset-latin').onclick = () => { HAB.draft = normProfile(Object.assign({}, PRESET, PRESETS_RANK.Latin)); renderHabits(); };
+  box.querySelectorAll('#h-lift button').forEach(b => b.onclick = () => { HAB.draft.lift = b.dataset.lift === 'null' ? null : +b.dataset.lift; renderHabits(); });
   $('h-apply').onclick = applyHabits;
   computeLabel();
 }
@@ -1518,7 +1580,18 @@ async function applyHabits() {
 // ---------------------------------------------------------------- Handwriting: how the pen moves
 // Anulekha.motion's parameters (writer.js STYLE), for the whole project; saved as they change (no
 // recompute: the paths stay). Used by Play, the speed profile and the preview here.
-const HAND = { draft: null, preview: null, saveT: 0, raf: 0, chart: null, from: null };    // from: the saved hand last taken up
+const HAND = { draft: null, preview: null, saveT: 0, raf: 0, chart: null, from: null, undo: null };    // from: the saved hand last taken up
+// (from: kept in this browser per project, so after a reload "Save to …" still knows where the settings came from;
+// undo: the settings a preset or saved hand just replaced, to take back)
+const fromKey = () => `anulekha.handFrom.${view.pid}`;
+function setFrom(name) { HAND.from = name || null; try { if (HAND.from) localStorage.setItem(fromKey(), HAND.from); else localStorage.removeItem(fromKey()); } catch (e) { } }
+// a preset or saved hand taken up: what it replaces can be taken back (letters' own settings, changes not saved to a hand)
+function handReplace(draft, from, what) {
+  const prev = HAND.draft, n = Object.keys(prev.letters || {}).length;
+  if (JSON.stringify(prev) !== JSON.stringify(draft)) HAND.undo = { draft: prev, from: HAND.from, what, n };
+  HAND.draft = draft; setFrom(from);
+  renderHand(); handSave();
+}
 const pctf = v => Math.round(v * 100) + '%';
 const HAND_PARAMS = [
   ['tempo', 'Tempo', 120, 900, 10, v => v + ' ms', 'How long a movement of 300 font units takes. Lower: a faster writer.'],
@@ -1745,7 +1818,7 @@ function renderHand() {
     <div class="note">${free ? 'The model draws the letter; its shape follows the settings.' : 'Traces the font; only the speed changes.'}</div>
     <div class="hpresets">${presetsFor(free).map(n => `<button type="button" data-p="${n}" class="${handIs(HAND_PRESETS[n]) ? 'on' : ''}" title="A preset">${n}</button>`).join('')}${mine.map(([hd, i]) => `<button type="button" data-u="${i}" class="mine${handIs(hd.settings) ? ' on' : ''}" title="Your hand: click to use it${HAND.defaultHand === hd.name ? '. ★: the Default of pages made from this project' : ''}">${free ? '' : `<span class="cx star" data-act="star" title="${HAND.defaultHand === hd.name ? 'The Default of pages made from this project (click: the library\'s own again)' : 'Make this the Default of pages made from this project'}">${HAND.defaultHand === hd.name ? '★' : '☆'}</span>`}${esc(hd.name)}<span class="cx" data-act="rename" title="Rename">✎</span><span class="cx" data-act="delete" title="Delete">×</span></button>`).join('')}<button type="button" class="add" id="h-saveas" title="Keep these settings as a hand of your own (${free ? 'a hand variant' : 'font form'})">＋ Save as…</button></div>
     <div class="hands-io"><button class="linkbtn" id="h-export" title="Download this project's hands as a file" ${HAND.hands.length ? '' : 'disabled'}>Export hands</button><button class="linkbtn" id="h-import" title="Add hands from a file exported from Anulekha">Import…</button><input type="file" id="h-import-file" accept=".json,application/json" hidden></div>
-    <div class="note" id="hand-msg"></div></div>
+    <div class="note" id="hand-msg"></div>${HAND.undo ? `<div class="note hundo">Now ${esc(HAND.undo.what)}; your settings before${HAND.undo.n ? `, with ${HAND.undo.n} letter${HAND.undo.n > 1 ? 's' : ''} of their own,` : ''} were replaced. <button type="button" class="linkbtn" id="h-undo">Undo</button></div>` : ''}</div>
     <div class="hcol">${handGroupsHTML(free, row, k => k === 'flat' && free ? `<label class="row hbox" title="A broad, flat nib: the line thin along the nib, thick across it (round: an even line)"><input type="checkbox" id="h-flat" ${d.flat ? 'checked' : ''}> Flat nib</label>` : k === 'response' && free ? `<label class="row hbox" title="Ticked, as in the model: σ and μ change the strokes, so how much they overlap; unticked, each start waits for the stroke before it, so σ and μ act like a second Tempo"><input type="checkbox" id="h-resp" ${d.response ? 'checked' : ''}> Keep the start times</label>` : '')}</div>`;
   box.querySelectorAll('.lk').forEach(b => b.onclick = () => {
     const dk = b.dataset.link, fk = b.dataset.flow;
@@ -1756,6 +1829,7 @@ function renderHand() {
   });
   ctlWire(box, 'data-h', (k, v, final) => {
     HAND.draft[k] = v;
+    if (HAND.undo && final) { HAND.undo = null; const u = box.querySelector('.hundo'); if (u) u.remove(); }
     if (LINK_UP[k]) HAND.draft[LINK_OLD[k]] = 1;
     flowLive(box, 'data-h', HAND.draft, k, v);
     box.querySelectorAll('.hpresets button[data-p]').forEach(b => b.classList.toggle('on', handIs(HAND_PRESETS[b.dataset.p])));
@@ -1764,8 +1838,7 @@ function renderHand() {
     if (final) { handSave(); renderLetter(); duOwnDraw(); }
   });
   box.querySelectorAll('.hpresets button[data-p]').forEach(b => b.onclick = () => {
-    HAND.draft = handPreset(b.dataset.p); HAND.from = null;
-    renderHand(); handSave();
+    handReplace(handPreset(b.dataset.p), null, b.dataset.p);
   });
   box.querySelectorAll('.hpresets button[data-u]').forEach(b => b.onclick = e => {
     const i = +b.dataset.u, act = e.target.dataset && e.target.dataset.act;
@@ -1776,9 +1849,9 @@ function renderHand() {
       HAND.defaultHand = HAND.defaultHand === n ? null : n;
       return handsSave(HAND.defaultHand ? `${n} is now the Default of pages made from this project.` : 'Pages made from this project write in the library\'s default hand.');
     }
-    HAND.draft = handApply(HAND.hands[i].settings); HAND.from = HAND.hands[i].name;
-    renderHand(); handSave();
+    handReplace(handApply(HAND.hands[i].settings), HAND.hands[i].name, HAND.hands[i].name);
   });
+  if ($('h-undo')) $('h-undo').onclick = () => { const u = HAND.undo; HAND.undo = null; HAND.draft = u.draft; setFrom(u.from); renderHand(); handSave(); };
   $('h-saveas').onclick = handSaveAs;
   $('h-export').onclick = handExport;
   $('h-import').onclick = () => $('h-import-file').click();
@@ -2117,7 +2190,7 @@ async function handSaveAs() {
     if (!await ask({ title: `Replace ${HAND.hands[i].name}?`, text: 'A hand of that name exists; it takes these settings.', ok: 'Replace' })) return;
     HAND.hands[i] = { name: HAND.hands[i].name, settings: handOf(HAND.draft) };
   } else HAND.hands.push({ name, settings: handOf(HAND.draft) });
-  HAND.from = i >= 0 ? HAND.hands[i].name : name;
+  setFrom(i >= 0 ? HAND.hands[i].name : name);
   handsSave(`Saved the hand ${name}.`);
 }
 async function handRename(i) {
@@ -2416,34 +2489,40 @@ function duBreak(g, path) {
 // stays until the next message. (The section-named helpers below all write it; '' leaves it as it is.)
 function duMsg(text, cls) { const el = $('du-status'); el.textContent = text ? (cls === 'bad' ? '⚠ ' : '') + text : ''; el.className = 'du-note' + (cls ? ' ' + cls : ''); }
 function duSplitStatus(text, cls) { if (text) duMsg(text, cls); }
+// The Split tool: the pen lifts where it is clicked, and the letter is planned again (the skeleton edit
+// "lift": anulekha.graph._lift takes the centreline apart there, the server ranks it again, so the guesses
+// lift there and go on the best way). At a junction the lines carrying straight through stay together and
+// the others come off; a click on a line just by a junction takes that line off it. A ◆ again: the lift
+// goes. Split points saved before (the fix's "splits", which only cut the path as it was) still work,
+// and a click on one takes it away as before.
 function duSplitAt(p) {
   const g = duG(), w = g.w, E = duEdges(g);
+  // a split point or lift of the old kind
+  const old = g.liftOf.findIndex(nid => g.nd[nid] && Math.hypot(g.nd[nid][0] - p[0], g.nd[nid][1] - p[1]) < 0.8 * w);
+  if (old >= 0) { duRemoveSplit(old); return; }
+  // a pen lift made with this tool: taken away
+  const ops = duOps(), i = ops.findIndex(o => o.op === 'lift' && Math.hypot(o.at[0] - p[0], o.at[1] - p[1]) < 0.8 * w);
+  if (i >= 0) { duSkelApply(ops.filter((_, j) => j !== i), 'Took that pen lift away: planned again.'); return; }
   let best = null;
   Object.values(E).forEach(e => {
     const P = e.points;
-    for (let i = 1; i < P.length; i++) {
-      const [ax, ay] = P[i - 1], [bx, by] = P[i], vx = bx - ax, vy = by - ay, L2 = vx * vx + vy * vy;
+    for (let k = 1; k < P.length; k++) {
+      const [ax, ay] = P[k - 1], [bx, by] = P[k], vx = bx - ax, vy = by - ay, L2 = vx * vx + vy * vy;
       const u = L2 ? Math.max(0, Math.min(1, ((p[0] - ax) * vx + (p[1] - ay) * vy) / L2)) : 0;
       const q = [ax + u * vx, ay + u * vy], d = Math.hypot(p[0] - q[0], p[1] - q[1]);
       if (!best || d < best.d) best = { d, q };
     }
   });
-  const nodeNear = pt => {
-    let nb = null;
-    Object.entries(g.nd).forEach(([nid, xy]) => { const d = Math.hypot(pt[0] - xy[0], pt[1] - xy[1]); if (!nb || d < nb.d) nb = { d, nid }; });
-    return nb && nb.d < 0.8 * w ? nb.nid : null;
-  };
-  let nid = nodeNear(p);
-  if (!nid) {
-    if (!best || best.d > w) { duSplitStatus('Click on the centreline (the thin line) or one of its dots.', 'bad'); return; }
-    nid = nodeNear(best.q);
-    if (!nid) { duAddSplit([duRnd(best.q[0]), duRnd(best.q[1])]); return; }
-  }
-  const k = g.liftOf.indexOf(nid);
-  if (k >= 0) { duRemoveSplit(k); return; }
-  const deg = Object.values(E).reduce((c, e) => c + (e.a === nid) + (e.b === nid), 0);
-  if (deg < 2) { duSplitStatus('That is the end of a stroke: the pen lifts there anyway.', 'bad'); return; }
-  duAddSplit(g.nd[nid].slice());
+  let at = null, near = null;
+  Object.entries(g.nd).forEach(([nid, xy]) => { const d = Math.hypot(p[0] - xy[0], p[1] - xy[1]); if (d < 0.6 * w && (!near || d < near.d)) near = { d, nid, xy }; });
+  if (near) {
+    const deg = Object.values(E).reduce((c, e) => c + (e.a === near.nid) + (e.b === near.nid), 0);
+    if (deg < 2) { duSplitStatus('That is the end of a stroke: the pen lifts there anyway.', 'bad'); return; }
+    at = near.xy.slice();
+  } else if (best && best.d <= w) at = [duRnd(best.q[0]), duRnd(best.q[1])];
+  if (!at) { duSplitStatus('Click on the centreline (the thin line) or one of its dots.', 'bad'); return; }
+  if (DU[duName].pt) { duAddSplit(at); return; }     // written as one: its centreline is its glyphs', a split point as before
+  duSkelApply(ops.concat([{ op: 'lift', at }]), 'The pen lifts there; the letter is planned again.');
 }
 function duAddSplit(q) {
   const g = duG(), splits = duSplitsOf(duName).concat([q]);
@@ -2807,7 +2886,7 @@ async function duSkelApply(ops, note) {
 // again, unless kept (Shift-click the tool, or Shift with its key); while one is on, the canvas is framed
 // and a pill names it (click it, or Esc, for Trace)
 let TOOL = 'trace', TOOL_KEEP = false;
-const TOOL_HINT = { split: 'Split: click the line where the pen lifts, or a junction dot', move: 'Move: drag a node (drop it on another to merge)',
+const TOOL_HINT = { split: 'Split: click where the pen lifts (on a line, a dot, or a line by a junction)', move: 'Move: drag a node (drop it on another to merge)',
                     merge: 'Merge: click a node, then the other', delete: 'Delete: click a node',
                     corner: 'Corner: click where the line turns sharply (a corner again: undo)' };
 function setTool(t, keep) {
@@ -2849,7 +2928,7 @@ function duDraw() {
   const flip = duFlip = duEl('g', { transform: 'scale(1,-1)' }, duSvg);
   if (g.pt) g.pt.forEach(([n, dx, dy]) => { if (GLYPH[n]) duEl('path', { d: GLYPH[n].d, transform: `translate(${dx},${dy})`, fill: 'var(--glyph)', 'fill-opacity': 0.16 }, flip); });
   else duEl('path', { d: GLYPH[duName].d, fill: 'var(--glyph)', 'fill-opacity': 0.16 }, flip);
-  if (form) handInk(duEl('g', { class: 'du-handform' }, flip), form, w);
+  if (form) handInk(duEl('g', { class: 'du-handform', opacity: 0.45 }, flip), form, w);
   const E = duEdges(g), sz = 0.5 * w;
   const arrow = (P, parent, color) => {
     if (P.length < 3) return;
@@ -2858,7 +2937,7 @@ function duDraw() {
     const wing = d => [c[0] + sz * Math.cos(ang + d), c[1] + sz * Math.sin(ang + d)];
     duEl('polyline', { points: duPts([wing(2.6), c, wing(-2.6)]), fill: 'none', stroke: color, 'stroke-width': 2.5, 'vector-effect': 'non-scaling-stroke', 'stroke-linecap': 'round' }, parent);
   };
-  const showIds = $('du-edges').checked, showNodes = $('du-nodes').checked;
+  const showIds = $('du-edges').checked, showNodes = $('du-nodes').checked, lab = Math.min(w, 0.05 * Math.max(x1 - x0, y1 - y0));
   Object.values(E).forEach(e => duEl('polyline', { points: duPts(e.points), fill: 'none', stroke: 'var(--ink)', 'stroke-opacity': 0.6, 'stroke-width': 1.2,
                                                    'vector-effect': 'non-scaling-stroke', 'stroke-linejoin': 'round' }, flip));
   Object.entries(E).forEach(([id, e]) => {
@@ -2866,7 +2945,7 @@ function duDraw() {
     if (miss) duEl('polyline', { points: duPts(e.points), fill: 'none', stroke: 'var(--warn)', 'stroke-width': 5, 'stroke-opacity': 0.8, 'stroke-dasharray': '6 5', 'vector-effect': 'non-scaling-stroke', 'stroke-linecap': 'round' }, flip);
     if (showIds || miss) {
       const m = e.points[Math.floor(e.points.length / 2)];
-      const t = duEl('text', { x: m[0], y: -(m[1] + 0.6 * w), 'font-size': 0.7 * w, fill: miss ? 'var(--warn)' : 'var(--dim)', 'text-anchor': 'middle', 'font-family': 'monospace' }, duSvg);
+      const t = duEl('text', { x: m[0], y: -(m[1] + 0.6 * lab), 'font-size': 0.7 * lab, fill: miss ? 'var(--warn)' : 'var(--dim)', 'text-anchor': 'middle', 'font-family': 'monospace' }, duSvg);
       t.textContent = id;
     }
   });
@@ -2876,6 +2955,10 @@ function duDraw() {
     if (dt) { duEl('circle', { cx: dt.c[0], cy: dt.c[1], r: dt.r, fill: 'none', stroke: 'var(--accent)', 'stroke-width': 3, 'stroke-opacity': 0.7, 'vector-effect': 'non-scaling-stroke' }, flip); return; }
     duEl('polyline', { points: duPts(P), fill: 'none', stroke: 'var(--accent)', 'stroke-width': 4, 'stroke-opacity': 0.55, 'vector-effect': 'non-scaling-stroke', 'stroke-linejoin': 'round', 'stroke-linecap': 'round' }, flip);
     stroke.forEach(ref => { const e = E[ref.slice(0, -1)]; arrow(ref.endsWith('+') ? e.points : e.points.slice().reverse(), flip, 'var(--accent)'); });
+  });
+  duOps().filter(o => o.op === 'lift').forEach(o => {            // a pen lift (the Split tool): ◆
+    const r = 0.6 * w, [x, y] = o.at;
+    duEl('polygon', { points: duPts([[x, y + r], [x + r, y], [x, y - r], [x - r, y]]), fill: 'var(--warn)', stroke: 'var(--paper)', 'stroke-width': 1.5, 'vector-effect': 'non-scaling-stroke', class: 'du-lift' }, flip);
   });
   const cnSet = new Set(g.cn || []);
   Object.entries(g.nd).forEach(([nid, [x, y]]) => {
@@ -2891,13 +2974,16 @@ function duDraw() {
     }
     duEl('circle', { cx: x, cy: y, r: 0.14 * w, fill: 'var(--ink)', 'fill-opacity': 0.75 }, flip);
     if (showNodes) {
-      const t = duEl('text', { x: x + 0.35 * w, y: -(y + 0.35 * w), 'font-size': 0.6 * w, fill: 'var(--ink)', 'font-family': 'monospace', 'font-weight': 600,
+      const t = duEl('text', { x: x + 0.35 * lab, y: -(y + 0.35 * lab), 'font-size': 0.6 * lab, fill: 'var(--ink)', 'font-family': 'monospace', 'font-weight': 600,
                                stroke: 'var(--paper)', 'stroke-width': 0.18 * w, 'paint-order': 'stroke' }, duSvg);
       t.textContent = nid;
     }
   });
+  const startsAt = path.map(st => duStrokePoints(g, st)[0]);
   path.forEach((stroke, si) => {
-    const p = duStrokePoints(g, stroke)[0];
+    const p0 = startsAt[si], same = startsAt.map((q, k) => k).filter(k => Math.hypot(startsAt[k][0] - p0[0], startsAt[k][1] - p0[1]) < 0.8 * w);
+    const j = same.indexOf(si), p = same.length > 1 ? [p0[0] + (j - (same.length - 1) / 2) * 0.9 * w, p0[1] + 0.9 * w] : p0;
+    if (same.length > 1) duEl('line', { x1: p0[0], y1: p0[1], x2: p[0], y2: p[1], stroke: 'var(--accent)', 'stroke-width': 1.5, 'vector-effect': 'non-scaling-stroke' }, flip);
     duEl('circle', { cx: p[0], cy: p[1], r: 0.4 * w, fill: 'var(--paper)', stroke: 'var(--accent)', 'stroke-width': 2, 'vector-effect': 'non-scaling-stroke' }, flip);
     const t = duEl('text', { x: p[0], y: -p[1], 'font-size': 0.5 * w, fill: 'var(--ink)', 'text-anchor': 'middle', 'dominant-baseline': 'central' }, duSvg);
     t.textContent = String(si + 1);
@@ -3103,7 +3189,10 @@ function duUnsavedCount() {
 const HIST = {};
 const hist = (n = duName) => HIST[n] || (HIST[n] = { u: [], r: [] });
 const duState = n => ({ fix: duFixes[n] ? JSON.parse(JSON.stringify(duFixes[n])) : null, entry: DU[n] });
-function duRecord(n = duName) { const h = hist(n); h.u.push(duState(n)); h.r = []; }
+function duRecord(n = duName) {
+  const h = hist(n); h.u.push(duState(n)); h.r = [];
+  if (REVIEWED.has(n)) { REVIEWED.delete(n); duReviewTouched = true; }
+}
 function duRestore(st, n = duName) { DU[n] = st.entry; if (st.fix) duFixes[n] = st.fix; else delete duFixes[n]; }
 function duUndoState() {
   if (!duName) return;
@@ -3877,7 +3966,7 @@ async function duSave(status) {
     status.textContent = `Saved ${r.saved} fix${r.saved === 1 ? '' : 'es'} (${r.changed} changed, applied).` + (r.needsCompute ? ' What is written as one changed: Compute to rebuild it.' : '');
     status.className = base + ' good';
     Object.keys(r.glyphs).concat(Object.keys(r.units)).forEach(refreshCard);
-    if (duName) { duDraw(); duInfo(); }
+    if (duName) { duDraw(); duInfo(); duMsg('Saved.', 'good'); }
     renderChips(); updateSaveAll();
     return true;
   } catch (e) { status.textContent = 'Not saved: ' + e.message; status.className = base + ' bad'; return false; }

@@ -55,6 +55,7 @@ src/anulekha/
   build.py      the editor's Compute (parallel, cached by ALGO + profile + outline)
   units.py      "written as one": syllables from the project's texts, HarfBuzz clusters, GPOS
   package.py    the .anulekha package (build, from_project, read)
+  sitekit.py    a site kit (Put on a site): page + package + library + HarfBuzz in one zip, and the snippet
   server.py     anulekha serve: projects, fonts, fixes, texts, hands, package, API
   cli.py        anulekha serve | anulekha package
   app/index.html  the editor (one file)
@@ -369,6 +370,37 @@ A, **the hand's**: ovCusp (turn >= CUSP_DEG 150°; Ikshu's joins: almost none at
 hand variants, per letter too, under Speed and shape › More. C (one letter in one hand) is the Movements tab.
 Nothing timed: byte-identical ductus.json, identical drawing. Fixed with it: a change of the writing habits dropped the
 skeleton edits of fixes that had picked a guess (`set_profile`).
+**Pen lifts** (2026-12-01; both personas' first request, Latin t f x A 4 and Tamil அ ஆ written as one stroke going back
+over a line): `Profile.lift` (a cost, or None = never by choice: the thesis's walk; key unchanged when None, so caches
+too) and `max_lifts` 3. `augmentations(comp, max_lifts, price)` also leaves 4, 6, 8 odd nodes unpaired (≤ LIFT_COMBOS
+choices per count), ordered by W_LEN·retrace/ink + lift·k; the DFS lifts where it is stuck or at an odd node (so "bowl,
+lift, the whole stem" exists), next starts at odd remaining-degree nodes; cost + lift·n + W_LEN·AIR (0.25)·air/ink + W_DIR·0.5
+× each later stroke's start corner (all monotone, B&B holds); `walk_to_path(trail, breaks)`. Calibrated (Bradley Hand,
+Noto Sans Tamil Thin): 0.12 lifts Latin t f x A E F H k R 4 7 1 (crossbar left → right, stems down), round letters
+stay; Tamil needs 0.08 (அ ஆ: body, lift, whole stem from the top; ஞ; also க ழ in two, not checked by a reader) where y
+also splits (both strokes from the top). Writing habits: Lift the pen Never / Rarely 0.16 / Sometimes 0.12 / Readily 0.08,
+presets Indic (never) and Latin (readily; `profile.LATIN`). Never = identical ranking (910 Ikshu + Tamil glyphs compared
+with the last commit). **Split re-plans** (Anjali: Split only cut the wrong path, "up the stem and back down"): the
+skeleton edit `{"op": "lift", "at"}` (`graph._lift`): on a line, cut into two ends; at a two-edge node, parted; at a
+junction, the pair of lines carrying straight on (≤ LIFT_STRAIGHT 60°) stays, the others come off (a second straight pair
+gets its own node; a pass-through left turning < SMOOTH_DEG is joined); on a line within LIFT_NEAR 1.5 w of a junction,
+that line comes off. Then ranked again (`build.edited`), so guesses lift there; miniatures carry it like other ops.
+Editor: Split adds / removes it (◆ at `op.at`, `duSkelApply`); old fixes' `splits` still work and are removed as before;
+units (written as one) keep split points.
+**Site kit** (2026-12-01; Tom: "a one-click embed", Anjali: a page for teaching): `sitekit.build` (GET `…/sitekit?hand=
+&outline=&speed=`, zip `FONT-site/`: index.html, FONT.anulekha, anulekha/, harfbuzz/ from demo/vendor, README.txt) and
+`snippet` (POST, the dialog). The page opens in the hand picked (controls' `hand` attribute, so a variant too). The font's
+script: `main_script` (Unicode names' first word; named in the font's name, else the largest non-European with ≥ 20
+letters, else Latin), sample: the pangram for Latin, a project text in the script, else its first letters (letters
+before signs). Try it does the same in JS (`\p{Script=…}`) with a script menu (remembered per font).
+**Fixes from the personas' reports** (2026-12-01): Try it showed Cyrillic for a Latin font and Latin for a Tamil one
+(the script rule, above); "Save to …" lost after a reload (`HAND.from` kept per project in localStorage, `setFrom`);
+a preset or saved hand silently replaced the letters' own settings (`handReplace`: Undo); a change to a fix clears
+"reviewed" (`duRecord`); a plain click on a card only picks the letter (⌘ / Shift-click, Space select); stroke numbers
+starting at one place drawn side by side; edge / node labels sized by the letter too; a variant's letter at rest at
+45 % so the path and arrows show; Try it's hand menu "Default (★ name)" (`handLabel`); the stale status after a save,
+"No letter picked", the Writing habits tooltips. Miniatures: also no wider or taller than MAX_AXIS 0.97 of the big one
+(Ikshu: the 505 real ones all kept, 10 variants gone; Grantha 129 → 85, Tamil 69 → 36, the dropped ones variants).
 **Up / down link** (2026-12-01; the owner: "have them have a link and it can be broken and they're independent"):
 σ and μ each have a chain button (`linkRow`, `.lk`); linked (default) one value, broken two rows (↑ up = sigma / peak,
 ↓ down = sigmaDown / peakDown), neither moves the other. Linking again: both take the up value. Per letter too (0 = linked in
@@ -452,9 +484,18 @@ light/dark, own dialogs.
    of the served page.
 9. Joining letters (cursive), tremor (outside the model) — only if wanted.
 10. A test suite (there is none; checks so far were scripts in a scratch folder).
-11. **Pen lifts as a choice** (agreed next step after corners): the search may lift at a corner or
-    junction for a lift cost (a new Profile weight; default keeps today's guesses), instead of
-    always retracing (`augmentations` never lifts). Gives R lifted at its top-left corner, Y in two
-    strokes. A split point on a corner node should then re-rank with it as a forced lift, not just
-    break guess #1 (which would leave R's stem written upwards).
+11. Pen lifts as a choice: done (2026-12-01, see **Pen lifts** above).
 12. Retrace loop: done (`loop`, above). Separated retraces (a pen lift instead) are item 11.
+13. **Stroke inventory of a script** (2026-12-01, the owner's idea; assessed, not started): decompose a script into its
+    basic template strokes (as Chinese strokes, or Latin stem / arch / bowl / crossbar / dot: n = stem + arch), each
+    letter a sequence of them. How: cut each letter into elements (the thesis's up / down primitives plus corners and pen
+    lifts; loops and arches may need to stay whole), compare shapes independent of place and size but keeping direction
+    and turn, group them (Ikshu: ~7,000 elements), the owner names / merges / splits the groups (like miniatures). Uses:
+    finding ductus errors (a loop the other way round from all its kind), hand settings per template stroke, carrying
+    ductus across fonts of a script (strokes match better than whole letters), a stroke chart for teaching / research
+    (extends the thesis). Risk: where to cut; groups may not match how the script is taught. Plan, in order, each only if
+    the one before pays off: (a) a consistency check alone, ~1 day: each stroke against the most similar strokes of other
+    letters, flagged when its direction or way round disagrees with nearly all, as a "To check" filter; count the real
+    errors it finds on Ikshu and Tamil; (b) the grouping prototype, ~2 days, a page of groups / members / outliers for the
+    owner to judge; (c) the editor features (naming, per-template settings), ~1 week. Verdict: worth it as an error check
+    and for research, not yet as a feature for designers.
