@@ -55,6 +55,7 @@ src/anulekha/
   build.py      the editor's Compute (parallel, cached by ALGO + profile + outline)
   units.py      "written as one": syllables from the project's texts, HarfBuzz clusters, GPOS
   package.py    the .anulekha package (build, from_project, read)
+  scripts.py    each glyph's scripts (its character's, else by the font's substitutions) and Unicode names
   sitekit.py    a site kit (Put on a site): page + package + library + HarfBuzz in one zip, and the snippet
   server.py     anulekha serve: projects, fonts, fixes, texts, hands, package, API
   cli.py        anulekha serve | anulekha package
@@ -395,6 +396,15 @@ letters, else Latin), sample: the pangram for Latin, a project text in the scrip
 before signs). Try it does the same in JS (`\p{Script=…}`). Every letter is shown, grouped by Unicode script, in Try it and in
 the kit (`sitekit.groups`, fontTools' Script data; the owner: "pick all glyphs, just group them by Unicode script name"; the
 script menu that ordered them is gone).
+**The grid by script, and search** (2026-12-01; the owner: "too many glyphs"): `scripts.glyph_info` (GET `…/glyphinfo`,
+cached in build/<font>/glyphinfo.json by the font file's mtime and size; a UFO compiled first): a glyph with a character
+takes its Unicode script; the others the scripts whose characters (with the Common ones) the font's substitutions turn
+into them (fontTools subsetter closure, all features); reached by Common characters alone: Common; none: **Internal**
+(the owner's word: unused, or rules not written yet; Ikshu 150, e.g. etutg, nnnatutg.below). Ikshu 3.5 s, Tamil 0.1 s.
+Editor: Scripts chips (beside Categories; the filters count within the script), and with All the grid in sections by each
+glyph's first script, each folding (localStorage per font). Search (`matches`): glyph name; character; code point (U+0B95,
+0x0B95, 0B95, decimal of 5+ digits or #2965); every word in the characters' Unicode names, the scripts or the name; text
+with non-ASCII (or Latin in quotes) shaped by `…/syllables` (`queueShape`): the glyphs it becomes (க்ஷ -> tchatamil).
 **Written as one, typed syllables** (2026-12-01; the owner: a list typed in the box "doesn't get decomposed"): Write as
 one / Keep separate split what is typed into syllables as Compute shapes it (POST `…/fonts/F/syllables`: HarfBuzz
 clusters of each word, with their glyphs; a UFO compiled first), so "காகிகீ" is கா, கி, கீ, not one entry skipped as "it
@@ -505,4 +515,16 @@ light/dark, own dialogs.
     letters, flagged when its direction or way round disagrees with nearly all, as a "To check" filter; count the real
     errors it finds on Ikshu and Tamil; (b) the grouping prototype, ~2 days, a page of groups / members / outliers for the
     owner to judge; (c) the editor features (naming, per-template settings), ~1 week. Verdict: worth it as an error check
+14. **A teaching (pedagogic) ductus model** (2026-12-01, the owner's idea; assessed, not started): Latin letter formation
+    is taught, so a built-in model would fix the cost's wrong guesses (R's stem up, 5 backwards) and give a real "To
+    check" list. No single model: ball-and-stick (US), continuous (D'Nealian, UK, German school print) differ in t f E A 7
+    Z, starts, exit strokes, so a chosen model, starting with one "common print" and the letters where models disagree
+    marked. Model = per character (A–Z a–z 0–9, accents follow: base, then the mark) the strokes in order as sketches in
+    the letter's box, with variants (one / two-storey a g, k, 4). Matching: more guesses (lifts allowed), pick the one
+    that draws like the model (the miniatures' "draws like" check), the cost only breaking ties; none close: cost #1 and
+    a "doesn't match the model" flag. Same mechanism later: "save a project's letters as the model" (Ikshu ->
+    Tulu-Tigalari, Tamil): the repertoire idea in its simplest form, and a start for item 13. Effort: model ~1 day
+    (written from common practice, reviewed by the owner, shown as small numbered drawings), matching + flag + choice in
+    Writing habits ~2 days, save-as-model ~1–2 days. Risk: script / italic fonts stray from print forms (more fall back,
+    flagged). Open question for the owner: which model "common print" follows where they differ.
     and for research, not yet as a feature for designers.

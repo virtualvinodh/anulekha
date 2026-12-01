@@ -66,6 +66,12 @@
   [hidden] { display: none !important; }
   #progress .bar { flex: 1; height: 8px; border-radius: 4px; background: var(--line); overflow: hidden; min-width: 120px; }
   #progress .bar i { display: block; height: 100%; background: var(--accent); width: 0; transition: width 0.3s; }
+  #grid .gsec { grid-column: 1 / -1; display: flex; align-items: baseline; gap: 8px; margin: 10px 0 0; padding: 4px 2px; border-bottom: 1px solid var(--line);
+    background: none; border-top: none; border-left: none; border-right: none; font: inherit; color: var(--ink); cursor: pointer; text-align: left; }
+  #grid .gsec:first-child { margin-top: 0; }
+  #grid .gsec b { font-size: 0.76rem; letter-spacing: 0.06em; text-transform: uppercase; }
+  #grid .gsec .n { color: var(--dim); font-size: 0.8rem; }
+  #grid .gsec .tw { color: var(--dim); font-size: 0.75rem; width: 1em; }
   #grid { --cz: 1.3; display: grid; grid-template-columns: repeat(auto-fill, minmax(calc(112px * var(--cz)), 1fr)); gap: 10px; }
   .gcard { position: relative; background: var(--card); border: 1px solid var(--line); border-radius: 9px; padding: 6px 6px 5px; cursor: pointer;
     display: flex; flex-direction: column; align-items: center; gap: 3px; content-visibility: auto; contain-intrinsic-size: calc(112px * var(--cz)) calc(44px + 84px * var(--cz)); }
@@ -769,8 +775,8 @@ async function showFont(pid, fid) {
     <div class="ftabs" id="ftabs"></div>
     <div id="wao" hidden></div>
     <div id="mini" hidden></div>
-    <div id="catbar"><div class="cats" id="cats"></div><div id="selbar" hidden></div></div>
-    <div class="toolbar" id="gtools"><input type="search" id="q" placeholder="Search name or character" size="26"><div class="chips" id="chips"></div>
+    <div id="catbar"><div class="cats" id="cats"></div><div class="cats" id="scripts" hidden></div><div id="selbar" hidden></div></div>
+    <div class="toolbar" id="gtools"><input type="search" id="q" placeholder="Search: name, character, U+0B95, Unicode name, a syllable" size="34" title="A glyph name; a character; a code point (U+0B95, 0B95, 0x0B95, or 2965); words of its Unicode name (letter ka); a script (tamil); or text in the font's script (கொ, 𑎦𑏐𑎬): the glyphs it shapes into. Put Latin text in quotes to shape it (&quot;fi&quot;)."><div class="chips" id="chips"></div>
       <span class="ws-popwrap gopt-wrap"><button type="button" class="btn" id="gopt-btn" aria-haspopup="true" aria-expanded="false" title="How the grid shows the glyphs: size, playing on hover, what the cards draw">Grid ▾</button>
         <div class="ws-pop gopt-pop" id="gopt-pop" hidden><div class="gopt-row" title="Every glyph is drawn at the same scale, so small signs stay small"><span>Size</span><input type="range" id="zoom" min="0.8" max="2.6" step="0.1"></div><div id="gopt-rows"></div></div></span></div></div>
     <div id="grid"></div><div id="empty" hidden>Nothing matches.</div></div>
@@ -793,6 +799,9 @@ async function showFont(pid, fid) {
   CAT = 'all';
   try { const c = localStorage.getItem(`anulekha.cat.${pid}/${fid}`); if (c && CATS.some(x => x.name === c)) CAT = c; } catch (e) { }
   await loadDuctus();
+  SCRIPT = 'all'; INFO = null; QSHAPE = null;
+  try { const v = localStorage.getItem(`anulekha.script.${pid}/${fid}`); if (v) SCRIPT = v; } catch (e) { }
+  loadGlyphInfo(pid, fid);
   // the font itself, for its characters in the workspace (a UFO: its compiled copy, if any)
   const fam = 'anulekha-' + fid.replace(/[^A-Za-z0-9_-]/g, '_');
   new FontFace(fam, `url(/api/projects/${enc(pid)}/fonts/${enc(fid)}/file)`).load()
@@ -812,7 +821,7 @@ async function showFont(pid, fid) {
   $('zoom').value = cz; $('grid').style.setProperty('--cz', cz);
   $('zoom').oninput = () => { $('grid').style.setProperty('--cz', $('zoom').value); try { localStorage.setItem('anulekha.zoom', $('zoom').value); } catch (e) { } };
   $('q').value = QUERY;
-  $('q').oninput = () => { QUERY = $('q').value; renderGrid(); };
+  $('q').oninput = () => { QUERY = $('q').value; QSHAPE = null; renderGrid(); queueShape(); };
   loadFontFace();
   LETTER = null; HAND.undo = null; initLetter();
   { let f0 = null; try { f0 = localStorage.getItem(fromKey()); } catch (e) { } HAND.from = HAND.hands.some(h => h.name === f0) ? f0 : null; }
@@ -858,7 +867,7 @@ const FILTERS = [
 ];
 function renderChips() {
   $('chips').innerHTML = FILTERS.map(([id, label, fn]) => {
-    const n = catGlyphs().filter(fn).length;
+    const n = catGlyphs().filter(g => (SCRIPT === 'all' || !INFO || (INFO.scripts[g.name] || []).includes(SCRIPT)) && fn(g)).length;
     if (!n && id !== 'all' && id !== FILTER) return '';
     return `<button class="chip${FILTER === id ? ' on' : ''}" data-f="${id}">${label}<span class="n">${n}</span></button>`;
   }).join('');
@@ -866,10 +875,68 @@ function renderChips() {
 }
 const chars = g => g.unicodes.map(cp => String.fromCodePoint(cp)).join(' ');
 const uplus = g => g.unicodes.length ? 'U+' + g.unicodes[0].toString(16).toUpperCase().padStart(4, '0') : '';
+// ---- search: a glyph name; a character; a code point (U+0B95, 0B95, 0x0B95, or decimal 2965); words of its
+// characters' Unicode names (letter ka); a script (tamil); or text in the font's script, shaped as Compute
+// shapes it (the server's …/syllables): the glyphs it becomes (Latin text: in quotes, "fi")
+let QSHAPE = null, qShapeT = 0, qShapeFor = '';
+const shapeText = q => { const t = q.trim(); const m = /^["“”'](.+)["“”']$/.exec(t); return m ? m[1] : /[^\x00-\x7f]/.test(t) && !/^u\+/i.test(t) ? t : ''; };
+function queueShape() {
+  clearTimeout(qShapeT);
+  const t = shapeText(QUERY);
+  if (!t) return;
+  qShapeT = setTimeout(async () => {
+    qShapeFor = QUERY;
+    try {
+      const r = await api(`/${enc(view.pid)}/fonts/${enc(view.fid)}/syllables`, { method: 'POST', body: JSON.stringify({ text: t }) });
+      if (qShapeFor !== QUERY) return;
+      QSHAPE = new Set(r.syllables.flatMap(x => x.glyphs));
+      renderGrid();
+    } catch (e) { }
+  }, 220);
+}
 function matches(g) {
   if (!QUERY) return true;
-  const q = QUERY.trim().toLowerCase();
-  return g.name.toLowerCase().includes(q) || chars(g).includes(QUERY.trim()) || uplus(g).toLowerCase().includes(q);
+  const raw = QUERY.trim(), q = raw.toLowerCase();
+  if (QSHAPE && QSHAPE.has(g.name)) return true;
+  if (g.name.toLowerCase().includes(q) || (raw && chars(g).includes(raw.replace(/^["“”']|["“”']$/g, '')))) return true;
+  // a code point: U+0B95, 0x0B95, 0B95 (hex, 4 to 6 digits, or with U+ / 0x any), or decimal (5 digits or more, or 3-4 with #)
+  const hex = /^(?:u\+|0x)([0-9a-f]{1,6})$/i.exec(raw) || /^([0-9a-f]{4,6})$/i.exec(raw), dec = /^#?(\d{3,7})$/.exec(raw);
+  if (hex && g.unicodes.includes(parseInt(hex[1], 16))) return true;
+  if (dec && (raw.startsWith('#') || dec[1].length >= 5) && g.unicodes.includes(parseInt(dec[1], 10))) return true;
+  // words: every one in its glyph name, its characters' Unicode names, or its scripts
+  const words = q.split(/\s+/).filter(Boolean), names = ((INFO && INFO.names[g.name]) || []).join(' ').toLowerCase(),
+        scr = ((INFO && INFO.scripts[g.name]) || []).join(' ').toLowerCase();
+  return words.length > 0 && (names || scr) && words.every(w => names.split(/[\s-]+/).includes(w) || names.includes(w + ' ') && w.length > 2 || scr.replace(/\s/g, '').includes(w.replace(/[\s-]/g, '')) || g.name.toLowerCase().includes(w));
+}
+// ---- scripts: each glyph's (its character's Unicode script, else the scripts whose characters the font turns
+// into it; Common: digits and punctuation; Internal: no character reaches it), from the server (scripts.py).
+// Chips to show one; with All, the grid in sections by script, each one folds (remembered per font)
+let INFO = null, SCRIPT = 'all';
+async function loadGlyphInfo(pid, fid) {
+  try { const r = await api(`/${enc(pid)}/fonts/${enc(fid)}/glyphinfo`); if (view.pid !== pid || view.fid !== fid) return; INFO = r; }
+  catch (e) { INFO = null; }
+  if (INFO && SCRIPT !== 'all' && !INFO.groups.some(([k]) => k === SCRIPT)) SCRIPT = 'all';
+  renderScripts(); renderGrid();
+}
+const primaryScript = n => (INFO && INFO.scripts[n] && INFO.scripts[n][0]) || null;
+const SCRIPT_TIP = { Common: 'Digits, punctuation and symbols: shared by every script', Internal: 'Glyphs no character reaches: the font\'s rules never produce them (unused, or rules still to write)' };
+function foldKey() { return `anulekha.fold.${view.pid}/${view.fid}`; }
+function folded() { try { return new Set(JSON.parse(localStorage.getItem(foldKey()) || '[]')); } catch (e) { return new Set(); } }
+function setFolded(k, on) { const f = folded(); if (on) f.add(k); else f.delete(k); try { localStorage.setItem(foldKey(), JSON.stringify([...f])); } catch (e) { } }
+function renderScripts() {
+  const box = $('scripts');
+  if (!box) return;
+  const groups = INFO ? INFO.groups : [];
+  box.hidden = groups.length < 2;
+  if (box.hidden) return;
+  const inCat = new Set(catGlyphs().map(g => g.name)), count = k => GLYPHS.filter(g => inCat.has(g.name) && (INFO.scripts[g.name] || []).includes(k)).length;
+  box.innerHTML = '<span class="lab">Scripts</span>' + [['all', 'All', catGlyphs().length]].concat(groups.map(([k]) => [k, k, count(k)])).map(([k, label, n]) =>
+    `<button class="chip${SCRIPT === k ? ' on' : ''}" data-s="${esc(k)}"${SCRIPT_TIP[k] ? ` title="${esc(SCRIPT_TIP[k])}"` : ''}>${esc(label)}<span class="n">${n}</span></button>`).join('');
+  box.querySelectorAll('.chip').forEach(b => b.onclick = () => {
+    SCRIPT = b.dataset.s;
+    try { localStorage.setItem(`anulekha.script.${view.pid}/${view.fid}`, SCRIPT); } catch (e) { }
+    renderScripts(); renderChips(); renderGrid();
+  });
 }
 // Every thumbnail is drawn at one scale, in a frame made from the whole font (as Ikshu's glyph viewer
 // does), so a small sign stays small and a below-base form sits below the baseline instead of each
@@ -931,11 +998,32 @@ function renderGrid() {
   if (FTAB === 'wao') return renderUnitGrid();
   $('gtools').hidden = false; $('catbar').hidden = false;
   const fn = FILTERS.find(f => f[0] === FILTER)[2];
-  shown = catGlyphs().filter(g => fn(g) && matches(g)).map(g => g.name);
+  const inScript = g => SCRIPT === 'all' || !INFO || (INFO.scripts[g.name] || []).includes(SCRIPT);
+  let list = catGlyphs().filter(g => inScript(g) && fn(g) && matches(g)).map(g => g.name);
+  // All scripts: in sections by each glyph's first script (in the order of the chips), each folding
+  const sections = SCRIPT === 'all' && INFO && INFO.groups.length > 1, fold = sections ? folded() : new Set();
+  const secs = [];
+  if (sections) {
+    const order = INFO.groups.map(([k]) => k), by = new Map(order.map(k => [k, []]));
+    list.forEach(n => { const k = primaryScript(n) || 'Internal'; (by.get(k) || by.set(k, []).get(k)).push(n); });
+    by.forEach((ns, k) => { if (ns.length) secs.push([k, ns]); });
+    list = secs.flatMap(([k, ns]) => (fold.has(k) ? [] : ns));
+  }
+  shown = list;
   const grid = $('grid');
   grid.innerHTML = '';
   const frag = document.createDocumentFragment();
-  shown.forEach(n => {
+  const head = (k, n) => {
+    const b = document.createElement('button'), shut = fold.has(k);
+    b.type = 'button'; b.className = 'gsec'; b.setAttribute('aria-expanded', String(!shut));
+    b.title = (SCRIPT_TIP[k] ? SCRIPT_TIP[k] + '. ' : '') + (shut ? 'Show them' : 'Fold them away');
+    b.innerHTML = `<span class="tw">${shut ? '▸' : '▾'}</span><b>${esc(k)}</b><span class="n">${n}</span>`;
+    b.onclick = () => { setFolded(k, !shut); renderGrid(); };
+    frag.appendChild(b);
+  };
+  const cards = sections ? secs.flatMap(([k, ns]) => [{ head: k, n: ns.length }].concat(fold.has(k) ? [] : ns)) : list;
+  cards.forEach(n => {
+    if (n && n.head) { head(n.head, n.n); return; }
     const g = GLYPH[n], c = document.createElement('div');
     c.className = 'gcard' + (SEL.has(n) ? ' sel' : '') + (n === LETTER ? ' cur' : ''); c.tabIndex = 0; c.dataset.name = n; c.draggable = true;
     c.title = `${n}${g.unicodes.length ? ' · ' + chars(g) + ' ' + uplus(g) : ''}${DU[n] ? '' : g.empty ? ' · empty' : view.computed ? ' · no pen path found' : ''}\nClick: this letter, at the side · double-click: the workspace`;
@@ -950,7 +1038,7 @@ function renderGrid() {
     frag.appendChild(c);
   });
   grid.appendChild(frag);
-  $('empty').hidden = shown.length > 0;
+  $('empty').hidden = shown.length > 0 || secs.length > 0;
   $('empty').textContent = CAT !== 'all' && !catGlyphs().length ? `Nothing in ${CAT} yet: select glyphs in All and drag them onto its name.` : 'Nothing matches.';
   updateSaveAll(); renderLetter(); hfObserve();
 }
@@ -979,7 +1067,7 @@ function catGlyphs() {
 function setCat(name) {
   CAT = name;
   try { localStorage.setItem(`anulekha.cat.${view.pid}/${view.fid}`, name); } catch (e) { }
-  renderCats(); renderChips(); renderGrid();
+  renderCats(); renderScripts(); renderChips(); renderGrid();
 }
 function renderCats() {
   if (CAT !== 'all' && !catOf(CAT)) CAT = 'all';

@@ -65,6 +65,12 @@ big glyph's (within half a stroke width), and where none does it keeps guess #1,
 carried"). It happens on Save and Compute, so packages have it; the workspace shows "follows ‹glyph›", cards ↳.
 Editing a miniature gives it its own fix (starting from the followed one); Revert to Auto (and Save) follows again.
 
+The grid's **Scripts** chips show one script's glyphs (a glyph without a character of its own counts under the scripts
+whose characters the font's substitutions turn into it; Common: digits and punctuation; Internal: glyphs no character
+reaches); with All the grid is in sections by script, each one folding. **Search** takes a glyph name, a character, a code
+point (U+0B95, 0B95, 0x0B95, 2965), words of the Unicode name (letter ka), a script, or a syllable typed in the font's script
+(the glyphs it shapes into; Latin in quotes).
+
 **Try it ↗** (the font page's toolbar) opens a sample page for the font, `/try?project=ID&font=ID`: the
 font as Export package makes it (saved pen paths, fixes and hands), your own text (remembered per font, or one
 of the project's texts) written by the library's elements with the control panel, the ✎ pen, every letter with

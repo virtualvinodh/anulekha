@@ -628,6 +628,23 @@ def make_handler(store):
                             return self.send_json(store.save_categories(pid, fid, cats))
                     if rest == ["glyphs"] and method == "GET":
                         return self.send_file(open(os.path.join(bd, "glyphs.json"), "rb").read(), "application/json")
+                    if rest == ["glyphinfo"] and method == "GET":
+                        # each glyph's scripts and its characters' Unicode names (scripts.py), for the grid's
+                        # script groups and search; kept in build/<font>/glyphinfo.json while the font is the same
+                        from .scripts import glyph_info
+                        from .fontfile import is_ufo
+                        p = store.fpath(pid, fid)
+                        if is_ufo(p):
+                            from .units import compile_ufo
+                            os.makedirs(bd, exist_ok=True); p = compile_ufo(p, bd)
+                        gi, key = os.path.join(bd, "glyphinfo.json"), [1, os.path.getmtime(p), os.path.getsize(p)]
+                        if os.path.exists(gi):
+                            with open(gi, encoding="utf-8") as fh: old = json.load(fh)
+                            if old.get("key") == key: return self.send_json(old)
+                        info = dict(glyph_info(p), key=key)
+                        with open(gi + ".tmp", "w", encoding="utf-8") as fh: json.dump(info, fh, ensure_ascii=False, separators=(",", ":"))
+                        os.replace(gi + ".tmp", gi)
+                        return self.send_json(info)
                     if rest == ["file"] and method == "GET":
                         p = store.fpath(pid, fid)
                         if os.path.isdir(p): p = os.path.join(bd, "compiled.ttf")     # a UFO: its compiled copy, if any
