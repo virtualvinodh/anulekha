@@ -58,7 +58,8 @@ folder as `anulekha serve FOLDER`.
 3. **Check the letters.** Hover a card to see which way the pen goes; click it to see it written. The filter
    **To check** lists the ones the analysis is unsure about. Double-click a letter to open it and correct it.
 4. **Set the hand** in the Handwriting panel: speed, pauses, and with a hand variant how the hand shapes
-   the letters. Save it; mark one ★ as the default for pages.
+   the letters. Save it; mark one ★ as the default for pages. **The playground** (`/playground`) writes simple
+   shapes (lines, curves, corners, retraces, one you draw) with any settings, to see what each one does.
 5. **Try it ↗** writes any text you type. **Put on a site…** makes a folder to upload; **Export package**
    makes the `.anulekha` file alone.
 

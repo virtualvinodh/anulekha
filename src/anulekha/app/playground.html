@@ -1,0 +1,615 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Anulekha Playground</title>
+<!-- Anulekha: the playground. Copyright (C) 2026 Vinodh Rajan Sampath. GPL-3.0-or-later (see LICENSE).
+     Simple shapes written by the pen with the settings beside them, to see what each setting does to a
+     straight line, a curve, a corner, a retrace, a pen lift: no font in the way. Needs only the library
+     (writer.js); served by the editor at /playground, and works as a static page beside writer.js. -->
+<style>
+  :root {
+    color-scheme: light dark;
+    --paper: #f7f7f7; --card: #ffffff; --line: #e2e2e2; --ink: #111111; --dim: #8a8a8a; --hover: #f1f1f1;
+    --glyph: #111111; --trace: #9a9a9a; --mark: #111111;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) { --paper: #121212; --card: #1b1b1b; --line: #2e2e2e; --ink: #ececec; --dim: #8e8e8e; --hover: #242424; --glyph: #ececec; --trace: #6e6e6e; --mark: #ececec; }
+  }
+  :root[data-theme="dark"] { --paper: #121212; --card: #1b1b1b; --line: #2e2e2e; --ink: #ececec; --dim: #8e8e8e; --hover: #242424; --glyph: #ececec; --trace: #6e6e6e; --mark: #ececec; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--paper); color: var(--ink); font: 14px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  header { display: flex; align-items: center; gap: 12px; padding: 10px 18px; border-bottom: 1px solid var(--line); position: sticky; top: 0; background: var(--paper); z-index: 5; flex-wrap: wrap; }
+  header h1 { margin: 0; font-size: 1.05rem; font-weight: 650; }
+  header h1 a { color: inherit; text-decoration: none; }
+  header h1 span { color: var(--dim); font-weight: 400; }
+  .btn { padding: 5px 11px; border-radius: 7px; border: 1px solid var(--line); background: var(--card); color: var(--ink); font: inherit; font-size: 0.85rem; cursor: pointer; }
+  .btn:hover { border-color: var(--ink); }
+  .btn.primary { background: var(--ink); color: var(--paper); border-color: var(--ink); }
+  .seg { display: inline-flex; border: 1px solid var(--line); border-radius: 7px; overflow: hidden; }
+  .seg button { border: none; background: var(--card); color: var(--ink); padding: 5px 10px; font: inherit; font-size: 0.82rem; cursor: pointer; }
+  .seg button + button { border-left: 1px solid var(--line); }
+  .seg button.on { background: var(--ink); color: var(--paper); }
+  label.ck { display: inline-flex; align-items: center; gap: 5px; font-size: 0.85rem; cursor: pointer; }
+  .note { color: var(--dim); font-size: 0.8rem; }
+  .sp { flex: 1; }
+  .layout { display: grid; grid-template-columns: 330px 1fr; gap: 18px; padding: 16px 18px 40px; align-items: start; }
+  @media (max-width: 860px) { .layout { grid-template-columns: 1fr; } #panel { position: static; max-height: none; } }
+  #panel { position: sticky; top: 62px; max-height: calc(100vh - 78px); overflow: auto; background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px 16px; }
+  #panel h2 { margin: 0 0 6px; font-size: 0.72rem; letter-spacing: 0.08em; text-transform: uppercase; color: var(--dim); font-weight: 600; }
+  #panel .kind { display: grid; grid-template-columns: 1fr 1fr; margin: 4px 0 8px; }
+  #panel .kind button { padding: 7px; }
+  .presets { display: flex; flex-wrap: wrap; gap: 5px; margin: 6px 0 10px; }
+  .presets button { padding: 3px 10px; border-radius: 999px; border: 1px solid var(--line); background: var(--card); color: var(--ink); font: inherit; font-size: 0.8rem; cursor: pointer; }
+  .presets button.on { background: var(--ink); color: var(--paper); border-color: var(--ink); }
+  .group { border-top: 1px solid var(--line); padding-top: 8px; margin-top: 8px; }
+  .group h3 { margin: 0 0 4px; font-size: 0.78rem; font-weight: 650; }
+  .group h3 span { color: var(--dim); font-weight: 400; }
+  .row { display: grid; grid-template-columns: 112px 1fr 64px; gap: 8px; align-items: center; margin: 3px 0; font-size: 0.82rem; }
+  .row.changed > span:first-child { font-weight: 700; }
+  .row input[type=range] { width: 100%; accent-color: var(--ink); }
+  .row input[type=range]:disabled { opacity: 0.35; }
+  .row .v { text-align: right; font-variant-numeric: tabular-nums; font-size: 0.8rem; }
+  .row .lk { display: block; font-size: 0.72rem; color: var(--dim); font-weight: 400; cursor: pointer; }
+  .row .lk input { margin: 0 3px 0 0; vertical-align: -2px; }
+  details.more summary { cursor: pointer; font-size: 0.78rem; color: var(--dim); margin: 4px 0; }
+  .panel-foot { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 12px; }
+  section.srow { margin-bottom: 18px; }
+  section.srow h2 { margin: 0; font-size: 0.95rem; }
+  section.srow p { margin: 2px 0 8px; color: var(--dim); font-size: 0.82rem; max-width: 70em; }
+  .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(var(--cw, 190px), 1fr)); gap: 10px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 6px 8px 7px; cursor: pointer; position: relative; }
+  .card:hover, .card:focus-visible { border-color: var(--ink); outline: none; }
+  .card .t { font-size: 0.82rem; font-weight: 600; }
+  .card .how { font-size: 0.72rem; color: var(--dim); min-height: 2.1em; line-height: 1.3; }
+  .card svg.draw { width: 100%; aspect-ratio: 1; display: block; }
+  .card svg.speed { width: 100%; height: 34px; display: block; margin-top: 2px; }
+  .card .num { font-size: 0.72rem; color: var(--dim); font-variant-numeric: tabular-nums; }
+  .card.own.drawing { border-color: var(--ink); border-style: dashed; cursor: crosshair; }
+  .card.own .tools { display: flex; gap: 6px; margin-top: 4px; flex-wrap: wrap; }
+  .card.own .tools .btn { padding: 2px 8px; font-size: 0.76rem; }
+  .card.own svg.draw { touch-action: none; }
+  #copied { font-size: 0.8rem; color: var(--dim); }
+</style>
+</head>
+<body>
+<header>
+  <h1><a href="/" id="home">Anulekha</a> <span>playground</span></h1>
+  <button class="btn primary" id="playall" title="Write every shape at once (Space)">▶ Play all</button>
+  <label class="ck" title="Write them again and again"><input type="checkbox" id="loop"> Keep playing</label>
+  <span class="seg" id="speeds" title="Playback speed"></span>
+  <span class="sp"></span>
+  <label class="ck" title="The line as it should be: faint underneath, its centre dashed on top, a ring where the pen starts"><input type="checkbox" id="o-ideal" checked> Ideal line</label>
+  <label class="ck" title="Where each movement of the hand starts (a ring on the line, a tick on the speed)"><input type="checkbox" id="o-moves" checked> Movements</label>
+  <label class="ck" title="How big the shapes are drawn">Size <input type="range" id="size" min="140" max="340" step="10" value="190"></label>
+</header>
+<div class="layout">
+  <aside id="panel" aria-label="The hand's settings"></aside>
+  <main id="rows"></main>
+</div>
+<script>
+'use strict';
+// the library: the editor serves it at /lib/, a copy of the package has it one folder up
+const LIB = location.pathname.startsWith('/playground') ? '/lib/' : '../';
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+const NS = 'http://www.w3.org/2000/svg';
+const el = (tag, attrs, parent) => { const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); if (parent) parent.appendChild(e); return e; };
+const pts = P => P.map(p => p[0].toFixed(1) + ',' + p[1].toFixed(1)).join(' ');
+const W = 70;                          // the shapes' stroke width, font units (as a text font's, at 1,000 units per em)
+const store = { get(k, d) { try { const v = localStorage.getItem('anulekha.playground.' + k); return v === null ? d : JSON.parse(v); } catch (e) { return d; } },
+                set(k, v) { try { localStorage.setItem('anulekha.playground.' + k, JSON.stringify(v)); } catch (e) { } } };
+
+// ---------------------------------------------------------------- the shapes
+// Each is drawn as a letter is: lines (edges, points from a to b, y up), the path the pen takes over
+// them (e1+ along, e1- back), the corner nodes (a turn of 75° or more, as the analysis marks them: the
+// hand ends a movement there and the free hand keeps it sharp), dots (an edge with a radius).
+const arc = (cx, cy, r, a0, a1) => {
+  const n = Math.max(6, Math.ceil(Math.abs(a1 - a0) / 5));
+  return Array.from({ length: n + 1 }, (_, i) => { const a = (a0 + (a1 - a0) * i / n) * Math.PI / 180; return [Math.round(cx + r * Math.cos(a)), Math.round(cy + r * Math.sin(a))]; });
+};
+const turnAt = (a, b, c) => {
+  const t = Math.atan2(c[1] - b[1], c[0] - b[0]) - Math.atan2(b[1] - a[1], b[0] - a[0]);
+  return Math.abs(((t * 180 / Math.PI) + 540) % 360 - 180);
+};
+// a polyline (open or closed) as one stroke: a node at each vertex, an edge between
+function poly(vs, closed = false) {
+  const E = {}, refs = [], cn = [], n = vs.length, k = closed ? n : n - 1;
+  for (let i = 0; i < k; i++) { E['e' + (i + 1)] = { a: 'n' + i, b: 'n' + ((i + 1) % n), points: [vs[i], vs[(i + 1) % n]] }; refs.push('e' + (i + 1) + '+'); }
+  for (let i = 1; i < (closed ? n : n - 1); i++) if (turnAt(vs[i - 1], vs[i], vs[(i + 1) % n]) >= 75) cn.push('n' + i);
+  return { E, path: [refs], cn };
+}
+// edges given as [a, b, points], and the path
+const graph = (edges, path, cn = []) => {
+  const E = {};
+  Object.entries(edges).forEach(([id, [a, b, points, dot]]) => { E[id] = Object.assign({ a, b, points }, dot ? { dot } : {}); });
+  return { E, path, cn };
+};
+const dotEdge = (x, y, r) => ['d' + x + y, 'd' + x + y + 'b', [[x - 20, y], [x + 20, y]], r];
+// a corner: the angle between its arms is phi degrees (a turn of 180 - phi), drawn as a chevron pointing
+// right, both arms going down (down-right, then down-left), so the pen never turns from down to up and
+// only the turn decides where a movement starts; arms 330 long, centred in the box
+function vee(phi) {
+  const L = 330, tau = (180 - phi) * Math.PI / 180, d1 = -Math.PI / 2 + tau / 2, d2 = -Math.PI / 2 - tau / 2;
+  const v = [[-L * Math.cos(d1), -L * Math.sin(d1)], [0, 0], [L * Math.cos(d2), L * Math.sin(d2)]];
+  const xs = v.map(q => q[0]), ys = v.map(q => q[1]), cx = (Math.min(...xs) + Math.max(...xs)) / 2, cy = (Math.min(...ys) + Math.max(...ys)) / 2;
+  return poly(v.map(([x, y]) => [Math.round(300 + x - cx), Math.round(300 + y - cy)]));
+}
+const spiral = () => { const out = []; for (let a = 0; a <= 720; a += 5) { const r = 25 + 115 * a / 360, t = a * Math.PI / 180; out.push([Math.round(300 + r * Math.cos(t)), Math.round(300 + r * Math.sin(t))]); } return out; };
+const trochoid = () => { const out = []; for (let i = 0; i <= 120; i++) { const t = -Math.PI + 2 * Math.PI * i / 120; out.push([Math.round(260 + 60 * t - 220 * Math.sin(t)), Math.round(300 + 280 * Math.cos(t))]); } return out; };
+const sCurve = () => arc(300, 440, 150, 20, 270).concat(arc(300, 140, 150, 90, -160).slice(1));
+
+const ROWS = [
+  { id: 'lines', title: 'Lines', text: 'One movement each: its speed rises and falls (Tempo, σ, μ). Slant, Tilt, Shakiness and the pen show plainly on a straight line; up- and down-strokes can have their own σ and μ.', shapes: [
+    { id: 'hline', name: 'Horizontal line', how: 'left to right', g: () => poly([[0, 300], [600, 300]]) },
+    { id: 'vdown', name: 'Vertical line, down', how: 'top to bottom: a down-stroke', g: () => poly([[300, 600], [300, 0]]) },
+    { id: 'vup', name: 'Vertical line, up', how: 'bottom to top: an up-stroke', g: () => poly([[300, 0], [300, 600]]) },
+    { id: 'diag', name: 'Diagonal line', how: 'bottom left to top right (a flat nib: thick or thin by its angle)', g: () => poly([[40, 40], [560, 560]]) },
+    { id: 'shortlong', name: 'Short and long line', how: 'two strokes, ¼ and full length: Bigger takes longer', g: () => graph({ e1: ['a', 'b', [[0, 450], [150, 450]]], e2: ['c', 'd', [[0, 150], [600, 150]]] }, [['e1+'], ['e2+']]) },
+  ] },
+  { id: 'curves', title: 'Curves', text: 'A curve is cut into movements that one circular arc fits; Curvature makes the bends tighter or wider. The S reverses its bend; the spiral\'s keeps changing; the loop crosses itself.', shapes: [
+    { id: 'semi', name: 'Semicircle', how: 'left to right, over the top', g: () => graph({ e1: ['a', 'b', arc(300, 150, 280, 180, 0)] }, [['e1+']]) },
+    { id: 'circle', name: 'Circle', how: 'from the top, anticlockwise, closed', g: () => graph({ e1: ['a', 'a', arc(300, 300, 270, 90, 450)] }, [['e1+']]) },
+    { id: 'scurve', name: 'S-curve', how: 'top to bottom: the bend reverses', g: () => graph({ e1: ['a', 'b', sCurve()] }, [['e1+']]) },
+    { id: 'spiral', name: 'Spiral', how: 'from the centre outwards, two turns', g: () => graph({ e1: ['a', 'b', spiral()] }, [['e1+']]) },
+    { id: 'loop', name: 'Loop', how: 'up, round, crossing itself, down', g: () => graph({ e1: ['a', 'b', trochoid()] }, [['e1+']]) },
+  ] },
+  { id: 'corners', title: 'Corners', text: 'The angle between the arms, and how far the pen turns (drawn going down all the way, so only the turn counts). From a 50° turn a new movement starts (font form); from 75° it is a corner; from 100° the free hand keeps it sharp; from 120° Flow (corners) times it, from 150° Flow (cusps).', shapes: [
+    { id: 'a150', name: 'Shallow bend', how: '150° between the arms (a 30° turn)', g: () => vee(150) },
+    { id: 'a120', name: 'Obtuse angle', how: '120° (a 60° turn)', g: () => vee(120) },
+    { id: 'a90', name: 'Right angle', how: '90° (a 90° turn)', g: () => vee(90) },
+    { id: 'a60', name: 'Sharp angle', how: '60° (a 120° turn)', g: () => vee(60) },
+    { id: 'a30', name: 'Acute angle', how: '30° (a 150° turn): a cusp', g: () => vee(30) },
+    { id: 'a10', name: 'Hairpin', how: '10° (a 170° turn): two lines, almost back on itself', g: () => vee(10) },
+    { id: 'zigzag', name: 'Zigzag', how: 'four corners, down- and up-strokes in turn', g: () => poly([[0, 450], [120, 150], [240, 450], [360, 150], [480, 450], [600, 150]]) },
+  ] },
+  { id: 'closed', title: 'Closed shapes', text: 'Several corners in one stroke. The rectangle\'s long and short sides show Bigger takes longer; the D joins a straight line to a curve.', shapes: [
+    { id: 'triangle', name: 'Triangle', how: 'from the top, clockwise', g: () => poly([[300, 560], [560, 110], [40, 110]], true) },
+    { id: 'square', name: 'Square', how: 'from the top left, clockwise', g: () => poly([[50, 550], [550, 550], [550, 50], [50, 50]], true) },
+    { id: 'rect', name: 'Rectangle', how: 'from the top left, clockwise', g: () => poly([[0, 450], [600, 450], [600, 150], [0, 150]], true) },
+    { id: 'dshape', name: 'D', how: 'down the stem, then round the bowl to the top', g: () => graph({ e1: ['t', 'b', [[120, 580], [120, 20]]], e2: ['b', 't', arc(120, 300, 280, -90, 90)] }, [['e1+', 'e2+']], ['b']) },
+  ] },
+  { id: 'retraces', title: 'Retraces and junctions', text: 'Where the pen goes straight back over a line it has drawn (Retrace loop: beside it, as a loop), and where lines meet (Flow (junctions); in font form, how the ink appears at a crossing).', shapes: [
+    { id: 'tretrace', name: 'T with a retrace', how: 'bar to the middle, down the stem, back up, on to the end', g: () => graph({ e1: ['l', 'j', [[0, 560], [300, 560]]], e2: ['j', 'r', [[300, 560], [600, 560]]], e3: ['j', 'b', [[300, 560], [300, 40]]] }, [['e1+', 'e3+', 'e3-', 'e2+']]) },
+    { id: 'itretrace', name: 'Inverted T with a retrace', how: 'down the stem, along the base to the left, back, on to the right', g: () => graph({ e1: ['t', 'j', [[300, 560], [300, 40]]], e2: ['j', 'l', [[300, 40], [0, 40]]], e3: ['j', 'r', [[300, 40], [600, 40]]] }, [['e1+', 'e2+', 'e2-', 'e3+']], ['j']) },
+    { id: 'lretrace', name: 'Line with a retrace', how: 'out and back over the same line', g: () => graph({ e1: ['a', 'b', [[0, 300], [600, 300]]] }, [['e1+', 'e1-']]) },
+    { id: 'plus', name: 'Plus', how: 'two strokes, the bar then the stem: a crossing', g: () => graph({ e1: ['l', 'c', [[0, 300], [300, 300]]], e2: ['c', 'r', [[300, 300], [600, 300]]], e3: ['t', 'c', [[300, 600], [300, 300]]], e4: ['c', 'b', [[300, 300], [300, 0]]] }, [['e1+', 'e2+'], ['e3+', 'e4+']]) },
+  ] },
+  { id: 'lifts', title: 'Pen lifts and dots', text: 'The pen in the air between strokes (Pen-up time), and a dot: a tap.', shapes: [
+    { id: 'equals', name: 'Equals', how: 'two strokes, the top then the bottom', g: () => graph({ e1: ['a', 'b', [[0, 400], [600, 400]]], e2: ['c', 'd', [[0, 200], [600, 200]]] }, [['e1+'], ['e2+']]) },
+    { id: 'dot', name: 'Dot', how: 'a tap', g: () => { const d = dotEdge(300, 300, 55); return graph({ e1: d }, [['e1+']]); } },
+    { id: 'idot', name: 'Stroke and dot', how: 'a line down, then the dot above it', g: () => { const d = dotEdge(300, 560, 50); return graph({ e1: ['a', 'b', [[300, 420], [300, 0]]], e2: d }, [['e1+'], ['e2+']]); } },
+  ] },
+];
+
+// your own shape: drawn here (several strokes, lifting the pen between them); each stroke smoothed and
+// cut into edges at its sharp turns (corners), as the analysis would find them on a letter
+function ownGraph(strokes) {
+  const E = {}, path = [], cn = [];
+  let ne = 0;
+  strokes.forEach(raw => {
+    if (raw.length < 2) return;
+    // smoothed, then evenly spaced; a corner where the line turns 75° or more between the points 0.75 of a
+    // stroke width before and after (the sharpest in each such run), at least that far from the ends
+    const D = smooth(resample(raw, 4)), c = A.cumLen(D), r = 0.75 * W, L = c[c.length - 1];     // (smoothed over ±12 units, whatever the device's spacing)
+    if (D.length < 2 || L < 10) return;
+    const at = s => { let i = 1; while (i < D.length - 1 && c[i] < s) i++; return D[i]; };
+    const turns = D.map((p, i) => (c[i] < r || c[i] > L - r) ? 0 : turnAt(at(c[i] - r), p, at(c[i] + r)));
+    const cutsAt = [];
+    for (let i = 0; i < D.length; i++) {
+      if (turns[i] < 75) continue;
+      let j = i; while (j + 1 < D.length && turns[j + 1] >= 75) j++;
+      let best = i; for (let k = i; k <= j; k++) if (turns[k] > turns[best]) best = k;
+      cutsAt.push(best); i = j;
+    }
+    const P = [], cuts = [0];
+    [0].concat(cutsAt, [D.length - 1]).forEach((idx, k, all) => {
+      if (k === 0) return;
+      const piece = simplify(D.slice(all[k - 1], idx + 1));
+      P.push(...(P.length ? piece.slice(1) : piece)); cuts.push(P.length - 1);
+    });
+    if (P.length < 2) return;
+    const refs = [];
+    for (let k = 0; k + 1 < cuts.length; k++) {
+      const id = 'e' + (++ne), a = 'n' + ne + 'a', b = k + 2 < cuts.length ? 'n' + (ne + 1) + 'a' : 'n' + ne + 'b';
+      E[id] = { a, b, points: P.slice(cuts[k], cuts[k + 1] + 1) };
+      if (k + 2 < cuts.length) cn.push(b);
+      refs.push(id + '+');
+    }
+    path.push(refs);
+  });
+  return path.length ? { E, path, cn } : null;
+}
+function smooth(P) {                          // a moving average over 7 points (resampled: ±12 units), the hand's tremor and the mouse's steps out
+  if (P.length < 5) return P;
+  return P.map((p, i) => { if (i === 0 || i === P.length - 1) return p; let x = 0, y = 0, n = 0; for (let j = Math.max(0, i - 3); j <= Math.min(P.length - 1, i + 3); j++) { x += P[j][0]; y += P[j][1]; n++; } return [x / n, y / n]; });
+}
+function resample(P, step) {                 // points every step along the line
+  const out = [P[0]]; let carry = 0;
+  for (let i = 1; i < P.length; i++) {
+    const [ax, ay] = P[i - 1], [bx, by] = P[i], d = Math.hypot(bx - ax, by - ay);
+    let s = step - carry;
+    while (s <= d) { out.push([ax + (bx - ax) * s / d, ay + (by - ay) * s / d]); s += step; }
+    carry = d - (s - step);
+  }
+  const last = P[P.length - 1], q = out[out.length - 1];
+  if (Math.hypot(last[0] - q[0], last[1] - q[1]) > 0.5) out.push(last);
+  return out;
+}
+function simplify(P, eps = 4) {               // Ramer-Douglas-Peucker
+  if (P.length < 3) return P.map(p => [Math.round(p[0]), Math.round(p[1])]);
+  const keep = new Uint8Array(P.length); keep[0] = keep[P.length - 1] = 1;
+  const stack = [[0, P.length - 1]];
+  while (stack.length) {
+    const [a, b] = stack.pop(); let best = -1, d = eps;
+    const [ax, ay] = P[a], [bx, by] = P[b], L = Math.hypot(bx - ax, by - ay);
+    // (a closed line: its ends meet, so the distance from the end point itself)
+    for (let i = a + 1; i < b; i++) { const e = L < 1 ? Math.hypot(P[i][0] - ax, P[i][1] - ay) : Math.abs((bx - ax) * (ay - P[i][1]) - (ax - P[i][0]) * (by - ay)) / L; if (e > d) { d = e; best = i; } }
+    if (best > 0) { keep[best] = 1; stack.push([a, best], [best, b]); }
+  }
+  return P.filter((_, i) => keep[i]).map(p => [Math.round(p[0]), Math.round(p[1])]);
+}
+
+// ---------------------------------------------------------------- the settings
+// [key, label, tip] in the editor's groups (by what they change); ranges, steps and units from the
+// package's settings.json (the editor's and the server's one table)
+const PARAMS = {
+  tempo: ['Tempo', 'How long a movement of 300 font units takes. Lower: a faster writer.'],
+  lift: ['Pen-up time', 'Lifting the pen and moving it through the air to the next stroke.'],
+  pauses: ['Pauses', 'Between glyphs, syllables, words and lines, when text is written (none here: one shape at a time).'],
+  cutDeg: ['New movement at', 'Font form: a turn sharper than this starts a new movement. Lower: more, smaller movements.'],
+  split: ['Pieces', 'Font form: each movement made of this many smaller ones: broken, hesitant writing.'],
+  ovSmooth: ['Flow (smooth)', 'How early the next movement starts where the path carries on smoothly. Low: the pen slows at every join; high: it carries through.'],
+  ovSharp: ['Flow (corners)', 'The same at a corner (a turn of 120° or more). Low: the pen nearly stops at every corner.'],
+  ovCusp: ['Flow (cusps)', 'The same where the pen turns right back (150° or more).'],
+  ovJunction: ['Flow (junctions)', 'The same where the pen passes a place three or more lines meet.'],
+  sigma: ['σ, pulse spread', 'The model\'s σ: how each movement ends. Small: brisk; large: a long, slow ending. The rise takes as long either way.'],
+  sigmaDown: ['σ ↓ down', 'σ for the down-strokes alone (a movement that ends lower than it starts).'],
+  peak: ['μ, delay', 'The model\'s delay, relative to the movement\'s time (μ = ln of this). Higher: every movement slower, the start times kept, so movements overlap more.'],
+  peakDown: ['μ ↓ down', 'μ for the down-strokes alone.'],
+  variation: ['Variation', 'Each movement\'s tempo, shape and flow vary at random: play again for another attempt.'],
+  sizeLaw: ['Bigger takes longer', 'Time grows as length to this power. 0: every movement takes the same time (the model as published); 0.5: the square root; 1: constant speed.'],
+  curve: ['Curvature', 'Above 1, the bends get tighter and the straighter parts make up the length; below 1, rounder and wider.'],
+  tilt: ['Tilt', 'Every movement\'s direction turned by this: the whole shape tilts, baseline and all.'],
+  slant: ['Slant', 'The shape leans like italics, uprights leaning, the baseline staying.'],
+  shake: ['Shakiness', 'A fresh small turn at every join: the line wobbles from movement to movement.'],
+  loop: ['Retrace loop', 'Where the pen goes straight back over a line, it comes back beside it: a loop this many stroke widths wide.'],
+  joinSmooth: ['Smooth joins', 'How strictly two movements share their direction where they meet, against following the ideal line as closely as possible.'],
+  cornerDeg: ['Corners from', 'Where the line turns more sharply than this, a join stays a corner (Smooth joins leaves it alone).'],
+  penWidth: ['Pen width', 'How wide the pen is, times the stroke width (1.15: the same ink as a font).'],
+  nibAngle: ['Nib angle', 'A flat nib: the angle it is held at, from the horizontal.'],
+  nibThin: ['Thinnest', 'A flat nib: its thinnest line, a share of its width.'],
+};
+const GROUPS = [
+  { id: 'speed', title: 'Speed', cap: 'the timing only', main: ['tempo', 'lift', 'cutDeg', 'split'], more: [] },
+  { id: 'both', title: 'Speed and shape', cap: 'how the pen moves, and so how the shape comes out', main: ['ovSmooth', 'ovSharp', 'sigma', 'sigmaDown', 'peak', 'peakDown', 'variation'], more: ['ovCusp', 'ovJunction', 'sizeLaw', 'response'] },
+  { id: 'shape', title: 'Shape', cap: 'the line itself', main: ['curve', 'tilt', 'slant', 'shake', 'loop'], more: ['joinSmooth', 'cornerDeg'] },
+  { id: 'pen', title: 'Pen', cap: 'what the line is drawn with', main: ['penWidth', 'flat', 'nibAngle', 'nibThin'], more: [] },
+];
+const PINNED_ONLY = ['cutDeg', 'split'];
+// the ranges as settings.json had them when this page was made: used when it can't be read (a page opened from disk)
+const SET_COPY = {"tempo":{"hard":[30,3000],"span":[100,1000],"step":10,"log":true,"unit":"ms"},"sizeLaw":{"hard":[0,1.5],"span":[0,1],"step":0.05},"ovSmooth":{"hard":[0,0.95],"span":[0,0.9],"step":0.05,"scale":100,"unit":"%"},"ovSharp":{"hard":[0,0.95],"span":[0,0.9],"step":0.05,"scale":100,"unit":"%"},"ovCusp":{"linked":"ovSharp","unset":-1,"hard":[0,0.95],"span":[0,0.9],"step":0.05,"scale":100,"unit":"%"},"ovJunction":{"linked":"ovSmooth","unset":-1,"hard":[0,0.95],"span":[0,0.9],"step":0.05,"scale":100,"unit":"%"},"sigma":{"hard":[0.05,1.0],"span":[0.1,0.8],"step":0.01},"peak":{"hard":[0.1,1.5],"span":[0.2,1.0],"step":0.01,"log":true,"prefix":"ln"},"cutDeg":{"hard":[10,180],"span":[20,180],"step":5,"unit":"°","words":{"180":"off"}},"split":{"hard":[1,6],"span":[1,4],"step":1,"prefix":"×"},"lift":{"hard":[0.1,6],"span":[0.25,4],"step":0.05,"log":true,"unit":"×"},"pauses":{"hard":[0,6],"span":[0,3],"step":0.1,"unit":"×"},"variation":{"hard":[0,1.5],"span":[0,1],"step":0.05,"scale":100,"unit":"%"},"shake":{"hard":[0,1.5],"span":[0,1],"step":0.05,"scale":100,"unit":"%"},"joinSmooth":{"hard":[0,1],"span":[0,1],"step":0.05,"scale":100,"unit":"%"},"cornerDeg":{"hard":[10,180],"span":[30,180],"step":5,"unit":"°","words":{"180":"none"}},"tilt":{"hard":[-45,45],"span":[-30,30],"step":1,"unit":"°"},"slant":{"hard":[-45,45],"span":[-30,30],"step":1,"unit":"°"},"sigmaDown":{"linked":"sigma","hard":[0.01,1.6],"span":[0.1,0.8],"step":0.01},"peakDown":{"linked":"peak","hard":[0.02,6],"span":[0.2,1.0],"step":0.01,"log":true,"prefix":"ln"},"downSigma":{"hard":[0.2,2.5],"span":[0.5,2],"step":0.05,"log":true,"unit":"×"},"downMu":{"hard":[0.2,4],"span":[0.5,2],"step":0.05,"log":true,"unit":"×"},"loop":{"hard":[0,5],"span":[0,3],"step":0.1,"unit":"w","words":{"0":"off"}},"curve":{"hard":[0,3],"span":[0.5,2],"step":0.05,"log":true,"unit":"×"},"penWidth":{"hard":[0.2,4],"span":[0.4,2.5],"step":0.05,"log":true,"unit":"×"},"nibAngle":{"hard":[-90,90],"span":[-90,90],"step":1,"unit":"°"},"nibThin":{"hard":[0,1],"span":[0,0.6],"step":0.01,"scale":100,"unit":"%"}};
+let A = null, SET = {}, HAND = null;
+const shown = k => HAND.free ? !PINNED_ONLY.includes(k) : A.FONT_FORM.includes(k);
+const def = k => {
+  const s = SET[k] || {}, d = A.STYLE[k];
+  return { span: s.span || [0, 1], hard: s.hard || s.span || [0, 1], step: s.step || 0.01, log: !!s.log, scale: s.scale || 1, unit: s.unit || '', prefix: s.prefix || '', words: s.words || {}, linked: s.linked, unset: s.unset !== undefined ? s.unset : 0, d };
+};
+const toPos = (D, v) => D.log ? Math.round(1000 * Math.log(v / D.span[0]) / Math.log(D.span[1] / D.span[0])) : v;
+const fromPos = (D, p) => { if (!D.log) return +p; const v = D.span[0] * Math.pow(D.span[1] / D.span[0], p / 1000); return Math.round(v / D.step) * D.step; };
+const show = (D, v) => D.words[String(v)] || ((D.prefix ? D.prefix + ' ' : '') + (+(v * D.scale).toFixed(D.step * D.scale < 1 ? 2 : 0)) + (D.unit ? ' ' + D.unit : ''));
+// a down-stroke's σ / μ, and Flow at cusps / junctions: linked (0 / -1: as the other) or their own
+const LINK = { sigmaDown: ['sigma', 'as σ'], peakDown: ['peak', 'as μ'], ovCusp: ['ovSharp', 'as Flow (corners)'], ovJunction: ['ovSmooth', 'as Flow (smooth)'] };
+const isLinked = k => LINK[k] && (k.startsWith('ov') ? !(HAND[k] >= 0) : !(HAND[k] > 0));
+
+function renderPanel() {
+  const free = !!HAND.free, presets = ['Default'].concat(Object.keys(A.PRESETS).filter(n => !!A.PRESETS[n].free === free));
+  const row = k => {
+    if (k === 'flat' || k === 'response') {
+      if (!free) return '';
+      const [label, tip] = k === 'flat' ? ['Flat nib', 'A broad, flat nib: the line thin along the nib, thick across it'] : ['Keep the start times', 'Ticked, as in the model: σ and μ change the strokes, so how much they overlap; unticked, each start waits for the stroke before it, so σ and μ act like a second Tempo'];
+      return `<div class="row"><label class="ck" title="${esc(tip)}" style="grid-column:1/-1"><input type="checkbox" data-b="${k}" ${HAND[k] ? 'checked' : ''}> ${label}</label></div>`;
+    }
+    if (!shown(k)) return '';
+    const D = def(k), linked = isLinked(k), v = linked ? HAND[LINK[k][0]] : HAND[k], changed = !linked && Math.abs(v - A.STYLE[k]) > 1e-9;
+    const [a, b] = D.span;
+    return `<div class="row${changed ? ' changed' : ''}" title="${esc(PARAMS[k][1])}"><span>${PARAMS[k][0]}${LINK[k] ? `<label class="lk"><input type="checkbox" data-link="${k}" ${linked ? 'checked' : ''}>${LINK[k][1]}</label>` : ''}</span>
+      <input type="range" data-k="${k}" ${D.log ? 'min="0" max="1000" step="1"' : `min="${a}" max="${b}" step="${D.step}"`} value="${toPos(D, v)}" ${linked ? 'disabled' : ''} aria-label="${esc(PARAMS[k][0])}">
+      <span class="v" data-vk="${k}">${esc(show(D, v))}</span></div>`;
+  };
+  const isPreset = n => { const p = Object.assign({}, A.STYLE, A.PRESETS[n] || {}, { free }); return Object.keys(PARAMS).concat(['flat']).every(k => (p[k] === undefined || HAND[k] === undefined) ? true : Math.abs((+HAND[k]) - (+p[k])) < 1e-9); };
+  $('panel').innerHTML = `<h2>The hand</h2>
+    <div class="seg kind"><button type="button" data-kind="0" class="${free ? '' : 'on'}" title="The pen traces the ideal line; only the speed changes">Font form</button><button type="button" data-kind="1" class="${free ? 'on' : ''}" title="The model draws the line itself; its shape follows the settings">Hand variant</button></div>
+    <div class="note">${free ? 'The model draws each shape: it was fitted to the ideal line in the default timing, and every setting here moves it.' : 'The pen traces the ideal line exactly: only how fast changes.'}</div>
+    <div class="presets">${presets.map(n => `<button type="button" data-p="${esc(n)}" class="${isPreset(n) ? 'on' : ''}">${esc(n)}</button>`).join('')}</div>
+    ${GROUPS.map(gr => {
+      const main = gr.main.map(row).join(''), more = gr.more.map(row).join('');
+      if (!main && !more) return '';
+      return `<div class="group"><h3>${gr.title} <span>${gr.cap}</span></h3>${main}${more ? `<details class="more"${store.get('more.' + gr.id, false) ? ' open' : ''} data-g="${gr.id}"><summary>More</summary>${more}</details>` : ''}</div>`;
+    }).join('')}
+    <div class="panel-foot"><button class="btn" id="reset" title="Every setting as the default hand">Reset</button>
+      <button class="btn" id="save-hand" title="A hands file: the editor's Handwriting › Import… adds it to a project">Save as a hand file</button></div>`;
+  $('panel').querySelectorAll('[data-kind]').forEach(b => b.onclick = () => { HAND.free = b.dataset.kind === '1'; changed(true); });
+  $('panel').querySelectorAll('[data-p]').forEach(b => b.onclick = () => { HAND = Object.assign({}, A.STYLE, A.PRESETS[b.dataset.p] || {}, { free: !!HAND.free, response: HAND.response }); changed(true); });
+  $('panel').querySelectorAll('input[type=range][data-k]').forEach(r => {
+    const k = r.dataset.k, D = def(k);
+    r.oninput = () => { HAND[k] = fromPos(D, +r.value); $('panel').querySelector(`[data-vk="${k}"]`).textContent = show(D, HAND[k]); r.closest('.row').classList.toggle('changed', Math.abs(HAND[k] - A.STYLE[k]) > 1e-9); changed(false); };
+    r.onchange = () => changed(true);
+  });
+  $('panel').querySelectorAll('[data-link]').forEach(c => c.onchange = () => { const k = c.dataset.link, D = def(k); HAND[k] = c.checked ? D.unset : HAND[LINK[k][0]]; changed(true); });
+  $('panel').querySelectorAll('[data-b]').forEach(c => c.onchange = () => { HAND[c.dataset.b] = c.checked; changed(true); });
+  $('panel').querySelectorAll('details.more').forEach(d => d.ontoggle = () => store.set('more.' + d.dataset.g, d.open));
+  $('reset').onclick = () => { HAND = Object.assign({}, A.STYLE, { free: !!HAND.free }); changed(true); };
+  $('save-hand').onclick = saveHand;
+}
+function saveHand() {
+  const settings = {};
+  Object.keys(A.STYLE).forEach(k => { if (HAND[k] !== A.STYLE[k] && (HAND.free || A.FONT_FORM.includes(k))) settings[k] = HAND[k]; });
+  if (HAND.free) settings.free = true;
+  const blob = new Blob([JSON.stringify({ hands: [{ name: 'Playground', settings }] }, null, 2)], { type: 'application/json' });
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'playground-hand.json'; a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+}
+// a change: the shapes again (soon after the last one while a slider moves); final: the panel too, kept
+let redrawT = 0;
+function changed(final) {
+  store.set('hand', HAND);
+  if (final) renderPanel();
+  cancelAnimationFrame(redrawT);
+  redrawT = requestAnimationFrame(() => { plays++; drawAll(); });
+}
+
+// ---------------------------------------------------------------- writing a shape
+// its timeline: each stroke's motion (the library's), the pen's way through the air between strokes,
+// a dot as a tap (as the editor's timeline, for a letter)
+function timeline(sh, style, seed) {
+  const items = []; let t = 0, prev = null, prevIdeal = null;
+  const tilt = (style.free && style.tilt || 0) * Math.PI / 180, slant = (style.free && style.slant) || 0;
+  const turn = ([x, y]) => [x * Math.cos(tilt) - y * Math.sin(tilt), x * Math.sin(tilt) + y * Math.cos(tilt)];
+  sh.path.forEach((stroke, i) => {
+    const e0 = sh.E[stroke[0].slice(0, -1)], dot = stroke.length === 1 && e0.dot ? { c: [(e0.points[0][0] + e0.points[e0.points.length - 1][0]) / 2, (e0.points[0][1] + e0.points[e0.points.length - 1][1]) / 2], r: e0.dot } : null;
+    const P = A.cornerPoints(sh.E, stroke, sh.cn), c = A.cumLen(P);
+    const m = A.motion(A.segmentStroke(P, W), W, style, (seed + 7919 * (i + 1)) | 0);
+    let O = null;
+    if (m.free) { if (prev) { const v = turn([P[0][0] - prevIdeal[0], P[0][1] - prevIdeal[1]]); O = [prev[0] + v[0], prev[1] + v[1]]; } else O = P[0]; }
+    const start = O || P[0];
+    let air = null;
+    if (prev) { const a = A.lean(prev, slant), b = A.lean(start, slant), d = Math.hypot(b[0] - a[0], b[1] - a[1]), T = A.airTime(d, style); air = { a, b, d, t0: t, T }; t += T; }
+    const raw = m.free ? m.free.points().map(([x, y]) => [x + O[0], y + O[1]]) : null;
+    const F = raw && slant ? raw.map(p => A.lean(p, slant)) : raw;
+    if (dot) {
+      const T = A.DOT_TIME * m.T, at = F ? F[0] : dot.c;
+      items.push({ P: [at, at], c: [0, 0], m, air, t0: t, T, F: null, dot: { c: at, r: dot.r } }); t += T;
+      prev = raw ? raw[0] : dot.c; prevIdeal = dot.c;
+      return;
+    }
+    items.push({ P, c, m, air, t0: t, T: m.T, F, Fdt: m.free ? m.free.dt : 5 }); t += m.T;
+    prev = raw ? raw[raw.length - 1] : P[P.length - 1]; prevIdeal = P[P.length - 1];
+  });
+  return { items, total: t, free: !!style.free, style };
+}
+// where the pen is at time t: [x, y, in the air?]
+function penAt(tl, t) {
+  for (const it of tl.items) {
+    if (it.air && t >= it.air.t0 && t < it.t0) { const u = A.pulse((t - it.air.t0) / it.air.T), a = it.air.a, b = it.air.b; return [a[0] + u * (b[0] - a[0]), a[1] + u * (b[1] - a[1]), true]; }
+    if (t >= it.t0 && t <= it.t0 + it.T) {
+      if (it.dot) return [it.dot.c[0], it.dot.c[1], false];
+      if (it.F) { const x = Math.min(it.F.length - 1, (t - it.t0) / it.Fdt), k = Math.min(it.F.length - 2, Math.floor(x)), u = x - k, a = it.F[k], b = it.F[k + 1] || a; return [a[0] + u * (b[0] - a[0]), a[1] + u * (b[1] - a[1]), false]; }
+      return alongIdeal(it, it.m.at(t - it.t0)).concat([false]);
+    }
+  }
+  return null;
+}
+function alongIdeal(it, s) {
+  let i = 1; while (i < it.P.length - 1 && it.c[i] < s) i++;
+  const a = it.P[i - 1], b = it.P[i], u = Math.max(0, Math.min(1, (s - it.c[i - 1]) / ((it.c[i] - it.c[i - 1]) || 1)));
+  return [a[0] + u * (b[0] - a[0]), a[1] + u * (b[1] - a[1])];
+}
+const idealUpTo = (it, s) => { const out = [it.P[0]]; for (let i = 1; i < it.P.length; i++) { if (it.c[i] <= s) { out.push(it.P[i]); continue; } out.push(alongIdeal(it, s)); break; } return out; };
+// the ink: a hand variant's own line in its pen; font form: the ideal line itself, a stroke wide (as the font's)
+function inkOf(tl, it, upTo) {
+  if (it.dot) { const r = it.dot.r * (upTo === undefined ? 1 : A.pulse(Math.min(1, upTo / it.T))); return `<circle cx="${it.dot.c[0]}" cy="${it.dot.c[1]}" r="${r}" fill="var(--ink)"/>`; }
+  if (it.F) {
+    const F = upTo === undefined ? it.F : it.F.slice(0, Math.min(it.F.length, Math.floor(upTo / it.Fdt) + 1));
+    if (F.length < 2) return '';
+    const pen = A.penOf(tl.style, W);
+    if (!pen.flat) return `<polyline points="${pts(F)}" fill="none" stroke="var(--ink)" stroke-width="${pen.width}" stroke-linecap="round" stroke-linejoin="round"/>`;
+    const N = A.nibPts(F, pen).map(x => x.p);
+    return N.length > 1 ? `<path d="${A.nibQuads(N, 1, N.length - 1, pen)}" fill="var(--ink)"/><polyline points="${pts(F)}" fill="none" stroke="var(--ink)" stroke-width="${pen.thin}" stroke-linecap="round" stroke-linejoin="round"/>` : '';
+  }
+  const P = upTo === undefined ? it.P : idealUpTo(it, it.m.at(upTo));
+  return P.length > 1 ? `<polyline points="${pts(P)}" fill="none" stroke="var(--ink)" stroke-width="${W}" stroke-linecap="round" stroke-linejoin="round"/>` : '';
+}
+// how far a hand variant's line strays from the ideal one: the worst, in stroke widths
+function strayOf(tl) {
+  let worst = 0;
+  tl.items.forEach(it => {
+    if (!it.F) return;
+    for (let k = 0; k < it.F.length; k += 4) {
+      const [x, y] = it.F[k]; let d = Infinity;
+      for (let i = 1; i < it.P.length; i++) {
+        const [ax, ay] = it.P[i - 1], [bx, by] = it.P[i], vx = bx - ax, vy = by - ay, L2 = vx * vx + vy * vy;
+        const u = L2 ? Math.max(0, Math.min(1, ((x - ax) * vx + (y - ay) * vy) / L2)) : 0;
+        d = Math.min(d, Math.hypot(x - ax - u * vx, y - ay - u * vy));
+      }
+      worst = Math.max(worst, d);
+    }
+  });
+  return worst / W;
+}
+
+// ---------------------------------------------------------------- the cards
+let FRAME = [-90, -90, 690, 690];             // one scale for every shape: the 600 x 600 box and a margin
+let plays = 0, SPEED = store.get('speed', 1);
+const CARDS = [];
+function buildRows() {
+  const rows = ROWS.concat([{ id: 'own', title: 'Your own shape', text: 'Draw on it: press Draw, then draw with the mouse, a pen or a finger; lift between strokes for several. Each stroke is smoothed and cut at its sharp turns (corners), as a letter\'s line would be. Kept in this browser.', shapes: [{ id: 'own', name: 'Your own', how: '', own: true }] }]);
+  $('rows').innerHTML = rows.map(r => `<section class="srow" id="row-${r.id}"><h2>${esc(r.title)}</h2><p>${esc(r.text)}</p><div class="cards">${r.shapes.map(s =>
+    `<div class="card${s.own ? ' own' : ''}" tabindex="0" data-id="${s.id}" title="${esc(s.name)}: hover or Enter to write it"><div class="t">${esc(s.name)}</div><div class="how">${esc(s.how)}</div>
+      <svg class="draw" viewBox="${FRAME[0]} ${-FRAME[3]} ${FRAME[2] - FRAME[0]} ${FRAME[3] - FRAME[1]}" aria-hidden="true"><g transform="scale(1,-1)"><g class="ideal"></g><g class="rest"></g><g class="anim"></g><g class="guide"></g><g class="marks"></g><g class="pad"></g></g></svg>
+      <svg class="speed" aria-hidden="true"></svg><div class="num"></div>
+      ${s.own ? '<div class="tools"><button class="btn" data-o="draw">Draw</button><button class="btn" data-o="undo">Undo a stroke</button><button class="btn" data-o="clear">Clear</button></div>' : ''}</div>`).join('')}</div></section>`).join('');
+  rows.forEach(r => r.shapes.forEach(s => {
+    const card = $('rows').querySelector(`.card[data-id="${s.id}"]`);
+    const C = { s, card, svg: card.querySelector('svg.draw'), sh: s.own ? null : s.g(), raf: 0 };
+    ['ideal', 'rest', 'marks', 'anim', 'guide', 'pad'].forEach(k => { C[k] = card.querySelector('g.' + k); });
+    C.flip = C.ideal.parentNode;
+    card.onmouseenter = () => { if (!OWN.drawing || !s.own) { clearTimeout(C.hoverT); C.hoverT = setTimeout(() => play(C), 150); } };
+    card.onmouseleave = () => clearTimeout(C.hoverT);
+    card.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); play(C); } };
+    CARDS.push(C);
+    if (s.own) ownSetup(C);
+  }));
+}
+function drawCard(C) {
+  C.ideal.innerHTML = C.rest.innerHTML = C.marks.innerHTML = C.guide.innerHTML = '';
+  C.card.querySelector('svg.speed').innerHTML = '';
+  if (!C.sh) { C.card.querySelector('.num').textContent = 'Nothing drawn yet.'; C.tl = null; return; }
+  let tl;
+  try { tl = timeline(C.sh, HAND, 1 + plays * 101 + C.s.id.length); } catch (e) { C.card.querySelector('.num').textContent = 'Could not write it: ' + e.message; C.tl = null; return; }
+  C.tl = tl;
+  // the ideal line, faint (a stroke wide, as a font's), with where each stroke starts and which way it goes
+  if ($('o-ideal').checked) {
+    let g = '', over = '';
+    C.sh.path.forEach((stroke, si) => {
+      const P = A.cornerPoints(C.sh.E, stroke, C.sh.cn), e0 = C.sh.E[stroke[0].slice(0, -1)];
+      if (stroke.length === 1 && e0.dot) { const it = tl.items[si]; g += `<circle cx="${(P[0][0] + P[P.length - 1][0]) / 2}" cy="${P[0][1]}" r="${e0.dot}" fill="var(--glyph)" fill-opacity="0.12"/>`; return; }
+      g += `<polyline points="${pts(P)}" fill="none" stroke="var(--glyph)" stroke-opacity="${tl.free ? 0.12 : 0.1}" stroke-width="${W}" stroke-linecap="round" stroke-linejoin="round"/>`;
+      over += `<polyline points="${pts(P)}" fill="none" stroke="var(--trace)" stroke-width="4" stroke-dasharray="12 9" stroke-linejoin="round"/>`;
+      over += `<circle cx="${P[0][0]}" cy="${P[0][1]}" r="${0.3 * W}" fill="var(--card)" stroke="var(--ink)" stroke-width="5"/>`;
+      if (C.sh.path.length > 1) over += `<text x="${P[0][0]}" y="${-P[0][1]}" transform="scale(1,-1)" font-size="${0.42 * W}" text-anchor="middle" dominant-baseline="central" fill="var(--dim)" font-family="system-ui" font-weight="600">${si + 1}</text>`;
+    });
+    C.ideal.innerHTML = g; C.guide.innerHTML = over;
+  }
+  C.rest.innerHTML = tl.items.map(it => inkOf(tl, it)).join('');
+  // where each movement starts: a ring on the line (the first of each stroke is its start)
+  let nMoves = 0;
+  const marks = [];
+  tl.items.forEach(it => {
+    if (it.dot) { nMoves++; return; }
+    const js = it.m.joins();
+    nMoves += js.length + 1;
+    js.forEach(j => { const p = it.F ? penAt(tl, it.t0 + j.t) : alongIdeal(it, j.s); if (p) marks.push(`<circle cx="${p[0].toFixed(1)}" cy="${p[1].toFixed(1)}" r="${0.2 * W}" fill="var(--card)" stroke="var(--mark)" stroke-width="4"/>`); });
+  });
+  if ($('o-moves').checked) C.marks.innerHTML = marks.join('');
+  speedChart(C, tl);
+  const stray = tl.free ? strayOf(tl) : null;
+  C.card.querySelector('.num').textContent = `${(tl.total / 1000).toFixed(2)} s · ${nMoves} movement${nMoves === 1 ? '' : 's'}` + (stray !== null ? ` · strays ${stray.toFixed(2)} w` : '');
+  C.card.querySelector('.num').title = (stray !== null ? 'Strays: how far the drawn line comes from the ideal one at its worst, in stroke widths (Tilt and Slant move it by design). ' : '') + 'Time: from the pen\'s first touch to its last.';
+}
+// the pen's speed over the time it writes, a tick where each movement starts, dashed in the air
+function speedChart(C, tl) {
+  const svg = C.card.querySelector('svg.speed'), Wd = 200, H = 34;
+  svg.setAttribute('viewBox', `0 0 ${Wd} ${H}`); svg.setAttribute('preserveAspectRatio', 'none');
+  let vmax = 1;
+  const profs = tl.items.map(it => it.dot ? null : it.m.profile());
+  profs.forEach(p => p && p.speed.forEach(v => { vmax = Math.max(vmax, v); }));
+  const X = t => t / (tl.total || 1) * Wd, Y = v => H - 2 - v / vmax * (H - 6);
+  let out = '';
+  tl.items.forEach((it, i) => {
+    if (it.air) out += `<line x1="${X(it.air.t0)}" x2="${X(it.t0)}" y1="${H - 2}" y2="${H - 2}" stroke="var(--trace)" stroke-dasharray="2 2"/>`;
+    if (it.dot) { out += `<line x1="${X(it.t0)}" x2="${X(it.t0 + it.T)}" y1="${H - 4}" y2="${H - 4}" stroke="var(--ink)" stroke-width="3"/>`; return; }
+    const p = profs[i];
+    out += `<polyline points="${p.speed.map((v, k) => `${X(it.t0 + k * p.dt).toFixed(1)},${Y(v).toFixed(1)}`).join(' ')}" fill="none" stroke="var(--ink)" stroke-width="1.3" vector-effect="non-scaling-stroke"/>`;
+    if ($('o-moves').checked) it.m.joins().forEach(j => { out += `<line x1="${X(it.t0 + j.t)}" x2="${X(it.t0 + j.t)}" y1="${H - 8}" y2="${H}" stroke="var(--dim)" vector-effect="non-scaling-stroke"/>`; });
+  });
+  out += `<line class="head" x1="0" x2="0" y1="0" y2="${H}" stroke="var(--ink)" stroke-width="1" vector-effect="non-scaling-stroke" visibility="hidden"/>`;
+  svg.innerHTML = out;
+}
+function drawAll() { CARDS.forEach(drawCard); }
+// writing it: the ink as the pen gets there, the pen a dot (faint in the air); the shape at rest meanwhile hidden
+function play(C) {
+  if (!C.tl || !C.tl.total) return;
+  cancelAnimationFrame(C.raf);
+  const tl = C.tl, start = performance.now(), head = C.card.querySelector('svg.speed .head');
+  C.rest.style.opacity = '0';
+  const tick = now => {
+    const t = (now - start) * SPEED;
+    C.anim.innerHTML = tl.items.map(it => t <= it.t0 ? '' : inkOf(tl, it, Math.min(t - it.t0, it.T))).join('');
+    const p = penAt(tl, Math.min(t, tl.total));
+    if (p) C.anim.insertAdjacentHTML('beforeend', `<circle cx="${p[0]}" cy="${p[1]}" r="${0.3 * W}" fill="var(--ink)" fill-opacity="${p[2] ? 0.35 : 1}" stroke="var(--card)" stroke-width="5"/>`);
+    if (head) { const x = Math.min(t, tl.total) / tl.total * 200; head.setAttribute('x1', x); head.setAttribute('x2', x); head.setAttribute('visibility', t <= tl.total ? 'visible' : 'hidden'); }
+    if (t < tl.total + 250) { C.raf = requestAnimationFrame(tick); return; }
+    C.anim.innerHTML = ''; C.rest.style.opacity = ''; C.raf = 0;
+    if ($('loop').checked && (ALL || C.card.matches(':hover'))) { if (ALL) allDone(C); else setTimeout(() => play(C), 400); }
+    else if (ALL) allDone(C);
+  };
+  C.raf = requestAnimationFrame(tick);
+}
+let ALL = null;
+function playAll() {
+  if (HAND.variation > 0 || (HAND.free && HAND.shake > 0)) { plays++; drawAll(); }
+  ALL = new Set(CARDS.filter(C => C.tl && C.tl.total));
+  ALL.forEach(play);
+}
+function allDone(C) {
+  if (!ALL) return;
+  ALL.delete(C);
+  if (!ALL.size) { ALL = null; if ($('loop').checked) setTimeout(playAll, 500); }
+}
+
+// ---------------------------------------------------------------- your own shape
+const OWN = { strokes: store.get('own', []), drawing: false, cur: null };
+function ownSetup(C) {
+  C.sh = ownGraph(OWN.strokes);
+  const btn = o => C.card.querySelector(`[data-o="${o}"]`);
+  const toFont = ev => { const pt = C.svg.createSVGPoint(); pt.x = ev.clientX; pt.y = ev.clientY; const q = pt.matrixTransform(C.flip.getScreenCTM().inverse()); return [q.x, q.y]; };
+  const padDraw = () => { C.pad.innerHTML = OWN.drawing ? OWN.strokes.concat(OWN.cur ? [OWN.cur] : []).map(s => `<polyline points="${pts(s)}" fill="none" stroke="var(--trace)" stroke-width="${0.5 * W}" stroke-linecap="round" stroke-linejoin="round" stroke-opacity="0.6"/>`).join('') : ''; };
+  const done = () => { store.set('own', OWN.strokes); C.sh = ownGraph(OWN.strokes); drawCard(C); padDraw(); };
+  btn('draw').onclick = e => {
+    e.stopPropagation();
+    OWN.drawing = !OWN.drawing;
+    C.card.classList.toggle('drawing', OWN.drawing);
+    btn('draw').textContent = OWN.drawing ? 'Done' : 'Draw';
+    btn('draw').classList.toggle('primary', OWN.drawing);
+    if (OWN.drawing) { C.rest.style.opacity = '0.25'; C.marks.style.opacity = '0'; } else { C.rest.style.opacity = ''; C.marks.style.opacity = ''; }
+    padDraw(); if (!OWN.drawing) done();
+  };
+  btn('undo').onclick = e => { e.stopPropagation(); OWN.strokes.pop(); done(); };
+  btn('clear').onclick = e => { e.stopPropagation(); OWN.strokes = []; done(); };
+  C.svg.addEventListener('pointerdown', ev => {
+    if (!OWN.drawing) return;
+    ev.preventDefault(); C.svg.setPointerCapture(ev.pointerId);
+    OWN.cur = [toFont(ev)]; padDraw();
+  });
+  C.svg.addEventListener('pointermove', ev => {
+    if (!OWN.drawing || !OWN.cur) return;
+    const p = toFont(ev), q = OWN.cur[OWN.cur.length - 1];
+    if (Math.hypot(p[0] - q[0], p[1] - q[1]) >= 3) { OWN.cur.push(p); padDraw(); }
+  });
+  const up = () => { if (!OWN.cur) return; if (OWN.cur.length > 2) OWN.strokes.push(OWN.cur.map(p => [Math.round(p[0]), Math.round(p[1])])); OWN.cur = null; C.sh = ownGraph(OWN.strokes); drawCard(C); C.rest.style.opacity = '0.25'; C.marks.style.opacity = '0'; padDraw(); store.set('own', OWN.strokes); };
+  C.svg.addEventListener('pointerup', up);
+  C.svg.addEventListener('pointercancel', up);
+}
+
+// ---------------------------------------------------------------- start
+function speeds() {
+  $('speeds').innerHTML = [0.25, 0.5, 1, 2, 4].map(v => `<button type="button" data-v="${v}" class="${v === SPEED ? 'on' : ''}">${v === 0.25 ? '¼' : v === 0.5 ? '½' : v}×</button>`).join('');
+  $('speeds').querySelectorAll('button').forEach(b => b.onclick = () => { SPEED = +b.dataset.v; store.set('speed', SPEED); speeds(); });
+}
+async function start() {
+  A = window.Anulekha;
+  try { SET = await (await fetch(LIB + 'settings.json')).json(); } catch (e) { SET = SET_COPY; }
+  HAND = Object.assign({}, A.STYLE, store.get('hand', {}));
+  if (!location.pathname.startsWith('/playground')) $('home').removeAttribute('href');
+  const size = store.get('size', 190);
+  $('size').value = size; document.documentElement.style.setProperty('--cw', size + 'px');
+  $('size').oninput = () => { document.documentElement.style.setProperty('--cw', $('size').value + 'px'); store.set('size', +$('size').value); };
+  ['o-ideal', 'o-moves'].forEach(id => { $(id).checked = store.get(id, true); $(id).onchange = () => { store.set(id, $(id).checked); drawAll(); }; });
+  $('loop').onchange = () => { if (!$('loop').checked) ALL = null; };
+  $('playall').onclick = playAll;
+  document.addEventListener('keydown', e => { if (e.key === ' ' && !/^(INPUT|BUTTON|TEXTAREA)$/.test(e.target.tagName)) { e.preventDefault(); playAll(); } });
+  speeds();
+  renderPanel();
+  buildRows();
+  drawAll();
+}
+const s = document.createElement('script');
+s.src = LIB + 'writer.js';
+s.onload = start;
+s.onerror = () => { document.body.insertAdjacentHTML('afterbegin', '<p style="padding:20px">The library (writer.js) was not found beside this page.</p>'); };
+document.head.appendChild(s);
+</script>
+</body>
+</html>

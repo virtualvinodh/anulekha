@@ -323,7 +323,13 @@
   .mini-bar .btn.add { border-style: dashed; }
   .mrow .hand { font-size: 0.7rem; color: var(--dim); border: 1px dashed var(--line); border-radius: 999px; padding: 0 7px; align-self: flex-start; }
   dialog#pick { border: 1px solid var(--line); border-radius: 14px; background: var(--card); color: var(--ink); padding: 16px 18px; width: min(640px, 92vw); max-height: 86vh; }
-  dialog#pick::backdrop, dialog#embed::backdrop { background: var(--backdrop); }
+  dialog#pick::backdrop, dialog#embed::backdrop, dialog#hist::backdrop { background: var(--backdrop); }
+  dialog#hist { border: 1px solid var(--line); border-radius: 14px; background: var(--card); color: var(--ink); padding: 16px 18px; width: min(640px, 92vw); max-height: 86vh; }
+  #hist h3 { margin: 0; font-size: 1rem; }
+  .hist-row { display: flex; align-items: center; gap: 12px; padding: 9px 0; border-top: 1px solid var(--line); }
+  .hist-row > div { flex: 1; min-width: 0; }
+  .hist-row b { font-size: 0.88rem; }
+  .hist-row .note { margin-top: 2px; overflow-wrap: anywhere; }
   dialog#embed { border: 1px solid var(--line); border-radius: 14px; background: var(--card); color: var(--ink); padding: 16px 18px; width: min(720px, 94vw); max-height: 88vh; }
   #embed h3 { margin: 0; font-size: 1rem; }
   .embed-opts { display: flex; flex-wrap: wrap; gap: 10px 18px; font-size: 0.85rem; }
@@ -492,10 +498,17 @@
   <input type="search" id="pick-q" placeholder="Search a glyph by name or character" autocomplete="off">
   <div class="pick-grid" id="pick-res"></div>
 </dialog>
+<dialog id="hist" aria-labelledby="hist-title">
+  <div class="pick-head"><h3 id="hist-title">Earlier versions of the fixes</h3><button type="button" class="linkbtn" id="hist-close">Close</button></div>
+  <p class="note">The project keeps the fixes as they were before each change (at most one version every ten minutes, the latest 50).
+    Restoring one puts back every letter's path, the Reviewed marks, the miniature links and Written as one's lists as they were then;
+    what there is now is kept as a version first, so a restore can be undone the same way.</p>
+  <div id="hist-list"></div>
+</dialog>
 <dialog id="embed" aria-labelledby="embed-title">
   <div class="pick-head"><h3 id="embed-title">Put it on a site</h3><button type="button" class="linkbtn" id="embed-close">Close</button></div>
   <p class="note">A page that writes this font, ready as it is: download the kit and upload the folder, or paste the snippet into a page of your own
-    (with the kit's files beside it). Saved fixes and saved hands go in; save first.</p>
+    (with the kit's files beside it). The fixes (saved by themselves) and the saved hands go in.</p>
   <div class="embed-opts">
     <label>Opens in <select id="embed-hand"></select></label>
     <label>Outline <select id="embed-outline"><option value="auto">As the hand (auto)</option><option value="font">The font's form</option><option value="hand">The hand's own line</option><option value="off">None</option></select></label>
@@ -733,6 +746,7 @@ async function showProjects() {
       </div>
       <p class="hero-line">Works out how every letter of a font is written, lets you correct it, and writes text with it the way a hand moves.</p>
       <div class="hero-hint" id="hero-hint"></div>
+      <p class="note" style="margin-top:10px"><a href="/playground" target="_blank" rel="noopener">The playground ↗</a>: simple shapes, a line, a circle, corners, retraces, written by the pen; try every setting of the hand on them.</p>
     </section>
     <h2>Projects</h2><div class="list" id="plist"><div class="note">Loading…</div></div>
     <h2>New project</h2><div class="row"><input type="text" id="pname" placeholder="Name, e.g. Ikshu or My family" size="30">
@@ -905,7 +919,7 @@ async function showFont(pid, fid) {
       <div id="progress" hidden><div class="bar"><i></i></div><span class="note" id="ptext"></span><button class="btn" id="pcancel">Cancel</button></div>
       <span class="note" id="cmsg"></span>
       <span style="flex:1"></span>
-      <span class="note as-note" id="as-note" hidden></span><button class="btn" id="saveall" hidden></button>
+      <span class="note as-note" id="as-note" hidden></span><button class="btn" id="saveall" hidden></button><button class="btn" id="hist-open" title="Earlier versions of this font's fixes, kept by the project: restore one">History…</button>
       <a class="btn" id="try-font" target="_blank" rel="noopener" title="A sample page: type text and watch this font written, as a page would show it (saved fixes and hands)">Try it ↗</a>
       <a class="btn" id="export-pkg" title="One file for web pages: this font, its pen paths and the project's hands">Export package</a>
       <button class="btn" id="embed-open" type="button" title="A page that writes this font, ready to upload, and the snippet for a page of your own">Put on a site…</button>
@@ -952,6 +966,7 @@ async function showFont(pid, fid) {
   $('embed-open').onclick = openEmbed;
   $('pcancel').onclick = () => api(`/${enc(pid)}/fonts/${enc(fid)}/compute`, { method: 'DELETE' });
   $('saveall').onclick = () => { AS.err = null; duSave(); };
+  $('hist-open').onclick = openHistory;
   let cz = 1.3;
   try { cz = parseFloat(localStorage.getItem('anulekha.zoom')) || cz; } catch (e) { }
   renderGridOpts();
@@ -2139,7 +2154,7 @@ function renderHand() {
     <div class="seg htabs" role="tablist" aria-label="Kind of hand"><button type="button" role="tab" data-free="0" aria-selected="${!free}" class="${free ? '' : 'on'}" title="The font's outline, traced: a hand of this kind changes only how the pen moves along it. A page's Default (★) is one">Font form</button><button type="button" role="tab" data-free="1" aria-selected="${free}" class="${free ? 'on' : ''}" title="The model draws the letter itself: every setting applies and the shape follows (the grey in the preview is the font)">Hand variants</button></div>
     <div class="note">${free ? 'The model draws the letter; its shape follows the settings.' : 'Traces the font; only the speed changes.'}</div>
     <div class="hpresets">${presetsFor(free).map(n => `<button type="button" data-p="${n}" class="${handIs(HAND_PRESETS[n]) ? 'on' : ''}" title="A preset">${n}</button>`).join('')}${mine.map(([hd, i]) => `<button type="button" data-u="${i}" class="mine${handIs(hd.settings) ? ' on' : ''}" title="Your hand: click to use it${HAND.defaultHand === hd.name ? '. ★: the Default of pages made from this project' : ''}">${free ? '' : `<span class="cx star" data-act="star" title="${HAND.defaultHand === hd.name ? 'The Default of pages made from this project (click: the library\'s own again)' : 'Make this the Default of pages made from this project'}">${HAND.defaultHand === hd.name ? '★' : '☆'}</span>`}${esc(hd.name)}<span class="cx" data-act="rename" title="Rename">✎</span><span class="cx" data-act="delete" title="Delete">×</span></button>`).join('')}<button type="button" class="add" id="h-saveas" title="Keep these settings as a hand of your own (${free ? 'a hand variant' : 'font form'})">＋ Save as…</button></div>
-    <div class="hands-io"><button class="linkbtn" id="h-export" title="Download this project's hands as a file" ${HAND.hands.length ? '' : 'disabled'}>Export hands</button><button class="linkbtn" id="h-import" title="Add hands from a file exported from Anulekha">Import…</button><input type="file" id="h-import-file" accept=".json,application/json" hidden></div>
+    <div class="hands-io"><button class="linkbtn" id="h-export" title="Download this project's hands as a file" ${HAND.hands.length ? '' : 'disabled'}>Export hands</button><button class="linkbtn" id="h-import" title="Add hands from a file exported from Anulekha">Import…</button><input type="file" id="h-import-file" accept=".json,application/json" hidden><a class="linkbtn" href="/playground" target="_blank" rel="noopener" title="Simple shapes (a line, a circle, corners, retraces) written with any settings: see what each one does">Playground ↗</a></div>
     <div class="note" id="hand-msg"></div>${HAND.undo ? `<div class="note hundo">Now ${esc(HAND.undo.what)}; your settings before${HAND.undo.n ? `, with ${HAND.undo.n} letter${HAND.undo.n > 1 ? 's' : ''} of their own,` : ''} were replaced. <button type="button" class="linkbtn" id="h-undo">Undo</button></div>` : ''}</div>
     <div class="hcol">${handGroupsHTML(free, row, k => k === 'flat' && free ? `<label class="row hbox" title="A broad, flat nib: the line thin along the nib, thick across it (round: an even line)"><input type="checkbox" id="h-flat" ${d.flat ? 'checked' : ''}> Flat nib</label>` : k === 'response' && free ? `<label class="row hbox" title="Ticked, as in the model: σ and μ change the strokes, so how much they overlap; unticked, each start waits for the stroke before it, so σ and μ act like a second Tempo"><input type="checkbox" id="h-resp" ${d.response ? 'checked' : ''}> Keep the start times</label>` : '')}</div>`;
   box.querySelectorAll('.lk').forEach(b => b.onclick = () => {
@@ -4609,6 +4624,52 @@ async function duSave(status) {
   })();
   saveShow();
   return AS.busy;
+}
+// History…: the fixes file's earlier versions (the server keeps them, fixes/history/<font>/), how each differs
+// from now, Restore (the server keeps the present as a version first); then the font's entries again
+const whenText = t => {
+  const d = new Date(t * 1000), now = new Date(), min = Math.round((now - d) / 60000);
+  const hm = d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+  if (min < 1) return 'just now';
+  if (min < 60) return `${min} min ago (${hm})`;
+  if (d.toDateString() === now.toDateString()) return `today ${hm}`;
+  return d.toLocaleDateString([], { day: 'numeric', month: 'short', year: d.getFullYear() === now.getFullYear() ? undefined : 'numeric' }) + ' ' + hm;
+};
+async function openHistory() {
+  const d = $('hist'), list = $('hist-list'), v = view;
+  $('hist-close').onclick = () => d.close();
+  list.innerHTML = '<div class="note">Saving, then reading the versions…</div>';
+  d.showModal();
+  await saveNow();
+  let r;
+  try { r = await api(`/${enc(v.pid)}/fonts/${enc(v.fid)}/history`); } catch (e) { list.innerHTML = `<div class="note bad">${esc(e.message)}</div>`; return; }
+  if (!r.versions.length) { list.innerHTML = '<div class="note">None yet: the first is kept the next time the fixes change.</div>'; return; }
+  list.innerHTML = r.versions.map((x, i) => {
+    const bits = [];
+    if (x.differ.length) bits.push(`${plural(x.differ.length, 'letter')} differ${x.differ.length === 1 ? 's' : ''} from now: ${esc(x.differ.slice(0, 8).join(', '))}${x.differ.length > 8 ? '…' : ''}`);
+    if (x.reviewedDiffer) bits.push(`Reviewed: ${x.reviewedDiffer} differ`);
+    if (x.miniaturesDiffer) bits.push(`miniature links: ${x.miniaturesDiffer} differ`);
+    if (x.unitsDiffer) bits.push('Written as one differs');
+    const same = !bits.length;
+    return `<div class="hist-row"><div><b>${esc(whenText(x.time))}</b> <span class="note">${x.fixes} fix${x.fixes === 1 ? '' : 'es'}, ${x.reviewed} reviewed${x.miniatures ? `, ${plural(x.miniatures, 'miniature link')}` : ''}</span>
+      <div class="note">${same ? 'The same as now.' : bits.join(' · ')}</div></div>
+      <button class="btn" data-i="${i}" ${same ? 'disabled' : ''}>Restore</button></div>`;
+  }).join('');
+  list.querySelectorAll('[data-i]').forEach(b => b.onclick = async () => {
+    const x = r.versions[+b.dataset.i];
+    if (!await ask({ title: `Restore the fixes of ${whenText(x.time)}?`, text: `${x.differ.length ? plural(x.differ.length, 'letter') + ' go back to how they were then. ' : ''}What there is now is kept as a version first, so you can come back to it here.`, ok: 'Restore' })) return;
+    try {
+      const res = await api(`/${enc(v.pid)}/fonts/${enc(v.fid)}/history/restore`, { method: 'POST', body: JSON.stringify({ name: x.name }) });
+      if (view !== v) return;
+      d.close();
+      Object.keys(HIST).forEach(k => delete HIST[k]);              // (undo steps were of the fixes before)
+      await loadDuctus();
+      renderTabs(); renderChips(); renderGrid(); renderLetter(); handPreview();
+      if (duName) { if (DU[duName]) { duDraw(); duInfo(); } else closeWin(true); }
+      $('cmsg').textContent = `Restored the fixes of ${whenText(x.time)} (${plural(res.changed, 'letter')} changed).` + (res.needsCompute ? ' Compute to rebuild what is written as one.' : '');
+      $('cmsg').className = 'note good';
+    } catch (e) { list.insertAdjacentHTML('afterbegin', `<div class="note bad">Not restored: ${esc(e.message)}</div>`); }
+  });
 }
 // the status, in the grid's bar and the workspace: Saving… / Saved ✓ / Not saved · Retry; and the miniatures note
 function saveShow() {

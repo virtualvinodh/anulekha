@@ -16,10 +16,11 @@ anulekha serve: the editor as a local app. Projects are folders under one direct
 API (JSON): GET/POST /api/projects; GET /api/projects/P; POST /api/projects/P/fonts (the file as
 the body, its name in X-Filename: a .ttf / .otf, or a .zip holding a .ufo); DELETE …/fonts/F;
 GET …/fonts/F/glyphs; POST / GET / DELETE …/fonts/F/compute (start, progress, cancel);
-GET /try?project=ID&font=ID: a sample page for a font (its package, written by the library); GET …/fonts/F/ductus; POST …/fonts/F/fixes {ductus, paths, joins, together, apart}; POST …/profile;
+GET /playground: simple shapes written with the hand's settings (app/playground.html); GET /try?project=ID&font=ID: a sample page for a font (its package, written by the library); GET …/fonts/F/ductus; POST …/fonts/F/fixes {ductus, paths, joins, together, apart}; POST …/profile;
 GET …/fonts/F/miniatures: glyphs whose centreline is another's, smaller (minis.find), with the links
 confirmed and turned down; POST …/fonts/F/graph {glyph, graph}: the glyph's centreline with those edits, ranked again (not saved):
 {entry (compact, uncut), problems};
+GET …/fonts/F/history: the fixes file's kept versions; POST …/history/restore {name}: one of them back (as …/fixes);
 POST …/fonts/F/follow {glyphs, fixes, miniatures}: miniatures following their big glyphs with the page's unsaved fixes
 and links (not saved): {glyphs: compact, uncut};
 POST …/fonts/F/preview; GET …/fonts/F/package (the .anulekha for pages); POST …/handwriting {handwriting}; POST …/hands {hands: [{name, settings}]}; GET / POST …/fonts/F/categories {categories: [...]} (the whole list);
@@ -325,21 +326,68 @@ class Store:
                 d = json.load(f)
         return {k: d.get(k, t()) for k, t in self.SECTIONS.items()}
 
+    def apply_doc(self, pid, fid, old, doc, keep=False):
+        """Save a font's fixes (doc, checked) over old and apply what changed (refinalize, followers):
+        the reply of POST …/fixes. keep: keep the file as it was as a version whatever its age (a restore)."""
+        self.save_doc(pid, fid, doc, keep=keep)
+        changed = [n for sec in ("ductus", "paths") for n in set(old[sec]) | set(doc[sec]) if old[sec].get(n) != doc[sec].get(n)]
+        # a miniature linked or unlinked: it follows its big glyph, or no longer
+        changed += [n for n in set(old["miniatures"]) | set(doc["miniatures"]) if old["miniatures"].get(n) != doc["miniatures"].get(n) and n not in changed]
+        upd = refinalize(self.bdir(pid, fid), doc, changed, self.profile(pid))
+        g_upd = {n: e for n, e in upd.items() if "kind" not in e}
+        u_upd = {n: e for n, e in upd.items() if "kind" in e}
+        joins_changed = any(old[k] != doc[k] for k in ("joins", "together", "apart")) or set(old["paths"]) != set(doc["paths"])
+        return dict(saved=len(doc["ductus"]) + len(doc["paths"]), changed=len(changed),
+                    glyphs=compact(dict(glyphs=g_upd), lambda name, g: name, cut=False),
+                    units=compact_units(dict(units=u_upd), lambda part: part["name"], cut=False),
+                    needsCompute=joins_changed)
+
+    def history_dir(self, pid, fid):
+        return os.path.join(self.pdir(pid), "fixes", "history", fid)
+
+    def version(self, pid, fid, name):
+        """An earlier version of the font's fixes file, by its file name (as versions lists it)."""
+        if not isinstance(name, str) or not re.fullmatch(r"[0-9_-]+\.json", name):
+            raise ValueError("no such version")
+        p = os.path.join(self.history_dir(pid, fid), name)
+        if not os.path.isfile(p): raise KeyError(f"no version {name}")
+        with open(p, encoding="utf-8") as f:
+            return json.load(f)
+
+    def versions(self, pid, fid):
+        """The kept versions, newest first: when, and how each differs from the fixes now."""
+        hd, now = self.history_dir(pid, fid), self.doc(pid, fid)
+        out = []
+        for n in sorted((n for n in os.listdir(hd) if n.endswith(".json")) if os.path.isdir(hd) else [], reverse=True):
+            try:
+                with open(os.path.join(hd, n), encoding="utf-8") as f:
+                    d = json.load(f)
+            except (OSError, ValueError):
+                continue
+            d = {k: d.get(k, t()) for k, t in self.SECTIONS.items()}
+            fx, fn = dict(d["ductus"], **d["paths"]), dict(now["ductus"], **now["paths"])
+            out.append(dict(name=n, time=os.path.getmtime(os.path.join(hd, n)), fixes=len(fx),
+                            differ=sorted(k for k in set(fx) | set(fn) if fx.get(k) != fn.get(k)),
+                            reviewed=len(d["reviewed"]), reviewedDiffer=len(set(d["reviewed"]) ^ set(now["reviewed"])),
+                            miniatures=len(d["miniatures"]), miniaturesDiffer=sum(1 for k in set(d["miniatures"]) | set(now["miniatures"]) if d["miniatures"].get(k) != now["miniatures"].get(k)),
+                            unitsDiffer=any(d[k] != now[k] for k in ("joins", "together", "apart"))))
+        return out
+
     HISTORY_EVERY = 600                      # seconds: at most one earlier version kept per ten minutes
     HISTORY_KEEP = 50                        # the latest ones kept
 
-    def save_doc(self, pid, fid, doc):
+    def save_doc(self, pid, fid, doc, keep=False):
         d = os.path.join(self.pdir(pid), "fixes")
         os.makedirs(d, exist_ok=True)
         out = {"version": 1}
         out.update({k: doc.get(k, t()) for k, t in self.SECTIONS.items()})
         text = json.dumps(out, indent=2, ensure_ascii=False) + "\n"
         p = os.path.join(d, fid + ".json")
-        self._keep_version(d, fid, p, text)
+        self._keep_version(d, fid, p, text, force=keep)
         with open(p, "w", encoding="utf-8") as f:
             f.write(text)
 
-    def _keep_version(self, d, fid, p, text):
+    def _keep_version(self, d, fid, p, text, force=False):
         """The editor saves by itself, so a mistake saves too: before the fixes file changes, its earlier
         version is copied to fixes/history/<font>/<time>.json, if the last copy is older than
         HISTORY_EVERY; the latest HISTORY_KEEP are kept."""
@@ -352,9 +400,11 @@ class Store:
         hd = os.path.join(d, "history", fid)
         os.makedirs(hd, exist_ok=True)
         have = sorted(n for n in os.listdir(hd) if n.endswith(".json"))
-        if have and time.time() - os.path.getmtime(os.path.join(hd, have[-1])) < self.HISTORY_EVERY:
+        if have and not force and time.time() - os.path.getmtime(os.path.join(hd, have[-1])) < self.HISTORY_EVERY:
             return
-        with open(os.path.join(hd, time.strftime("%Y-%m-%d_%H-%M-%S") + ".json"), "w", encoding="utf-8") as f:
+        stamp = time.strftime("%Y-%m-%d_%H-%M-%S")
+        if os.path.exists(os.path.join(hd, stamp + ".json")): stamp += "-%d" % (time.time_ns() % 1000)
+        with open(os.path.join(hd, stamp + ".json"), "w", encoding="utf-8") as f:
             f.write(old)
         for n in sorted(n for n in os.listdir(hd) if n.endswith(".json"))[:-self.HISTORY_KEEP]:
             os.remove(os.path.join(hd, n))
@@ -664,6 +714,8 @@ def make_handler(store):
                 return self.send_file(pkg.joinpath(path[5:]).read_bytes(), "text/javascript; charset=utf-8")
             # the sample page for a font (?project=ID&font=ID) and the HarfBuzz it shapes with (the package's
             # vendor/harfbuzzjs)
+            if method == "GET" and path in ("/playground", "/playground/"):
+                return self.send_file(app_dir.joinpath("playground.html").read_bytes(), "text/html; charset=utf-8")
             if method == "GET" and path in ("/try", "/try/"):
                 return self.send_file(app_dir.joinpath("try.html").read_bytes(), "text/html; charset=utf-8")
             if method == "GET" and path.startswith("/lib/harfbuzz/"):
@@ -887,18 +939,15 @@ def make_handler(store):
                         if "fixes" in req and "ductus" not in req: req["ductus"] = req.pop("fixes")   # the first editor's form
                         old = store.doc(pid, fid)
                         doc = store.check_doc(dict(old, **{k: v for k, v in req.items() if k in store.SECTIONS}))
-                        store.save_doc(pid, fid, doc)
-                        changed = [n for sec in ("ductus", "paths") for n in set(old[sec]) | set(doc[sec]) if old[sec].get(n) != doc[sec].get(n)]
-                        # a miniature linked or unlinked: it follows its big glyph, or no longer
-                        changed += [n for n in set(old["miniatures"]) | set(doc["miniatures"]) if old["miniatures"].get(n) != doc["miniatures"].get(n) and n not in changed]
-                        upd = refinalize(bd, doc, changed, store.profile(pid))
-                        g_upd = {n: e for n, e in upd.items() if "kind" not in e}
-                        u_upd = {n: e for n, e in upd.items() if "kind" in e}
-                        joins_changed = any(old[k] != doc[k] for k in ("joins", "together", "apart")) or set(old["paths"]) != set(doc["paths"])
-                        return self.send_json(dict(saved=len(doc["ductus"]) + len(doc["paths"]), changed=len(changed),
-                                                   glyphs=compact(dict(glyphs=g_upd), lambda name, g: name, cut=False),
-                                                   units=compact_units(dict(units=u_upd), lambda part: part["name"], cut=False),
-                                                   needsCompute=joins_changed))
+                        return self.send_json(store.apply_doc(pid, fid, old, doc))
+                    if rest == ["history"] and method == "GET":
+                        return self.send_json(dict(versions=store.versions(pid, fid)))
+                    if rest == ["history", "restore"] and method == "POST":
+                        # an earlier version of the fixes file back (what there is now is kept as a version first)
+                        req = json.loads(self.body() or b"{}")
+                        old = store.doc(pid, fid)
+                        doc = store.check_doc(store.version(pid, fid, req.get("name")))
+                        return self.send_json(store.apply_doc(pid, fid, old, doc, keep=True))
                 return self.send_json({"error": "not found"}, 404)
             except KeyError as e:
                 return self.send_json({"error": str(e).strip("'\"")}, 404)

@@ -324,6 +324,21 @@ when a changed big glyph has miniatures with own fixes not changed now (`ask` go
 the follow at once; big #3 unsaved -> the miniature's path changes; own fix -> line + no question when both changed;
 Keep / Apply; Follow; × unlinks at once; Confirm all 564 -> all following in 2.6 s; no console errors. No links: output
 byte-identical. Possible later: a Python port of the editor's trace snapper for the 57 that differ.
+**The playground** (2026-12-02; the owner: "a play around where people can play with the parameters", shapes from a
+straight line to a T with a retrace, plus "your own shape drawn"): `app/playground.html` at `/playground` (server
+route; linked from the start page and the Handwriting panel's hands-io row), the library from `/lib/` or `../` (static).
+28 shapes in 6 rows (`ROWS`), each a small glyph: edges {a, b, points} (y up), path, corner nodes (`poly` marks a vertex
+turning ≥ 75°, the analysis's SHARP_DEG), dots (an edge with `dot`); W = 70 (stroke width), one frame for all. Corners
+are chevrons pointing right (`vee(phi)`: both arms going down) so the up/down cut doesn't hide New movement at (a V
+always cut at its point: checked, the shallow bend stayed 2 movements at 40°; as chevrons: 1 at 50°, 2 at 25°; obtuse 2
+at 50°, 1 at 70°). `timeline` / `penAt` / ink are the editor's (cornerPoints, segmentStroke, motion, airTime, lean, penOf,
+nibPts / nibQuads), font form inked as the ideal line a stroke wide. Stray: worst distance of the free line from the
+ideal (every 4th point), in widths. Own shape (`ownGraph`): resampled every 4 units, smoothed over ±12, a corner where the
+turn between ±0.75 w is ≥ 75° (the sharpest of each run), then RDP 4 per piece (a closed stroke: distance from the end
+point, the chord being 0); localStorage `anulekha.playground.*` (hand, own, size, speed, options). settings.json
+read for the sliders, else an embedded copy (`SET_COPY`, for file://). Checked: both kinds, σ 0.7 (circle strays 2.55
+w), tilt, retrace loop 1.5 (loops in the three retrace shapes), flat nib, Unsteady + Play all, font form New movement
+at, an L + ∧ + circle drawn (2 corners), the hand file, reload keeps all, opened from disk; no console errors.
 **Try it ↗** (2026-11-30): `app/try.html` at `/try?project=&font=` (read fresh per request; no
 query: a font picker), the font's package from `…/package`, the library from `/lib/`, HarfBuzz from
 `/lib/harfbuzz/` (served from the package's `vendor/harfbuzzjs`). Write
@@ -489,8 +504,13 @@ buttons, "not saved" chips, the Save dialog about miniatures, "Save to keep it."
 before a change, if the last copy is older than HISTORY_EVERY 600 s; HISTORY_KEEP 50. Checked (scratch Ikshu): Saving…
 -> Saved ✓ and the file; one history copy for two saves; a change during a save saved next, DU consistent; workspace pick
 then → saved at once; the miniature note + Apply; Keep separate saved; a refused fix -> Not saved · Retry, fixed ->
-saved on retry; leaving the page right after a change -> saved (beacon). Possible later: a "Restore an earlier version"
-menu over fixes/history.
+saved on retry; leaving the page right after a change -> saved (beacon). **History…** (`openHistory`, dialog `#hist`):
+GET `…/fonts/F/history` (`Store.versions`: newest first, per version the letters whose fix differs from now, Reviewed /
+miniature links counts differing, unitsDiffer), POST `…/history/restore {name}` (`Store.version`, names checked against
+`[0-9_-]+.json`; `Store.apply_doc(keep=True)`: the present kept as a version whatever its age, then saved and refinalized
+as a Save is: the fixes POST uses apply_doc too); the editor then clears the undo stacks (`HIST`) and reloads the font's
+entries. Checked: two versions listed with their differing letters; restore the oldest -> both letters back, a third
+version kept; restore that -> back again.
 **A letter's own path first** (2026-12-02; the owner: "show the custom ductus as the first card if it's not in the
 suggest list"): `ownCard(n, g)` in both guess lists (workspace `duInfo`, letter panel `renderLetterPath`): the current
 path when none of `g.k` (recorded in `OWNP[n]` = {path, how, follow, splits}: how Typed (`duPathApply`), Traced

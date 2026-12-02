@@ -4,6 +4,14 @@ Changes to how Anulekha behaves: what changed, why, how, and what was measured. 
 Pages carry their own copy of the library (`writer.js`, `elements.js`), so a page gets a change only
 when it is rebuilt or its copy replaced.
 
+## 2026-12-02 · The playground
+
+A new page, `/playground` (from the start page and the Handwriting panel; also a static page beside `writer.js`):
+28 simple shapes, lines, curves, corners of six sharpnesses, closed shapes, retraces and junctions, pen lifts and dots,
+written by the pen with the settings beside them, plus a shape you draw yourself. Each shows the ideal line, where each
+movement starts, the pen's speed, the time, and in a hand variant how far it strays from the ideal line. Its settings
+can be saved as a hands file for the editor's Import…. Nothing else changes.
+
 ## 2026-12-02 · Fixes save by themselves, with earlier versions kept
 
 **Before.** Fixes, Reviewed marks, miniature links and Written as one's lists waited for Save fixes (⌘S); leaving with
@@ -18,8 +26,10 @@ in this session). Written as one has Compute in place of Save / Save & compute. 
 is saved next and is not overwritten by the server's answer.
 
 **The safety net.** A mistake now saves too, so before the fixes file changes the server copies its earlier version to
-`fixes/history/<font>/<date>_<time>.json`: at most one copy per ten minutes, the latest 50 kept. Undo works as before
-within a session.
+`fixes/history/<font>/<date>_<time>.json`: at most one copy per ten minutes, the latest 50 kept. **History…** beside the
+status lists them with what differs from now (the letters by name, Reviewed marks, miniature links, Written as one) and
+restores one; the present is kept as a version first, so a restore can be undone there too. Undo works as before within
+a session.
 
 **Unchanged.** Handwriting, saved hands, categories and texts already saved at once; Writing habits' Apply (it
 recomputes), Compute and Save to ‹hand› stay explicit.

@@ -233,8 +233,9 @@ top. Before, such glyphs had no pen path and a dot within a glyph was left out.
 page; ⌘S, or a click on the status, at once too) they are written to `fixes/<font>.json` in the project and applied.
 The status beside Try it ↗ (and at the foot of the workspace) says Saving… / Saved ✓, or **Not saved · Retry** with the
 reason (it tries again after the next change). Before the file changes, its earlier version is kept in
-`fixes/history/<font>/` (a copy at most every ten minutes, the latest 50), so a mistake can be undone by copying one
-back. Undo in the workspace works as before, for the session. Saved this way: each letter's path (guess, trace, typed
+`fixes/history/<font>/` (a copy at most every ten minutes, the latest 50). **History…** (beside the status) lists them,
+newest first, each with what differs from now (which letters, Reviewed marks, miniature links, Written as one), and
+**Restore** puts one back; what there is now is kept as a version first, so a restore is undone the same way. Undo in the workspace works as before, for the session. Saved this way: each letter's path (guess, trace, typed
 path, split points, skeleton edits, timed joins), Reviewed marks, miniature links, and Written as one's signs and
 syllables (Compute builds them). When a bigger glyph changes and a miniature of it keeps a path of its own, the status
 says so, with **Apply to it too** and **Keep**. Saved at once as before: the Handwriting, saved hands, categories,
@@ -316,6 +317,25 @@ Write writes the text where it stands (click a word to jump there); with the ✎
 syllable writes it enlarged. Keys W and E; theme with `--anulekha-controls-bg` / `-fg`. See
 `demo/` (`python3 demo/build_demo.py FONT DUCTUS_JSON`, then serve the repository and open `/demo/`).
 The Ikshu Tulu-Tigalari test page uses these elements for all its Write rows and its pen.
+
+### The playground
+
+`/playground` (linked from the start page and the Handwriting panel; `app/playground.html`, which also works as a
+static page beside `writer.js`) writes simple shapes with any settings, so you can see what each setting does without a
+font in the way: lines (horizontal, down, up, diagonal, a short and a long one), curves (semicircle, circle, S, spiral,
+a loop crossing itself), corners (a shallow bend, obtuse, right, sharp and acute angles, a hairpin, a zigzag), closed
+shapes (triangle, square, rectangle, D), retraces and junctions (a T and an inverted T each with a retrace, a line with a
+retrace, a plus) and pen lifts and dots (equals, a dot, a stroke and a dot). Each row says which settings it shows. The
+shapes are drawn as letters are (lines, the pen's path over them, corners from a turn of 75°), at one scale, a stroke
+70 units wide. **Your own shape**: Draw, then draw on the card (mouse, pen or finger; lift between strokes); each stroke
+is smoothed and cut at its sharp turns, as a letter's line would be; kept in the browser.
+
+Beside them the hand's settings, as in the editor (Font form / Hand variant, presets, the same groups). Every shape
+redraws as you move a slider: the ideal line faint underneath and its centre dashed on top with a ring where the pen
+starts (Ideal line), a ring where each movement starts (Movements), the pen's speed under it with a tick at each
+movement, and its time, number of movements and, in a hand variant, how far it strays from the ideal line at its worst,
+in stroke widths. Hover a shape (or Enter) to write it; Play all writes them all; Keep playing; ¼× to 4×; Size.
+**Save as a hand file** downloads the settings as a hands file for the editor's Handwriting › Import….
 
 ## Planned
 
