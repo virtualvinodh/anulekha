@@ -459,6 +459,48 @@ marked. Enter or leaving the box applies it (`duEntryFor` with the split points,
 `candidate`), a bad one left is put back with "Not applied: …" in the status; Esc puts it back. Edge ids, not nodes: two
 lines can join the same two nodes. Checked in the browser (scratch banner project): pick, hover, each error, Enter, undo, Esc,
 leave, Save -> the fixes file; no console errors.
+**Several letters, copy / paste** (2026-12-02, item 5): `renderLetterHand(names, body, redraw)` takes a list: the
+first one's values shown, `≠` (`.mx`, title: each one's value) where they differ, every change (slider, typed, ↺, the
+up / down and Flow links: all as the first one goes, each from its own values, Clear the overrides) made to each.
+`renderLetter` -> `renderLetterMany` when the grid's selection (`SEL`) has 2+ letters with paths: Hand as above;
+Ductus: small drawings (`miniSVG`, a click plays one), Revert to Auto (the /graph call for edited ones, one undo each),
+Mark / Unmark reviewed, Follow (linked miniatures with an own fix), Save. `paintSel` redraws the panel; a ⌘ / Shift-click
+with nothing selected takes the letter picked in too. Copy / Paste (`LCLIP`, kept in localStorage `anulekha.letterClip`
+with its font): copy = `letterOwn` + `moves`; paste = the overrides in place of the target's, the moves that fit
+(`movesThatFit`: the target's timeline in this hand without its own, `movesOf` on each stroke's mark; only within the
+same font, only in a variant) replacing its own for that stroke, others kept; Undo paste (`LCLIP.undo`, shown on the
+letters pasted on); ⌘C / ⌘V on the grid (no text selected). Checked (scratch Ikshu, a variant): copy u113D0 (tempo 300 +
+a movement), paste on two others: tempo on both, movements 0 of 2 carried; on subjoinertutg (drawn alike): 1 of 1; ≠ on
+σ set apart, typed σ sets both; Undo paste; Mark reviewed, Revert for two; no console errors. Fixed with it: the letter
+preview in a hand variant threw for a letter with dots (`it.F` null in the framing loop), so it stopped drawing; and
+`refreshCard` drew a hand variant's card from `HF.done` (kept per hand, never cleared per letter), so a changed path or a
+miniature's new follow showed only after reopening: it now drops that letter's drawing and asks for it again (`hfWant`)
+when the card is in view (checked: cards equal a fresh `hfInk` after a guess on the big glyph; before: both stale).
+**Autosave** (2026-12-02; the owner: "is it too much to autosave everything?"): the fixes file saves itself. `AS` {t,
+busy, err, own, kept, followed}; `updateSaveAll` = `miniWatch` + `autoSave` (1 s debounce; 5 s after a failure);
+`saveNow` (openWin to another letter, closeWin, route leaving the font, Compute, applyHabits, ⌘S); `duSave` sends a
+snapshot (`savePayload`), marks only what was sent as saved (duSaved / WAO_SAVED / REVIEWED_SAVED / MINI.saved*), puts the
+server's entries in DU only for letters whose fix (and big glyphs' chain) is unchanged since; a second call while busy
+chains. `saveShow`: `#saveall` / `#du-save` (Saving… / Saved ✓ / Not saved · Retry), `#as-note` / `#du-as-note`: the
+miniatures with own paths of a changed big glyph (Apply drops their fixes; Keep: `AS.kept`, not again this session).
+`beforeunload`: `navigator.sendBeacon` of the payload, a prompt only if it can't be sent. Gone: the letter panel's Save
+buttons, "not saved" chips, the Save dialog about miniatures, "Save to keep it." in messages, Written as one's Save
+(Compute saves first). Server: `Store.save_doc` -> `_keep_version`: the old file to fixes/history/<font>/<time>.json
+before a change, if the last copy is older than HISTORY_EVERY 600 s; HISTORY_KEEP 50. Checked (scratch Ikshu): Saving…
+-> Saved ✓ and the file; one history copy for two saves; a change during a save saved next, DU consistent; workspace pick
+then → saved at once; the miniature note + Apply; Keep separate saved; a refused fix -> Not saved · Retry, fixed ->
+saved on retry; leaving the page right after a change -> saved (beacon). Possible later: a "Restore an earlier version"
+menu over fixes/history.
+**A letter's own path first** (2026-12-02; the owner: "show the custom ductus as the first card if it's not in the
+suggest list"): `ownCard(n, g)` in both guess lists (workspace `duInfo`, letter panel `renderLetterPath`): the current
+path when none of `g.k` (recorded in `OWNP[n]` = {path, how, follow, splits}: how Typed (`duPathApply`), Traced
+(`duAfterTrace`, and any fix path found so), `↳ big` (following)); else the remembered one, if not a guess now and its
+lines still exist (`duCheck`), as "(before)": a click = `ownEntry` (`duWithGraph({path, splits})`, or null for a
+follower: follows again), one undo. Hover: `duPeek = 'own'` (`duCurrentPath`) / `HAND.peekPath`. Session only. Fixed with
+it: guess #1 on a linked miniature stored as `{candidate: 1}` (null meant following; `letterPick`, `duPickGuess`,
+`duEntryFor`). Checked (scratch Ikshu): saved traces show "Traced ✓" on opening (6 glyphs); typed -> "Typed ✓", #2 ->
+"Typed (before)", hover shows it, click back + undo; letter panel the same; a follower "↳ pa_satutg", #1, back to
+following. Next: its cost (a `walk_cost` scoring any path as the search does, checked equal on every guess).
 **Font form's mask at junctions** (2026-12-02; the owner: ink "at the crossing" while A's legs were written): within
 1.25 widths of a junction the mask pen is 1.05 widths, elsewhere 1.45 as before (`MASK_W`, `MASK_NARROW`, `JUNCTION_R`,
 `junctionsOf`, `nearJunctions` in writer.js). Written up with its measurements in **docs/CHANGES.md** (the owner asked
@@ -570,9 +612,9 @@ light/dark, own dialogs.
 2. One source of truth for Ikshu's ductus (the project vs Ikshu's pipeline).
 3. Ductus variants per font (several stroke orders shipped in one package, a second menu).
 4. "Load hands…" inside the library's hand menu (the demo has its own button).
-5. Copy / paste of a letter's hand settings and movements (per-movement editing, the letter's own timing and the cusp /
-   junction settings are done: Movements, Joins' timing); per-letter ranking
-   weights (the Path tab only picks guesses); one letter panel for several selected letters.
+5. Per-letter ranking weights (the Path tab only picks guesses): assessed 2026-12-02, left for now (Rank with the panel's
+   settings + a click covers it; it would mean searching the letter again at Compute / Save). Done 2026-12-02: copy /
+   paste of a letter's own settings and movements, and one letter panel for several selected letters (below).
 6. Pens: ink thinner at speed, nib angle; slant/tilt exist.
 7. A font export of a hand (stroked free-hand paths -> OTF), skipped for now.
 8. Ikshu: add `uni25CC` (dotted circle) to its glyph list so it gets 16 taps; teach Ikshu's own

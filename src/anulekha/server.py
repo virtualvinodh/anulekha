@@ -325,14 +325,39 @@ class Store:
                 d = json.load(f)
         return {k: d.get(k, t()) for k, t in self.SECTIONS.items()}
 
+    HISTORY_EVERY = 600                      # seconds: at most one earlier version kept per ten minutes
+    HISTORY_KEEP = 50                        # the latest ones kept
+
     def save_doc(self, pid, fid, doc):
         d = os.path.join(self.pdir(pid), "fixes")
         os.makedirs(d, exist_ok=True)
         out = {"version": 1}
         out.update({k: doc.get(k, t()) for k, t in self.SECTIONS.items()})
-        with open(os.path.join(d, fid + ".json"), "w", encoding="utf-8") as f:
-            json.dump(out, f, indent=2, ensure_ascii=False)
-            f.write("\n")
+        text = json.dumps(out, indent=2, ensure_ascii=False) + "\n"
+        p = os.path.join(d, fid + ".json")
+        self._keep_version(d, fid, p, text)
+        with open(p, "w", encoding="utf-8") as f:
+            f.write(text)
+
+    def _keep_version(self, d, fid, p, text):
+        """The editor saves by itself, so a mistake saves too: before the fixes file changes, its earlier
+        version is copied to fixes/history/<font>/<time>.json, if the last copy is older than
+        HISTORY_EVERY; the latest HISTORY_KEEP are kept."""
+        if not os.path.exists(p):
+            return
+        with open(p, encoding="utf-8") as f:
+            old = f.read()
+        if old == text:
+            return
+        hd = os.path.join(d, "history", fid)
+        os.makedirs(hd, exist_ok=True)
+        have = sorted(n for n in os.listdir(hd) if n.endswith(".json"))
+        if have and time.time() - os.path.getmtime(os.path.join(hd, have[-1])) < self.HISTORY_EVERY:
+            return
+        with open(os.path.join(hd, time.strftime("%Y-%m-%d_%H-%M-%S") + ".json"), "w", encoding="utf-8") as f:
+            f.write(old)
+        for n in sorted(n for n in os.listdir(hd) if n.endswith(".json"))[:-self.HISTORY_KEEP]:
+            os.remove(os.path.join(hd, n))
 
     def base_entry(self, pid, fid, name):
         """A glyph's analysis as found (before any centreline edits) from the font's ductus.json."""

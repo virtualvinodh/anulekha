@@ -4,6 +4,56 @@ Changes to how Anulekha behaves: what changed, why, how, and what was measured. 
 Pages carry their own copy of the library (`writer.js`, `elements.js`), so a page gets a change only
 when it is rebuilt or its copy replaced.
 
+## 2026-12-02 · Fixes save by themselves, with earlier versions kept
+
+**Before.** Fixes, Reviewed marks, miniature links and Written as one's lists waited for Save fixes (⌘S); leaving with
+changes asked "Leave without saving?", Compute asked whether to compute with unsaved fixes, Writing habits refused to
+apply until they were saved, and Save asked about miniatures with paths of their own.
+
+**Now.** They save a second after the last change, and at once on leaving a letter, the font or the page (a last save
+sent as the page closes). The Save fixes buttons became a status: Saving… / Saved ✓ / Not saved · Retry (with the
+reason; it tries again after the next change). Compute and Writing habits save first. The miniatures question became a
+note beside the status: "‹miniature› keeps its own path, not ‹glyph›'s. Apply to it too · Keep" (Keep: not asked again
+in this session). Written as one has Compute in place of Save / Save & compute. A change made while a save is on its way
+is saved next and is not overwritten by the server's answer.
+
+**The safety net.** A mistake now saves too, so before the fixes file changes the server copies its earlier version to
+`fixes/history/<font>/<date>_<time>.json`: at most one copy per ten minutes, the latest 50 kept. Undo works as before
+within a session.
+
+**Unchanged.** Handwriting, saved hands, categories and texts already saved at once; Writing habits' Apply (it
+recomputes), Compute and Save to ‹hand› stay explicit.
+
+## 2026-12-02 · A letter's own path as the first of its guesses
+
+**Before.** A path that was none of the guesses (traced, typed in the path box, followed from a bigger glyph) had no
+card: the list showed nothing picked, and after picking a guess the only way back was Undo.
+
+**Now.** It comes first, drawn like the guesses and named for where it came from: **Traced**, **Typed** or **↳ glyph**
+(a miniature following it); hovering plays it. Pick a guess and it stays, as "Traced (before)" (dashed), until the page is
+reloaded: a click brings it back, as one undo step; for a miniature, "↳ glyph (before)" makes it follow again. Shown in
+the workspace and in the letter panel's Ductus tab. Its cost is not shown yet (the search scores only the walks it finds).
+
+**Fixed.** On a linked miniature, picking guess #1 did nothing: #1 was kept as "no fix", which for a miniature means
+following its bigger glyph. It is kept as `{"candidate": 1}` there.
+
+## 2026-12-02 · Several letters in the letter panel; copy and paste a letter's own settings
+
+**Several letters.** Select letters on the grid (⌘-click, Shift-click; the letter already picked joins in) and the
+panel beside the grid is for all of them. Hand: a setting changed is set in all of them; one that differs between them
+is marked ≠ (its tooltip lists each letter's value); ↺ and Clear the overrides act on all. Ductus: the letters small (a
+click plays one), and Revert to Auto, Mark reviewed and Follow (miniatures with a path of their own) for all at once.
+
+**Copy and paste.** Copy (in a letter's Hand tab, or ⌘C on the grid) takes its own settings in the hand being edited and
+its changed movements; Paste (⌘V) puts them on the letter picked or on every selected one. The settings replace the
+target's own. Movements are kept per stroke, found by where the stroke runs, so they carry only onto a stroke drawn the
+same (an alternate drawn alike); the message says how many carried. Undo paste puts everything back.
+
+**Fixed.** In a hand variant, the letter preview stopped drawing for a letter with dots (an error in framing the line).
+And the grid's cards in a hand variant kept drawing a letter's old path after its path changed (a guess picked, a trace,
+a miniature following its bigger glyph): each card's drawing was kept per hand and never redrawn for one letter, so it
+took reopening the project. Now a card is drawn again whenever its letter changes.
+
 ## 2026-12-02 · Miniatures follow on screen at once, and Save asks about those with their own path
 
 **Before.** A confirmed miniature took its bigger glyph's path only when saved: until then nothing showed the link

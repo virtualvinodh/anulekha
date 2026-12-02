@@ -177,9 +177,15 @@ cards, Pen path (font form) and Hand forms (hand variants). Kept in the browser,
 line: the kind of hand, which hand, how many letters have their own settings). A click on a glyph
 shows it beside the grid, written in the current hand at once (Play again, its speed profile), with two tabs:
 **Path** (first: its fix in chips and its guesses as small drawings; a click picks one and writes it
-in the preview; Save fixes) and **Hand**, "Overrides for …": how this hand writes that letter alone (every setting of its kind; an override is bold,
+in the preview) and **Hand**, "Overrides for …": how this hand writes that letter alone (every setting of its kind; an override is bold,
 ↺ gives it the hand's again; kept with the hand, so each saved hand has its own; "Save to …" keeps it
-in the saved hand it came from). A double-click (or Enter, or Workspace ↗) opens the **glyph workspace** in place of the grid (its address,
+in the saved hand it came from). **Copy** there (or ⌘C on the grid) takes a letter's own settings and its changed
+movements in this hand; **Paste** (⌘V) puts them on the letter picked or on every selected one: its settings in place of
+theirs, its movements only onto a stroke drawn the same (an alternate drawn alike), saying how many carried; Undo paste.
+**Several letters**: select them on the grid (⌘-click, Shift-click; the letter picked joins in) and the panel is for all
+of them: Hand sets a setting in all (≠ marks one that differs between them; ↺ and Clear the overrides act on all),
+Ductus shows them small (a click plays one) with Revert to Auto, Mark reviewed and Follow (miniatures with a path of
+their own) for all at once. A double-click (or Enter, or Workspace ↗) opens the **glyph workspace** in place of the grid (its address,
 `#/p/…/f/…/g/NAME`, reopens it; Back returns to the grid): the canvas always fits the glyph; a bar
 with the list being walked ("Worth checking 12 / 393", ← →), Play and its speed, Undo / Redo (one
 history per glyph: strokes, guesses, splits, skeleton edits), View (edge ids, node ids, the speed
@@ -190,20 +196,22 @@ stroke and the others come off, a tap on a line just by a junction takes that li
 **Move**, **Merge**, **Delete**, **Corner** (make a turn sharp, mark a junction sharp, or undo a corner), **Node** (O: a
 place on the line where the pen may start, end or turn back over the line, a retrace, without lifting; trace the letter
 through it; click it again to take it away); one status line under the canvas; on the right the glyph's name and
-character, chips for its state (Auto, Guess #2, Traced, splits, skeleton edits, not saved, flags), **Ductus** at the top
+character, chips for its state (Auto, Guess #2, Traced, splits, skeleton edits, flags), **Ductus** at the top
 (always shown, below), and under it three tabs, **Font form**, **Hand** and **Movements** (its movements, above; the first two: the handwriting's settings of that kind:
 picking one makes the hand being edited that kind, so the canvas shows the chosen ductus that way, the font traced or
 the hand's own form; under them "This letter only", the letter's own settings, as in the letter panel); with a hand
 variant the letter is shown as the hand draws it, at rest (hidden while it plays, back after; redrawn when the hand
 changes); hovering a guess plays it (the letter panel's guesses too),
 the guesses as small drawings (where each stroke starts, which way it goes, what is walked twice,
-dashed; the cost under each; hover shows one on the canvas; click or 1–9 picks), under them **the path as text**
+dashed; the cost under each; hover shows one on the canvas; click or 1–9 picks; a path that is none of them, traced,
+typed or followed from a bigger glyph, comes first as its own card, **Traced** / **Typed** / **↳ glyph**, and stays
+there after a guess is picked, as "(before)", a click bringing it back, until the page is reloaded), under them **the path as text**
 (always the path the canvas shows, a hovered guess dimmed: `e1- e5- e5+ e1+ | e4+ e2+`, the lines in the order written,
 `+` along a line, `-` against it, `|` a pen lift; type over it: the line ids show on the canvas, the one at the caret
 marked, what is typed is checked and drawn as you go, Enter or leaving the box applies it as the glyph's fix, one undo step;
 Esc puts it back), Revert to Auto, **✓ Looks right** (Enter: marks the glyph reviewed and goes
 to the next; the grid's "To check" lists those worth checking that are neither reviewed nor fixed,
-"Reviewed ✓" the others; saved with the fixes as `reviewed`) and "Save n changes" (⌘S). Keys: T S V M X C tools (Shift keeps
+"Reviewed ✓" the others; saved with the fixes as `reviewed`) and the save status (Saved ✓; ⌘S saves at once). Keys: T S V M X C tools (Shift keeps
 one), Space play, Esc (back to Trace, drop an unfinished trace, then to the grid), ⌘Z / ⇧⌘Z.
 **Skeleton** (the Move, Merge, Delete tools; each acts once, then it is Trace again, unless kept;
 the canvas is framed and a pill names the tool): Delete a node (an end takes its spur, a
@@ -221,7 +229,16 @@ are written as taps: the pen comes down at the dot's centre and the ink grows to
 short pulse (`DOT_TIME` × a short movement's time, about 0.1 s). They come after the strokes of
 their glyph, several of them in reading order, dots set round a centre going round it from the
 top. Before, such glyphs had no pen path and a dot within a glyph was left out.
-**Save fixes** writes `fixes/<font>.json` in the project and applies them at once.
+**Fixes save by themselves**: a second after the last change (and at once on leaving a letter, the font or the
+page; ⌘S, or a click on the status, at once too) they are written to `fixes/<font>.json` in the project and applied.
+The status beside Try it ↗ (and at the foot of the workspace) says Saving… / Saved ✓, or **Not saved · Retry** with the
+reason (it tries again after the next change). Before the file changes, its earlier version is kept in
+`fixes/history/<font>/` (a copy at most every ten minutes, the latest 50), so a mistake can be undone by copying one
+back. Undo in the workspace works as before, for the session. Saved this way: each letter's path (guess, trace, typed
+path, split points, skeleton edits, timed joins), Reviewed marks, miniature links, and Written as one's signs and
+syllables (Compute builds them). When a bigger glyph changes and a miniature of it keeps a path of its own, the status
+says so, with **Apply to it too** and **Keep**. Saved at once as before: the Handwriting, saved hands, categories,
+texts. Explicit: Writing habits (Apply recomputes the font), Compute, Save to ‹hand›.
 
 Every card is drawn at one scale (the frame spans the font's 5th–95th percentile of glyph bottoms
 and tops, with the baseline drawn), so a subscript or a below-base form stays small and low next to
