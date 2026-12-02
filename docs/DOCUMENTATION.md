@@ -66,8 +66,13 @@ character; such pairs are listed as "added by hand". A confirmed miniature with 
 bigger glyph: its skeleton edits and split points carried through the pair's scale and shift, its path mapped
 edge for edge, else the miniature's own guess drawn the same way; every carried path is checked to draw like the
 big glyph's (within half a stroke width), and where none does it keeps guess #1, saying so ("⚠ path not
-carried"). It happens on Save and Compute, so packages have it; the workspace shows "follows ‹glyph›", cards ↳.
-Editing a miniature gives it its own fix (starting from the followed one); Revert to Auto (and Save) follows again.
+carried"). The editor shows it at once, before Save: confirming a pair, or changing the bigger glyph (a guess, a
+trace, a skeleton edit, undo), works its miniatures out again on screen; Save keeps it (and Compute), so packages have
+it. The workspace shows "follows ‹glyph›", the miniature's card ↳, the bigger glyph's card ⊃ and how many follow it.
+Editing a miniature gives it its own fix (starting from the followed one), and then it no longer follows: its
+workspace says "but has its own path", with **Follow ‹glyph›** to drop it (Revert to Auto does the same). When you
+save a change to a bigger glyph whose miniatures have paths of their own, Save asks: **Apply to them too** (their own
+paths go, they follow) or **Keep their own**. The Save message counts the miniatures that followed.
 
 The grid's **Scripts** chips show one script's glyphs (a glyph without a character of its own counts under the scripts
 whose characters the font's substitutions turn into it; Common: digits and punctuation; Internal: glyphs no character

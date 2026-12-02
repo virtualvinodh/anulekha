@@ -4,6 +4,20 @@ Changes to how Anulekha behaves: what changed, why, how, and what was measured. 
 Pages carry their own copy of the library (`writer.js`, `elements.js`), so a page gets a change only
 when it is rebuilt or its copy replaced.
 
+## 2026-12-02 · Miniatures follow on screen at once, and Save asks about those with their own path
+
+**Before.** A confirmed miniature took its bigger glyph's path only when saved: until then nothing showed the link
+(its chips said Auto, no ↳ on its card), and a change to the bigger glyph reached it only on Save, which said nothing
+about it. A miniature with a path of its own never followed, silently.
+
+**Now.** Confirming a pair, or changing the bigger glyph (a guess, a trace, a skeleton edit, undo), works its
+miniatures out again at once (the server does it as Save would, without saving): their cards show ↳ and the new path,
+the bigger glyph's card ⊃ and how many follow it. A linked miniature with its own path says so in the workspace ("but
+has its own path"), with **Follow ‹glyph›**. Saving a change to a bigger glyph whose miniatures have their own paths
+asks: **Apply to them too** (their own paths go; they follow from then on) or **Keep their own**. The Save message
+counts the miniatures that followed. Nothing changes in what is saved or in packages: following still happens on the
+server, at Save and Compute.
+
 ## 2026-12-02 · The glyph workspace: the path as text, always shown and editable
 
 **Before.** The path could be seen as text only after ticking View › Path as text; it did not follow a guess hovered (the

@@ -311,7 +311,18 @@ kept. Entry fields follows / followFix / followNote (compact fo / ff / fn). comp
 before units; refinalize: the followers of the names (and of changed links: server). Measured with every found
 pair confirmed: Ikshu 487 / 544 carried (all checked drawn), 57 not (mostly skeletons differing: junctions
 merged in the small); Grantha 60 / 98. Editor: `duEff(n)` = own fix || DU[n].ff for every display read;
-`duOps` reads it too, so an edit starts from the followed fix and becomes the glyph's own. No links: output
+`duOps` reads it too, so an edit starts from the followed fix and becomes the glyph's own. **Live, before Save**
+(2026-12-02; the owner: confirmed miniatures didn't "show as linked", and a change to a big glyph didn't ask to apply
+to its miniatures): `updateSaveAll` runs `miniWatch`: per miniature (linked now or before) `MS.sig` = its chain of big
+glyphs + its own fix + theirs; stale ones go (200 ms debounce) to POST `…/fonts/F/follow {glyphs, fixes (the page's,
+where unsaved, for the chain), miniatures}`: `Store.follow_preview` = `build.refinalize_in` (refinalize without the write;
+refinalize now calls it) on deep copies of just the glyphs concerned, from `ductus_read` (parsed ductus.json cached by
+mtime); entries replace DU for glyphs without an own fix in the page. Cards: ↳ as before, a big glyph's `⊃n`
+(`miniKids`). A linked miniature with its own fix: "but has its own path" + Follow (drops it, one undo). `duSave` asks
+when a changed big glyph has miniatures with own fixes not changed now (`ask` got a `cancel` label): Apply drops them
+(duRecord each), Keep saves as is; the message counts miniatures followed. Checked (scratch Ikshu): confirm -> ↳ / ⊃1 and
+the follow at once; big #3 unsaved -> the miniature's path changes; own fix -> line + no question when both changed;
+Keep / Apply; Follow; × unlinks at once; Confirm all 564 -> all following in 2.6 s; no console errors. No links: output
 byte-identical. Possible later: a Python port of the editor's trace snapper for the 57 that differ.
 **Try it ↗** (2026-11-30): `app/try.html` at `/try?project=&font=` (read fresh per request; no
 query: a font picker), the font's package from `…/package`, the library from `/lib/`, HarfBuzz from
@@ -473,7 +484,11 @@ with non-ASCII (or Latin in quotes) shaped by `…/syllables` (`queueShape`): th
 one / Keep separate split what is typed into syllables as Compute shapes it (POST `…/fonts/F/syllables`: HarfBuzz
 clusters of each word, with their glyphs; a UFO compiled first), so "காகிகீ" is கா, கி, கீ, not one entry skipped as "it
 shapes as 3 syllables"; a syllable of one glyph (கீ, க்ஷ) is left out of Write as one (nothing to join), with a note.
-Entries listed before: "List it syllable by syllable" beside the Not built line.
+Entries listed before: "List it syllable by syllable" beside the Not built line. Fixed 2026-12-02 (the owner: the hand view
+"doesn't seem to work" there): the Written as one grid now follows a hand variant like the glyph grid (`unitSVG` with
+`hfKey`, `renderUnitGrid` calls `hfObserve`, `hfRefresh` redraws it), the letter panel's preview with nothing picked is
+the first of the grid shown (both grids), and a syllable's name is in the project font (`unitLabelHTML`; the card label's
+`.gcard .cp` font shorthand had hidden `.syl`'s family).
 **Fixes from the personas' reports** (2026-12-01): Try it showed Cyrillic for a Latin font and Latin for a Tamil one
 (the script rule, above); "Save to …" lost after a reload (`HAND.from` kept per project in localStorage, `setFrom`);
 a preset or saved hand silently replaced the letters' own settings (`handReplace`: Undo); a change to a fix clears

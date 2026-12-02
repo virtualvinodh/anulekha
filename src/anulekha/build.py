@@ -192,6 +192,14 @@ def refinalize(out_dir, doc, names, profile=INDIC):
     d = _read(p, None)
     if not d:
         return {}
+    changed = refinalize_in(d, doc, names, profile)
+    _write(p, d)
+    return changed
+
+
+def refinalize_in(d, doc, names, profile=INDIC):
+    """refinalize on a ductus.json already read (d, changed in place; nothing written): the entries
+    changed, by name. d may hold only some glyphs (the follow preview: those it needs)."""
     changed = {}
     for n in names:
         e = d["glyphs"].get(n)
@@ -230,7 +238,6 @@ def refinalize(out_dir, doc, names, profile=INDIC):
         was = (u["chosen"].get("timing"), u.get("partsTiming"))
         apply_parts_timing(u, fix, d["glyphs"])
         if (u["chosen"].get("timing"), u.get("partsTiming")) != was: changed[n] = u
-    _write(p, d)
     return changed
 
 

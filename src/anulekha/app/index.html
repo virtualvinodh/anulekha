@@ -101,6 +101,7 @@
   .gcard .badge.check { color: var(--warn); font-weight: 700; }
   .gcard .badge.unsaved { color: var(--warn); }
   .gcard .badge.rev { color: var(--dim); }
+  .gcard .kids { position: absolute; top: 20px; right: 6px; font-size: 0.68rem; color: var(--dim); }
   .ws-foot .looks { background: var(--paper); color: var(--ink); border-color: var(--ink); }
   .ws-foot .looks[aria-pressed="true"] { border-style: dashed; color: var(--dim); border-color: var(--line); font-weight: 500; }
   .gcard .cp { position: absolute; top: 4px; left: 6px; font: 0.6rem ui-monospace, Menlo, monospace; color: var(--dim); }
@@ -332,6 +333,7 @@
   .pick-grid .pn { font: 0.66rem ui-monospace, Menlo, monospace; color: var(--dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   #du-mini { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; font-size: 0.78rem; color: var(--dim); }
   #du-mini .linkbtn { font-size: 0.78rem; }
+  #du-mini .bad { color: var(--warn); }
   #wao { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; margin-bottom: 14px; font-size: 0.86rem; }
   #wao h3 { margin: 14px 0 6px; font-size: 0.72rem; letter-spacing: 0.07em; text-transform: uppercase; color: var(--dim); }
   #wao h3:first-child { margin-top: 0; }
@@ -349,7 +351,7 @@
   .bchip button:disabled { cursor: default; }
   .bchip .x { font: 0.85rem system-ui; color: var(--dim); }
   .bchip .mk { font-size: 0.7rem; color: var(--accent); }
-  .syl { font-family: "AnulekhaFont", system-ui, sans-serif; }
+  .syl, .gcard .cp.syl { font-family: "AnulekhaFont", system-ui, sans-serif; }
   /* the glyph window's guesses with their costs */
   .gtable { width: 100%; border-collapse: collapse; font-size: 0.76rem; font-variant-numeric: tabular-nums; }
   .gtable th { text-align: right; font-weight: 500; color: var(--dim); padding: 2px 4px; }
@@ -618,13 +620,13 @@ theme();
 // ask({title, text, value, ok, check}): the page's own dialog. With value (a string): a text box,
 // resolves to what was typed (check(v) returns an error to show, or nothing); without: a
 // yes / no, resolves to true. Cancel or Esc: null.
-function ask({ title, text = '', value, ok = 'OK', check }) {
+function ask({ title, text = '', value, ok = 'OK', cancel = 'Cancel', check }) {
   const d = $('dlg'), inp = $('dlg-input'), err = $('dlg-err');
   $('dlg-title').textContent = title;
   $('dlg-text').textContent = text; $('dlg-text').hidden = !text;
   inp.hidden = value === undefined; inp.value = value || '';
   err.textContent = ''; err.hidden = value === undefined;
-  $('dlg-ok').textContent = ok;
+  $('dlg-ok').textContent = ok; $('dlg-cancel').textContent = cancel;
   return new Promise(resolve => {
     const done = v => { d.onclose = null; $('dlg-form').onsubmit = null; inp.oninput = null; if (d.open) d.close(); resolve(v); };
     $('dlg-cancel').onclick = () => done(null);
@@ -959,6 +961,7 @@ async function loadDuctus() {
   REVIEWED = new Set(d.doc.reviewed || []); REVIEWED_SAVED = new Set(REVIEWED);
   MINI.confirmed = Object.assign({}, d.doc.miniatures || {}); MINI.rejected = new Set(d.doc.notMiniatures || []);
   MINI.savedC = JSON.stringify(MINI.confirmed); MINI.savedR = new Set(MINI.rejected);
+  miniSigReset();
   loadMinis();
   WAO = { joins: d.doc.joins || {}, together: d.doc.together || [], apart: d.doc.apart || [] }; WAO_SAVED = JSON.parse(JSON.stringify(WAO));
   JR = d.joinReport || {}; WAO_INFO = { skipped: d.unitsSkipped || {}, problems: d.unitsProblems || [], note: d.unitsNote };
@@ -1113,7 +1116,8 @@ function cardHTML(g) {
     : isReviewed(g.name) ? '<span class="badge rev" title="Reviewed: looks right">✓</span>'
     : duFollows(g.name) ? `<span class="badge rev" title="A miniature: follows ${esc(DU[g.name].fo)}${DU[g.name].fn ? ' (' + esc(DU[g.name].fn) + ')' : ''}">↳${DU[g.name].fn ? '?' : ''}</span>`
     : isCheck(g.name) ? `<span class="badge check" title="Worth checking: ${esc(DU[g.name].f.filter(f => REVIEW_FLAGS.includes(f)).join(', '))}">?</span>` : '';
-  return `${g.empty ? '' : cardSVG(g)}<span class="cp">${esc(uplus(g))}</span>${badge}<span class="nm" title="${esc(g.name)}">${esc(g.name)}</span>`;
+  const kids = miniKids(g.name), km = kids.length ? `<span class="kids" title="${kids.length === 1 ? 'A miniature follows' : kids.length + ' miniatures follow'} it: ${esc(kids.join(', '))}">⊃${kids.length}</span>` : '';
+  return `${g.empty ? '' : cardSVG(g)}<span class="cp">${esc(uplus(g))}</span>${badge}${km}<span class="nm" title="${esc(g.name)}">${esc(g.name)}</span>`;
 }
 function renderGrid() {
   $('grid').hidden = FTAB === 'mini';
@@ -1164,6 +1168,7 @@ function renderGrid() {
   $('empty').hidden = shown.length > 0 || secs.length > 0;
   $('empty').textContent = CAT !== 'all' && !catGlyphs().length ? `Nothing in ${CAT} yet: select glyphs in All and drag them onto its name.` : 'Nothing matches.';
   updateSaveAll(); renderLetter(); hfObserve();
+  if (!HAND.preview && HAND.draft) handPreview();  // nothing picked: the first of this grid
 }
 function refreshCard(n) {
   const c = $('grid') && $('grid').querySelector(`.gcard[data-name="${CSS.escape(n)}"]`);
@@ -1171,8 +1176,52 @@ function refreshCard(n) {
 }
 function updateSaveAll() {
   const n = duUnsavedCount(), b = $('saveall');
+  miniWatch();
   if (!b) return;
   b.hidden = !n; b.textContent = `Save fixes (${n})`;
+}
+// ---- miniatures follow their big glyph as the page has it, before Save: after any change of a link, of a
+// big glyph's fix or of a miniature's own, the server works them out (POST …/follow: build.refinalize on the
+// glyphs concerned, nothing saved) and their entries are replaced (DU), so the cards, the letter panel and
+// the workspace show what Save will keep. MS.sig: per miniature (linked now or before), what it was last
+// worked out from: its chain of big glyphs, its own fix and theirs.
+const MS = { sig: {}, t: 0, busy: false, again: false };
+function miniChain(n) { const out = []; let k = n, i = 0; while (MINI.confirmed[k] && i++ < 20) { k = MINI.confirmed[k]; out.push(k); } return out; }
+const miniSig = n => JSON.stringify([miniChain(n), duFixes[n] || null, ...miniChain(n).map(k => duFixes[k] || null)]);
+const miniStale = () => [...new Set([...Object.keys(MINI.confirmed), ...Object.keys(MS.sig)])].filter(n => DU[n] && GLYPH[n] && MS.sig[n] !== miniSig(n));
+function miniSigReset() { MS.sig = {}; Object.keys(MINI.confirmed).forEach(n => { MS.sig[n] = miniSig(n); }); }
+const miniKids = n => Object.keys(MINI.confirmed).filter(k => MINI.confirmed[k] === n);
+function miniWatch() {
+  if (!view || view.kind !== 'font' || !view.computed || !miniStale().length) return;
+  clearTimeout(MS.t); MS.t = setTimeout(miniSync, 200);
+}
+async function miniSync() {
+  if (MS.busy) { MS.again = true; return; }
+  const names = miniStale();
+  if (!names.length) return;
+  const sigs = Object.fromEntries(names.map(n => [n, miniSig(n)])), fixes = {}, v = view;
+  const bigs = new Set(names.flatMap(n => { let was = []; try { was = JSON.parse(MS.sig[n] || '[[]]')[0]; } catch (e) { } return [...was, ...miniChain(n)]; }));
+  bigs.forEach(b => { if (GLYPH[b]) refreshCard(b); });
+  names.forEach(n => [n, ...miniChain(n)].forEach(k => { if (JSON.stringify(duFixes[k] || null) !== JSON.stringify(duSaved[k] || null)) fixes[k] = duFixes[k] || null; }));
+  MS.busy = true;
+  try {
+    const r = await api(`/${enc(v.pid)}/fonts/${enc(v.fid)}/follow`, { method: 'POST', body: JSON.stringify({ glyphs: names, fixes, miniatures: MINI.confirmed }) });
+    if (view !== v) return;
+    Object.entries(r.glyphs).forEach(([n, e]) => {
+      if (duFixes[n]) return;                    // its own fix: the page's entry stands
+      DU[n] = e; refreshCard(n);
+      if (duName === n) { duDraw(); duInfo(); }
+      if (LETTER === n) renderLetter();
+      if (HAND.preview === n) handPreview();
+    });
+    Object.assign(MS.sig, sigs);
+  } catch (e) {
+    Object.assign(MS.sig, sigs);                 // not again and again; the next change asks again
+    if (duName && names.includes(duName)) duMsg('Its big glyph\'s path could not be followed here: ' + e.message, 'bad');
+  } finally {
+    MS.busy = false;
+    if (MS.again) { MS.again = false; miniWatch(); }
+  }
 }
 
 // ---------------------------------------------------------------- categories: the user's own groups
@@ -1356,12 +1405,17 @@ function renderTabs() {
   if (FTAB === 'wao') renderWao();
 }
 const glyphLabel = n => n.replace(/-tutg$/, '');
+const unitLabelHTML = n => DU[n] && DU[n].kd === 'syllable' ? `<span class="syl">${esc(n)}</span>` : esc(unitLabel(n));
 function unitLabel(n) {
   const u = DU[n];
   return !u ? n : u.kd === 'syllable' ? n : u.pt.map(p => glyphLabel(p[0])).join(' + ');
 }
 function unitSVG(n) {
   const u = DU[n];
+  if (hfKey()) {                                 // a hand variant: as the hand draws it (HF fills it in)
+    const done = HF.key === hfKey() && HF.done.get(n);
+    return frameSVG(u.b, u.pt.filter(([g]) => GLYPH[g]).map(([g, dx, dy]) => `<path d="${GLYPH[g].d}" transform="translate(${dx},${dy})" fill="var(--glyph)" fill-opacity="0.13"/>`).join('') + (done ? `<g class="hf">${done}</g>` : ''));
+  }
   let ink = u.pt.filter(([g]) => GLYPH[g]).map(([g, dx, dy]) => `<path d="${GLYPH[g].d}" transform="translate(${dx},${dy})" fill="var(--glyph)" fill-opacity="0.22"/>`).join('');
   const gr = duGraph(n, (duEff(n) || {}).splits || []), w = gr.w, path = duPathOf(gr, duEff(n));
   let ok = true; try { ok = !duCheck(gr, path).err; } catch (e) { ok = false; }
@@ -1400,7 +1454,8 @@ function renderUnitGrid() {
   grid.appendChild(frag);
   $('empty').hidden = shown.length > 0;
   $('empty').textContent = view.computed ? 'Nothing is written as one yet: switch a sign on above (or list a syllable), then Save & compute.' : 'Compute first.';
-  updateSaveAll();
+  updateSaveAll(); renderLetter(); hfObserve();
+  if (!HAND.preview && HAND.draft) handPreview();  // nothing picked: the first of this grid
 }
 // ---- miniatures: glyphs whose centreline is another's, smaller (a subjoined consonant, a small form),
 // found from the shapes alone by the server (minis.find); confirmed (✓) or turned down (✗) here, saved
@@ -1486,11 +1541,19 @@ function duMiniLine(g) {
   const box = $('du-mini'), n = duName;
   if (g.pt) { box.innerHTML = ''; return; }
   const big = MINI.confirmed[n], smalls = Object.keys(MINI.confirmed).filter(k => MINI.confirmed[k] === n);
+  // linked, with a path of its own: it does not follow (the own fix wins); Follow drops it
+  const ownPath = big && duFixes[n];
   box.innerHTML = (big ? `<span>miniature of <button type="button" class="linkbtn" data-open="${esc(big)}">${esc(big)}</button> <button type="button" class="linkbtn" id="du-mini-x" title="Not a miniature of it">×</button></span>` : '')
+    + (ownPath ? `<span class="bad">but has its own path <button type="button" class="linkbtn" id="du-mini-follow" title="Drop this glyph's own fix: it follows ${esc(big)} (Undo brings it back)">Follow ${esc(big)}</button></span>` : '')
     + (smalls.length ? `<span>miniatures: ${smalls.map(k => `<button type="button" class="linkbtn" data-open="${esc(k)}">${esc(k)}</button>`).join(', ')}</span>` : '')
     + `<button type="button" class="linkbtn" id="du-mini-add" title="This glyph is a smaller form of a bigger one: it will follow that glyph's path">${big ? 'Change…' : 'Miniature of…'}</button>`;
   box.querySelectorAll('[data-open]').forEach(b => b.onclick = () => { if (DU[b.dataset.open]) openWin(b.dataset.open); });
   if ($('du-mini-x')) $('du-mini-x').onclick = () => { MINI.rejected.add(n + '>' + big); delete MINI.confirmed[n]; updateSaveAll(); duInfo(); };
+  if ($('du-mini-follow')) $('du-mini-follow').onclick = () => {
+    duRecord(n); delete duFixes[n];
+    duDraw(); duInfo(); refreshCard(n); updateSaveAll();
+    duMsg(`${n} follows ${big} again. Save to keep it.`, 'good');
+  };
   $('du-mini-add').onclick = async () => {
     const b = await pickGlyph({ title: `${n} is a miniature of…`, text: 'The bigger glyph it is a smaller form of: it will follow that glyph\'s path.', suggestFor: n, exclude: [n] });
     if (!b || duName !== n) return;
@@ -2157,7 +2220,7 @@ function renderLetter() {
   document.querySelector('.lp-tabs').hidden = !g;
   $('hp-name').hidden = !!n;
   if (!n) { body.innerHTML = ''; return; }
-  $('lp-name').textContent = g && g.pt ? unitLabel(n) : n;
+  $('lp-name').innerHTML = g && g.pt ? unitLabelHTML(n) : esc(n);
   $('lp-chars').innerHTML = gl ? (gl.unicodes.length ? `<span class="ch">${esc(chars(gl))}</span>${esc(uplus(gl))}` : 'Not mapped to a character')
     : g && g.kd === 'syllable' ? 'A syllable written as one' : 'Written as one';
   if (!g) { body.innerHTML = `<div class="note">${gl && gl.empty ? 'It is empty: nothing to write.' : view.computed ? 'No pen path was found for it.' : 'Compute the pen paths first.'}</div>`; return; }
@@ -2380,7 +2443,7 @@ function hfPump() {
 function hfRefresh() {
   clearTimeout(HF.t);
   HF.t = setTimeout(() => {
-    if (!!hfKey() !== HF.mode) { if ($('grid') && FTAB !== 'wao') renderGrid(); return; }
+    if (!!hfKey() !== HF.mode) { if ($('grid') && FTAB !== 'mini') renderGrid(); return; }
     if (!HF.mode || hfKey() === HF.key) return;
     HF.key = hfKey(); HF.done.clear(); HF.queue = [];
     HF.seen.forEach(n => HF.queue.push(n));
@@ -2481,7 +2544,7 @@ function handPreview(play) {
   svg.textContent = ''; $('hp-speed').textContent = ''; HAND.chart = null;
   if (!name) { $('hp-name').textContent = 'Compute pen paths first.'; $('hp-play').disabled = true; return; }
   $('hp-play').disabled = false;
-  $('hp-name').textContent = (DU[name].pt ? unitLabel(name) : name) + (HAND.preview ? '' : ' (click a letter to see it)');
+  $('hp-name').innerHTML = (DU[name].pt ? unitLabelHTML(name) : esc(name)) + (HAND.preview ? '' : ' (click a letter to see it)');
   const g = duGraph(name, (duEff(name) || {}).splits || []), w = g.w, [x0, y0, x1, y1] = g.b, pad = 1.2 * w;
   svg.setAttribute('viewBox', `${x0 - pad} ${-(y1 + pad)} ${x1 - x0 + 2 * pad} ${y1 - y0 + 2 * pad}`);
   const flip = duEl('g', { transform: 'scale(1,-1)' }, svg);
@@ -3265,7 +3328,7 @@ function duDraw() {
 }
 function duInfo() {
   const g = duG(), entry = duFixes[duName] || null, gl = GLYPH[duName], hex = cp => cp.toString(16).toUpperCase().padStart(4, '0');
-  $('du-name').textContent = g.pt ? unitLabel(duName) : duName;
+  $('du-name').innerHTML = g.pt ? unitLabelHTML(duName) : esc(duName);
   $('du-chars').innerHTML = g.pt ? esc(g.kd === 'syllable' ? 'A syllable written as one' : `Written as one${g.ex ? ', as in ' + g.ex : ''}`)
     : gl.unicodes.length ? gl.unicodes.map(cp => `<span class="ch">${esc(String.fromCodePoint(cp))}</span>U+${hex(cp)}`).join(' · ') : 'Not mapped to a character';
   document.querySelectorAll('#ws-tools [data-tool]').forEach(b => { if (b.dataset.tool !== 'trace') b.disabled = !!g.pt; });
@@ -4296,6 +4359,18 @@ document.addEventListener('keydown', e => {
 async function duSave(status) {
   status = status || $('du-save-status');
   const base = status.id === 'du-save-status' ? 'du-note' : 'note';
+  // a big glyph changed whose miniatures have a path of their own (not changed now): apply it to them too?
+  const isChanged = k => JSON.stringify(duFixes[k] || null) !== JSON.stringify(duSaved[k] || null);
+  const changed = [...new Set([...Object.keys(duFixes), ...Object.keys(duSaved)])].filter(isChanged);
+  const own = changed.flatMap(b => miniKids(b).filter(k => duFixes[k] && !isChanged(k)).map(k => [k, b]));
+  if (own.length) {
+    const bigs = [...new Set(own.map(x => x[1]))], one = own.length === 1;
+    const go = await ask({ title: 'Apply to the miniatures too?',
+      text: `${bigs.join(', ')} changed. ${one ? 'Its miniature' : 'These miniatures'} ${own.map(x => x[0]).join(', ')} ${one ? 'has a path' : 'have paths'} of ${one ? 'its' : 'their'} own, so ${one ? 'it does' : 'they do'} not follow. ` +
+            `Apply the change to ${one ? 'it' : 'them'} too? ${one ? 'Its' : 'Their'} own ${one ? 'path goes' : 'paths go'}, and ${one ? 'it follows' : 'they follow'} from now on.`,
+      ok: one ? 'Apply to it too' : 'Apply to them too', cancel: one ? 'Keep its own' : 'Keep their own' });
+    if (go) own.forEach(([k]) => { duRecord(k); delete duFixes[k]; });
+  }
   status.textContent = 'Saving…'; status.className = base;
   const ductus = {}, paths = {};
   Object.entries(duFixes).forEach(([k, v]) => { ((DU[k] && DU[k].kd === 'syllable') || (!GLYPH[k] && !DU[k]) ? paths : ductus)[k] = v; });
@@ -4304,10 +4379,12 @@ async function duSave(status) {
       body: JSON.stringify({ ductus, paths, joins: WAO.joins, together: WAO.together, apart: WAO.apart, reviewed: [...REVIEWED],
                              miniatures: MINI.confirmed, notMiniatures: [...MINI.rejected] }) });
     Object.assign(DU, r.glyphs, r.units);
+    const followed = Object.keys(r.glyphs).filter(k => r.glyphs[k].fo && !changed.includes(k)).length;
     Object.keys(r.glyphs).concat(Object.keys(r.units)).forEach(k => { if (DU[k]) delete DU[k]._cuts; });
     duSaved = JSON.parse(JSON.stringify(duFixes)); WAO_SAVED = JSON.parse(JSON.stringify(WAO)); REVIEWED_SAVED = new Set(REVIEWED);
     MINI.savedC = JSON.stringify(MINI.confirmed); MINI.savedR = new Set(MINI.rejected); if (FTAB === 'mini') renderMinis();
-    status.textContent = `Saved ${r.saved} fix${r.saved === 1 ? '' : 'es'} (${r.changed} changed, applied).` + (r.needsCompute ? ' What is written as one changed: Compute to rebuild it.' : '');
+    miniSigReset();                              // the server has worked the miniatures out with all of it
+    status.textContent = `Saved ${r.saved} fix${r.saved === 1 ? '' : 'es'} (${r.changed} changed, applied${followed ? `; ${followed} miniature${followed === 1 ? '' : 's'} followed` : ''}).` + (r.needsCompute ? ' What is written as one changed: Compute to rebuild it.' : '');
     status.className = base + ' good';
     Object.keys(r.glyphs).concat(Object.keys(r.units)).forEach(refreshCard);
     if (duName) { duDraw(); duInfo(); duMsg('Saved.', 'good'); }

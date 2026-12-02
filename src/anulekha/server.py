@@ -20,6 +20,8 @@ GET /try?project=ID&font=ID: a sample page for a font (its package, written by t
 GET …/fonts/F/miniatures: glyphs whose centreline is another's, smaller (minis.find), with the links
 confirmed and turned down; POST …/fonts/F/graph {glyph, graph}: the glyph's centreline with those edits, ranked again (not saved):
 {entry (compact, uncut), problems};
+POST …/fonts/F/follow {glyphs, fixes, miniatures}: miniatures following their big glyphs with the page's unsaved fixes
+and links (not saved): {glyphs: compact, uncut};
 POST …/fonts/F/preview; GET …/fonts/F/package (the .anulekha for pages); POST …/handwriting {handwriting}; POST …/hands {hands: [{name, settings}]}; GET / POST …/fonts/F/categories {categories: [...]} (the whole list);
 GET / POST /api/projects/P/texts, DELETE …/texts/NAME. The page is app/index.html.
 """
@@ -38,7 +40,7 @@ from importlib import resources
 from urllib.parse import parse_qs, unquote, urlparse
 from pathlib import Path
 
-from .build import check_fix, compute, edited, refinalize
+from .build import check_fix, compute, edited, followers, refinalize, refinalize_in
 from .paths import finalize
 from .compact import compact, compact_units, entry as compact_entry
 from .fontfile import read_glyphs
@@ -64,6 +66,7 @@ class Store:
         self.jobs = {}                       # (project, font) -> job dict
         self.lock = threading.Lock()
         self._minis = {}                     # (project, font) -> ((ductus.json, mtime), miniatures found)
+        self._ductus = {}                    # (project, font) -> ((mtime, size), ductus.json parsed): follow previews
 
     # ---- projects
     def pdir(self, pid):
@@ -344,6 +347,45 @@ class Store:
 
     def fixes(self, pid, fid):
         return self.doc(pid, fid)["ductus"]
+
+    def ductus_read(self, pid, fid):
+        """The font's ductus.json, parsed, kept while the file is the same (read only: copy what you change)."""
+        p = os.path.join(self.bdir(pid, fid), "ductus.json")
+        if not os.path.exists(p): raise ValueError("pen paths are not computed yet")
+        st = os.stat(p)
+        key, hit = (st.st_mtime_ns, st.st_size), self._ductus.get((pid, fid))
+        if hit and hit[0] == key:
+            return hit[1]
+        with open(p, encoding="utf-8") as f:
+            d = json.load(f)
+        self._ductus[(pid, fid)] = (key, d)
+        return d
+
+    def follow_preview(self, pid, fid, names, fixes, miniatures):
+        """The miniatures as they would follow their big glyphs with the page's fixes and links, not
+        saved: names (the glyphs to give back) and the miniatures that follow them, each entry as
+        refinalize makes it. fixes: {glyph: fix or None} of the page, for those that differ from the
+        saved ones (a big glyph changed, a miniature's own fix dropped); miniatures: the page's links."""
+        import copy
+        saved = self.doc(pid, fid)
+        ductus = dict(saved["ductus"])
+        for n, e in fixes.items():
+            if e: ductus[n] = e
+            else: ductus.pop(n, None)
+        doc = self.check_doc(dict(saved, ductus=ductus, miniatures=miniatures))
+        d, links = self.ductus_read(pid, fid), doc["miniatures"]
+        want = set(names) | set(fixes)
+        need = set(want)
+        for n in list(want):                          # their big glyphs, up a chain of miniatures
+            k, i = n, 0
+            while k in links and i < 20:
+                k, i = links[k], i + 1; need.add(k)
+        follow = followers(doc, want)
+        need |= {x for pair in follow for x in pair}
+        part = {"glyphs": {n: copy.deepcopy(d["glyphs"][n]) for n in need if n in d["glyphs"]}, "units": {}}
+        refinalize_in(part, doc, sorted(want), self.profile(pid))
+        back = set(names) | {s for s, _ in follow}
+        return {n: part["glyphs"][n] for n in back if n in part["glyphs"]}
 
     def save_fixes(self, pid, fid, fixes):
         doc = self.doc(pid, fid)
@@ -781,6 +823,14 @@ def make_handler(store):
                                                    joinReport=d.get("joinReport", {}), unitsSkipped=d.get("unitsSkipped", {}),
                                                    unitsProblems=d.get("unitsProblems", []), unitsNote=d.get("unitsNote"),
                                                    doc=store.doc(pid, fid), computed=os.path.exists(p)))
+                    if rest == ["follow"] and method == "POST":
+                        # miniatures following their big glyphs as the page has them (unsaved fixes, links)
+                        req = json.loads(self.body() or b"{}")
+                        names, fixes, links = req.get("glyphs") or [], req.get("fixes") or {}, req.get("miniatures") or {}
+                        if not (isinstance(names, list) and all(isinstance(n, str) for n in names) and isinstance(fixes, dict) and isinstance(links, dict)):
+                            raise ValueError("glyphs: [names], fixes: {glyph: fix or null}, miniatures: {small: big}")
+                        out = store.follow_preview(pid, fid, names, fixes, links)
+                        return self.send_json(dict(glyphs=compact(dict(glyphs=out), lambda name, g: name, cut=False)))
                     if rest == ["graph"] and method == "POST":
                         # a glyph's centreline edited (not saved): from the analysis as found
                         req = json.loads(self.body() or b"{}")
