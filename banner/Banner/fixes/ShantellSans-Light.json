@@ -1,0 +1,72 @@
+{
+  "version": 1,
+  "ductus": {
+    "A": {
+      "candidate": 2
+    },
+    "A.alt1": {
+      "candidate": 2
+    },
+    "A.alt2": {
+      "path": [
+        [
+          "e1-",
+          "e5-",
+          "e5+",
+          "e1+",
+          "e7+",
+          "e6-"
+        ],
+        [
+          "e4+",
+          "e2+",
+          "e3-"
+        ]
+      ],
+      "graph": [
+        {
+          "op": "node",
+          "at": [
+            230,
+            504
+          ]
+        }
+      ]
+    },
+    "A.alt3": {
+      "path": [
+        [
+          "e1-",
+          "e5-",
+          "e5+",
+          "e1+",
+          "e7+",
+          "e6-"
+        ],
+        [
+          "e4+",
+          "e2+",
+          "e3-"
+        ]
+      ],
+      "graph": [
+        {
+          "op": "node",
+          "at": [
+            237,
+            512
+          ]
+        }
+      ]
+    }
+  },
+  "joins": {},
+  "together": [],
+  "apart": [],
+  "paths": {},
+  "reviewed": [
+    "A.alt2"
+  ],
+  "miniatures": {},
+  "notMiniatures": []
+}

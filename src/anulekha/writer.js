@@ -1,4 +1,6 @@
 /* Anulekha writer: writes text out stroke by stroke with the real font (anulekha, font ductus).
+   Copyright (C) 2026 Vinodh Rajan Sampath. Free software under the GNU GPL, version 3 or later
+   (SPDX-License-Identifier: GPL-3.0-or-later); see LICENSE. No warranty.
 
    Independent of the page it sits in. It needs only:
      data      the compact ductus data (anulekha.compact: {upem, asc, desc, glyphs: {glyph id: entry}, units})
@@ -1212,6 +1214,46 @@
       return g;
     }
 
+    // ---- font form's mask near junctions (2026-12-02, docs/CHANGES.md). The pen that uncovers the
+    // font's ink is MASK_W stroke widths wide, so it catches ink where the centreline is not quite
+    // centred and where the stroke swells; but passing a junction it would also uncover the crossing
+    // line's ink beside it (A's bar as the legs are written). Within JUNCTION_R widths of a junction
+    // (a node of 3+ lines) it is MASK_NARROW wide instead: the stroke's own band only. ----
+    const MASK_W = 1.45, MASK_NARROW = 1.05, JUNCTION_R = 1.25;
+    const junctionCache = new WeakMap();
+    function junctionsOf(g) {                  // a glyph's or unit's compact entry -> [[x, y], ...]
+      if (!g || !g.e || !g.nd) return [];
+      if (!junctionCache.has(g)) {
+        const deg = {};
+        for (const id in g.e) { const [a, b] = g.e[id]; deg[a] = (deg[a] || 0) + 1; deg[b] = (deg[b] || 0) + 1; }
+        junctionCache.set(g, Object.keys(deg).filter(n => deg[n] >= 3 && g.nd[n]).map(n => g.nd[n]));
+      }
+      return junctionCache.get(g);
+    }
+    // the stretches [a, b] of arc length along P (cumulative lengths c) that come within r of a junction
+    function nearJunctions(P, c, J, r) {
+      if (!J.length) return [];
+      const out = [], step = r / 6;
+      let open = null;
+      const inside = q => J.some(j => Math.hypot(q[0] - j[0], q[1] - j[1]) < r);
+      for (let i = 0; i + 1 < P.length; i++) {
+        const L = c[i + 1] - c[i], n = Math.max(1, Math.ceil(L / step));
+        for (let k = i ? 1 : 0; k <= n; k++) {
+          const u = k / n, s = c[i] + u * L, q = [P[i][0] + u * (P[i + 1][0] - P[i][0]), P[i][1] + u * (P[i + 1][1] - P[i][1])];
+          if (inside(q)) { if (open === null) open = s; } else if (open !== null) { out.push([open, s]); open = null; }
+        }
+      }
+      if (open !== null) out.push([open, c[c.length - 1]]);
+      return out;
+    }
+    // the polyline P between arc lengths a and b
+    function subLine(P, c, a, b) {
+      const out = [pointAt(P, c, a)];
+      for (let i = 0; i < P.length; i++) if (c[i] > a && c[i] < b) out.push(P[i]);
+      out.push(pointAt(P, c, b));
+      return out;
+    }
+
     // ---- the animation of some placements: a time -> drawing function. One mask line per pen
     // stroke; an attribute is only written when it changes (each write redraws that mask). ----
     // Free hand (hand.free): the model draws each glyph itself, as a pen line the glyph's stroke
@@ -1315,9 +1357,28 @@
           const line = free
             ? el('polyline', { points: ptsAttr(Q), fill: 'none', stroke: 'currentColor', 'stroke-width': nib ? pen.thin : pen.width, class: nib ? '' : 'ikd-hand',
                                'stroke-linecap': 'round', 'stroke-linejoin': 'round', visibility: nib ? 'inherit' : 'hidden' }, nib ? nib.g : grp)   // (the nib's line shows with its group: 'visible' would show it at once)
-            : el('polyline', { points: ptsAttr(P), fill: 'none', stroke: '#fff', 'stroke-width': 1.45 * w,
+            : el('polyline', { points: ptsAttr(P), fill: 'none', stroke: '#fff', 'stroke-width': MASK_W * w,
                                'stroke-linecap': 'round', 'stroke-linejoin': 'round', visibility: 'hidden' }, mask);
-          const item = { line, nib, P: Q, c, total, parts, m, t0: t, t1: end, gx: pl.gx, gy: pl.gy, w, shown: 0,
+          // font form passing a junction: the line above narrow over the whole stroke, and wide pieces
+          // between the junctions (each grows as the pen passes it; its round ends = the pen there)
+          let wide = null;
+          if (!free) {
+            const near = nearJunctions(P, c, junctionsOf(pl.unit || data.glyphs[pl.key]), JUNCTION_R * w);
+            if (near.length) {
+              line.setAttribute('stroke-width', MASK_NARROW * w);
+              wide = [];
+              let a = 0;
+              for (const [z0, z1] of near.concat([[total, total]])) {
+                if (z0 > a + 1e-6) {
+                  const pts = subLine(P, c, a, z0);
+                  wide.push({ a, b: z0, L: z0 - a, shown: 0, el: el('polyline', { points: ptsAttr(pts), fill: 'none', stroke: '#fff', 'stroke-width': MASK_W * w,
+                    'stroke-linecap': 'round', 'stroke-linejoin': 'round', visibility: 'hidden' }, mask) });
+                }
+                a = Math.max(a, z1);
+              }
+            }
+          }
+          const item = { line, wide, nib, P: Q, c, total, parts, m, t0: t, t1: end, gx: pl.gx, gy: pl.gy, w, shown: 0,
                          free: !!F, own: F ? m.at(m.T) : 0, fontTotal: s0 };
           strokes.push(item);
           parts.forEach((pa, k) => prims.push({ item, k, down: pa.down }));
@@ -1343,10 +1404,22 @@
         const q = Math.min(it.total, Math.round(s * 2) / 2);
         if (q === it.shown) return;
         const vis = it.nib ? it.nib.g : it.line;
-        if (q <= 0) vis.setAttribute('visibility', 'hidden');
-        else {
+        if (q <= 0) {
+          vis.setAttribute('visibility', 'hidden');
+          if (it.wide) it.wide.forEach(pc => { if (pc.shown > 0) { pc.el.setAttribute('visibility', 'hidden'); pc.shown = 0; } });
+        } else {
           if (it.shown <= 0) vis.setAttribute('visibility', 'visible');
           it.line.setAttribute('stroke-dasharray', q >= it.total - 0.5 ? 'none' : `${q} ${it.total + 1}`);
+          if (it.wide) for (const pc of it.wide) {
+            const v = Math.max(0, Math.min(pc.L, q - pc.a));
+            if (v === pc.shown) continue;
+            if (v <= 0) pc.el.setAttribute('visibility', 'hidden');
+            else {
+              if (pc.shown <= 0) pc.el.setAttribute('visibility', 'visible');
+              pc.el.setAttribute('stroke-dasharray', v >= pc.L - 0.5 ? 'none' : `${v} ${pc.L + 1}`);
+            }
+            pc.shown = v;
+          }
           if (it.nib) {                          // the nib's sweep, as far as the pen has got
             const nb = it.nib;
             let j = nb.j;

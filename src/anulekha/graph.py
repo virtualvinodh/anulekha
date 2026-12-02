@@ -195,7 +195,7 @@ CORNER_MOVE = 1.0       # (the first CORNER_ARM[0]) runs straight to it; it move
 LIFT_HIT = 0.6          # stroke widths: a lift this near a node is at that node;
 LIFT_NEAR = 1.5         # a lift on a line this near a junction takes that line off the junction
 LIFT_STRAIGHT = 60      # degrees: at a junction, two lines carrying on through it within this stay one stroke
-OPS = ("delete", "merge", "move", "corner", "lift")
+OPS = ("delete", "merge", "move", "corner", "lift", "node")
 
 
 def _cum(P):
@@ -311,6 +311,44 @@ def _straighten(nodes, edges, nid, w):
         pts = [p for i, p in enumerate(pts) if i == 0 or p != pts[i - 1]]
         edges[k] = dict(edges[k], points=pts, length=_plen(pts))
     nodes[nid] = dict(n, x=q[0], y=q[1])
+
+
+def _node(nodes, edges, at, w, new_edge):
+    """The node edit: a place where the pen may start, end or turn back (a retrace), which the search
+    keeps ("stop": True; it folds corners away, so a corner alone offers no choice). On a line: cut
+    there, a node of kind "node" (no turn made; the hand does not treat it as a corner). A node with
+    two edges (a corner): marked "stop" too, staying a corner. On a stop node: undone (a "node" is
+    joined into its line again, a corner only unmarked). Returns a problem, or None."""
+    best = None
+    for k, n in nodes.items():
+        d = math.hypot(n["x"] - at[0], n["y"] - at[1])
+        if best is None or d < best[0]: best = (d, k)
+    nid = best[1] if best and best[0] <= CORNER_HIT * w else None
+    if nid is not None:
+        n, ends = nodes[nid], _ends_at(edges, nid)
+        if n.get("stop"):
+            if n.get("kind") == "node" and len(ends) == 2 and ends[0][0] != ends[1][0]:
+                _join_at(nodes, edges, nid, new_edge())
+            else:
+                n.pop("stop", None)
+            return None
+        if len(ends) != 2: return f"{nid} has {len(ends)} line ends: the pen can start, end or turn there already (skipped)"
+        n["stop"] = True
+        return None
+    d, eid, q = _closest(at, edges)
+    if eid is None or d > CORNER_REACH * w: return "no node or line there (skipped)"
+    if edges[eid].get("dot"): return "a dot can't have a node (skipped)"
+    e, P = edges[eid], edges[eid]["points"]
+    i = min(range(1, len(P)), key=lambda i: _seg_dist(q, P[i - 1], P[i]))
+    q = [_rnd(q[0]), _rnd(q[1])]
+    nid = f"n{max(map(_num, nodes), default=0) + 1}"
+    nodes[nid] = dict(x=q[0], y=q[1], kind="node", stop=True)
+    first = [list(p) for p in P[:i]] + ([q] if q != list(P[i - 1]) else [])
+    rest = ([q] if q != list(P[i]) else []) + [list(p) for p in P[i:]]
+    new = new_edge()                                        # (a closed loop: its own node and this one, two edges)
+    edges[new] = dict(e, a=nid, b=e["b"], length=_plen(rest), points=rest)
+    edges[eid] = dict(e, b=nid, length=_plen(first), points=first)
+    return None
 
 
 def _corner(nodes, edges, at, w, new_edge):
@@ -548,7 +586,8 @@ def edit(nodes, edges, ops, w):
     (_straighten) and is marked "sharp": True (the hand ends a movement there), a loop's own node only
     marked; on a corner or a sharp node it undoes that (a corner's two
     edges join again, the turn rounded): also how a corner the analysis found is taken away. lift:
-    the pen lifts there, the centreline taken apart (see _lift; the Split tool). Afterwards nodes left with no edge go, nodes left with two are dissolved where the line runs
+    the pen lifts there, the centreline taken apart (see _lift; the Split tool). node: a place where the
+    pen may start, end or turn back (a retrace), kept by the search (see _node; the Node tool). Afterwards nodes left with no edge go, nodes left with two are dissolved where the line runs
     on through them (turning less than SMOOTH_DEG) and kept as corners where it turns, and the kinds
     are set again (end, corner, junction; dots and a loop's own node keep theirs). New edges get new
     ids (e<largest + 1>). Returns (nodes, edges, problems): an operation that finds no node where
@@ -567,6 +606,10 @@ def edit(nodes, edges, ops, w):
         where = f"{kind} at ({_rnd(at[0])}, {_rnd(at[1])})" if at else str(kind)
         if kind == "corner" and at:
             problem = _corner(nodes, edges, at, w, new_edge)
+            if problem: problems.append(f"{where}: {problem}")
+            continue
+        if kind == "node" and at:
+            problem = _node(nodes, edges, at, w, new_edge)
             if problem: problems.append(f"{where}: {problem}")
             continue
         if kind == "lift" and at:
@@ -630,13 +673,14 @@ def edit(nodes, edges, ops, w):
             if t not in nodes: continue
             inc = [k for k, e in edges.items() if t in (e["a"], e["b"])]
             if not inc: del nodes[t]
-            elif len(inc) == 2 and _turn_at(nodes, edges, t, w) < SMOOTH_DEG: _join_at(nodes, edges, t, new_edge())
+            elif len(inc) == 2 and not nodes[t].get("stop") and _turn_at(nodes, edges, t, w) < SMOOTH_DEG: _join_at(nodes, edges, t, new_edge())
     deg = _deg(nodes, edges)
     loops = {e["a"] for e in edges.values() if e["a"] == e["b"]}
     for k, n in nodes.items():
         if n.get("kind") == "dot": continue
         if deg.get(k, 0) == 2 and k in loops: n["kind"] = "pseudo"        # a loop's own node
         elif deg.get(k, 0) <= 1: n["kind"] = "end"
-        elif deg.get(k, 0) == 2: n["kind"] = "corner"                    # two edges meeting at a turn
+        elif deg.get(k, 0) == 2: n["kind"] = "node" if n.get("kind") == "node" else "corner"   # a turn (or a node made by hand)
         else: n["kind"] = "junction"
+        if n.get("stop") and (deg.get(k, 0) != 2 or k in loops): n.pop("stop")   # an end or junction: a stop anyway
     return nodes, edges, problems

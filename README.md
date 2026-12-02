@@ -1,303 +1,140 @@
 # Anulekha (अनुलेख)
 
-**Font ductus: reconstruct, and correct, the pen path of every glyph in a font.**
+**Work out how every letter of a font is written, correct it, and write text with it on a web page, with the
+movement of a real hand.**
 
-*Anulekha*: tracing, writing after (Sanskrit *anu-likh*). Given a font, it works out how each
-glyph is written: the centreline of the outline, every way to walk it, ranked by effort and by
-the script's writing habits, the best guesses kept. Signs that the font places with GPOS
-(marks) can be written as one with the letter they touch. Any guess can be corrected by hand.
-The result can be played back: any text, written stroke by stroke in the font.
-The pen's speed follows Plamondon's sigma-lognormal model of handwriting: each stroke a lognormal
-speed pulse, overlapping pulses added as vectors, so the pen slows at turns, stops at cusps and
-moves through the air between strokes (`writer.js`, `motion()`; Ikshu's tools/DUCTUS.md §8). In the editor's
-glyph window, tick **speed profile** to see it under the glyph: the pen's speed over time, each
-pulse, where they meet, the pen-up moves; hover the chart to see where the pen is.
-The side panel's **Handwriting** section sets how the pen moves, for the whole project, in two
-tabs, two kinds of hand:
+*Anulekha* is Sanskrit for "tracing, writing after". Give it a font. For each glyph it works out the
+**ductus**: where the pen starts, the order of the strokes, which way each goes and where the pen lifts.
+Anything it gets wrong, you correct by hand in an editor. The result plays back on any web page: type any
+text and it is written stroke by stroke, in the font, with a pen that speeds up, slows down and overlaps its
+movements as a hand does.
 
-- **Font form**: the font's outline, traced. Only what changes the speed and never the shape:
-  tempo, the turn that starts a new movement, pieces per movement, pen-up time, pauses
-  (`Anulekha.FONT_FORM`). The rest (flow, σ, μ, …) would change the shape in a real pen, so a
-  font-form hand leaves them at the library's (the hand the free hand is fitted to): the pen moves
-  as one that writes exactly the outline. Presets Fluent, Careful. A page's Default (★) is always
-  of this kind.
-- **Hand variants** (`free: true`): every setting, and the model draws the letter: how much longer
-  bigger movements take, flow (how early the next movement starts, on smooth joins and at
-  corners), σ and μ of the pulses, variation, shakiness, curvature, tilt, slant, …; preset Unsteady.
+It works with any script. It was built for, and first used on, the
+[Ikshu Tulu-Tigalari font](https://github.com/virtualvinodh/ikshu-tulu-tigalari), and has been tried on Tamil,
+Grantha and Latin fonts.
 
-A preview with its speed profile. Saved in `anulekha.json` (`handwriting`); a page passes the same
-settings to the writer as `Anulekha.create({ style })` (defaults: `Anulekha.STYLE`;
-`Anulekha.handStyle(settings)` is what a font-form hand comes to).
-In a hand variant the model draws the letter itself instead of following the font. Its parameters
-are fitted to each stroke once (the default hand gives the font back, within a fraction of a stroke
-width); change the hand and see how the letter would look:
-more flow rounds corners, Curvature makes the bends tighter or wider (the stroke keeps its length),
-Variation makes every attempt its own, wandering slowly rather than jerking, Shakiness makes the
-line wobble movement by movement without leaving its course (four attempts are shown side by
-side). **Packages** (`.anulekha`): one zip per font with everything a page needs: the font, its pen paths,
-the project's hands, and as the default hand the one marked ★ (else the library's own; the
-Handwriting panel's settings are the workbench and are never published) (`manifest.json`, `font.ttf`,
-`ductus.json`, `hands.json`). The editor's **Export package** (per font) makes one, or
-`anulekha package --project DIR --font ID -o X.anulekha`, or `anulekha package FONT DUCTUS_JSON -o
-X.anulekha [--hands FILE]`. A page loads it with `<anulekha-font package="X.anulekha"
-register="Family" harfbuzz="…/index.mjs">`; the library unzips it itself (the browser's own
-decompression), registers the font for the page's text, shapes with its bytes and fills the hand
-menu. A page opened from disk cannot fetch: it carries the zip inside, base64 in a script element,
-and says `package="#that-id"` (Ikshu's `ikshu-offline.html` does).
+> **Early release (0.1).** It works, and is used, but file formats and defaults may still change.
 
-**Put on a site…** (the font page's toolbar) makes a **site kit**: one zip with a page that writes the font as it
-is (`index.html`: a line of text in the font's own script, every letter, the controls), the package, the library
-(`anulekha/writer.js`, `anulekha/elements.js`), HarfBuzz (`harfbuzz/`, from a source checkout) and a README. Pick the
-hand it opens in (a hand variant too), its outline and speed; the dialog also shows the snippet to paste into a page of
-your own. Open the page from a web server (`python3 -m http.server` in its folder to try it), not by double-clicking.
+## What it does
 
-**Miniatures** (a tab beside Glyphs): glyphs whose centreline is another's, smaller (a subjoined
-consonant, a small form), found from the shapes alone (`anulekha.minis`: the centrelines normalised to their
-boxes and compared both ways; names and components are not used, so redrawn miniatures with their own stroke
-weight are found too). Each pair: the bigger glyph and the smaller, scale, how close, whether the skeleton
-matches edge for edge; ✓ Miniature / ✗ Not, Confirm all; saved with the fixes (`miniatures`: {small: big},
-`notMiniatures`). A pair the search missed: **Miniature of…** in the glyph workspace (under its name), or
-**+ Add a pair** in the tab: a picker with the glyphs most like it and bigger first, then a search by name or
-character; such pairs are listed as "added by hand". A confirmed miniature with no fix of its own **follows** the
-bigger glyph: its skeleton edits and split points carried through the pair's scale and shift, its path mapped
-edge for edge, else the miniature's own guess drawn the same way; every carried path is checked to draw like the
-big glyph's (within half a stroke width), and where none does it keeps guess #1, saying so ("⚠ path not
-carried"). It happens on Save and Compute, so packages have it; the workspace shows "follows ‹glyph›", cards ↳.
-Editing a miniature gives it its own fix (starting from the followed one); Revert to Auto (and Save) follows again.
+- **Reconstructs the ductus** of every glyph from its outline alone: no drawing by hand, no stroke data.
+  The outline is reduced to its centreline, every way of walking it is found, and the ways are ranked by
+  effort and by the script's writing habits (writing direction, where letters start, whether the pen lifts).
+- **Lets you correct it** in an editor that runs in your browser. Pick another guess, trace the stroke as
+  you would write it, mark where the pen lifts, fix the centreline itself (merge, move, delete points, make
+  corners sharp), or set how two strokes join. It flags the glyphs that are worth checking.
+- **Writes like a hand.** The pen follows Plamondon's sigma-lognormal model of handwriting. Use the
+  font's own shapes (*font form*), or let the model draw the letters itself (*hand variants*): rounder,
+  quicker, shakier, slanted, with a flat nib. Hands are saved per project; letters can have their own settings.
+- **Finds what belongs together**: signs written in one go with the letter they touch (from the font's
+  GPOS), and *miniatures* (a smaller form of another glyph, such as a subjoined consonant), which then follow
+  the bigger glyph's corrections.
+- **Puts it on a site.** One file per font (`.anulekha`: the font, its pen paths and hands) and a few lines of
+  HTML. The editor can also make a ready-to-upload *site kit* for a font.
 
-The grid's **Scripts** chips show one script's glyphs (a glyph without a character of its own counts under the scripts
-whose characters the font's substitutions turn into it; Common: digits and punctuation; Internal: glyphs no character
-reaches); with All the grid is in sections by script, each one folding. **Search** takes a glyph name, a character, a code
-point (U+0B95, 0B95, 0x0B95, 2965), words of the Unicode name (letter ka), a script, or a syllable typed in the font's script
-(the glyphs it shapes into; Latin in quotes).
+## Install
 
-**Try it ↗** (the font page's toolbar) opens a sample page for the font, `/try?project=ID&font=ID`: the
-font as Export package makes it (saved pen paths, fixes and hands), your own text (remembered per font, or one
-of the project's texts) written by the library's elements with the control panel, the ✎ pen, every letter with
-a pen path, grouped by Unicode script (most letters first; then Common: digits and punctuation, private use, combining
-marks). The sample line is in the font's own script: the one named in the font's name, else the largest other than
-Latin, Greek and Cyrillic, else Latin. Save in the editor, then Reload font.
-
-**On a page** (the elements): `<anulekha-font … hands="hands.json" presets>` offers hands (the
-editor's Export hands file; `presets`: the library's Fluent, Careful, Unsteady too), and
-`<anulekha-controls>` then has a hand menu beside the speed: Default, then **Font form** and **Hand
-variants**. Picking a variant shows the text in the hand, still, in place of the font (the text stays
-underneath for selecting and copying), drawn a few words at a time, those on screen first, with a
-thin bar along the controls for how far it is (event `anulekha-show-progress`); a hand drawn once
-comes back quickly. Writing in a variant draws the model's pen line and leaves the text in the hand.
-The **outline** menu beside it: what shows faint under the pen and of the words to come: Font form (the
-font's outline) or None, and with a hand variant also Hand (its own line); by default Font form for a
-font-form hand, Hand for a variant. Both menus are the controls' own, in their colours. Defaults from
-the page: `<anulekha-controls hand="Fluent" outline="auto|font|hand|off" speed="2">` (a hand the
-reader picked before wins, remembered), and from script `controls.hand`, `.outline`, `.speed`;
-`<anulekha-text outline>` sets a text's default too (`guide`, its older name, still works). The demo (`demo/`) has all of it, and Load hands…
-for a file; `build_demo.py … --hands FILE` builds one in.
-
-**Saved hands**: Save as… keeps the current settings under a name of your own, beside the presets;
-click one to use it, ✎ to rename, × to delete, ☆ / ★ to make it the Default of pages made from the
-project (one at a time; none: the library's default hand); Export hands / Import… move them between projects as
-a file. Each tab has its own hands (a font-form hand keeps only its speed settings; a variant every
-setting and `free: true`); ★ only on font-form hands. Keep the start times is not part of a hand.
-Saved in `anulekha.json` (`hands`).
-
-**Keep the start times** (a tick box, on by default): as in the model, when each stroke starts
-comes from Tempo and Flow, and σ and μ change only the strokes, so they change how much the strokes
-overlap (off: each start waits for the changed stroke before it, and σ and μ act like a second
-tempo; the default hand is the same either way; Hand variants only). The settings are in three groups, by
-what they change (measured: a variant's line and its timing with each setting changed alone): **Speed**
-(Tempo, Pen-up time, Pauses; in font form also New movement at and Pieces): the timing only, the letter stays
-the same; **Speed and shape** (Flow smooth / corners, σ, μ, Variation; under More: Flow at cusps
-and at junctions, linked to those two until set apart, Bigger takes longer,
-Keep the start times; σ and μ each have a link: closed, up- and down-strokes share the value; click it and each
-has its own): timing that also moves a variant's line, as overlapping strokes
-round the corners; **Shape** (Curvature, Tilt, Slant, Shakiness, Retrace loop; under More: Smooth joins,
-Corners from): the line itself, the timing as it was; **Pen** (hand variants: Pen width, Flat nib, Nib angle,
-Thinnest): what the line is drawn with: round (an even line, 1.15 × the font's stroke width by default) or a flat
-nib held at an angle, thin along it and thick across it, its ink the area it sweeps. Font form shows Speed only; the letter panel's overrides
-use the same groups. Each value can be typed (click it: Enter, Esc, ↑ / ↓ a step, Shift ten), past the slider's
-range up to what is accepted. The ranges are one table, `settings.json` in the package (the server's check and
-the sliders): the slider covers the useful part (measured: the letter within about 1–1.5 stroke widths of the font,
-the timing within about ×2), the accepted range a little beyond; tempo, μ, pen-up time and
-curvature slide on a ratio scale; each setting's tooltip gives its reason. Variants have Tilt (every direction turned), Slant
-(a lean, like italics) and Retrace loop (where the pen goes straight back over a line, as at the foot of
-Y's stem, it comes back beside it instead: a loop that opens towards where the pen goes next; it shows
-open from about 1.3 stroke widths). A letter can also time some of its joins itself, as part of how it is
-written, in every hand: in the workspace's speed profile (P) click a join's marker and pick Carry through, Short
-pause or Full stop, or drag it (left: the next movement starts earlier, right: later). A pause goes by the hand's
-Tempo, so a fast hand pauses briefly, and the letter keeps its shape. It is saved with the glyph's fix
-(`"timing": [{"at": [x, y], "dir": degrees, "flow": f}]`), followed by its miniatures and by the letters written as
-one with it, and travels in packages. The glyph window's **Movements** tab lists every movement's six values in
-the model (t₀ from its stroke's start, D, μ, σ, θs, θe; hover a row to see it on the glyph and the speed
-profile). In a hand variant each can be typed over, or stepped with ↑ ↓ (Shift: ×10), and is kept for that
-letter in that hand (empty the box, or ↺, for the hand's own value). Only that number changes; later movements
-without a t₀ of their own move along. After a new path the changes to its strokes are no longer used, and the tab
-offers to remove them. Font form only shows the values: its line is the font's. Smooth joins sets how strictly two movements share their direction where they meet (against
-following the font as closely as possible), Corners from the angle at which a join stays a corner. A plain pen line for now; other pens later.
-
-## Status
-
-The core and the writer are here, taken out of the
-[Ikshu Tulu-Tigalari font](https://github.com/virtualvinodh/ikshu-tulu-tigalari), which uses this
-package for its pen paths (its `ductus.json` came out byte-identical after the move). Ikshu keeps
-its Tulu-Tigalari side: which glyphs, their names, how its glyphs are built from each other, the
-texts its join check shapes. It has its own editor (`anulekha serve`, below) for any TTF / OTF / UFO.
+Needs Python 3.9 or later. From a copy of this repository:
 
 ```
-pip install -e .          # numpy, scipy, fonttools  (pip install -e ".[ufo]" for UFOs: ufoLib2)
+pip install -e ".[all]"
 ```
 
-### The editor
+`[all]` adds UFO support (ufoLib2, ufo2ft) and "written as one" (uharfbuzz). The core needs only numpy,
+scipy and fontTools: `pip install -e .`
+
+## Quick start
 
 ```
-anulekha serve [PROJECTS_DIR] [--port 8791]     # default ~/anulekha-projects
+anulekha serve
 ```
 
-Open http://127.0.0.1:8791/. A **project** is a folder holding one or more fonts. Drop a `.ttf`,
-an `.otf`, or a `.zip` of a `.ufo` into a project: the glyph grid appears at once (outlines, the
-characters they map to). **Compute pen paths** analyses every glyph in parallel with a progress
-bar (Ikshu's 1,500 glyphs: about 15 s; again after a change: only what changed). The cards then
-show each glyph's path and start, `?` on the ones worth checking; filter by those, by hand-fixed,
-by no path; hovering a card shows which way its pen goes (an arrow on every edge it walks) and
-where each stroke starts (numbered), and plays it in the current hand. With a hand variant, every
-card in view shows the letter as that hand draws it (drawn a few at a time, again whenever a setting
-changes), so a change shows across the whole grid. **Grid ▾** (beside the filters) holds how the grid
-shows them: Size; on hover, Play it, its speed (½×–8×), Keep playing, Arrows and start dots; on the
-cards, Pen path (font form) and Hand forms (hand variants). Kept in the browser, not the project. The **Handwriting** sits above the grid (Hide folds it to one
-line: the kind of hand, which hand, how many letters have their own settings). A click on a glyph
-shows it beside the grid, written in the current hand at once (Play again, its speed profile), with two tabs:
-**Path** (first: its fix in chips and its guesses as small drawings; a click picks one and writes it
-in the preview; Save fixes) and **Hand**, "Overrides for …": how this hand writes that letter alone (every setting of its kind; an override is bold,
-↺ gives it the hand's again; kept with the hand, so each saved hand has its own; "Save to …" keeps it
-in the saved hand it came from). A double-click (or Enter, or Workspace ↗) opens the **glyph workspace** in place of the grid (its address,
-`#/p/…/f/…/g/NAME`, reopens it; Back returns to the grid): the canvas always fits the glyph; a bar
-with the list being walked ("Worth checking 12 / 393", ← →), Play and its speed, Undo / Redo (one
-history per glyph: strokes, guesses, splits, skeleton edits), View (edge ids, node ids, the speed
-profile, the path as text) and "?" (the rules); tools down the side: **Trace** (the default: draw
-it as written, fitted onto the centreline; double-click the line to split it), **Split** (a tap where the pen lifts: the
-letter is planned again around the lift, so the guesses change; at a junction the lines carrying straight on stay one
-stroke and the others come off, a tap on a line just by a junction takes that line off it; a ◆ again takes it away),
-**Move**, **Merge**, **Delete**, **Corner** (make a turn sharp, mark a junction sharp, or undo a corner); one status line under the canvas; on the right the glyph's name and
-character, chips for its state (Auto, Guess #2, Traced, splits, skeleton edits, not saved, flags), **Ductus** at the top
-(always shown, below), and under it three tabs, **Font form**, **Hand** and **Movements** (its movements, above; the first two: the handwriting's settings of that kind:
-picking one makes the hand being edited that kind, so the canvas shows the chosen ductus that way, the font traced or
-the hand's own form; under them "This letter only", the letter's own settings, as in the letter panel); with a hand
-variant the letter is shown as the hand draws it, at rest (hidden while it plays, back after; redrawn when the hand
-changes); hovering a guess plays it (the letter panel's guesses too),
-the guesses as small drawings (where each stroke starts, which way it goes, what is walked twice,
-dashed; the cost under each; hover shows one on the canvas; click or 1–9 picks), Revert to Auto, **✓ Looks right** (Enter: marks the glyph reviewed and goes
-to the next; the grid's "To check" lists those worth checking that are neither reviewed nor fixed,
-"Reviewed ✓" the others; saved with the fixes as `reviewed`) and "Save n changes" (⌘S). Keys: T S V M X C tools (Shift keeps
-one), Space play, Esc (back to Trace, drop an unfinished trace, then to the grid), ⌘Z / ⇧⌘Z.
-**Skeleton** (the Move, Merge, Delete tools; each acts once, then it is Trace again, unless kept;
-the canvas is framed and a pill names the tool): Delete a node (an end takes its spur, a
-junction all its edges, a dot the dot), Merge two (a crossing found as two junctions: halfway; an
-end with a junction: the corner goes to the end; a gap between two ends), Move one (drag it; its
-edges bend near it; dropped on another node, the two merge there). Where an edit leaves two edges
-meeting at a turn (45° or more) the node stays, a corner; a smooth run-on becomes one edge. The
-status line names the edges an edit took away or made. The edits are part of the glyph's fix (`"graph": [{"op": "delete" | "merge" |
-"move", "at": [x, y], "with" | "to": [x, y]}]`, nodes named by where they are), applied to the
-centreline as found before split points and the choice of path, and the glyph is ranked again; a
-traced path or picked guess named the old edges, so an edit takes it back to guess #1 (split points
-stay). The card shows ✎⋔ for a glyph with skeleton edits.
-**Dots** (a full stop, the dot of i or !, a colon, an ellipsis, a nukta, the dots of a dotted circle)
-are written as taps: the pen comes down at the dot's centre and the ink grows to its size in one
-short pulse (`DOT_TIME` × a short movement's time, about 0.1 s). They come after the strokes of
-their glyph, several of them in reading order, dots set round a centre going round it from the
-top. Before, such glyphs had no pen path and a dot within a glyph was left out.
-**Save fixes** writes `fixes/<font>.json` in the project and applies them at once.
+Open http://127.0.0.1:8791/ in your browser. Your projects are kept in `~/anulekha-projects`; give another
+folder as `anulekha serve FOLDER`.
 
-Every card is drawn at one scale (the frame spans the font's 5th–95th percentile of glyph bottoms
-and tops, with the baseline drawn), so a subscript or a below-base form stays small and low next to
-a full letter; Size enlarges them all together. A glyph too big for the frame is shown whole, smaller.
+1. **Drop a font** on the start page (`.ttf`, `.otf`, or a zipped `.ufo`): a project is made for it and the glyph grid
+   appears. (Or name a project first and add fonts to it.)
+2. **Compute pen paths.** Every glyph is analysed, in parallel (a font of 1,500 glyphs takes about 15 s).
+3. **Check the letters.** Hover a card to see which way the pen goes; click it to see it written. The filter
+   **To check** lists the ones the analysis is unsure about. Double-click a letter to open it and correct it.
+4. **Set the hand** in the Handwriting panel: speed, pauses, and with a hand variant how the hand shapes
+   the letters. Save it; mark one ★ as the default for pages.
+5. **Try it ↗** writes any text you type. **Put on a site…** makes a folder to upload; **Export package**
+   makes the `.anulekha` file alone.
 
-**Categories** are your own groups of a font's glyphs; every glyph is in All, and a glyph can be in
-several. Select glyphs (Cmd/Ctrl-click one more, Shift-click a run, Cmd/Ctrl-A all shown, Esc clears)
-and drag them onto a category's name, or onto **+ New category** to start one with them. The bar
-also offers Add to…, Take out of (in a category), ✎ rename and × delete (the glyphs stay in the
-font). Saved at once in `categories/<font>.json`.
+## On a web page
 
-```
-<project>/anulekha.json        name, fonts, profile (writing direction, cost weights)
-<project>/fonts/               the fonts as dropped (a UFO unzipped)
-<project>/fixes/<font>.json    hand fixes and what is written as one: {"version": 1, "ductus": {glyph or unit: fix},
-                               "joins": {mark: {"except": [...]}}, "together": [...], "apart": [...], "paths": {syllable: fix}}
-<project>/categories/<font>.json  {"version": 1, "categories": [{"name", "glyphs": [...]}]}
-<project>/build/<font>/        glyphs.json (the grid), ductus.json (the paths), cache.json
+```html
+<anulekha-font name="myfont" package="MyFont.anulekha" register="MyFont" family="MyFont"
+               harfbuzz="harfbuzz/index.mjs"></anulekha-font>
+
+<anulekha-controls for="text"></anulekha-controls>      <!-- Write, speed, hand, pen -->
+
+<anulekha-text id="text" pen style="font-family: 'MyFont'">
+  <p>Any text in the font.</p>
+</anulekha-text>
+
+<script src="anulekha/writer.js"></script>
+<script src="anulekha/elements.js"></script>
 ```
 
-**Writing habits** (the panel beside the grid, for the whole project): writing direction (left →
-right or right → left, top → bottom or bottom → top), the three weights of the cost, how many
-guesses to keep, **Lift the pen** (Never, the thesis's walk, which goes back over a line where the centreline
-branches; Rarely, Sometimes, Readily: a lift costs 0.16, 0.12, 0.08, and the pen's way through the air a quarter of
-its length, so the pen lifts where that is cheaper than going back), an Indic and a Latin preset (Latin: lifts
-readily), and "How it's calculated" in plain words. The glyph window shows each guess's
-cost and its three parts, and **Preview with the panel's settings** re-ranks the open glyph before
-anything is applied. **Apply** recomputes the font; a fix naming a guess ("#2") is first kept as
-the path it stands for.
+The library is `src/anulekha/writer.js` and `src/anulekha/elements.js`; HarfBuzz (for shaping) is in
+`src/anulekha/vendor/harfbuzzjs/`. The site kit puts all of them in place for you. Serve the page from a web
+server: a browser won't load the package from a file opened by double-clicking. A page that must work from
+disk can carry the package inside it (see the documentation).
 
-**Written as one** (a tab beside Glyphs): signs that GPOS hangs on a letter (GDEF marks) written in
-one go with it where their centrelines touch. Add **texts** to the project (paste, or drop a
-`.txt`: a passage, a word list, syllables): only the syllables in them are checked. Switch a sign
-on to join it to every letter it touches, untick a letter to leave it out; list syllables to write
-as one or keep separate. The joined units get their own cards and open in the same window. Needs
-`pip install -e ".[joins]"` (uharfbuzz; for a UFO also ufo2ft, which compiles it to get its GPOS).
+## From the command line, or Python
 
 ```
-<project>/texts/*.txt          what the join check reads (for every font in the project)
+anulekha package --project ~/anulekha-projects/MyProject --font myfont -o MyFont.anulekha
+anulekha package MyFont.ttf ductus.json -o MyFont.anulekha [--hands hands.json]
 ```
-
-Not yet in the editor: "built from" start hints, trying text, export.
 
 ```python
 from fontTools.ttLib import TTFont
 from anulekha import analyse, finalize, IDENT, INDIC
 
-font = TTFont("Font.ttf")
+font = TTFont("MyFont.ttf")
 res = analyse(font.getGlyphSet(), "ka", [("ka", IDENT)], hint=None, profile=INDIC)
 chosen, strokes, flags = finalize(res, fix=None, profile=INDIC)
 ```
 
-| Module | What |
-|---|---|
-| `anulekha.geometry` | outline → raster → skeleton → centreline graph (nodes, edges, stroke width; dots: a piece of ink with no centreline, or one shorter than a stroke width, round enough, is a dot, a tiny edge carrying its radius); affine transforms |
-| `anulekha.paths` | every walk of the graph (Euler walks + retraces), ranked by the thesis cost, top guesses; hand fixes; up/down segmentation |
-| `anulekha.graph` | split points (pen lifts), joining two glyphs' centrelines where they touch, and the centreline edited by hand (`edit`: delete, merge, move nodes) |
-| `anulekha.compact` | the compact format a page loads |
-| `anulekha.profile` | a script's writing habits: direction (`ltr` / `rtl`, `ttb` / `btt`), cost weights, guesses kept; preset `INDIC` |
-| `writer.js` (`anulekha.writer_js()`) | writes text stroke by stroke in a web page with HarfBuzz and the font: `Anulekha.create({data, harfbuzz, script})` |
-| `elements.js` (with the writer in `writer_js()`) | the same as custom elements: `<anulekha-font>`, `<anulekha-text>`, `<anulekha-controls>` (below) |
-| `page_data(font, ductus)` | what the writer loads for one font (by glyph id) |
-| `anulekha.fontfile`, `anulekha.build`, `anulekha.units`, `anulekha.server`, `app/` | the editor: reading TTF / OTF / UFO, Compute, written as one, fixes, the local app |
+## How it works
 
-In a page:
+1. The outline is rasterised and thinned to a skeleton, which becomes a graph: lines, junctions, ends,
+   corners and dots, with the stroke's width.
+2. Every walk that covers every line is found (Euler paths, plus going back over a line where it must; pen
+   lifts where the profile allows them), by branch and bound.
+3. Each walk is scored: *cost = w₁ · extra travel + w₂ · turning + w₃ · direction*. The weights and
+   directions belong to the script (`INDIC`: 0.4 / 0.4 / 0.2, left to right, top to bottom; `LATIN` adds
+   pen lifts). The best few are kept as guesses.
+4. On a page, the text is shaped with HarfBuzz, each glyph's path is placed, and the pen's speed comes from
+   a sum of lognormal pulses, one per movement.
 
-```html
-<anulekha-font name="f" data="data.json" src="MyFont.ttf" harfbuzz="harfbuzzjs/index.mjs" family="MyFont"></anulekha-font>
-<anulekha-controls for="t"></anulekha-controls>          <!-- [▶ Write | 1× | ✎] -->
-<anulekha-text id="t" pen exclude="h2">…any content in the font…</anulekha-text>
-<script src="writer.js"></script><script src="elements.js"></script>
-```
+The method is chapter 3 of the thesis below. Fonts with an even stroke (monoline or low contrast) work best.
+High-contrast, serif, brush and broad-nib designs give odd centrelines and need more correcting. Cursive
+joining between letters is not handled yet.
 
-Write writes the text where it stands (click a word to jump there); with the ✎ pen, a click on a
-syllable writes it enlarged. Keys W and E; theme with `--anulekha-controls-bg` / `-fg`. See
-`demo/` (`python3 demo/build_demo.py FONT DUCTUS_JSON`, then serve the repository and open `/demo/`).
-The Ikshu Tulu-Tigalari test page uses these elements for all its Write rows and its pen.
+## Documentation
 
-## Planned
+- [docs/DOCUMENTATION.md](docs/DOCUMENTATION.md): everything in detail: the editor, hands and their
+  settings, packages, the page elements, file formats.
+- [docs/NOTES.md](docs/NOTES.md): the decisions made and why, measurements, and open items.
+- [docs/CORRECTIONS.md](docs/CORRECTIONS.md): every correction the analysis makes to a centreline, with
+  measurements.
+- [docs/CHANGES.md](docs/CHANGES.md): changes to how it behaves: what, why, how, and what was measured.
+- [demo/](demo/): a demo page (`python3 demo/build_demo.py FONT DUCTUS_JSON`, then
+  `python3 -m http.server` in the repository and open `/demo/`).
 
-1. **Profile**: retrace policy, one pen stroke or several, the order of pen strokes, the
-   direction of closed loops; more presets.
-2. **Inputs**: TTF / OTF / UFO; every glyph with an outline; start hints from components and
-   shaping; text for the join check from the font's own characters and any text given.
-3. **The editor, next**: "built from" start hints from components, a box to try text, export
-   (ductus.json, page data, a page).
+## Citing
 
-Works best for monoline or low-contrast designs. High-contrast serif and broad-nib / brush
-designs, and cursive joining by attachment, are out of scope at first.
+If you use Anulekha in research, please cite the thesis it is based on:
 
-## Background
+> Vinodh Rajan Sampath. *Quantifying Scribal Behavior: A Novel Approach to Digital Paleography.*
+> PhD thesis, University of St Andrews, 2016. http://hdl.handle.net/10023/9429
 
-The method follows chapter 3 of Vinodh Rajan Sampath, *Quantifying Scribal Behavior: A Novel
-Approach to Digital Paleography*, PhD thesis, University of St Andrews, 2016
-(hdl.handle.net/10023/9429): graph-based trajectory recovery after Jäger (1996), Euler paths
-ranked by length, curvature and direction, with per-script weights and direction heuristics.
+## Licence
+
+Anulekha is free software under the [GNU General Public License, version 3 or later](LICENSE). Fonts you
+analyse and the packages you make from them stay under their own licences. The bundled
+[harfbuzzjs](src/anulekha/vendor/harfbuzzjs/LICENSE) is under its own (MIT-style) licence.

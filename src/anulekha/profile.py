@@ -48,6 +48,6 @@ class Profile:
 
 
 INDIC = Profile()
-LIFT_READILY = 0.08       # a lift costs this (calibrated on Latin and Tamil: see CLAUDE.md, pen lifts)
+LIFT_READILY = 0.08       # a lift costs this (calibrated on Latin and Tamil: see docs/NOTES.md, pen lifts)
 LATIN = Profile(lift=LIFT_READILY)
 PRESETS = {"indic": INDIC, "latin": LATIN}

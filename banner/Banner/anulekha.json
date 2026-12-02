@@ -1,0 +1,56 @@
+{
+  "name": "Banner",
+  "fonts": [
+    {
+      "id": "ShantellSans-Light",
+      "file": "fonts/ShantellSans-Light.ttf",
+      "name": "ShantellSans-Light.ttf",
+      "added": "2026-12-02"
+    }
+  ],
+  "profile": {
+    "horizontal": "ltr",
+    "vertical": "ttb",
+    "weights": [
+      0.4,
+      0.4,
+      0.2
+    ],
+    "top_n": 5,
+    "close": 0.03,
+    "step_budget": 120000,
+    "lift": 0.08
+  },
+  "handwriting": {
+    "tempo": 480,
+    "sizeLaw": 0.5,
+    "ovSmooth": 0.65,
+    "ovSharp": 0.35,
+    "sigma": 0.45,
+    "peak": 0.55,
+    "cutDeg": 50,
+    "split": 1,
+    "lift": 1,
+    "pauses": 1,
+    "variation": 0,
+    "free": false,
+    "curve": 1,
+    "joinSmooth": 0.3,
+    "cornerDeg": 100,
+    "shake": 0,
+    "response": true,
+    "penWidth": 1.15,
+    "flat": false,
+    "nibAngle": 30,
+    "nibThin": 0.15,
+    "ovCusp": -1,
+    "ovJunction": -1,
+    "sigmaDown": 0,
+    "peakDown": 0,
+    "downSigma": 1,
+    "downMu": 1,
+    "tilt": 0,
+    "slant": 0,
+    "loop": 0
+  }
+}

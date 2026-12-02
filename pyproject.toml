@@ -8,6 +8,14 @@ version = "0.1.0"
 description = "Font ductus: reconstruct, and correct, the pen path of every glyph in a font"
 readme = "README.md"
 requires-python = ">=3.9"
+license = {text = "GPL-3.0-or-later"}
+classifiers = [
+    "License :: OSI Approved :: GNU General Public License v3 or later (GPLv3+)",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: JavaScript",
+    "Topic :: Text Processing :: Fonts",
+    "Topic :: Multimedia :: Graphics",
+]
 dependencies = ["numpy", "scipy", "fonttools"]
 
 [project.optional-dependencies]
@@ -22,4 +30,4 @@ anulekha = "anulekha.cli:main"
 where = ["src"]
 
 [tool.setuptools.package-data]
-anulekha = ["writer.js", "elements.js", "settings.json", "app/*"]
+anulekha = ["writer.js", "elements.js", "settings.json", "app/*", "vendor/harfbuzzjs/*"]

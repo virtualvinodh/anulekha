@@ -22,7 +22,7 @@ from importlib import resources
 from pathlib import Path
 
 LIB = resources.files(__package__)
-HARFBUZZ = Path(str(LIB)).parent.parent / "demo" / "vendor" / "harfbuzzjs"
+HARFBUZZ = Path(str(LIB)) / "vendor" / "harfbuzzjs"
 HB_FILES = ("index.mjs", "harfbuzz.js", "harfbuzz.wasm", "LICENSE")
 EUROPE = ("Latin", "Greek", "Cyrillic")
 PANGRAM = "The quick brown fox jumps over the lazy dog"
@@ -140,8 +140,25 @@ the files into a page of your own and paste this where the page should write:
 The hand: {hand}. Readers can pick another from the controls' hand menu{hands}.
 Settings on <anulekha-controls>: hand="NAME", speed="2" (½ to 8), outline="font" | "hand" | "off".
 
+Anulekha (anulekha/) is free software under the GNU GPL, version 3 or later (anulekha/LICENSE).
 HarfBuzz (harfbuzz/) is harfbuzzjs, under its own licence (harfbuzz/LICENSE).
 """
+
+
+def license_text():
+    """The GPL text that goes with the library in a kit: the repository's LICENSE (a source checkout),
+    else the installed distribution's copy, else None."""
+    here = Path(str(LIB)).parent.parent / "LICENSE"
+    if here.is_file(): return here.read_text(encoding="utf-8")
+    try:
+        from importlib.metadata import distribution
+        d = distribution("anulekha")
+        for n in ("licenses/LICENSE", "LICENSE"):
+            t = d.read_text(n)
+            if t: return t
+    except Exception:
+        pass
+    return None
 
 
 def groups(letters):
@@ -160,7 +177,7 @@ def build(package_bytes, manifest, hand=None, outline="auto", speed=1, texts=(),
     """The kit as zip bytes. hand: the name the page opens in (a saved hand of the package, or None:
     its Default)."""
     if not (HARFBUZZ / "index.mjs").is_file():
-        raise ValueError("HarfBuzz (demo/vendor/harfbuzzjs) is not here: the kit needs it (a source checkout has it)")
+        raise ValueError("HarfBuzz (the package's vendor/harfbuzzjs) is missing: the kit needs it")
     name, family = manifest.get("name") or "font", manifest.get("family") or manifest.get("name") or "font"
     letters = manifest.get("letters", "")
     text = sample_text(letters, texts, name)
@@ -183,6 +200,8 @@ def build(package_bytes, manifest, hand=None, outline="auto", speed=1, texts=(),
         z.writestr(root + f"{name}.anulekha", package_bytes)
         for f in ("writer.js", "elements.js"):
             z.writestr(root + "anulekha/" + f, LIB.joinpath(f).read_bytes())
+        lic = license_text()
+        if lic: z.writestr(root + "anulekha/LICENSE", lic)
         for f in HB_FILES:
             if (HARFBUZZ / f).is_file(): z.write(HARFBUZZ / f, root + "harfbuzz/" + f)
     return buf.getvalue()

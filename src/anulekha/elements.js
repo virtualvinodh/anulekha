@@ -1,4 +1,6 @@
 /* Anulekha elements: the writer (writer.js, load it first) as three custom elements.
+   Copyright (C) 2026 Vinodh Rajan Sampath. Free software under the GNU GPL, version 3 or later
+   (SPDX-License-Identifier: GPL-3.0-or-later); see LICENSE. No warranty.
 
      <anulekha-font name="f" data="#json-script-id | url" script="\u{11380}-\u{113FF}" family="MyFont"
                     src="MyFont.ttf" harfbuzz="harfbuzzjs/index.mjs"></anulekha-font>
@@ -284,7 +286,7 @@ body.anulekha-pen-mode anulekha-text[pen] :is(input[type="text"], textarea) { cu
   }
   const fontFor = el => {
     const n = el.getAttribute('font');
-    return n ? document.querySelector(`anulekha-font[name="${CSS.escape(n)}"]`) : document.querySelector('anulekha-font');
+    return n ? document.querySelector(`anulekha-font[name="${global.CSS.escape(n)}"]`) : document.querySelector('anulekha-font');
   };
 
   // ---- <anulekha-text> ----
@@ -397,7 +399,7 @@ body.anulekha-pen-mode anulekha-text[pen] :is(input[type="text"], textarea) { cu
 
   // ---- the pen ----
   const PEN_SKIP = 'button, input, select, textarea, label, summary, a, anulekha-controls, .ikd-pop';
-  const penHl = (global.CSS && CSS.highlights && typeof Highlight !== 'undefined') ? new Highlight() : null;
+  const penHl = (global.CSS && global.CSS.highlights && typeof Highlight !== 'undefined') ? new Highlight() : null;
   const writers = () => [...document.querySelectorAll('anulekha-font')].map(f => f._w).filter(Boolean);
   function setPen(on) {
     state.pen = !!on;
@@ -405,9 +407,9 @@ body.anulekha-pen-mode anulekha-text[pen] :is(input[type="text"], textarea) { cu
     refresh();
     if (state.pen) {
       document.querySelectorAll('anulekha-font').forEach(f => { const W = f.writer; if (W) W.ready().catch(() => {}); });
-      if (penHl) CSS.highlights.set('ikd-pen', penHl);
+      if (penHl) global.CSS.highlights.set('ikd-pen', penHl);
     } else {
-      if (penHl) { penHl.clear(); CSS.highlights.delete('ikd-pen'); }
+      if (penHl) { penHl.clear(); global.CSS.highlights.delete('ikd-pen'); }
       writers().forEach(W => W.closePopover());
     }
   }

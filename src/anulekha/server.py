@@ -46,8 +46,8 @@ from .profile import INDIC, Profile
 
 # the handwriting settings' limits (hard, the slider's span, step, why): one table for this check and the editor
 SETTINGS = json.loads(resources.files(__package__).joinpath("settings.json").read_text(encoding="utf-8"))
-# HarfBuzz for the sample page (/try): the repository's copy, beside the package in a source checkout
-HARFBUZZ = Path(str(resources.files(__package__))).parent.parent / "demo" / "vendor" / "harfbuzzjs"
+# HarfBuzz for the sample page (/try) and the site kit: harfbuzzjs, shipped with the package (vendor/)
+HARFBUZZ = Path(str(resources.files(__package__))) / "vendor" / "harfbuzzjs"
 
 FONT_EXT = (".ttf", ".otf")
 
@@ -281,6 +281,31 @@ class Store:
 
     def bdir(self, pid, fid):
         return os.path.join(self.pdir(pid), "build", fid)
+
+    def teaser(self, pid, fid=None):
+        """The start page's card for a project: a mini package of the first letters of a font's own
+        script (package.teaser), kept in build/<font>/teaser.anulekha while the pen paths, the hands and
+        the font are the same. fid None: the first font with pen paths. -> (fid, text, path) or None."""
+        from .package import teaser
+        m = self.meta(pid)
+        for f in m.get("fonts", []):
+            if fid and f["id"] != fid: continue
+            bd = self.bdir(pid, f["id"])
+            dp = os.path.join(bd, "ductus.json")
+            if not os.path.exists(dp): continue
+            fp = os.path.join(self.pdir(pid), f["file"])
+            key = [1, os.path.getmtime(dp), os.path.getsize(dp), os.path.getmtime(os.path.join(self.pdir(pid), "anulekha.json")),
+                   os.path.getmtime(fp) if os.path.exists(fp) else 0]
+            zp, jp = os.path.join(bd, "teaser.anulekha"), os.path.join(bd, "teaser.json")
+            if os.path.exists(zp) and os.path.exists(jp):
+                with open(jp, encoding="utf-8") as fh: old = json.load(fh)
+                if old.get("key") == key: return f["id"], old["text"], zp
+            data, text = teaser(self.pdir(pid), f["id"])
+            with open(zp + ".tmp", "wb") as fh: fh.write(data)
+            os.replace(zp + ".tmp", zp)
+            with open(jp, "w", encoding="utf-8") as fh: json.dump(dict(key=key, text=text), fh, ensure_ascii=False)
+            return f["id"], text, zp
+        return None
 
     # reviewed: the glyphs looked at and found right as they are (the editor's "Looks right")
     # miniatures: {smaller glyph: the glyph it is a miniature of}, links confirmed by hand (the
@@ -564,10 +589,14 @@ def make_handler(store):
                 return self.send_file(app_dir.joinpath("index.html").read_bytes(), "text/html; charset=utf-8")
             if method == "GET" and path == "/lib/settings.json":
                 return self.send_file(pkg.joinpath("settings.json").read_bytes(), "application/json")
+            if method == "GET" and path in ("/lib/banner.anulekha", "/lib/banner-OFL.txt"):
+                # the start page's banner (scripts/make_banner.py)
+                f = app_dir.joinpath(path[5:])
+                return self.send_file(f.read_bytes(), "application/zip" if path.endswith(".anulekha") else "text/plain; charset=utf-8")
             if method == "GET" and path in ("/lib/writer.js", "/lib/elements.js"):
                 return self.send_file(pkg.joinpath(path[5:]).read_bytes(), "text/javascript; charset=utf-8")
-            # the sample page for a font (?project=ID&font=ID) and the HarfBuzz it shapes with (the
-            # repository's demo/vendor copy: there in a source checkout)
+            # the sample page for a font (?project=ID&font=ID) and the HarfBuzz it shapes with (the package's
+            # vendor/harfbuzzjs)
             if method == "GET" and path in ("/try", "/try/"):
                 return self.send_file(app_dir.joinpath("try.html").read_bytes(), "text/html; charset=utf-8")
             if method == "GET" and path.startswith("/lib/harfbuzz/"):
@@ -575,7 +604,7 @@ def make_handler(store):
                 types = {"index.mjs": "text/javascript; charset=utf-8", "harfbuzz.js": "text/javascript; charset=utf-8", "harfbuzz.wasm": "application/wasm"}
                 f = HARFBUZZ / name
                 if name not in types or not f.is_file():
-                    return self.send_json({"error": "HarfBuzz is not here (demo/vendor/harfbuzzjs)"}, 404)
+                    return self.send_json({"error": "HarfBuzz is not here (vendor/harfbuzzjs)"}, 404)
                 return self.send_file(f.read_bytes(), types[name])
             parts = [unquote(p) for p in path.strip("/").split("/")]
             if parts[:2] != ["api", "projects"]:
@@ -592,6 +621,9 @@ def make_handler(store):
                     m = store.meta(pid)
                     return self.send_json(dict(id=pid, name=m.get("name", pid), profile=m.get("profile"), handwriting=m.get("handwriting", {}), hands=m.get("hands", []), defaultHand=m.get("defaultHand"),
                                                fonts=[store.font_info(pid, f) for f in m.get("fonts", [])]))
+                if parts[1:] == ["teaser"] and method == "GET":
+                    t = store.teaser(pid)
+                    return self.send_json(dict(font=t[0], text=t[1]) if t else dict(font=None))
                 if parts[1:] == ["texts"]:
                     if method == "GET": return self.send_json(store.texts(pid))
                     if method == "POST":
@@ -645,6 +677,10 @@ def make_handler(store):
                         with open(gi + ".tmp", "w", encoding="utf-8") as fh: json.dump(info, fh, ensure_ascii=False, separators=(",", ":"))
                         os.replace(gi + ".tmp", gi)
                         return self.send_json(info)
+                    if rest == ["teaser.anulekha"] and method == "GET":
+                        t = store.teaser(pid, fid)
+                        if not t: return self.send_json({"error": "pen paths not computed yet"}, 404)
+                        return self.send_file(open(t[2], "rb").read(), "application/zip")
                     if rest == ["file"] and method == "GET":
                         p = store.fpath(pid, fid)
                         if os.path.isdir(p): p = os.path.join(bd, "compiled.ttf")     # a UFO: its compiled copy, if any

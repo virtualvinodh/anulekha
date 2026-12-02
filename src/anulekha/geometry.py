@@ -9,7 +9,7 @@ corner at the spur's tip, and wherever the centreline turns sharply (SHARP_DEG, 
 a tight curve) it is cut at a corner node, placed where the two arms' lines meet; each piece is
 smoothed on its own, so the corner stays sharp. The cut edges' first pieces keep their ids, the
 others get new ones after the last ("parts": {edge id: [ids in order]}). Lines run straight into
-junctions (thinning bends them there), and a junction moves to where they meet. CORRECTIONS.md
+junctions (thinning bends them there), and a junction moves to where they meet. docs/CORRECTIONS.md
 lists every correction, with its numbers and what it was measured to do.
 
     build_graph(glyphset, gname, chain) -> {"nodes", "edges", "width", "merged", "parts"} | None

@@ -19,11 +19,17 @@ the library's own when none is marked); "hands" the ones it offers. A page loads
                                                     the library's own (the Handwriting panel's
                                                     settings are the workbench, never published)
     read(path) -> {"manifest", "ductus", "hands", "font": bytes}
+    mini(font_path, ductus, text, out_path=None, ...)   a package for one text only: the font cut
+                                                    down to the glyphs that write it (fontTools'
+                                                    subsetter, every feature kept), their pen paths
+    teaser(project_dir, font_id, n=5)               a mini package of the first n letters of a project
+                                                    font's own script (the editor's start page)
 """
 import io
 import json
 import os
 import time
+import unicodedata
 import zipfile
 
 from .compact import page_data
@@ -109,6 +115,62 @@ def from_project(project_dir, font_id, out_path=None):
     dname, dsettings = project_default(meta)
     return build(path, ductus, out_path, hands=meta.get("hands", []), default=dsettings, default_name=dname,
                  name=font_id, project=meta.get("name"))
+
+
+def mini(font_path, ductus, text, out_path=None, **kw):
+    """A package that writes only text: the font cut down to the glyphs that text shapes into (with
+    every OpenType feature, so it shapes as in the whole font; its name table kept, licence included),
+    and only their pen paths. kw: as build (hands, default, name, family, ...)."""
+    import tempfile
+    from fontTools import subset
+    from fontTools.ttLib import TTFont
+    opts = subset.Options()
+    opts.layout_features = ["*"]
+    opts.glyph_names = True
+    opts.name_IDs = ["*"]
+    opts.name_languages = ["*"]
+    opts.notdef_outline = True
+    font = TTFont(font_path)
+    sub = subset.Subsetter(opts)
+    sub.populate(text=text)
+    sub.subset(font)
+    keep = set(font.getGlyphOrder())
+    d = dict(ductus, glyphs={k: g for k, g in ductus.get("glyphs", {}).items() if g.get("glyph", k) in keep})
+    ext = os.path.splitext(font_path)[1].lower() or ".ttf"
+    with tempfile.TemporaryDirectory() as tmp:
+        cut = os.path.join(tmp, "font" + ext)
+        font.save(cut)
+        kw.setdefault("name", os.path.splitext(os.path.basename(font_path))[0])
+        return build(cut, d, out_path, **kw)
+
+
+def teaser(project_dir, font_id, n=5):
+    """(package bytes, text): the first n letters of the font's own script (sitekit.main_script:
+    letters before signs), written in the project's ★ hand, as a mini package."""
+    from .sitekit import main_script
+    with open(os.path.join(project_dir, "anulekha.json"), encoding="utf-8") as f:
+        meta = json.load(f)
+    font = next((x for x in meta.get("fonts", []) if x["id"] == font_id), None)
+    if not font:
+        raise KeyError(f"no font {font_id!r} in the project")
+    bdir = os.path.join(project_dir, "build", font_id)
+    dp = os.path.join(bdir, "ductus.json")
+    if not os.path.exists(dp):
+        raise ValueError(f"{font_id}: pen paths not computed yet")
+    with open(dp, encoding="utf-8") as f:
+        ductus = json.load(f)
+    _, letters = _letters(ductus)
+    _, own = main_script(letters, font_id)
+    named = lambda c, w: w in unicodedata.name(c, "")                  # letters (not ஃ, a sign), else no marks, else any
+    text = "".join(c for c in own if named(c, "LETTER"))[:n] or "".join(c for c in own if not unicodedata.category(c).startswith("M"))[:n] \
+        or "".join(own[:n])
+    path = os.path.join(project_dir, font["file"])
+    if os.path.isdir(path):
+        from .units import compile_ufo
+        path = compile_ufo(path, bdir)
+    dname, dsettings = project_default(meta)
+    data = mini(path, ductus, text, None, default=dsettings, default_name=dname, name=font_id, project=meta.get("name"))
+    return data, text
 
 
 def read(path):

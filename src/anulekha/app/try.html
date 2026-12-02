@@ -123,7 +123,7 @@
     let data = null;
     try { data = await fontEl.load(); } catch (e) { status('No package: ' + (e.message || e) + ' (has the font been computed? Compute in the editor first.)', true); return; }
     if (!data) { status('No package for this font: compute its pen paths in the editor first.', true); return; }
-    if (!(await fetch('/lib/harfbuzz/index.mjs')).ok) status('HarfBuzz is not available from the server (demo/vendor/harfbuzzjs), so text cannot be shaped.', true);
+    if (!(await fetch('/lib/harfbuzz/index.mjs')).ok) status('HarfBuzz is not available from the server (vendor/harfbuzzjs in the package), so text cannot be shaped.', true);
     $('page').hidden = false;
 
     // ---- the text: remembered per font in this browser; the project's texts to load

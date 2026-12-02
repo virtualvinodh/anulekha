@@ -1,0 +1,597 @@
+# Working on Anulekha
+
+Anulekha (अनुलेख, "tracing") reconstructs the **ductus** of a font (how each glyph is written:
+stroke order, direction, pen lifts) and writes text with it on web pages, with a model of how a
+hand moves. It began inside the Ikshu Tulu-Tigalari font repository
+(`~/personal/ikshu-tulu-tigalari`) and was moved out as its own package; Ikshu now uses it.
+The owner wrote the PhD thesis this is based on (Sampath 2016, ductus reconstruction); the
+method, the cost formula and the up / down stroke primitives come from it.
+
+`README.md` introduces it (for the public), `docs/DOCUMENTATION.md` documents usage in full
+(the old README, 2026-12-02). This file (`docs/NOTES.md`; the root `CLAUDE.md` only imports it) is **how to work here, the decisions made and why, and
+where things stand** (written 2026-11-25 from a long session that built most of it).
+
+## Working conventions (from the owner)
+
+- **Never commit or push unless asked.** "commit" and "commit and push" are different requests.
+  Work is often left uncommitted across several turns on purpose.
+- **Commit before a major change** (refactor, restructure, large feature), or at least ask first.
+- **"report"** means: answer / propose, do not implement yet. "do it" / "yeah" means implement.
+- When proposing, give a clear recommendation; explain plainly (the owner prefers step-by-step
+  explanations with a concrete example when something is confusing).
+- Keep the owner's email and personal details out of anything sent to outside services.
+- Commit messages end with the attribution line the session gives.
+- **There is no git remote yet.** Ikshu's committed page depends on Anulekha, so Anulekha needs a
+  GitHub remote before Ikshu is useful to anyone else (not done; ask before creating one,
+  public or private).
+- **Licence: GPL-3.0-or-later** (the owner's choice, 2026-12-02): `LICENSE`, `pyproject.toml`, a header in
+  writer.js / elements.js (they are copied into other people's pages), and the site kit carries
+  `anulekha/LICENSE` (`sitekit.license_text`). harfbuzzjs keeps its own (MIT-style) licence.
+
+## Environment
+
+- Python: the venv at `~/personal/ikshu-tulu-tigalari/tools/.venv` has Anulekha installed
+  editable (`pip install -e ~/personal/anulekha`), plus fontTools, ufoLib2, ufo2ft, uharfbuzz,
+  numpy, scipy, playwright (chromium installed), Pillow. Use it:
+  `source ~/personal/ikshu-tulu-tigalari/tools/.venv/bin/activate`.
+- Node 22 is available (used for fast tests of `writer.js` outside a browser).
+- Servers the owner keeps running (do not kill them by pattern; kill by port/PID only):
+  - `anulekha serve --port 8791` — the editor, projects in `~/anulekha-projects`
+    (Ikshu, Ikshu-old, Grantha). Restart it after changing Python server code
+    (`server.py`, `package.py`, analysis modules); `app/index.html`, `writer.js` and
+    `elements.js` are read fresh per request.
+  - `python3 -m http.server 8790` in `~/personal/anulekha` — the demo at `/demo/`.
+  - Ikshu's build server on 8765 — not ours, leave it alone.
+- For tests: run a second editor on **8792** against a **scratch copy** of a project
+  (`cp -R ~/anulekha-projects/Ikshu <scratch>/projects/`), never the owner's real projects.
+  Scripts that use the process pool (Compute) must run from a `.py` file, not stdin (spawn).
+
+## Layout
+
+```
+src/anulekha/
+  geometry.py   outline -> raster -> Zhang-Suen skeleton -> centreline graph; dots
+  paths.py      search (branch and bound over Euler walks + retraces), rank, analyse, finalize
+  minis.py      miniatures: glyphs whose centreline is another's, smaller (structure only)
+  graph.py      split points, join (a mark's centreline onto its base), rewrite, edit (skeleton edits)
+  profile.py    writing habits (Profile: weights, direction, top_n, close, step_budget)
+  compact.py    ductus.json -> the compact page format; page_data(font, d)
+  build.py      the editor's Compute (parallel, cached by ALGO + profile + outline)
+  units.py      "written as one": syllables from the project's texts, HarfBuzz clusters, GPOS
+  package.py    the .anulekha package (build, from_project, read)
+  scripts.py    each glyph's scripts (its character's, else by the font's substitutions) and Unicode names
+  sitekit.py    a site kit (Put on a site): page + package + library + HarfBuzz in one zip, and the snippet
+  server.py     anulekha serve: projects, fonts, fixes, texts, hands, package, API
+  cli.py        anulekha serve | anulekha package
+  app/index.html  the editor (one file)
+  writer.js     the page writer: layout with HarfBuzz, reveal, players, motion model
+  elements.js   <anulekha-font>, <anulekha-text>, <anulekha-controls>
+  vendor/harfbuzzjs/  HarfBuzz for Try it, the site kit and the demo (shipped with the package)
+demo/           demo page + build_demo.py (makes demo/out/demo.anulekha)
+docs/           DOCUMENTATION.md (full usage), NOTES.md (this), CORRECTIONS.md, CHANGES.md (behaviour changes: what, why, how, measured)
+scripts/        make_banner.py (the start page's banner: app/banner.anulekha + banner-OFL.txt)
+banner/         the banner's internal project (Banner: the font cut down to the word, fixes, habits; OFL.txt)
+```
+
+`ALGO` (in `__init__.py` and `build.py`, now **11**) must be bumped whenever the analysis output
+changes, so caches recompute.
+
+## The method (analysis)
+
+Outline -> nonzero raster -> skeleton -> graph (nodes, edges, stroke width) -> every walk that
+covers every edge (Euler + retraces) ranked by **cost = w1·extra travel + w2·turning +
+w3·direction** (thesis eq. 3.3; Indic weights 0.4 / 0.4 / 0.2). Direction: half for the start
+corner, half for movement against the writing direction. Paths are cut into **primitives** where
+the vertical movement reverses (up / down strokes). Pieces: lower build level first, then longer.
+
+**Dots** (ALGO 9): a piece of ink with no centreline, or one shorter than DOT (1.0) × stroke
+width, with radius ≥ SPECK (0.3 × width) and filling ≥ ROUND (60 %) of its bounding box, becomes a
+tiny edge across its centre carrying `dot: radius`. Dots come after their glyph's strokes; ≥ 4
+dots round a common centre go round it from the top (dotted circle). In compact data the radius
+is the edge's 5th element. Known: ";" comes out comma first (fixable per font).
+
+**Corners** (ALGO 10, 2026-11-26; the owner: "sharp turns are very important for handwriting").
+Before, a corner was only a bend inside an edge, rounded by `smooth()`; a pointed apex thinned
+into a junction + short spur, so the pen walked out to the tip and back (W, N, 3, and the tabs
+where two arches meet in many Tigalari letters), or, with the spur pruned, the apex was cut off
+(M's peaks ~1 width short). Now (geometry.py):
+- **Apex**: a spur < APEX_SPUR 1.5 widths at a 3-way junction whose other two edges leave < 100°
+  apart, the spur pointing within 35° of straight out between them -> spur and junction go, the
+  arms join in a corner **at the spur's tip** (what the owner's manual Merge did). Ikshu's tabs are
+  real ink (design), not noise; at first the corner was put where the arms' lines meet and missed
+  them (curved arches): apex corners always go to the tip.
+- **Corner**: on each edge's raw (unsmoothed) chain, turn over ±1.5 w ≥ SHARP_DEG 75°, with ≥ 45 %
+  of it within ±0.5 w and ≥ 75 % of the turn over ±3 w (a corner, not a tight curve), ≥ 1 w from
+  the ends. Placed where lines fitted to the arms (0.75–2 w out) meet, within 1.5 w, else as far
+  towards it as stays 0.4 w inside the ink (blunt points; a sharp mitre's corner is ~0.5 w deep).
+- Edges are cut there (node kind `corner`), each piece smoothed on its own (ends fixed: the corner
+  stays sharp). Ids: the analysis's ids as before, first piece keeps its id, others get new ones
+  after the last, like split points; `parts` -> the analysis's `cornerParts` (kept in the
+  editor's entries), so a fix path saved over the uncut edges is read through it (finalize).
+- The search walks `fold_corners(g)` (corners folded back; they offer no choice and turn the same
+  in every walk), then expands paths: guesses as before (Ikshu, 1,511 glyphs: 1,179 identical,
+  10 #1 changes, nearly all exact cost ties; 278 shape changes from apexes).
+- Compact data: `cn` = corner node ids. writer.js `cornerPoints(edges, stroke, cn)` gives a
+  stroke's points with `.corners` (arc lengths), carried by `segmentStroke` to `motion`: a corner
+  always ends a movement (unless cutDeg is 180), and in free hand a join at a corner is never
+  smoothed (whatever cornerDeg). Data without `cn` behaves exactly as before (checked: 1,685 font
+  form + 169 free-hand strokes identical). Free hand at corners: Z cut the corner by 0.6 w, M 0.8,
+  R 0.23 -> all ~0.1 w.
+- Measured on Ikshu (generate_ductus on a copy): 750 / 1,274 glyphs have corners, 271 changed
+  shape (apex), retrace flags 844 -> 709, worth checking 216 -> 170.
+- Not converted: a spur that fails the apex test stays (e.g. one in aatutg.alt4); Merge it by hand.
+- **Junctions** (ALGO 11, 2026-11-26; the owner: lines bend into junctions, "make them straight";
+  measured first on Tigalari, then automatic + by hand): each straight line into a junction runs
+  straight in, the junction moves to where they meet (`_straighten_junctions`); curved lines keep
+  their curve. The Corner edit on a junction straightens it by force (`graph._straighten`).
+  **docs/CORRECTIONS.md** is the record of every correction (thinning, nodes, loops, corners,
+  junctions, dots, hand edits) with numbers and measurements: keep it up to date.
+- **By hand** (2026-11-26): the skeleton edit `{"op": "corner", "at"}` (editor tool Corner, key C).
+  At a node within CORNER_HIT 0.5 w: two edges -> made sharp (`_sharpen`: lines fitted to the arms
+  0.75–2 w out meet there if they turn ≥ 30° and it moves ≤ 1 w; the first 0.75 w runs straight to
+  it); a junction or a loop's own node -> `"sharp": True` (kept through as_graph / rank; compact
+  `cn` lists corners and sharp nodes, so the hand treats them alike; not folded). Else a place on
+  the line within 1 w is cut there and made a sharp corner. On a corner (the analysis's too) or a
+  sharp node it undoes: the two edges join, the turn rounded (`_join_at(soften=w)`: a quadratic
+  over 0.75 w each side); Delete on a corner rounds it too. The editor sends a node's own position
+  (or the nearest point on the line), so the op finds what was clicked; corners drawn as small
+  squares.
+
+## The motion model (how the pen moves)
+
+Every stroke is a **lognormal speed pulse**; pulses overlap and are **added as vectors** along
+the path (Plamondon's sigma-lognormal model). Two modes:
+
+- **Pinned** (default): the pen stays on the font's centreline; the model only sets speed.
+  Each pulse's amplitude D is fitted so each stretch between "meeting points" (the slowest moment
+  between two pulses' peaks) comes out at its length. If that fit oscillates (heavy overlap), it is
+  redone with held meeting points and damped (sqrt) steps; if still > 5 % off, one even time
+  stretch for the whole stroke (so speed never jumps). A pulse never peaks before the previous one.
+- **Free hand** (`free: true`): the model draws the letter. Each stroke is cut into movements that
+  one circular arc fits (ARC_TOL 0.6 × width); θs, Δθ and D per movement are fitted by
+  Levenberg-Marquardt to the stroke written in the default hand (cached per stroke), with a
+  second aim: **smooth joins** (weight `10^(-2 + 2.5·joinSmooth)`, default joinSmooth 0.3;
+  joins where the font turns ≥ `cornerDeg` (100°) are corners, left alone). Without it the fitted
+  directions at joins were a median 54° apart, hidden by overlap. Drawn every 1 ms; pen width
+  `HAND_PEN` 1.15 × stroke width (measured: same ink as the font).
+
+**What is the model and what is ours** (this confused us for a while; keep it straight):
+
+| Setting | From the model? |
+|---|---|
+| σ (pulse spread / shape), μ (delay, a time scale) | yes |
+| D, θs, θe per stroke (table) | yes (fitted from the font in free hand) |
+| overlap of pulses adding up | yes ("ligation") |
+| Tempo (480 ms × √(L/300)), "Bigger takes longer" (√L), Flow (overlap %) | **no: Anulekha's rules** for making start times (t0) and durations, which the model would fit from pen recordings |
+
+The model has isochrony built in (duration independent of D): sizeLaw 0 matches it.
+
+**Keep the start times** (`response`, default **on**): t0 comes from Tempo and Flow as if σ and μ
+were default; σ and μ then change only the strokes, so they change the **overlap** (slower ->
+more overlap, smoother, rounder; quicker -> pauses between strokes). Off: each start waits for the
+changed stroke, so overlap stays at Flow and μ acts like a second Tempo. At default σ and μ both
+are identical. It does not modify the model; it chooses how we generate its t0 input.
+
+σ: rise time is kept, larger σ draws out the ending (`pulseShape`, `tm`); μ scales time. In free
+hand with the box on, σ and μ are strong shape controls (σ 0.7 moves the letter a median 0.9
+stroke widths); with it off they barely change shape.
+
+Other hand settings (`writer.js` STYLE): sizeLaw, ovSmooth/ovSharp (Flow), cutDeg, split, lift,
+pauses, variation (slow AR(1) drift at joins, shared by both movements), shake (fresh turns,
+high-passed so the line wobbles without wandering), curve (bends tighter/wider, stroke keeps its
+length), tilt (every θ turned), slant (a shear, `Anulekha.lean`), sigmaDown/peakDown (down-strokes'
+own σ, μ; 0 = linked, see **Up / down link**), joinSmooth, cornerDeg, loop. Dots: a tap of `DOT_TIME` (0.55) × a short movement's time.
+
+**Retrace loop** (`loop`, stroke widths, hand variants only; 2026-11-26): `cornerPoints` finds each
+back-and-forth in a stroke (an edge then its reverse, extended outwards: out s0..s1, back s1..s2);
+`loopLine` makes the line the free hand fits go round: a half circle of diameter d at the turn,
+then the way back offset by d, easing onto the line over its last ≤ 2 widths; the side is the one
+the pen turns to after s2 (at a stroke's end: away from where it came). Skipped where either leg is
+shorter than 2d. Same-direction retraces (R's bar walked twice) are not loops. The pen is 1.15 w
+wide, so a loop shows open from ~1.3.
+
+**Per-letter settings** (`letters`: {glyph name: {setting: value}} inside a hand's settings;
+2026-11-26, the owner chose "each hand keeps its own"): `Anulekha.letterStyle(hand, name)` puts them
+on top; `reveal` takes each placement's own hand (pauses, tilt, slant, motion, air time; units by
+unit name), and `handStyle` keeps `letters` for font-form hands (only FONT_FORM keys then apply).
+The editor's timeline does the same. The server checks them like any setting (`LETTERS_MAX`).
+
+Lessons from getting here (don't repeat): scaling every turn curls letters (headings integrate);
+independent per-movement jitter kinks joins; fixed pulse durations made large σ spiky (σ must
+keep the rise time); stretching time per segment made speed jump.
+
+## Hands
+
+- **Two kinds** (decided 2026-11-25). **Font form**: traces the font's outline; only settings that
+  change the speed and never the shape apply (`Anulekha.FONT_FORM`: tempo, cutDeg, split, lift,
+  pauses; `handStyle()` resets the rest to STYLE inside `motion`/`airTime`/`setStyle`). Why: flow,
+  σ, μ, sizeLaw, down-strokes, variation also move the free-hand line (measured, median 0.1–0.9
+  stroke widths), so applying their timing to the fixed outline would time it with a pen that writes
+  a different letter (the owner's objection). STYLE is what the free hand is fitted to, so font
+  form's speed is that of a pen that writes the outline. **Hand variants** (`free: true` in the
+  hand's settings): every setting; the model draws. The ★ Default is always font form (server
+  refuses ★ on a variant). Possible later: refit D/θ per hand so flow/σ could return to font form
+  consistently (not started; measure fit error first).
+- **Presets** live in the library (`Anulekha.PRESETS`: Fluent, Careful = font form (speed, lifts,
+  pauses, cuts only); Unsteady = variant).
+- **Saved hands** are per project (`anulekha.json` `hands`), with save as / rename / delete /
+  export / import in the editor.
+- **The Default of pages** is the saved hand marked **★** (`defaultHand`), else the library's
+  own. The Handwriting panel's slider settings (`handwriting`) are the **workbench**: saved, never
+  published. (We first published the workbench as the Default, which silently made Ikshu's page
+  75 % slower; that is why ★ exists.)
+
+## Packages and pages
+
+- **`.anulekha`** = zip: `manifest.json` (name, project, font, family, script, letters, default,
+  defaultHand, hands, counts), `font.ttf`, `ductus.json` (page_data + script + letters),
+  `hands.json`. Every character with a pen path is in script/letters, Latin too (we once
+  excluded ≤ U+007F; that broke Latin fonts).
+- Made by the editor's **Export package**, `anulekha package --project DIR --font ID -o X`, or
+  `anulekha package FONT DUCTUS_JSON -o X [--hands F]`.
+- A page: `<anulekha-font package="X.anulekha" register="Family" family="Family"
+  harfbuzz=".../index.mjs" presets>`; the library unzips it with `DecompressionStream`. A page
+  opened from disk can't fetch, so it carries the zip inside: `package="#script-id"`.
+- The hand menu (when the font offers more than Default): Default, then optgroups **Font form** /
+  **Hand variants**. Picking a variant shows the text in the hand (`W.showHand(root)`: real text
+  invisible underneath), drawn progressively: measure all, then on-screen words first, ~12 ms
+  slices, each word replaced in place, a thin bar on the controls (`anulekha-show-progress`);
+  drawings cached per hand (last 4, cloned `<g>`s; variants only: font form uses masks with ids);
+  hidden tabs skip and redraw when their size changes. The controls' **outline** menu (the writer's `guide`; replaced the
+  Font form button; `fontEl.fontForm` remains as script API only): font form hands Font form / None,
+  variants Font form / Hand / None; defaults auto (font form: font, variant: hand), picks kept per
+  kind on the anulekha-text (`pickGuide`). Menus are custom popups (`menu()` in elements.js), not
+  `<select>` (its list can't be themed). Controls attributes / properties: hand (the reader's
+  remembered pick wins), outline (`guide` still read), speed. Named outline, not guide: Ikshu's page
+  has its own unrelated "Guide: Word/Syllable". A variant's writing
+  ends in the still view, the writing's layer kept until that view has drawn (`view.whenDone`).
+  The old `free` attribute on controls is ignored. Measured on Ikshu's Sample Texts (120 words):
+  ~3.5 s, first words ~0.1 s, back to a drawn hand ~0.6–0.9 s, longest stall ~0.4 s (one long
+  syllable's first fit).
+
+## Skeleton edits (2026-11-25)
+
+A glyph fix may carry `"graph": [{op: delete|merge|move|corner, at, with|to}]`, applied by `graph.edit`
+to the centreline as found, then `rank(as_graph(...))` again (`build.edited`). Nodes are named by
+position (nearest within 1 stroke width; the editor hits within 0.8), never by id. An edited glyph's
+ductus.json entry keeps the original in `base` (nodes, edges, candidates, searchFlags) plus
+`graphEdits` / `graphProblems` (compact: `ge`, `gx`); refinalize and Compute always edit the base.
+A fix of splits and/or graph without a path means guess #1, broken at the split points
+(`graph.lift_breaks`). Editing drops the fix's path/candidate (they name edge ids). After an edit a
+node left with two edges is dissolved only if the line runs on through it (turn < SMOOTH_DEG 45°),
+else kept as kind `corner` (owner, eetutg.alt1: deleting a spur fused e1 into a new e6 and "lost"
+it); an explicit delete of a two-edge node still joins them. Merge of an end with a junction goes to
+the end's place (the junction keeps its id); `"to"` (optional) places a merge (a node dropped on
+another in Move). Modes are off by default, not sticky (Esc, another glyph), with a banner; only
+presses on a node go to the mode (the owner had lost tracing and double-click splits to a mode left
+on; two accidental saved moves in u11380 / u11392 came from that). Merge removes
+an edge between the two nodes if shorter than 1.5 widths **or no longer than 1.2 × their distance**
+(the analysis already joins junctions closer than BRIDGE 1.5, so the spec's 1.5 alone never fired);
+a curve stays as a loop. Move bends each edge with a smoothstep falloff over min(half the edge,
+3 widths) (`_bend_end`, mirrored in the editor's `duBendEnd` for the live drag). No edits: output
+identical (checked: refinalize over the Ikshu project, Ikshu's own ductus.json byte-identical).
+`POST …/fonts/F/graph {glyph, graph}` previews (not saved); `…/preview` takes `graph` too. Not
+for units (they pick glyph edits up at Compute). ALGO not bumped: the cache holds the unedited
+analysis.
+
+**Node** (2026-12-02; the owner: A "needs a retrace", so a node in the middle of the arch): the skeleton edit `{"op": "node",
+"at"}` (`graph._node`, editor tool Node, key O, ◎). On a line: cut there, a node of kind `node` with `"stop": True`, no turn
+made. On a two-edge node (a corner): marked `stop`, staying a corner. On a stop node: undone (a `node` joined into its line
+again). Why a new kind: the search walks `fold_corners(g)`, which folds every corner away, so a Corner on a line gave the pen
+no place to turn back; `fold_corners` now skips `stop` nodes, and the final kinds keep `node` (not `corner`: the hand does not
+end a movement there; compact `cn` leaves it out). `stop` is carried by rank's output and `as_graph`; compact lists stop nodes
+as `sn` (the editor draws a ring); an edit's clean-up never dissolves one. The guesses start strokes at ends, so they do not
+start at a node: the retrace comes from Trace (checked: a traced A.alt2 in Shantell, top -> left foot -> back up -> right foot,
+then the bar, is recorded as [["e1-","e5-","e5+","e1+","e7+","e6-"],["e4+","e2+","e3-"]] and finalizes with no error). Costs of
+the same walk change a little with the node in place (Shantell A.alt2 #1 0.206 -> 0.234). Glyphs without a node op: unchanged.
+Written up in docs/CHANGES.md.
+
+## The editor (anulekha serve)
+
+Projects (folders with `anulekha.json`, `fonts/`, `fixes/<font>.json`, `texts/`, `categories/`,
+`build/<font>/`). Drop TTF / OTF / zipped UFO; Compute (parallel, cached); grid with one shared
+scale per font (5th-95th percentile frame) and a Size slider; categories (drag selected glyphs);
+**Miniatures** (2026-11-30; the owner: "use the structural forms", not names or components): `minis.find`
+on the computed centrelines (an edited glyph's `base`): 160 points along each, normalised to its box; shortlist
+by a 12x12 picture; mean nearest distance both ways < MAX_D 0.035 box units; smaller < 0.9 by area; aspect
+0.6–1.67; dots / bars / specks left out (length < 6 w, < 2 edges, box side < 2 w). Checked on Ikshu against its
+541 single scaled components: 505 / 507 findable, 39 extra (some real); right pairs d median 0.007. Grantha
+(CFF, redrawn subjoined forms ~0.65, heavier strokes; the picture and outline tests found nothing): 42 in
+U+E170–E1FF, plus capitals -> small letters and a few look-alikes, hence confirmation. `GET …/miniatures`
+(cached by ductus.json's mtime); the Miniatures tab (✓ / ✗ / Confirm all), fixes `miniatures` {small: big},
+`notMiniatures` ["small>big"]. By hand: `?glyph=NAME` (`minis.suggest`: the closest bigger shapes, no
+threshold, every glyph with a centreline: `clouds(strict=False)`), `?pair=SMALL>BIG` (`minis.measure`); the
+editor's `pickGlyph` dialog (suggestions + search), the workspace's line (`duMiniLine`: miniature of / its
+miniatures / Miniature of…), the tab's + Add a pair and "added by hand" rows. **Following** (step 3, `build.follow`): a confirmed miniature with no own fix (`followers(doc)`, bigs first)
+takes the big glyph's fix: graph ops' and split points' positions through scale + shift (`minis.measure` of the
+two clouds as found); the path: each used big edge -> the small edge its carried line lies along (≤ FOLLOW_TOL
+0.5 w, one to one), kept only if it **draws** like the big path (a loop's way round is only seen drawn), else
+the small's own guess that draws so, else guess #1 + `followNote`. Same as its guess #1 (no splits): no fix
+kept. Entry fields follows / followFix / followNote (compact fo / ff / fn). compute(): after the entries,
+before units; refinalize: the followers of the names (and of changed links: server). Measured with every found
+pair confirmed: Ikshu 487 / 544 carried (all checked drawn), 57 not (mostly skeletons differing: junctions
+merged in the small); Grantha 60 / 98. Editor: `duEff(n)` = own fix || DU[n].ff for every display read;
+`duOps` reads it too, so an edit starts from the followed fix and becomes the glyph's own. No links: output
+byte-identical. Possible later: a Python port of the editor's trace snapper for the 57 that differ.
+**Try it ↗** (2026-11-30): `app/try.html` at `/try?project=&font=` (read fresh per request; no
+query: a font picker), the font's package from `…/package`, the library from `/lib/`, HarfBuzz from
+`/lib/harfbuzz/` (served from the package's `vendor/harfbuzzjs`). Write
+writes only the text box's output (`write="#output"`); the pen works on the letter grid too. The
+font's own script = the 128-character block with most letters, Latin / Latin-1 / general
+punctuation only if nothing else.
+the font page (2026-11-26, the owner's layout; 2026-12-01: "make the top panel a side panel", to scroll the settings
+while trying them): from 1180 px the Handwriting (`#handbar`) is a left column of its own, sticky, scrolling by itself
+(folded: only its heading, the grid widens), else on top as before (settings left, sliders in columns), the grid in the middle, and beside it the letter clicked
+(`#letter`: its preview, the hand's preview moved here, played at once on a click and on picking a
+guess; tabs Path (first, the default: chips + guesses to pick + Save fixes) and Hand = its own
+settings in the hand being edited; `HAND.from` is the saved hand last taken
+up, for "Save to …"). Cards: click = that letter, double-click / Enter = the workspace, Cmd/Shift-click
+= select for categories, hover = arrows on each edge walked (40 % along, so both ways show apart)
+and numbered start dots, then (180 ms) it plays once in the current hand (`cardPlay`, the editor's
+`animate` into a `.cm` layer; leaving stops it). A hand variant in the workbench: cards in view show
+the letter as the hand draws it (`HF`: IntersectionObserver, ~14 ms slices, cached per
+JSON(HAND.draft); `handPreview` calls `hfRefresh`, 250 ms debounce; switching kind re-renders the
+grid). The Hand tab is titled "Overrides for NAME". **Grid ▾** (`GRID_OPTS`, one entry per setting:
+group, key, label, kind check | choice, def, tip, redraw; `GOPT` in localStorage `anulekha.grid`;
+Size stays `anulekha.zoom`): hover play / speed (`animate`'s `speed`) / keep playing / arrows and
+dots; cards: pen path, hand forms. Add new grid settings there. The workspace's Font form / Hand tabs (H switches; the Hand drawer and its top-bar button are gone, 2026-11-30)
+borrow `#hand` (`duHandHere`) and give it back to
+`#handbar`. The workspace's right column: Ductus always on top, under it tabs Font form / Hand (`duWsTabs`; the tab
+is HAND.draft.free, a click sets it), so a ductus picked shows in the kind chosen; the panel's own kind tabs hidden there;
+"This letter only" under them (`renderLetterHand(n, body, redraw)`, the letter panel's Hand tab too, renamed
+Path -> Ductus there); a hand variant's letter at rest on the canvas
+(`.du-handform`, handInk of duTimeline; hidden while `duPlay` animates, back when `animate` ends with setRaf(0);
+`handPreview` redraws the canvas when the workspace is open); guess hover plays (`duPeek` + duPlay; the letter
+panel's `HAND.peekPath`); the letter preview keeps the letter after playing. Glyph workspace (in place of the grid, `…/g/NAME` in the address; tools Trace / Split / Move / Merge /
+Delete / Corner, one-shot unless kept; one status line; one undo per glyph (`HIST`); chips; Save n fixes; "?"
+holds the rules: the UI/UX review (2026-11-26) asked for little text on screen; ✓ Looks right marks a
+glyph reviewed, fixes file `reviewed` list, filters "To check" / "Reviewed"), guesses with costs, Play, playback speed ½×–4× or any, edge/node ids,
+speed profile; the per-movement table is the Movements tab, below); Writing habits panel;
+**Pens** (2026-11-30, hand variants): STYLE penWidth (1.15 = the old HAND_PEN), flat, nibAngle, nibThin;
+`penOf(style, w)` -> round {width} | flat {width, hx, hy (the nib's half vector), thin, step}; the ink of a flat nib
+= `nibQuads` over `nibPts` (points ~0.1 w apart: the free line has one per ms, 246 KB of path per glyph before),
+one four-sided piece per step, all wound the same way (nonzero fill), over a thin round line (nibThin); grown as
+the pen goes (writer reveal, the editor's animate), at rest in handInk / hfInk (`penInkSVG`). Dots stay discs.
+Not in font form (FONT_FORM). Defaults: identical ink. Fixed with it: handSave's reply no longer overwrites a
+change made while it was on its way (a tick lost after a kind switch).
+**Movements** (2026-11-30; the owner: "expose the 6 parameters in a separate tab", editable; hand variants only):
+the workspace's third tab (`WS_MOVES`, beside either kind; `duMovesDraw`, `MV`, `mvSet`). Kept as
+`letters[glyph].moves` = `[{at, n, set: {"i": {t0, D, mu, sigma, thS, thE}}}]`, one entry per stroke, found by
+geometry, not by its place in the path: `at` = 5 points along it (so a closed stroke written the other way is
+another), `n` = its number of movements (`movesOf`, within 0.5 w). No match = not used (the tab says so and
+offers Remove); a changed Retrace loop can change n too. Values are absolute and literal (θ not wrapped; θe − θs is the turn;
+t0 from the stroke's start), and each replaces only its own number: σ alone keeps μ (pure model, so the rise
+changes, unlike the hand's σ slider); D, θ after tilt and curvature, without the length rebalancing; later movements
+without a t0 follow by the usual rule; Tc (so Keep the start times) is unchanged by μ / σ; no peak guard on a set t0;
+variation / shake come on top (not on a set t0). Font form drops `moves` (`handStyle`) and the tab is read-only. Limits:
+`settings.json` `_moves` (measured over 3,679 Ikshu movements), server `check_moves`. Checked (302 stroke × hand
+cases): own values typed back = the same line (1e-13 w), each typed value changes nothing else but later t0s; without
+`moves` identical to before; editor's line = a page's, exactly, through save, package and Try it.
+Fixed with it: pages (`normHands`) and the editor's Import dropped a hand's `letters`, so per-letter settings
+never reached pages. `letterOwn` = a letter's settings without `moves` (`letterRaw` = all). The canvas's frame
+(`duFrame`) takes in the hand's whole line and stays put during a trace or drag.
+**Joins' timing** (2026-12-01; the owner's "B, then A"): B, **the letter's own**, part of its ductus, in every hand:
+a fix's `"timing"`: `[{at, dir, nth?, flow}]` (check_fix; alone = the automatic path, source `auto`; kept by `finalize` in
+`chosen.timing`, compact `tm`). flow replaces Flow at that join: > 0 an overlap (share of the shorter movement), <= 0 the pen
+waits −flow × the hand's **tempo** after every earlier movement has ended (not × the movements beside the join: font form
+has few long ones; measured still 570 ms in the default font form, 550 in the default variant, 175 Fluent). Named: Carry
+through 0.9 (the most any hand does, so never less than the hand's own), Short pause −0.3, Full stop −1 (`JD_NAMES`). Placed by the point + the way
+the pen arrives (± 60°, within 0.5 w) + `nth` pass (`passesAt`, `timedJoins`, `joinPlace`; a place the path no longer comes to
+is `lost`, not used, the editor offers Remove). `withTimed` gives it to the join within 0.75 w, else makes a join there, so
+every hand has it. **The shape stays**: the reference pen the free hand is fitted to writes with the same timing (`fitArcs`'s
+key has it), which is why font form may take it too. Measured on 114 strokes x 8 hands: a full stop stops in all; worst stray
+(median / 90 %) default variant 0.16 / 0.25 widths, full stop 0.17 / 0.26, carry 0.22 / 0.55; 17,619 joins placed and all
+found again. Retrace loops: places go through `loopLine`'s measured `along` / `back` (its `corners` as before, so looped hands
+draw the same). Miniatures take it through `follow` (dir through the scale); a unit takes its glyphs' (`partsTiming`, compact
+`ti`; refinalize too) unless its own fix says (an empty list: none; also for a confirmed miniature). Editor: `JD`,
+`duSetTiming`, `jdBar`; `duWithGraph` keeps it through traces, guesses, splits; skeleton edits too. A new join can change the
+number of movements, so Movements changes of that stroke go unused.
+A, **the hand's**: ovCusp (turn >= CUSP_DEG 150°; Ikshu's joins: almost none at 120–170°) and ovJunction (in place of ovSmooth within
+0.75 w of a node of 3+ edges, `cornerPoints`' `.junctions`; 16 % of joins); −1 = linked to ovSharp / ovSmooth (settings.json `unset`),
+hand variants, per letter too, under Speed and shape › More. C (one letter in one hand) is the Movements tab.
+Nothing timed: byte-identical ductus.json, identical drawing. Fixed with it: a change of the writing habits dropped the
+skeleton edits of fixes that had picked a guess (`set_profile`).
+**Pen lifts** (2026-12-01; both personas' first request, Latin t f x A 4 and Tamil அ ஆ written as one stroke going back
+over a line): `Profile.lift` (a cost, or None = never by choice: the thesis's walk; key unchanged when None, so caches
+too) and `max_lifts` 3. `augmentations(comp, max_lifts, price)` also leaves 4, 6, 8 odd nodes unpaired (≤ LIFT_COMBOS
+choices per count), ordered by W_LEN·retrace/ink + lift·k; the DFS lifts where it is stuck or at an odd node (so "bowl,
+lift, the whole stem" exists), next starts at odd remaining-degree nodes; cost + lift·n + W_LEN·AIR (0.25)·air/ink + W_DIR·0.5
+× each later stroke's start corner (all monotone, B&B holds); `walk_to_path(trail, breaks)`. Calibrated (Bradley Hand,
+Noto Sans Tamil Thin): 0.12 lifts Latin t f x A E F H k R 4 7 1 (crossbar left → right, stems down), round letters
+stay; Tamil needs 0.08 (அ ஆ: body, lift, whole stem from the top; ஞ; also க ழ in two, not checked by a reader) where y
+also splits (both strokes from the top). Writing habits: Lift the pen Never / Rarely 0.16 / Sometimes 0.12 / Readily 0.08,
+presets Indic (never) and Latin (readily; `profile.LATIN`). Never = identical ranking (910 Ikshu + Tamil glyphs compared
+with the last commit). **Split re-plans** (Anjali: Split only cut the wrong path, "up the stem and back down"): the
+skeleton edit `{"op": "lift", "at"}` (`graph._lift`): on a line, cut into two ends; at a two-edge node, parted; at a
+junction, the pair of lines carrying straight on (≤ LIFT_STRAIGHT 60°) stays, the others come off (a second straight pair
+gets its own node; a pass-through left turning < SMOOTH_DEG is joined); on a line within LIFT_NEAR 1.5 w of a junction,
+that line comes off. Then ranked again (`build.edited`), so guesses lift there; miniatures carry it like other ops.
+Editor: Split adds / removes it (◆ at `op.at`, `duSkelApply`); old fixes' `splits` still work and are removed as before;
+units (written as one) keep split points.
+**The start page** (2026-12-02; the owner: "the front page is bland"): the banner, "Anulekha" written on opening in font form
+(~4.8 s); a click (or Enter) writes it in the hand variant Flowing (free, slant 8), again: font form; a click during writing
+restarts (kept from the library, which would move the pen there). Reduced motion: shown still. The font, after three tries
+the owner turned down (Grantha alone; Kalam, a handwriting font, with Grantha under it; Nunito, "a sans with clean, smooth
+outlines"): **Shantell Sans** (Arrow Type) at its default instance, weight 300 (static, fontTools' instancer; a 600 copy
+looked unlike the chart the owner picked it from, and its k needed a fix), OFL with **no Reserved Font Name** (Quicksand,
+Comfortaa and Varela Round have one, so a cut-down copy would need renaming). Its project is **internal**, in the repository
+(2026-12-02; the owner: "make it internal"; first Banner-Latin in ~/anulekha-projects, now moved aside to
+~/anulekha-projects/.removed): `banner/Banner`, the font cut down to the 34 glyphs of the word (10 KB; names and outlines the
+font's own, so the pen paths are the same: checked against the whole font's, all 34 identical but ª's code point, not in the
+cut font's cmap), Writing habits lifts readily 0.08; fixes: A, A.alt1 guess #2 = #1 with its strokes swapped (legs and arch
+in one stroke, then the bar: "just swap the order of strokes for A"); A.alt2, A.alt3 traced by the owner through a Node at
+the top of the arch (down the left leg, back up, down the right: a retrace); the word shapes into A.alt2, u.alt1, l.alt2,
+k.alt1, h.alt2 (Shantell's contextual alternates). Edit it with `anulekha serve banner --port 8793`; build/ not in git. Nunito needed n split and written
+stem first (the order of a letter's strokes is not in the cost); Flowing with more flow (ovSmooth 0.85 / ovSharp 0.55)
+collapsed Nunito's a, so Flowing is now the plain free hand with slant 8. An internal **mini package** (`package.mini`: the font cut down by fontTools' subsetter to
+the glyphs the text shapes into, every feature kept, name table kept; only their paths): `app/banner.anulekha` (7 KB, 34 glyphs with the alternates) +
+`app/banner-OFL.txt`, made by `scripts/make_banner.py` from banner/Banner (computed first when its ductus.json is missing or
+older than its font, fixes or anulekha.json, so it works from a fresh clone); served at
+`/lib/banner.anulekha`. Default hand: Fluent's speed (tempo 150). `HERO_IDS` writes lines one after the other, if more are
+ever wanted. The project cards: `package.teaser` (the first 5
+letters of the font's own script, `sitekit.main_script`, characters named LETTER first: Tamil's ஃ is a sign), a mini package
+in the project's ★ hand, cached in build/<font>/teaser.anulekha (key: ductus.json, anulekha.json, the font file); GET
+`…/projects/P/teaser` -> {font, text} (the first font with paths), `…/fonts/F/teaser.anulekha`. Still on opening (the owner),
+written on hover at 3× (`player.speed`; at the hand's own speed ~15 s), a hover on another card takes over, the banner is not
+interrupted; leaving the page stops the writing. Dropping a font on the start page makes a project named after it and opens
+the font. The editor now loads elements.js too. Fixed with it: elements.js's own `const CSS` (its stylesheet) shadowed the
+browser's, so `font="name"` on an anulekha-text threw (`CSS.escape`) and the pen's syllable highlight never turned on (now
+`global.CSS`; pages need no ::highlight rule unless they want it shown).
+**The path as text** (2026-12-02; the owner: "the trajectory as plain text … when I select from the list it should update,
+and I should be able to override it"): under the guesses, always shown (the View menu's "Path as text" is gone), a textarea
+(`#du-path`, `DPT`, `duPathShow` / `duPathParse` / `duPathInput` / `duPathApply`): "e1- e5- e5+ e1+ | e4+ e2+" (+ along a line,
+- against it, − – taken; | or a new line: a pen lift). `duPathShow` (end of `duDraw`, guess hover) writes what the canvas
+shows, dimmed for a hovered guess, never while the box has focus. Typed: parsed against the glyph's edges, `duCheck`'d as a
+trace is (unknown line, which way, starts at nX but the pen is at nY, lines not written: red), drawn on the canvas while whole
+or only short of lines (`DPT.typed`, first in `duCurrentPath`); focused, the edge ids show and the line at the caret is
+marked. Enter or leaving the box applies it (`duEntryFor` with the split points, `duSet`: one undo; a guess's path becomes
+`candidate`), a bad one left is put back with "Not applied: …" in the status; Esc puts it back. Edge ids, not nodes: two
+lines can join the same two nodes. Checked in the browser (scratch banner project): pick, hover, each error, Enter, undo, Esc,
+leave, Save -> the fixes file; no console errors.
+**Font form's mask at junctions** (2026-12-02; the owner: ink "at the crossing" while A's legs were written): within
+1.25 widths of a junction the mask pen is 1.05 widths, elsewhere 1.45 as before (`MASK_W`, `MASK_NARROW`, `JUNCTION_R`,
+`junctionsOf`, `nearJunctions` in writer.js). Written up with its measurements in **docs/CHANGES.md** (the owner asked
+for it to be documented there).
+**Site kit** (2026-12-01; Tom: "a one-click embed", Anjali: a page for teaching): `sitekit.build` (GET `…/sitekit?hand=
+&outline=&speed=`, zip `FONT-site/`: index.html, FONT.anulekha, anulekha/, harfbuzz/ from the package's vendor/, README.txt, anulekha/LICENSE) and
+`snippet` (POST, the dialog). The page opens in the hand picked (controls' `hand` attribute, so a variant too). The font's
+script: `main_script` (Unicode names' first word; named in the font's name, else the largest non-European with ≥ 20
+letters, else Latin), sample: the pangram for Latin, a project text in the script, else its first letters (letters
+before signs). Try it does the same in JS (`\p{Script=…}`). Every letter is shown, grouped by Unicode script, in Try it and in
+the kit (`sitekit.groups`, fontTools' Script data; the owner: "pick all glyphs, just group them by Unicode script name"; the
+script menu that ordered them is gone).
+**The grid by script, and search** (2026-12-01; the owner: "too many glyphs"): `scripts.glyph_info` (GET `…/glyphinfo`,
+cached in build/<font>/glyphinfo.json by the font file's mtime and size; a UFO compiled first): a glyph with a character
+takes its Unicode script; the others the scripts whose characters (with the Common ones) the font's substitutions turn
+into them (fontTools subsetter closure, all features); reached by Common characters alone: Common; none: **Internal**
+(the owner's word: unused, or rules not written yet; Ikshu 150, e.g. etutg, nnnatutg.below). Ikshu 3.5 s, Tamil 0.1 s.
+Editor: Scripts chips (beside Categories; the filters count within the script), and with All the grid in sections by each
+glyph's first script, each folding (localStorage per font). Search (`matches`): glyph name; character; code point (U+0B95,
+0x0B95, 0B95, decimal of 5+ digits or #2965); every word in the characters' Unicode names, the scripts or the name; text
+with non-ASCII (or Latin in quotes) shaped by `…/syllables` (`queueShape`): the glyphs it becomes (க்ஷ -> tchatamil).
+**Written as one, typed syllables** (2026-12-01; the owner: a list typed in the box "doesn't get decomposed"): Write as
+one / Keep separate split what is typed into syllables as Compute shapes it (POST `…/fonts/F/syllables`: HarfBuzz
+clusters of each word, with their glyphs; a UFO compiled first), so "காகிகீ" is கா, கி, கீ, not one entry skipped as "it
+shapes as 3 syllables"; a syllable of one glyph (கீ, க்ஷ) is left out of Write as one (nothing to join), with a note.
+Entries listed before: "List it syllable by syllable" beside the Not built line.
+**Fixes from the personas' reports** (2026-12-01): Try it showed Cyrillic for a Latin font and Latin for a Tamil one
+(the script rule, above); "Save to …" lost after a reload (`HAND.from` kept per project in localStorage, `setFrom`);
+a preset or saved hand silently replaced the letters' own settings (`handReplace`: Undo); a change to a fix clears
+"reviewed" (`duRecord`); a plain click on a card only picks the letter (⌘ / Shift-click, Space select); stroke numbers
+starting at one place drawn side by side; edge / node labels sized by the letter too; a variant's letter at rest at
+45 % so the path and arrows show; Try it's hand menu "Default (★ name)" (`handLabel`); the stale status after a save,
+"No letter picked", the Writing habits tooltips. Miniatures: also no wider or taller than MAX_AXIS 0.97 of the big one
+(Ikshu: the 505 real ones all kept, 10 variants gone; Grantha 129 → 85, Tamil 69 → 36, the dropped ones variants).
+**Up / down link** (2026-12-01; the owner: "have them have a link and it can be broken and they're independent"):
+σ and μ each have a chain button (`linkRow`, `.lk`); linked (default) one value, broken two rows (↑ up = sigma / peak,
+↓ down = sigmaDown / peakDown), neither moves the other. Linking again: both take the up value. Per letter too (0 = linked in
+that letter; breaking it where the hand is broken gives the hand's down value back). Up / down is **ours** (a movement
+that ends lower than it starts is down), the model only has a σ, μ per movement; the slider's σ also moves the model's μ
+(keeps the rise time). The old multipliers downSigma / downMu are still drawn (library) and accepted (server), used only
+where sigmaDown / peakDown is 0; the editor turns them into values when hands come in (project, import:
+`unmultiplied`, letters too; left alone if a value would be out of range), saved with the next save. Checked: six
+hands with the owner's own multipliers, with and without variation, identical as multipliers and as values; up
+changed: 948 down-strokes unchanged. Pages need this library for hands with sigmaDown / peakDown (an older one draws them linked).
+`duOwnDraw` refreshes "This letter only" when the hand changes.
+**Setting ranges** (2026-11-30; before: picked by eye, two lists that disagreed): `settings.json` (package data)
+is the one table: hard (server's `HANDWRITING`, derived), span (the slider), step, log, scale / unit / prefix /
+words, why. Measured with a sweep (scratch `sweep.js`: 80 Ikshu strokes, a variant, each setting alone; the
+free-hand points are relative to the stroke's start: add it). Span: worst stray ≲ 1–1.5 w and timing ≲ ×2;
+hard a little past. Literature found nothing handwriting-specific for σ / μ (speech fits σ 0.12–0.15, μ −1.5;
+a calligraphy model fixes σ 0.1), so the measurement decides. Curvature keeps hard 0 (Grantha's workbench has
+it). Editor: `ctlRow` / `ctlWire` (slider over the span, log where marked; the value typed, to a tenth of the
+step; beyond the span: slider pinned, `.beyond`), `/lib/settings.json` loaded with the font page.
+Handwriting panel (settings in `HAND_GROUPS`: Speed / Speed and shape / Shape, each its More, by what they
+change: measured 2026-11-30, a variant's line and timing per setting; add a new setting to its group; the
+letter panel's overrides use them too) (tabs Font form / Hand variants, each with its presets and saved hands, ★ on
+font form only, keep the start times on variants, preview with attempts); Written as one (texts -> joins); Export package. Monochrome
+light/dark, own dialogs.
+
+## Ikshu (the first user)
+
+- `~/personal/ikshu-tulu-tigalari`; its own `CLAUDE.md` rules apply there. Its pen paths come from
+  **its own pipeline** (`tools/generate_ductus.py` -> `tools/ductus.json`, using Anulekha's
+  analysis); a change in Anulekha must keep Ikshu's `ductus.json` identical unless meant to
+  change it (diff it).
+- `tools/compile_test_page.py` builds `Ikshu.anulekha` + `ikshu.html` (served; loads the package)
+  + `ikshu-offline.html` (package inside). Hands and the ★ Default come from the editor's
+  **Ikshu** project (`~/anulekha-projects/Ikshu`, or `$ANULEKHA_PROJECT`), snapshotted to
+  `tools/hands.json`. `ikshu.html` no longer works from `file://`; use the offline one.
+- Baselines for regression checks: Sample Texts **12,541 syllables, 0 empty**; Basic tab at 8×
+  in the default hand **31.6 s**; Basic tab pixel-identical across builds.
+- The editor's Ikshu project computes its own paths too (1,500 glyphs, no joined units) — **two
+  sources of truth** for Ikshu's ductus; only hands are taken from the project so far.
+- ALGO 10 (corners, 2026-11-26) changes Ikshu's ductus.json (above); Ikshu's own `ductus.json`
+  and pages were **not** regenerated (its pipeline was run on a scratch copy only). The editor's
+  Ikshu project has two fixes the apex rule affects: `ma_matutg` (path over old ids: now falls back
+  to guess #1; same order without the spur trip = `[["e1+","e3-","e6+","e8+","e5-","e3+","e2+",
+  "e4+","e7+"]]`) and `u113AA` (`candidate: 2` = inner side first, now guess #3).
+- Hand kinds (2026-11-25): Ikshu's saved hand "natural" (σ 0.67, μ 0.9, no `free`) is now font form,
+  so its σ/μ don't apply; mark it a variant in the editor if they should. Ikshu's pages inline the
+  library: rebuild them (`compile_test_page.py`) to get hand kinds (not done).
+- The Input tab takes phonetic typing ("namaskaara"), not Tigalari directly.
+
+## How we verified things (reuse)
+
+- Node: load `writer.js` with `new Function(src).call(ctx)`; run `motion()` over all Ikshu
+  strokes (compact data from `anulekha.compact.compact(ductus, lambda n,g: n, cut=False)`);
+  compare with `git show HEAD:src/anulekha/writer.js` for identity of the default hand.
+- Metrics used: speed jumps at meeting points; kinks (turns > 35° within ¼ width beyond the
+  font's own); free-hand distance from the centreline in stroke widths; fit time.
+- Browser: Playwright (python, the venv) on the demo (8790), the editor (8792 scratch copy) and
+  Ikshu's offline page; check console errors; screenshot and look.
+- Pitfalls hit: a local `const style` in `playInline` shadowed the hand (now `hand`);
+  `[hidden]` overridden by `display` rules (add `[hidden]{display:none!important}`);
+  `Math.max(...bigArray)` overflows; Python classmethod using `self`; the demo's plain server
+  cached old scripts (scripts now load with `?v=`).
+
+## Open items / ideas (not started unless noted)
+
+1. **Glyphs plugin** (assessed as worthwhile, and new: no ductus plugin exists; Tegaki
+   (tegaki.ink) animates fonts but has no correcting, no motion model, no hands, no generation).
+   Plan: a "paths" input mode in the core (open paths -> graph directly, no scipy), a Reporter
+   showing order/direction on paths, Export package; then Play (web view with writer.js),
+   Handwriting palette, joins. RoboFont is an equally natural host.
+2. One source of truth for Ikshu's ductus (the project vs Ikshu's pipeline).
+3. Ductus variants per font (several stroke orders shipped in one package, a second menu).
+4. "Load hands…" inside the library's hand menu (the demo has its own button).
+5. Copy / paste of a letter's hand settings and movements (per-movement editing, the letter's own timing and the cusp /
+   junction settings are done: Movements, Joins' timing); per-letter ranking
+   weights (the Path tab only picks guesses); one letter panel for several selected letters.
+6. Pens: ink thinner at speed, nib angle; slant/tilt exist.
+7. A font export of a hand (stroked free-hand paths -> OTF), skipped for now.
+8. Ikshu: add `uni25CC` (dotted circle) to its glyph list so it gets 16 taps; teach Ikshu's own
+   glyph viewer to draw dots; move Ikshu's page data (collisions 4.9 MB, sample texts 2.4 MB) out
+   of the served page.
+9. Joining letters (cursive), tremor (outside the model) — only if wanted.
+10. **A test suite** (there is none; checks so far were scripts in a scratch folder). Deferred by the owner
+    (2026-12-02: "we can do it later"), wanted before outside contributions. Start with three: analyse a small
+    OFL font and compare with a stored result; the compact format byte-identical; writer.js `motion()` over a
+    few strokes in Node against stored output. Then CI on the GitHub remote.
+11. Pen lifts as a choice: done (2026-12-01, see **Pen lifts** above).
+12. Retrace loop: done (`loop`, above). Separated retraces (a pen lift instead) are item 11.
+13. **Stroke inventory of a script** (2026-12-01, the owner's idea; assessed, not started): decompose a script into its
+    basic template strokes (as Chinese strokes, or Latin stem / arch / bowl / crossbar / dot: n = stem + arch), each
+    letter a sequence of them. How: cut each letter into elements (the thesis's up / down primitives plus corners and pen
+    lifts; loops and arches may need to stay whole), compare shapes independent of place and size but keeping direction
+    and turn, group them (Ikshu: ~7,000 elements), the owner names / merges / splits the groups (like miniatures). Uses:
+    finding ductus errors (a loop the other way round from all its kind), hand settings per template stroke, carrying
+    ductus across fonts of a script (strokes match better than whole letters), a stroke chart for teaching / research
+    (extends the thesis). Risk: where to cut; groups may not match how the script is taught. Plan, in order, each only if
+    the one before pays off: (a) a consistency check alone, ~1 day: each stroke against the most similar strokes of other
+    letters, flagged when its direction or way round disagrees with nearly all, as a "To check" filter; count the real
+    errors it finds on Ikshu and Tamil; (b) the grouping prototype, ~2 days, a page of groups / members / outliers for the
+    owner to judge; (c) the editor features (naming, per-template settings), ~1 week. Verdict: worth it as an error check
+14. **A teaching (pedagogic) ductus model** (2026-12-01, the owner's idea; assessed, not started): Latin letter formation
+    is taught, so a built-in model would fix the cost's wrong guesses (R's stem up, 5 backwards) and give a real "To
+    check" list. No single model: ball-and-stick (US), continuous (D'Nealian, UK, German school print) differ in t f E A 7
+    Z, starts, exit strokes, so a chosen model, starting with one "common print" and the letters where models disagree
+    marked. Model = per character (A–Z a–z 0–9, accents follow: base, then the mark) the strokes in order as sketches in
+    the letter's box, with variants (one / two-storey a g, k, 4). Matching: more guesses (lifts allowed), pick the one
+    that draws like the model (the miniatures' "draws like" check), the cost only breaking ties; none close: cost #1 and
+    a "doesn't match the model" flag. Same mechanism later: "save a project's letters as the model" (Ikshu ->
+    Tulu-Tigalari, Tamil): the repertoire idea in its simplest form, and a start for item 13. Effort: model ~1 day
+    (written from common practice, reviewed by the owner, shown as small numbered drawings), matching + flag + choice in
+    Writing habits ~2 days, save-as-model ~1–2 days. Risk: script / italic fonts stray from print forms (more fall back,
+    flagged). Open question for the owner: which model "common print" follows where they differ.
+    and for research, not yet as a feature for designers.

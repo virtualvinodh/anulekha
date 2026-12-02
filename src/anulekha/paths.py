@@ -270,7 +270,7 @@ def fold_corners(g):
     and their costs are those of the centreline without corners."""
     nodes, num = dict(g['nodes']), lambda e: int(e['id'][1:])
     edges = sorted((dict(e, expand=[(e['id'], True)]) for e in g['edges']), key=num)
-    for c in [n for n, v in g['nodes'].items() if v['kind'] == 'corner']:
+    for c in [n for n, v in g['nodes'].items() if v['kind'] == 'corner' and not v.get('stop')]:   # a stop: kept (graph._node)
         inc = [e for e in edges if c in (e['a'], e['b'])]
         if len(inc) != 2 or any(e['a'] == e['b'] or e.get('dot') for e in inc) or inc[0]['level'] != inc[1]['level']:
             continue
@@ -365,7 +365,7 @@ def rank(g, hint, ordered=True, profile=INDIC):
     g = out_g
     return dict(
         strokeWidth=round(g['width']),
-        nodes={k: dict(x=round(v['xy'][0]), y=round(v['xy'][1]), kind=v['kind'], **({'sharp': True} if v.get('sharp') else {}))
+        nodes={k: dict(x=round(v['xy'][0]), y=round(v['xy'][1]), kind=v['kind'], **({'sharp': True} if v.get('sharp') else {}), **({'stop': True} if v.get('stop') else {}))
                for k, v in g['nodes'].items()},
         edges={e['id']: dict(a=e['a'], b=e['b'], length=round(e['len']), level=e['level'],
                              points=[[round(x), round(y)] for x, y in rdp(e['pts'], 1.2)],
@@ -499,7 +499,7 @@ def finalize(res, fix, profile=INDIC):
 
 def as_graph(U, width):
     """A joined unit's centreline (ductus.json format) as build_graph's graph, for rank()."""
-    nodes = {k: dict(xy=np.array([v['x'], v['y']], float), kind=v['kind'], **({'sharp': True} if v.get('sharp') else {}))
+    nodes = {k: dict(xy=np.array([v['x'], v['y']], float), kind=v['kind'], **({'sharp': True} if v.get('sharp') else {}), **({'stop': True} if v.get('stop') else {}))
              for k, v in U['nodes'].items()}
     edges = []
     for k, e in U['edges'].items():

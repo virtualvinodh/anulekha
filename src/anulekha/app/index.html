@@ -56,6 +56,18 @@
   .item a.open:hover h3 { text-decoration: underline; }
   #drop { border: 2px dashed var(--line); border-radius: 12px; padding: 28px; text-align: center; color: var(--dim); cursor: pointer; margin-top: 6px; }
   #drop.over { border-color: var(--ink); color: var(--ink); background: var(--hover); }
+  /* the start page: the banner written by Anulekha itself (scripts/make_banner.py), cards writing their letters */
+  .hero { padding: 10px 0 4px; }
+  .hero .words { display: inline-flex; flex-direction: column; cursor: pointer; }
+  .hero anulekha-text { display: block; visibility: hidden; color: var(--ink); }
+  .hero anulekha-text.on { visibility: visible; }
+  #hero-word { font-family: 'Anulekha Banner'; font-size: clamp(64px, 10vw, 118px); line-height: 1.15; }
+  .hero-line { color: var(--dim); margin: 10px 0 0; max-width: 46em; }
+  .hero-hint { color: var(--dim); font-size: 0.78rem; margin-top: 6px; min-height: 1.2em; }
+  .teaser { display: block; min-height: 2.6rem; color: inherit; text-decoration: none; }
+  .teaser anulekha-text { font-size: 2.1rem; line-height: 1.3; white-space: nowrap; overflow: hidden; }
+  .teaser .note { line-height: 2.6rem; }
+  #drop.hdrop { margin-top: 14px; padding: 18px; }
   /* the font view */
   .toolbar { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-bottom: 14px; }
   .chips { display: flex; gap: 6px; flex-wrap: wrap; }
@@ -443,7 +455,12 @@
   .du-row button.active { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
   .du-row button.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); font-weight: 600; }
   .du-row label { color: var(--dim); font-size: 0.76rem; }
-  .du-path { font: 0.78rem ui-monospace, Menlo, monospace; word-break: break-word; }
+  .du-pathbox { margin-top: 8px; }
+  .du-path { display: block; width: 100%; box-sizing: border-box; resize: vertical; min-height: 2.6em; padding: 5px 7px; border: 1px solid var(--line); border-radius: 6px;
+             background: var(--paper); color: var(--ink); font: 0.78rem/1.45 ui-monospace, Menlo, monospace; }
+  .du-path:focus { outline: none; border-color: var(--accent); }
+  .du-path.peek { color: var(--dim); }
+  .du-path.bad { border-color: var(--warn); }
   .nav { display: flex; gap: 6px; }
 </style>
 </head>
@@ -502,7 +519,6 @@
           <label><input type="checkbox" id="du-edges"> Edge ids <kbd>E</kbd></label>
           <label><input type="checkbox" id="du-nodes"> Node ids <kbd>N</kbd></label>
           <label><input type="checkbox" id="du-speed-on"> Speed profile, joins' timing <kbd>P</kbd></label>
-          <label><input type="checkbox" id="du-path-on"> Path as text</label>
         </div></span>
       <span style="flex:1"></span>
       <span class="ws-popwrap"><button type="button" class="wsb" id="du-help" title="How it works (?)" aria-haspopup="true" aria-expanded="false">?</button>
@@ -514,11 +530,14 @@
             <dt>Move <kbd>V</kbd></dt><dd>Drag a node; its edges bend near it. Drop it on another node to merge the two there.</dd>
             <dt>Merge <kbd>M</kbd></dt><dd>Click two nodes: a crossing found as two junctions (halfway), an end with its junction (the corner goes to the end), a gap between two ends.</dd>
             <dt>Delete <kbd>X</kbd></dt><dd>Click a node: an end takes its spur, a junction all its edges, a dot the dot.</dd>
+            <dt>Node <kbd>O</kbd></dt><dd>Click the line: a node (◎) there, where the pen may start, end or turn back and go over the line again (a retrace), with no pen lift. The guesses start strokes at the ends, so to use it, trace the letter through it. A corner: it becomes such a place too. Click a node again to take it away.</dd>
             <dt>Corner <kbd>C</kbd></dt><dd>Click the line, or a node between two edges, where it should turn sharply: a corner (□) is made there and the line runs straight into it; a movement of the hand ends there and the free hand keeps it sharp. A junction: every line runs straight into it (also curved ones, which the analysis leaves alone) and it is marked sharp. A corner (also one the analysis found): undone, the turn rounded again; a sharp junction: no longer sharp.</dd>
           </dl>
-          <p>Move, Merge, Delete, Corner and Split act once, then it is Trace again; Shift-click a tool (or Shift with its key) to keep it. Where an edit leaves two edges meeting at a turn, the node stays, a corner. A skeleton edit takes a traced or picked path back to guess #1 (it named the old edges); split points stay.</p>
+          <p>Move, Merge, Delete, Corner, Node and Split act once, then it is Trace again; Shift-click a tool (or Shift with its key) to keep it. Where an edit leaves two edges meeting at a turn, the node stays, a corner. A skeleton edit takes a traced or picked path back to guess #1 (it named the old edges); split points stay.</p>
           <h4>Guesses</h4>
           <p>Every way to walk the centreline, ranked by cost = w₁·extra travel + w₂·turning + w₃·direction (the weights: Writing habits, under ▾ beside Compute). Click one, or press 1–5.</p>
+          <h4>Path as text</h4>
+          <p>Under the guesses, the path shown, as text: the lines in the order written, <code>+</code> along a line, <code>-</code> against it, <code>|</code> where the pen lifts (<code>e1- e5- e5+ e1+ | e4+ e2+</code>). Type over it: the line ids show on the canvas, the one at the caret marked; what is typed is checked and drawn as you go. <kbd>Enter</kbd> (or leaving the box) applies it, <kbd>Esc</kbd> puts it back.</p>
           <h4>Timing</h4>
           <p>How a letter times a join is part of how it is written, like a pen lift, and holds in every hand. In the speed profile (<kbd>P</kbd>) click a join's ○ and pick Carry through, Short pause or Full stop, or drag it: left starts the next movement earlier, right later (<kbd>←</kbd> <kbd>→</kbd> on it, Shift ×5; Delete: as the hand). A pause goes by the hand's Tempo (Short pause 0.3 ×, Full stop 1 ×), so a fast hand pauses briefly; the letter keeps its shape. Marked on the letter (‖ a pause, » carried through), saved with the fixes, and followed by its miniatures. For every cusp or junction of a hand instead: Flow (cusps) and Flow (junctions), under Speed and shape › More.</p>
           <h4>Movements</h4>
@@ -537,6 +556,7 @@
       <button type="button" data-tool="merge" title="Merge two nodes: click both (M)" aria-pressed="false"><span class="ic">⋈</span><kbd>M</kbd></button>
       <button type="button" data-tool="delete" title="Delete a node (X)" aria-pressed="false"><span class="ic">✕</span><kbd>X</kbd></button>
       <button type="button" data-tool="corner" title="Corner: make a turn sharp, or click a corner to undo it (C)" aria-pressed="false"><span class="ic">∠</span><kbd>C</kbd></button>
+      <button type="button" data-tool="node" title="Node: a place on the line where the pen may start, end or turn back (a retrace); click it again to take it away (O)" aria-pressed="false"><span class="ic">◎</span><kbd>O</kbd></button>
     </div>
     <div id="du-canvas-wrap" tabindex="-1">
       <button type="button" id="du-skel-banner" hidden title="Back to Trace (Esc)"></button>
@@ -555,7 +575,10 @@
           <table class="gtable" id="du-preview-table"></table>
         </div>
       </div>
-      <div class="du-path" id="du-path" hidden></div>
+      <div class="du-pathbox"><textarea class="du-path" id="du-path" rows="2" spellcheck="false" autocomplete="off" autocapitalize="off"
+        aria-label="The path as text" aria-describedby="du-path-note"
+        title="The path as text: the lines in the order written, + along a line, - against it, | where the pen lifts. Type over it; Enter (or leaving the box) applies it, Esc puts it back."></textarea>
+        <div class="du-note" id="du-path-note" aria-live="polite"></div></div>
       <div class="du-row"><button type="button" id="du-revert" title="Take this glyph's fix away: its traced path or guess, split points, skeleton edits and timed joins">Revert to Auto</button></div>
       </div>
       <div class="seg ws-tabs" role="tablist" aria-label="Kind of hand"><button type="button" role="tab" data-wt="font" title="The hand's font-form settings: the font's own shape, traced at this speed (the canvas shows it so)">Font form</button><button type="button" role="tab" data-wt="hand" title="The hand-variant settings: the model draws the letter (the canvas shows it so)">Hand</button><button type="button" role="tab" data-wt="moves" title="This letter's movements, one by one: the model's six values of each (t₀, D, μ, σ, θs, θe), to change in a hand variant">Movements</button></div>
@@ -568,6 +591,7 @@
 </div>
 
 <script src="/lib/writer.js"></script>
+<script src="/lib/elements.js"></script>
 <script>
 'use strict';
 const $ = id => document.getElementById(id);
@@ -667,6 +691,7 @@ async function route() {
     history.replaceState(null, '', to);
   }
   lastHash = location.hash;
+  if (window.Anulekha && Anulekha.writing) Anulekha.stop();      // the start page's banner or a card, still writing
   const m = location.hash.match(/^#\/p\/([^/]+)(?:\/f\/([^/]+))?/);
   closeWin(true);
   stopPolling();
@@ -682,23 +707,121 @@ function crumbs(items) {
 }
 
 // ---------------------------------------------------------------- projects
+const REDUCE_MOTION = matchMedia('(prefers-reduced-motion: reduce)');
 async function showProjects() {
   view = { kind: 'projects' };
   crumbs([]);
-  app.innerHTML = `<h2>Projects</h2><div class="list" id="plist"><div class="note">Loading…</div></div>
+  app.innerHTML = `<section class="hero">
+      <anulekha-font name="banner" package="/lib/banner.anulekha" register="Anulekha Banner" family="Anulekha Banner" harfbuzz="/lib/harfbuzz/index.mjs"></anulekha-font>
+      <div class="words" id="hero-words" title="Write it again" role="button" tabindex="0" aria-label="Anulekha: write it again">
+        <anulekha-text id="hero-word" font="banner" outline="off">Anulekha</anulekha-text>
+      </div>
+      <p class="hero-line">Works out how every letter of a font is written, lets you correct it, and writes text with it the way a hand moves.</p>
+      <div class="hero-hint" id="hero-hint"></div>
+    </section>
+    <h2>Projects</h2><div class="list" id="plist"><div class="note">Loading…</div></div>
     <h2>New project</h2><div class="row"><input type="text" id="pname" placeholder="Name, e.g. Ikshu or My family" size="30">
     <button class="btn primary" id="pcreate">Create</button><span class="note" id="pmsg"></span></div>
+    <div id="drop" class="hdrop" tabindex="0">Or drop a <b>.ttf</b>, an <b>.otf</b> or a zipped <b>.ufo</b> here:
+      a project is made for it. <input type="file" id="fpick" accept=".ttf,.otf,.zip" hidden></div>
     <p class="note" style="margin-top:22px">A project is a folder holding one or more fonts, each with its pen paths and your fixes.</p>`;
+  heroBanner();
+  homeDrop();
   const list = await api('');
-  $('plist').innerHTML = list.length ? list.map(p => `<div class="item"><a class="open" href="#/p/${enc(p.id)}"><h3>${esc(p.name)}</h3></a>
-      <div class="note">${p.fonts} font${p.fonts === 1 ? '' : 's'}</div></div>`).join('') : '<div class="note">No projects yet: create one below.</div>';
+  if (view.kind !== 'projects') return;
+  $('plist').innerHTML = list.length ? list.map((p, i) => `<div class="item" data-i="${i}"><a class="open" href="#/p/${enc(p.id)}"><h3>${esc(p.name)}</h3></a>
+      <a class="teaser" href="#/p/${enc(p.id)}" tabindex="-1" aria-hidden="true"></a>
+      <div class="note">${p.fonts} font${p.fonts === 1 ? '' : 's'}</div></div>`).join('') : '<div class="note">No projects yet: drop a font below, or name one and Create.</div>';
+  list.forEach((p, i) => teaser(p, $('plist').querySelector(`[data-i="${i}"]`), i));
   const create = async () => {
     try { const r = await api('', { method: 'POST', body: JSON.stringify({ name: $('pname').value }) }); location.hash = `#/p/${enc(r.id)}`; }
     catch (e) { $('pmsg').textContent = e.message; $('pmsg').className = 'note bad'; }
   };
   $('pcreate').onclick = create;
   $('pname').onkeydown = e => { if (e.key === 'Enter') create(); };
-  $('pname').focus();
+}
+// the banner: "Anulekha", written once on opening in font form; a click writes it again, in turn in the
+// hand variant (the model drawing it) and in font form. Still (written) when motion is reduced.
+// (scripts/make_banner.py makes its package; the lines are written one after the other, so more can be added.)
+const HERO_IDS = ['hero-word'];
+const heroBusy = () => HERO_IDS.includes(Anulekha.writing && Anulekha.writing.id) || heroBusy.chain;
+function heroBanner() {
+  const lines = HERO_IDS.map(id => $(id)), fonts = lines.map(t => t.fontEl), hint = $('hero-hint'), box = $('hero-words');
+  let hand = 'Default', run = 0;
+  const say = () => { hint.textContent = hand === 'Default' ? 'Written in font form. Click it: the hand draws it.' : 'Drawn by the hand (the model). Click it: font form.'; };
+  // write the lines one after the other (a new run, or leaving the page, ends the chain)
+  const writeAll = async () => {
+    const me = ++run; heroBusy.chain = true;
+    lines.forEach(t => t.classList.remove('on'));       // each line appears as its turn comes
+    for (const t of lines) {
+      if (me !== run || view.kind !== 'projects' || !t.isConnected) break;
+      if (Anulekha.writing) Anulekha.stop();             // write() on a page already writing would only stop it
+      t.classList.add('on');
+      await new Promise(res => { t.addEventListener('anulekha-end', res, { once: true }); t.write(); setTimeout(res, 30000); });
+    }
+    if (me === run) { heroBusy.chain = false; lines.forEach(t => t.classList.add('on')); }
+  };
+  Promise.all(fonts.map(f => f.ready())).then(() => {
+    if (view.kind !== 'projects' || !box.isConnected) return;
+    if (REDUCE_MOTION.matches) lines.forEach(t => t.classList.add('on')); else writeAll();
+    say();
+  }).catch(() => lines.forEach(t => t.classList.add('on')));
+  const again = () => {
+    run++;                                               // the chain being written ends here, not after its line
+    if (Anulekha.writing) Anulekha.stop();
+    hand = hand === 'Default' ? 'Flowing' : 'Default';
+    fonts.forEach(f => f.setHand(hand)); say();
+    setTimeout(writeAll, 0);
+  };
+  // in capture, and kept from the lines: a click on text being written would otherwise move the pen there
+  box.addEventListener('click', e => { e.stopPropagation(); again(); }, true);
+  box.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); again(); } });
+}
+// a project's card: the first letters of its font's own script (in its ★ hand), still; written on hover
+async function teaser(p, card, i) {
+  const slot = card && card.querySelector('.teaser');
+  if (!slot || !p.fonts) return;
+  let t;
+  try { t = await api(`/${enc(p.id)}/teaser`); } catch (e) { return; }
+  if (view.kind !== 'projects' || !slot.isConnected) return;
+  if (!t.font) { slot.innerHTML = '<span class="note">pen paths not computed yet</span>'; return; }
+  const fam = `Anulekha Card ${i}`;
+  slot.innerHTML = `<anulekha-font name="card${i}" package="/api/projects/${enc(p.id)}/fonts/${enc(t.font)}/teaser.anulekha" register="${esc(fam)}" family="${esc(fam)}" harfbuzz="/lib/harfbuzz/index.mjs"></anulekha-font>
+    <anulekha-text font="card${i}" outline="font" style="font-family:'${esc(fam)}'">${esc(t.text)}</anulekha-text>`;
+  const el = slot.querySelector('anulekha-text');
+  // the project's own hand, played at 3× (at its speed five letters take ~15 s: too long for a hover)
+  el.addEventListener('anulekha-start', () => { if (Anulekha.writing === el && Anulekha.player) Anulekha.player.speed = 3; });
+  card.addEventListener('mouseenter', () => {
+    const w = Anulekha.writing;
+    if (w === el || heroBusy()) return;                // already writing, or the banner is: let it finish
+    if (w) Anulekha.stop();
+    if (!Anulekha.writing) el.write();
+  });
+}
+// drop a font on the start page: a project named after it, the font in it, opened
+function homeDrop() {
+  const drop = $('drop'), pick = $('fpick');
+  const go = async file => {
+    if (!file) return;
+    const msg = $('pmsg'); msg.className = 'note'; msg.textContent = `Reading ${file.name}…`;
+    try {
+      const name = file.name.replace(/\.(ttf|otf|zip)$/i, '').replace(/[-_]+/g, ' ').trim() || 'New project';
+      const r = await api('', { method: 'POST', body: JSON.stringify({ name }) });
+      const f = await api(`/${enc(r.id)}/fonts`, { method: 'POST', headers: { 'X-Filename': enc(file.name) }, body: file });
+      location.hash = `#/p/${enc(r.id)}/f/${enc(f.id)}`;
+    } catch (e) { msg.textContent = `${file.name}: ${e.message}`; msg.className = 'note bad'; }
+  };
+  drop.onclick = () => pick.click();
+  drop.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') pick.click(); };
+  pick.onchange = () => go(pick.files[0]);
+  drop.ondragover = e => { e.preventDefault(); drop.classList.add('over'); };
+  drop.ondragleave = () => drop.classList.remove('over');
+  drop.ondrop = e => {
+    e.preventDefault(); drop.classList.remove('over');
+    const it = [...(e.dataTransfer.items || [])].find(x => x.webkitGetAsEntry && x.webkitGetAsEntry() && x.webkitGetAsEntry().isDirectory);
+    if (it) { $('pmsg').textContent = 'A .ufo is a folder: zip it first (right-click › Compress), then drop the .zip.'; $('pmsg').className = 'note bad'; return; }
+    go(e.dataTransfer.files[0]);
+  };
 }
 
 // ---------------------------------------------------------------- one project: its fonts, the drop zone
@@ -2915,6 +3038,18 @@ function duSkelDown(ev) {
   ev.preventDefault();
   if (SK.busy) return;
   const p = duToFont(ev), hit = duNodeAt(p);
+  if (SK.mode === 'node') {                     // a place on the line where the pen may turn back (anulekha.graph: the node edit)
+    const g = DU[duName], sn = g.sn || [];
+    let at = hit && hit.xy.slice();
+    if (!at) {
+      const q = duNearestOnLine(g, p);
+      if (!q || q.d > g.w) { duMsg('Click the thin line where the pen should be able to turn back.', 'bad'); return; }
+      at = [duRnd(q.q[0]), duRnd(q.q[1])];
+    }
+    duSkelApply(duOps().concat([{ op: 'node', at }]),
+      !hit ? 'A node there: trace the letter through it to turn back there.' : sn.includes(hit.nid) ? `${hit.nid}: taken away.` : `${hit.nid}: the pen may turn back there.`);
+    return;
+  }
   if (SK.mode === 'corner') {                   // a node, or a place on the line (anulekha.graph: the corner edit)
     const g = DU[duName], cn = g.cn || [];
     let at = hit && hit.xy.slice();
@@ -2992,18 +3127,19 @@ async function duSkelApply(ops, note) {
   } catch (e) { if (duName === name) { duSkelStatus('Not applied: ' + e.message, 'bad'); duDraw(); } }
   finally { SK.busy = false; }
 }
-// ---- tools: Trace (the default) · Split · Move · Merge · Delete · Corner. The others act once and then it is Trace
+// ---- tools: Trace (the default) · Split · Move · Merge · Delete · Corner · Node. The others act once and then it is Trace
 // again, unless kept (Shift-click the tool, or Shift with its key); while one is on, the canvas is framed
 // and a pill names it (click it, or Esc, for Trace)
 let TOOL = 'trace', TOOL_KEEP = false;
 const TOOL_HINT = { split: 'Split: click where the pen lifts (on a line, a dot, or a line by a junction)', move: 'Move: drag a node (drop it on another to merge)',
                     merge: 'Merge: click a node, then the other', delete: 'Delete: click a node',
-                    corner: 'Corner: click where the line turns sharply (a corner again: undo)' };
+                    corner: 'Corner: click where the line turns sharply (a corner again: undo)',
+                    node: 'Node: click the line where the pen may turn back (a node again: take it away)' };
 function setTool(t, keep) {
   t = t || 'trace';
   if (t !== 'trace' && duName && DU[duName] && DU[duName].pt) t = 'trace';     // a unit's centreline is its glyphs'
   TOOL = t; TOOL_KEEP = t !== 'trace' && !!keep;
-  SK.mode = ['move', 'merge', 'delete', 'corner'].includes(t) ? t : null;
+  SK.mode = ['move', 'merge', 'delete', 'corner', 'node'].includes(t) ? t : null;
   SK.first = null; SK.drag = null; SK.live = null; SK.dropOn = null;
   document.querySelectorAll('#ws-tools [data-tool]').forEach(b => { const on = b.dataset.tool === t; b.setAttribute('aria-pressed', String(on)); b.classList.toggle('locked', on && TOOL_KEEP); });
   const ban = $('du-skel-banner');
@@ -3020,7 +3156,7 @@ $('du-skel-banner').onclick = () => setTool('trace');
 
 // drawing the editor
 let duPeek = null;                          // a guess hovered in the list: shown on the canvas meanwhile
-function duCurrentPath(g) { return duPeek !== null && g.k[duPeek] ? g.k[duPeek][1] : duPathOf(g, duEff(duName)); }
+function duCurrentPath(g) { return DPT.typed || (duPeek !== null && g.k[duPeek] ? g.k[duPeek][1] : duPathOf(g, duEff(duName))); }
 let duFrame = null;                     // the canvas's frame: { name, box [x0, y0, x1, y1] }, font units
 function duDraw() {
   cancelAnimationFrame(duRaf);
@@ -3047,12 +3183,13 @@ function duDraw() {
     const wing = d => [c[0] + sz * Math.cos(ang + d), c[1] + sz * Math.sin(ang + d)];
     duEl('polyline', { points: duPts([wing(2.6), c, wing(-2.6)]), fill: 'none', stroke: color, 'stroke-width': 2.5, 'vector-effect': 'non-scaling-stroke', 'stroke-linecap': 'round' }, parent);
   };
-  const showIds = $('du-edges').checked, showNodes = $('du-nodes').checked, lab = Math.min(w, 0.05 * Math.max(x1 - x0, y1 - y0));
+  const showIds = $('du-edges').checked || DPT.focus, showNodes = $('du-nodes').checked, lab = Math.min(w, 0.05 * Math.max(x1 - x0, y1 - y0));
   Object.values(E).forEach(e => duEl('polyline', { points: duPts(e.points), fill: 'none', stroke: 'var(--ink)', 'stroke-opacity': 0.6, 'stroke-width': 1.2,
                                                    'vector-effect': 'non-scaling-stroke', 'stroke-linejoin': 'round' }, flip));
   Object.entries(E).forEach(([id, e]) => {
     const miss = duMissing.includes(id);
     if (miss) duEl('polyline', { points: duPts(e.points), fill: 'none', stroke: 'var(--warn)', 'stroke-width': 5, 'stroke-opacity': 0.8, 'stroke-dasharray': '6 5', 'vector-effect': 'non-scaling-stroke', 'stroke-linecap': 'round' }, flip);
+    if (DPT.focus && DPT.hot === id) duEl('polyline', { points: duPts(e.points), fill: 'none', stroke: 'var(--accent)', 'stroke-width': 16, 'stroke-opacity': 0.25, 'vector-effect': 'non-scaling-stroke', 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }, flip);
     if (showIds || miss) {
       const m = e.points[Math.floor(e.points.length / 2)];
       const t = duEl('text', { x: m[0], y: -(m[1] + 0.6 * lab), 'font-size': 0.7 * lab, fill: miss ? 'var(--warn)' : 'var(--dim)', 'text-anchor': 'middle', 'font-family': 'monospace' }, duSvg);
@@ -3070,8 +3207,10 @@ function duDraw() {
     const r = 0.6 * w, [x, y] = o.at;
     duEl('polygon', { points: duPts([[x, y + r], [x + r, y], [x, y - r], [x - r, y]]), fill: 'var(--warn)', stroke: 'var(--paper)', 'stroke-width': 1.5, 'vector-effect': 'non-scaling-stroke', class: 'du-lift' }, flip);
   });
-  const cnSet = new Set(g.cn || []);
+  const cnSet = new Set(g.cn || []), snSet = new Set(g.sn || []);
   Object.entries(g.nd).forEach(([nid, [x, y]]) => {
+    if (snSet.has(nid))                        // a node made by hand where the pen may turn back: a ring
+      duEl('circle', { cx: x, cy: y, r: 0.42 * w, fill: 'none', stroke: 'var(--ink)', 'stroke-width': 1.5, 'stroke-opacity': 0.8, 'vector-effect': 'non-scaling-stroke' }, flip);
     if (g.splitNodes.has(nid)) {
       const r = 0.6 * w;
       duEl('polygon', { points: duPts([[x, y + r], [x + r, y], [x, y - r], [x - r, y]]), fill: 'var(--warn)', stroke: 'var(--paper)', 'stroke-width': 1.5, 'vector-effect': 'non-scaling-stroke' }, flip);
@@ -3119,6 +3258,7 @@ function duDraw() {
     });
   }
   duDrawing = null;
+  duPathShow(g);
   duUndoState();
   duSpeedDraw();
   duMovesDraw();
@@ -3144,11 +3284,11 @@ function duInfo() {
     b.title = `Guess #${i + 1}${i ? '' : ' (automatic)'}: extra travel ${fmt(c[2], 3)} · turning ${Math.round(c[3])}° · direction ${fmt(c[4], 3)}. Click or press ${i + 1}` + (g.liftOf.length ? ' (a guess takes the split points away)' : '');
     b.innerHTML = duThumb(g, c[1]) + `<span class="gl"><span>#${i + 1}</span><b>${fmt(c[0], 3)}</b></span>`;
     b.onclick = () => { duPeek = null; duPickGuess(i); };
-    b.onmouseenter = () => { duPeek = i; cancelAnimationFrame(duRaf); duPlay(); };
+    b.onmouseenter = () => { duPeek = i; duPathShow(); cancelAnimationFrame(duRaf); duPlay(); };
     b.onmouseleave = () => { if (duPeek === i) { duPeek = null; if (duName) duDraw(); } };     // (closed with Esc while over it: no letter to draw)
     box.appendChild(b);
   });
-  $('du-path').textContent = duCurrentPath(g).map(s => s.join(' ')).join(' | ');
+  duPathShow(g);
   // what this glyph's fix is, in a few chips
   const saved = JSON.stringify(duSaved[duName] || null), now = JSON.stringify(entry), ops = duOps(duName), chips = [];
   if (duFollows(duName)) {
@@ -3352,6 +3492,101 @@ function duLooksRight(toggle) {
 let duReviewTouched = false;
 $('du-looks').onclick = () => duLooksRight(true);
 $('du-redo').onclick = duRedo;
+// the path as text, under the guesses: always the path the canvas shows (a guess hovered: dimmed); typed
+// over, it is checked as it goes (duCheck, as a trace is), drawn on the canvas while it makes sense, the
+// line under the caret marked; Enter or leaving the box applies it as the glyph's fix (one undo), Esc puts
+// it back. "e1+ e5- | e4+": + along a line, - against it (− – taken too), | or a new line: the pen lifts
+const DPT = { focus: false, typed: null, hot: null };
+const duPathFmt = path => path.map(s => s.join(' ')).join(' | ');
+function duPathShow(g) {
+  const ta = $('du-path');
+  if (!duName || !DU[duName] || DPT.focus) return;
+  g = g || SK.live || duG();
+  ta.value = duPathFmt(duCurrentPath(g));
+  ta.classList.toggle('peek', duPeek !== null); ta.classList.remove('bad');
+  $('du-path-note').textContent = ''; $('du-path-note').className = 'du-note';
+}
+function duPathParse(text, g) {
+  const E = duEdges(g), path = [];
+  for (const part of text.replace(/[\u2212\u2013\u2014]/g, '-').split(/[|\n]/)) {
+    const toks = part.split(/[\s,]+/).filter(Boolean);
+    if (!toks.length) continue;
+    const st = [];
+    for (const t of toks) {
+      const m = /^(.+?)([+-])$/.exec(t), id = m ? m[1] : t;
+      if (!m) return { err: E[t] ? `${t}: which way? ${t}+ along the line, ${t}- against it.` : `"${t}": write a line and its way, as e1+ or e1-.` };
+      if (!E[id]) return { err: `"${id}" is not a line of this glyph (its ids show on the canvas).` };
+      st.push(id + m[2]);
+    }
+    path.push(st);
+  }
+  return path.length ? { path } : { err: 'Empty: type the lines in the order written.' };
+}
+function duPathInput() {
+  const ta = $('du-path'), note = $('du-path-note'), g = duG();
+  const r = duPathParse(ta.value, g);
+  let msg = r.err, drawable = null;
+  if (!msg) {
+    const chk = duCheck(g, r.path);
+    msg = chk.err; duMissing = chk.missing;
+    if (!chk.err || chk.missing.length) drawable = r.path;            // whole, or only lines missing: drawn
+  } else duMissing = [];
+  const same = !msg && JSON.stringify(r.path) === JSON.stringify(duPathOf(g, duEff(duName)));
+  DPT.typed = drawable && !same ? drawable : null;
+  ta.classList.toggle('bad', !!msg); ta.classList.remove('peek');
+  note.textContent = msg ? '⚠ ' + msg : same ? '' : 'Enter applies it, Esc puts it back.';
+  note.className = 'du-note' + (msg ? ' bad' : '');
+  duPathHot(); duDraw();
+}
+function duPathHot() {                                   // the line named where the caret is
+  const ta = $('du-path'), t = ta.value.replace(/[\u2212\u2013\u2014]/g, '-'), i = ta.selectionStart;
+  let a = i, b = i;
+  while (a > 0 && !/[\s|,]/.test(t[a - 1])) a--;
+  while (b < t.length && !/[\s|,]/.test(t[b])) b++;
+  const id = t.slice(a, b).replace(/[+-]$/, '');
+  const hot = duName && duEdges(duG())[id] ? id : null, was = DPT.hot;
+  DPT.hot = hot;
+  return hot !== was;
+}
+// apply what is typed (Enter, or leaving the box): false if it can't be
+function duPathApply() {
+  const ta = $('du-path'), g = duG(), r = duPathParse(ta.value, g);
+  const chk = r.err ? { err: r.err } : duCheck(g, r.path);
+  if (chk.err) return false;
+  DPT.typed = null; duMissing = [];
+  if (JSON.stringify(r.path) !== JSON.stringify(duPathOf(g, duEff(duName)))) {
+    const entry = duEntryFor(g, r.path, duSplitsOf(duName));
+    duTrace = []; duSet(entry);
+    duMsg(entry && entry.path ? 'Typed: a new path. Save to keep it.' : `Typed: that is guess #${entry ? entry.candidate : 1}.`, 'good');
+    duPlay();
+  }
+  return true;
+}
+function duPathLeave(apply) {
+  const ta = $('du-path');
+  let kept = false;
+  if (apply && DPT.focus) {
+    kept = duPathApply();
+    if (!kept && ta.value.trim() !== duPathFmt(duPathOf(duG(), duEff(duName)))) duMsg('Not applied: ' + $('du-path-note').textContent.replace(/^⚠ /, ''), 'bad');
+  }
+  DPT.focus = false; DPT.typed = null; DPT.hot = null; duMissing = [];
+  if (duName) duDraw();
+}
+$('du-path').addEventListener('focus', () => { DPT.focus = true; duPeek = null; duPathHot(); if (duName) duDraw(); });
+$('du-path').addEventListener('input', duPathInput);
+['keyup', 'click'].forEach(ev => $('du-path').addEventListener(ev, e => { if (!DPT.focus || e.key === 'Enter' || e.key === 'Escape') return; if (duPathHot()) duDraw(); }));
+$('du-path').addEventListener('keydown', e => {
+  if (e.key === 'Enter' && !e.shiftKey) {
+    e.preventDefault();
+    if (duPathApply()) { DPT.focus = false; DPT.hot = null; $('du-path').blur(); if (duName) duDraw(); }
+    else $('du-path-note').classList.add('bad');
+  } else if (e.key === 'Escape') {
+    e.preventDefault(); e.stopPropagation();
+    DPT.focus = false; DPT.typed = null; DPT.hot = null; duMissing = [];
+    $('du-path').blur(); if (duName) duDraw();
+  }
+});
+$('du-path').addEventListener('blur', () => { if (DPT.focus) duPathLeave(true); });
 function duSet(entry) {
   duRecord();
   entry = duWithGraph(entry);                    // a path or guess keeps the skeleton's edits
@@ -4028,7 +4263,6 @@ function togglePop(btn, pop) { const open = pop.hidden; closePops(); pop.hidden 
 $('du-view').onclick = () => togglePop($('du-view'), $('du-view-pop'));
 $('du-help').onclick = () => togglePop($('du-help'), $('du-help-pop'));
 document.addEventListener('mousedown', e => { if (!e.target.closest('.ws-popwrap')) closePops(); });
-$('du-path-on').onchange = () => { $('du-path').hidden = !$('du-path-on').checked; };
 const duToggle = id => { const b = $(id); b.checked = !b.checked; b.dispatchEvent(new Event('change')); };
 // keys (not while typing in a field)
 document.addEventListener('keydown', e => {
@@ -4051,7 +4285,7 @@ document.addEventListener('keydown', e => {
   if (k === '?') { e.preventDefault(); togglePop($('du-help'), $('du-help-pop')); return; }
   if (k.toLowerCase() === 'h') { e.preventDefault(); wsSetTab(wsKind() === 'hand' ? 'font' : 'hand'); return; }
   if (k === 'Enter' && !(e.target.closest && e.target.closest('button, a, input, select, textarea'))) { e.preventDefault(); duLooksRight(false); return; }
-  const tool = { t: 'trace', s: 'split', v: 'move', m: 'merge', x: 'delete', c: 'corner' }[k.toLowerCase()];
+  const tool = { t: 'trace', s: 'split', v: 'move', m: 'merge', x: 'delete', c: 'corner', o: 'node' }[k.toLowerCase()];
   if (tool) { e.preventDefault(); setTool(tool === TOOL && !e.shiftKey ? 'trace' : tool, e.shiftKey); return; }
   if (/^[1-9]$/.test(k)) { e.preventDefault(); duPickGuess(+k - 1); return; }
   const v = { e: 'du-edges', n: 'du-nodes', p: 'du-speed-on' }[k.toLowerCase()];
