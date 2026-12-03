@@ -130,7 +130,8 @@ the sliders): the slider covers the useful part (measured: the letter within abo
 the timing within about ×2), the accepted range a little beyond; tempo, μ, pen-up time and
 curvature slide on a ratio scale; each setting's tooltip gives its reason. Variants have Tilt (every direction turned), Slant
 (a lean, like italics) and Retrace loop (where the pen goes straight back over a line, as at the foot of
-Y's stem, it comes back beside it instead: a loop that opens towards where the pen goes next; it shows
+Y's stem, it comes back beside it instead: a loop on the side away from where the pen goes next, crossing over to it as in a cursive l, or with Loop: open, on that
+side, a hairpin opening into what follows, as in a quick print h; per letter too; it shows
 open from about 1.3 stroke widths), Landing (after a pen lift the next stroke lands off by a share of the distance
 the pen moved in the air, partly on in the writing direction: a hurried B comes out like 13) and Hooks (the pen leaves
 and meets the paper still moving, so a stroke's end bends towards the next stroke, and between letters of a word towards

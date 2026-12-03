@@ -185,8 +185,13 @@ own σ, μ; 0 = linked, see **Up / down link**), joinSmooth, cornerDeg, loop. Do
 **Retrace loop** (`loop`, stroke widths, hand variants only; 2026-11-26): `cornerPoints` finds each
 back-and-forth in a stroke (an edge then its reverse, extended outwards: out s0..s1, back s1..s2);
 `loopLine` makes the line the free hand fits go round: a half circle of diameter d at the turn,
-then the way back offset by d, easing onto the line over its last ≤ 2 widths; the side is the one
-the pen turns to after s2 (at a stroke's end: away from where it came). Skipped where either leg is
+then the way back offset by d, easing onto the line over its last ≤ 2 widths; the side is away from the one
+the pen turns to after s2, so the way back crosses over to it, a loop as in a cursive l (2026-12-03, the owner: the side
+towards it, a hairpin, "is unnatural"; at a stroke's end: away from where it came, as before). Then (the owner: "may be loop
+can be left or right") **loopSide** (Loop: 1 crossing, the default; −1 open, the hairpin, drawing exactly as before:
+checked on Ikshu glyphs against the last commit), a two-position slider so a letter can have its own (checkboxes have no
+per-letter override in the editor). The server drops RETIRED settings (`taper`, which the owner's Ikshu workbench had saved
+while it existed) instead of refusing the save. Skipped where either leg is
 shorter than 2d. Same-direction retraces (R's bar walked twice) are not loops. The pen is 1.15 w
 wide, so a loop shows open from ~1.3.
 **Landing and Hooks** (`landing`, `hooks`, hand variants only; 2026-12-03; the owner: a B "like 13", and the one-stroke B
@@ -208,6 +213,10 @@ Defaults identical: the page writer on 160 Ikshu glyphs in font form and three v
 the editor's timeline 1,197 / 1,197 vs the old function; the demo pages' shapes 113 / 120 (the 7: dots now at their
 centre, were 20 units off). On a B hooks hardly show (both its lifts and its end are on its own ink), so the motion page
 shows them on "=".
+**Tapered ends** (tried 2026-12-03, removed: "doesn't do much"): the pen's width following a pressure envelope in time
+(rising over 0.15 × tempo ms, falling over the last 0.3 × tempo, to 0.25 of the pen), drawn as a swept round pen. Being in
+time, it showed only where the pen still moves at a stroke's end (with Hooks: a thin flick); the model brings every other
+stroke to a stop, so the ends stayed nearly blunt. If tried again: taper by distance, or with Hooks on by default.
 
 **Per-letter settings** (`letters`: {glyph name: {setting: value}} inside a hand's settings;
 2026-11-26, the owner chose "each hand keeps its own"): `Anulekha.letterStyle(hand, name)` puts them

@@ -52,6 +52,8 @@
                  "why": "hand variants: the move through the air overlaps the strokes on either side by (0.12 + 0.13 x this) x tempo ms. Ikshu, how far a stroke's end moves: 0.25: 0.20 widths (median; 90 %: 0.57), 0.5: 0.56 (1.05), 1: 1.86 (2.35), 1.5: 3.30 (4.35); writing 3-6 % quicker (less time in the air)" },
   "loop":      { "hard": [0, 5], "span": [0, 3], "step": 0.1, "unit": "w", "words": { "0": "off" },
                  "why": "the loop's width (stroke widths); skipped where a leg is too short, so the letter never strays" },
+  "loopSide":  { "hard": [-1, 1], "span": [-1, 1], "step": 2, "words": { "1": "crossing", "-1": "open" },
+                 "why": "which side the Retrace loop comes back on: crossing (1) as in a cursive l, or open (-1), a hairpin opening into what follows; only where Retrace loop is on" },
   "curve":     { "hard": [0, 3], "span": [0.5, 2], "step": 0.05, "log": true, "unit": "×",
                  "why": "1 keeps the font's bends; 0.5: 1.59 widths, 2: 2.0; 0 straightens them (4.2 widths: hardly a letter), kept allowed as the old slider's end" },
   "penWidth":  { "hard": [0.2, 4], "span": [0.4, 2.5], "step": 0.05, "log": true, "unit": "×",

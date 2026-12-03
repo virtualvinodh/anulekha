@@ -4,6 +4,19 @@ Changes to how Anulekha behaves: what changed, why, how, and what was measured. 
 Pages carry their own copy of the library (`writer.js`, `elements.js`), so a page gets a change only
 when it is rebuilt or its copy replaced.
 
+## 2026-12-03 · Retrace loop crosses itself, as in a cursive l
+
+**Before.** Where the pen went back over a line, the hand's Retrace loop came back on the side the pen turned to next,
+so the loop was a hairpin opening towards what followed.
+
+**Why.** The owner: unnatural. Written loops (a cursive l, b, h, a looped B's stem) come back on the other side and cross
+the way out to get where the pen goes next.
+
+**Now.** The way back runs on the side away from where the pen goes next and crosses over to it. At the end of a stroke
+(nothing follows) it is as before. Hands without Retrace loop: unchanged. Writers differ, so a new setting, **Loop**
+(Shape, beside Retrace loop, per letter too): crossing (the default) or open (the hairpin of before, drawing exactly as
+before).
+
 ## 2026-12-03 · Landing and Hooks: the pen's move through the air
 
 **Before.** Between two strokes the pen only took time: a hand variant's next stroke started exactly where the font's

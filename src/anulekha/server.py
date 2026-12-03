@@ -140,6 +140,7 @@ class Store:
     # read the same table: their span, step, scale, and why)
     HANDWRITING = {k: bool if v.get("bool") else tuple(v["hard"]) for k, v in SETTINGS.items() if not k.startswith("_")}
     LINKED = {k: v.get("unset", 0) for k, v in SETTINGS.items() if not k.startswith("_") and v.get("linked")}     # this value: as its partner
+    RETIRED = {"taper"}         # settings that were tried and removed (Tapered ends, 2026-12-03)
     LETTERS_MAX = 20000         # a hand's own settings for single letters: {glyph name: {setting: value}}
     MOVES = {k: tuple(v["hard"]) for k, v in SETTINGS["_moves"].items()}      # a movement's own values
     MOVES_MAX, MOVEMENTS_MAX = 200, 1000                                      # strokes a letter, movements a stroke
@@ -188,6 +189,7 @@ class Store:
                     if st: letters[name] = st
                 if letters: out[k] = letters
                 continue
+            if k in cls.RETIRED: continue           # a setting tried and taken out: dropped, so hands that have it still save
             if k not in cls.HANDWRITING: raise ValueError(f"no handwriting setting {k!r}")
             if cls.HANDWRITING[k] is bool:
                 if not isinstance(v, bool): raise ValueError(f"{k}: true or false")

@@ -168,8 +168,10 @@
   //             (0.12 + 0.13 × this) × tempo ms (0: not at all), so a stroke's end bends towards where the pen goes next and the next stroke
   //             starts coming in (it leaves and meets the paper still moving)
   //   loop      free hand, stroke widths: where the pen goes straight back over a line it has just
-  //             drawn (a retrace), it comes back beside it, a loop this wide that opens towards where
-  //             the pen goes next (0: back over the same line)
+  //             drawn (a retrace), it comes back beside it, a loop this wide on the side away from where
+  //             the pen goes next, crossing over to it, as in a cursive l (0: back over the same line)
+  //   loopSide  free hand: 1, the loop crosses (as above); -1, it opens: the way back on the side the pen goes to next,
+  //             a hairpin opening into what follows
   //   letters   { glyph name: { setting: value } }: this hand's own settings for single letters, on
   //             top of the rest (a font-form hand: only its FONT_FORM ones apply); letterStyle().
   //             A letter may also carry moves (hand variants only): its movements' own t₀, D, μ, σ, θs,
@@ -179,7 +181,7 @@
                                 cutDeg: 50, split: 1, lift: 1, pauses: 1, variation: 0, free: false, curve: 1,
                                 joinSmooth: 0.3, cornerDeg: 100, shake: 0, response: true,
                                 penWidth: 1.15, flat: false, nibAngle: 30, nibThin: 0.15,
-                                ovCusp: -1, ovJunction: -1, ovBend: -1, sigmaDown: 0, peakDown: 0, downSigma: 1, downMu: 1, tilt: 0, slant: 0, loop: 0, landing: 0, hooks: 0 });
+                                ovCusp: -1, ovJunction: -1, ovBend: -1, sigmaDown: 0, peakDown: 0, downSigma: 1, downMu: 1, tilt: 0, slant: 0, loop: 0, loopSide: 1, landing: 0, hooks: 0 });
   const styleOf = st => (st && st !== STYLE ? Object.assign({}, STYLE, st) : STYLE);
   // Two kinds of hand. A font-form hand (free not set) traces the font: only the settings that
   // change the speed and never the shape apply (FONT_FORM; the measured shift of the free-hand line
@@ -610,11 +612,12 @@
   // The free hand's retrace loop: the stroke P (arc lengths c) with each retrace (prims.retraces:
   // out s0..s1, back s1..s2) coming back d beside the way out: a half circle at the turn, then the
   // way back offset by d, easing onto the line again over its last stretch (at most 2 widths). The
-  // loop opens towards where the pen goes next (or, at the stroke's end, away from where it came).
+  // way back runs on the side away from where the pen goes next and crosses over to it, a loop as in a cursive l
+  // (or, at the stroke's end, away from where it came).
   // Returns { P, corners (moved along by what the half circles add), along, back }, or null. along: an
   // arc length of the stroke on the new line, back: the other way, both by its measured lengths (the
   // way back is longer or shorter than the way out where it bends).
-  function loopLine(P, c, prims, d, h) {
+  function loopLine(P, c, prims, d, h, open = false) {
     const total = c[c.length - 1], w = h / 0.75;
     const R = (prims.retraces || []).filter(([s0, s1, s2]) => s1 - s0 > 2 * d && s2 - s1 > 2 * d);
     if (!R.length) return null;
@@ -626,10 +629,12 @@
     R.forEach(([s0, s1, s2]) => {
       for (let i = 0; i < P.length && c[i] <= s1; i++) if (c[i] >= s) out.push(P[i]);
       const p1 = pointAt(P, c, s1), fwd = dir(Math.max(s0, s1 - h), s1), bk = dir(s1, Math.min(s2, s1 + h));
-      // which side: the turn from the way back into what follows (left: +1); at the end, away from the way in
+      // which side (left: +1): away from where the pen goes next, so the way back crosses the way out to get there, a
+      // loop as in a cursive l (STYLE.loopSide 1); open (-1): towards it, a hairpin opening into what follows, as in a
+      // quick print h; at the end of a stroke, away from the way in
       const after = s2 < total - h ? dir(s2, Math.min(total, s2 + 2 * h)) : null, before = dir(Math.max(0, s0 - 2 * h), s0);
       const bk2 = dir(Math.max(s1, s2 - h), s2);
-      let side = after ? Math.sign(bk2[0] * after[1] - bk2[1] * after[0]) : -Math.sign(bk2[0] * before[1] - bk2[1] * before[0]);
+      let side = after ? (open ? 1 : -1) * Math.sign(bk2[0] * after[1] - bk2[1] * after[0]) : -Math.sign(bk2[0] * before[1] - bk2[1] * before[0]);
       if (!side) side = 1;
       const nrm = v => [-v[1] * side, v[0] * side];          // the side the way back runs on
       const n1 = nrm(bk), ctr = [p1[0] + n1[0] * d / 2, p1[1] + n1[1] * d / 2];
@@ -683,7 +688,7 @@
                movements: () => [{ t0: 0, T, planned: T, s0: 0, L: 0, D: 0, mu: Math.log(st.peak * (T / 1000) / LOGN_SPAN), sigma: st.sigma, thS: 0, thE: 0, down: false, dot: true }] };
     }
     if (st.free === true && st.loop > 0 && prims.retraces) {     // retraces as loops: the line it fits goes round
-      const L = loopLine(P, c, prims, st.loop * w, h);
+      const L = loopLine(P, c, prims, st.loop * w, h, st.loopSide < 0);
       if (L) {
         const p2 = segmentPrims(L.P, w), P2 = [];
         p2.corners = L.corners;

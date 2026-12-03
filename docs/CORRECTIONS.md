@@ -127,7 +127,7 @@ stroke widths together; the other's edge is cut there and the node becomes a jun
 | What | Rule |
 |---|---|
 | Corners | A corner node (or a sharp junction), passed in the page data as `cn`, always ends a movement (unless "New movement at" is off); the free hand never smooths a join there, whatever "Corners from" says |
-| Retrace loop (`loop`, hand variants) | Where the pen goes straight back over a line it has just drawn, it comes back beside it: a half circle at the turn, the way back offset by the loop's width, easing onto the line over its last ≤ 2 w; it opens towards where the pen goes next. Skipped where either leg is shorter than twice the width. The pen is 1.15 w wide, so a loop shows open from about 1.3 w |
+| Retrace loop (`loop`, hand variants) | Where the pen goes straight back over a line it has just drawn, it comes back beside it: a half circle at the turn, the way back offset by the loop's width, easing onto the line over its last ≤ 2 w; on the side away from where the pen goes next, so the way back crosses over to it, as in a cursive l (2026-12-03; before: towards it, a hairpin, which the owner found unnatural). Skipped where either leg is shorter than twice the width. The pen is 1.15 w wide, so a loop shows open from about 1.3 w |
 | Per-letter settings (`letters`) | A hand's own settings for single letters, on top of the hand (a font-form hand: only its speed, pen lifts, pauses and cuts) |
 
 ## History
