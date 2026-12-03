@@ -124,6 +124,8 @@ joining between letters is not handled yet.
 - [docs/CORRECTIONS.md](docs/CORRECTIONS.md): every correction the analysis makes to a centreline, with
   measurements.
 - [docs/CHANGES.md](docs/CHANGES.md): changes to how it behaves: what, why, how, and what was measured.
+- **How the pen moves**: in the editor at `/motion` (or `src/anulekha/app/motion.html` opened beside the library): the
+  motion model explained with live examples.
 - [demo/](demo/): a demo page (`python3 demo/build_demo.py FONT DUCTUS_JSON`, then
   `python3 -m http.server` in the repository and open `/demo/`).
 

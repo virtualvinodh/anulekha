@@ -129,6 +129,9 @@
   //   ovCusp    the same at a cusp, where the pen turns right back (CUSP_DEG, 150°, or more); -1: as ovSharp
   //   ovJunction   in place of ovSmooth where the pen passes a junction (a place where three or more
   //             lines of the letter meet); -1: as ovSmooth
+  //   ovBend    free hand: in place of ovSmooth where a stroke is cut only so the model can draw it in
+  //             arcs (one movement is one arc: where a bend reverses, as in the middle of an S, or
+  //             tightens, as in a spiral); high: the pen sweeps through, low: it eases there; -1: as ovSmooth
   //   sigma     σ, each lognormal pulse's spread (small: brisk, it stops as quickly as it starts;
   //             large: sluggish, a long slow ending)
   //   peak      e^μ, the system's delay (μ = ln peak): larger, every movement slower
@@ -158,6 +161,12 @@
   //   tilt      free hand, degrees: every movement's direction turned by this (the whole letter tilts)
   //   slant     free hand, degrees: the drawn letter leans by this (a shear, applied by the page with
   //             Anulekha.lean(point, slant); uprights lean, the baseline stays)
+  //   landing   free hand, 0..: after a pen lift the next stroke lands off by this share of the distance the pen
+  //             travelled in the air, half of it on in the writing direction, half at random (airPlan): the
+  //             parts of a letter come apart, as in hurried writing
+  //   hooks     free hand, 0..1: the pen's move through the air overlaps the strokes on either side, by
+  //             (0.12 + 0.13 × this) × tempo ms (0: not at all), so a stroke's end bends towards where the pen goes next and the next stroke
+  //             starts coming in (it leaves and meets the paper still moving)
   //   loop      free hand, stroke widths: where the pen goes straight back over a line it has just
   //             drawn (a retrace), it comes back beside it, a loop this wide that opens towards where
   //             the pen goes next (0: back over the same line)
@@ -170,7 +179,7 @@
                                 cutDeg: 50, split: 1, lift: 1, pauses: 1, variation: 0, free: false, curve: 1,
                                 joinSmooth: 0.3, cornerDeg: 100, shake: 0, response: true,
                                 penWidth: 1.15, flat: false, nibAngle: 30, nibThin: 0.15,
-                                ovCusp: -1, ovJunction: -1, sigmaDown: 0, peakDown: 0, downSigma: 1, downMu: 1, tilt: 0, slant: 0, loop: 0 });
+                                ovCusp: -1, ovJunction: -1, ovBend: -1, sigmaDown: 0, peakDown: 0, downSigma: 1, downMu: 1, tilt: 0, slant: 0, loop: 0, landing: 0, hooks: 0 });
   const styleOf = st => (st && st !== STYLE ? Object.assign({}, STYLE, st) : STYLE);
   // Two kinds of hand. A font-form hand (free not set) traces the font: only the settings that
   // change the speed and never the shape apply (FONT_FORM; the measured shift of the free-hand line
@@ -216,6 +225,39 @@
   // a lift, a movement as long as the distance, a landing
   const primTime = (L, st = STYLE) => st.tempo * (st.sizeLaw === 0.5 ? Math.sqrt(Math.max(L, 40) / 300) : Math.pow(Math.max(L, 40) / 300, st.sizeLaw));
   const airTime = (d, style) => { const st = handStyle(style); return st.lift * (80 + 0.6 * primTime(d, st)); };
+  // A hand variant's pen in the air between two strokes, as a movement of the model: a pulse from a (where the
+  // last stroke's line ended) towards b (where the font's next stroke would start, from there). landing: where it
+  // really lands, b off by STYLE.landing × the distance (half on in the writing direction, half at random, seeded
+  // so the same text comes out the same; land false: exactly b, as a letter's first stroke); err = to − b, which the
+  // caller takes off again before aiming the stroke after (each stroke is aimed by eye: errors don't add up).
+  // hooks: the pulse starts (0.12 + 0.13 × STYLE.hooks) × tempo ms (at most half its time) before the last stroke ends and the
+  // pen lands that long before it ends, so both strokes take part of it: a fixed time, so a long move through the
+  // air hooks hardly more than a short one (hookEnd, hookStart: copies of a line drawn every dt ms with their hooks).
+  // -> { a, to, err, V: to − a, Ta: the pulse's time, k: each overlap's share of it, h: each overlap (ms), T: the time in the air, ms }
+  function airPlan(a, b, style, seed, land = true) {
+    const st = handStyle(style), free = st.free === true;
+    let to = b;
+    const d = Math.hypot(b[0] - a[0], b[1] - a[1]);
+    if (free && land && st.landing > 0 && d > 0) {
+      const g = rng(((seed || 1) ^ 0x2545f491) >>> 0), e = st.landing * d;
+      to = [b[0] + e * (0.5 + 0.35 * g()), b[1] + e * 0.35 * g()];
+    }
+    const V = [to[0] - a[0], to[1] - a[1]], Ta = airTime(Math.hypot(V[0], V[1]), st);
+    const k = free && st.hooks > 0 ? Math.min(0.5, (0.12 + 0.13 * st.hooks) * st.tempo / Ta) : 0;
+    return { a, to, err: [to[0] - b[0], to[1] - b[1]], V, Ta, k, h: k * Ta, T: Ta * (1 - 2 * k) };
+  }
+  function hookEnd(F, plan, dt) {
+    if (!plan || !(plan.h > 0) || F.length < 2) return F;
+    const n = Math.min(F.length - 1, Math.round(plan.h / dt)), i0 = F.length - 1 - n, out = F.slice();
+    for (let i = i0; i < F.length; i++) { const g = progress((i - i0) * dt / plan.Ta); out[i] = [F[i][0] + plan.V[0] * g, F[i][1] + plan.V[1] * g]; }
+    return out;
+  }
+  function hookStart(F, plan, dt) {
+    if (!plan || !(plan.h > 0) || F.length < 2) return F;
+    const n = Math.min(F.length - 1, Math.round(plan.h / dt)), out = F.slice();
+    for (let i = 0; i <= n; i++) { const r = 1 - progress(Math.min(1, 1 - plan.k + i * dt / plan.Ta)); out[i] = [F[i][0] - plan.V[0] * r, F[i][1] - plan.V[1] * r]; }
+    return out;
+  }
   // a small seeded random number generator (mulberry32) and a normal deviate from it
   function rng(seed) {
     let a = seed >>> 0;
@@ -478,7 +520,8 @@
   // own (free hand): { movement: its own t0, mu, sigma }: each replaces that one number as the model has
   // it (σ alone keeps μ, so the rise changes); variation still varies around μ and σ. The movements
   // after it that have no t₀ of their own follow it, as the rule below says
-  function timing(P, c, b, h, st, gauss, vary, near, flow, own) {
+  // bends: where a stroke is cut only for the free hand's arcs (fitArcs' b), timed by ovBend
+  function timing(P, c, b, h, st, gauss, vary, near, flow, own, bends) {
     const shapeOf = (sg, pk) => (sg === STYLE.sigma && pk === STYLE.peak ? SHAPE : pulseShape(sg, pk));
     const up = { sigma: st.sigma, peak: st.peak }, down = { sigma: st.sigmaDown > 0 ? st.sigmaDown : st.sigma * st.downSigma, peak: st.peakDown > 0 ? st.peakDown : st.peak * st.downMu };
     const shapeUp = shapeOf(up.sigma, up.peak), shapeDown = down.sigma === up.sigma && down.peak === up.peak ? shapeUp : shapeOf(down.sigma, down.peak);
@@ -509,8 +552,9 @@
       let t0 = 0, join = null;
       if (i) {
         const q = pulses[i - 1], turn = turnAt(P, c, b[i], h), set = flow && flow[i] !== undefined;
-        const kind = turn >= CUSP_DEG ? 'cusp' : near && near.some(x => Math.abs(x - b[i]) <= h) ? 'junction' : 'join';
-        const smooth = kind === 'junction' && st.ovJunction >= 0 ? st.ovJunction : st.ovSmooth;
+        const kind = turn >= CUSP_DEG ? 'cusp' : near && near.some(x => Math.abs(x - b[i]) <= h) ? 'junction'
+          : bends && bends.some(x => Math.abs(x - b[i]) < 1e-6) ? 'bend' : 'join';
+        const smooth = kind === 'junction' && st.ovJunction >= 0 ? st.ovJunction : kind === 'bend' && st.ovBend >= 0 ? st.ovBend : st.ovSmooth;
         const rule = kind === 'cusp' && st.ovCusp >= 0 ? st.ovCusp : smooth - (smooth - st.ovSharp) * Math.min(1, turn / SHARP_DEG);
         const ov = set && flow[i] <= 0 ? Math.min(0, flow[i] + ovJ) : Math.min(0.9, Math.max(0, (set ? flow[i] : rule) + ovJ));
         join = { turn, kind, set, flow: set ? flow[i] : rule, unit: st.response ? Math.min(q.Tc, Tc) : Math.min(q.T, T), wait: st.tempo };
@@ -553,7 +597,7 @@
   }
   // the joins between the movements, for showing and setting them: { i, s: where along the stroke, t: ms
   // (the slowest moment between the two peaks), flow: how it is timed, set: by the letter (its ductus),
-  // unit: the movement's time an overlap is a share of, wait: the tempo a pause is (ms), kind: 'cusp' | 'junction' | 'join', turn }
+  // unit: the movement's time an overlap is a share of, wait: the tempo a pause is (ms), kind: 'cusp' | 'junction' | 'bend' | 'join', turn }
   function joinList(pulses, V, K, dt, where = s => s) {
     return pulses.slice(1).map((n, j) => {
       const q = pulses[j], pk = [q.t0 + q.uPeak * q.T, n.t0 + n.uPeak * n.T], k0 = Math.max(0, Math.round(pk[0] / dt)), k1 = Math.min(K, Math.round(pk[1] / dt));
@@ -667,14 +711,16 @@
       }
       b = nb;
     }
+    let bends = null;
     if (st.free === 'ref') {                  // the free hand's reference: each movement one arc
       const nb = [0];
-      for (let i = 0; i + 1 < b.length; i++) { arcCuts(P, c, b[i], b[i + 1], h, Math.max(ARC_TOL * w, 3), 0, nb); nb.push(b[i + 1]); }
+      bends = [];
+      for (let i = 0; i + 1 < b.length; i++) { const k = nb.length; arcCuts(P, c, b[i], b[i + 1], h, Math.max(ARC_TOL * w, 3), 0, nb); bends.push(...nb.slice(k)); nb.push(b[i + 1]); }
       b = nb;
     }
     const timed = withTimed(b, prims, h);
     b = timed.b;
-    const pulses = timing(P, c, b, h, st, gauss, vary, prims.junctions, timed.flow);
+    const pulses = timing(P, c, b, h, st, gauss, vary, prims.junctions, timed.flow, null, bends);
     const K = Math.ceil(Math.max(...pulses.map(q => q.t0 + q.T)) / DT);
     const S = new Float64Array(K + 1), V = new Float64Array(K + 1);
     // each pulse's direction at each step (where along the path it has got to): the same every pass
@@ -741,7 +787,7 @@
     }
     return {
       T: K * DT, total, pulses: pulses.length, free: null,
-      ref: st.free === 'ref' ? { pulses, A, K, b, D, P, c, flow: timed.flow } : undefined,
+      ref: st.free === 'ref' ? { pulses, A, K, b, D, P, c, flow: timed.flow, bends } : undefined,
       joins: () => joinList(pulses, V, K, DT),
       at(t) {
         if (t <= 0) return 0;
@@ -825,12 +871,12 @@
   // the joins' weight in the fit (per stroke width, per √step), from joinSmooth 0..1 on a log scale:
   // 0.2 → 0.03 (joins a median 28° apart), 0.4 → 0.1 (11°), 0.6 → 0.3 (2°), 1 → 3 (shared)
   const joinWeight = s => (s > 0 ? Math.pow(10, -2 + 2.5 * s) : 0);
-  function fitArcs(prims, P, c, w, h, smooth = 0, cornerDeg = 180) {
+  function fitArcs(prims, P, c, w, h, smooth = 0, cornerDeg = 180, ovBend = -1) {
     const corners = cornersOf(prims, c[c.length - 1], h), atCorner = s => corners.some(x => Math.abs(x - s) < 2 * h);
-    const key = w + '|' + P.length + '|' + P[0] + '|' + P[P.length - 1] + '|' + P[P.length >> 1] + '|' + smooth + '|' + cornerDeg + '|' + corners + (prims.joins ? '|' + prims.joins.map(([s, v]) => s + ':' + v) : '');
+    const key = w + '|' + P.length + '|' + P[0] + '|' + P[P.length - 1] + '|' + P[P.length >> 1] + '|' + smooth + '|' + cornerDeg + '|' + corners + (prims.joins ? '|' + prims.joins.map(([s, v]) => s + ':' + v) : '') + (ovBend >= 0 ? '|b' + ovBend : '');
     if (FITS.has(key)) return FITS.get(key);
-    const ref = motion(prims, w, Object.assign({}, STYLE, { free: 'ref' })).ref;
-    const { pulses, A, K, b, D, flow } = ref, n = pulses.length, m = 3 * n;
+    const ref = motion(prims, w, Object.assign({}, STYLE, { free: 'ref', ovBend })).ref;
+    const { pulses, A, K, b, D, flow, bends } = ref, n = pulses.length, m = 3 * n;
     const tx = new Float64Array(K + 1), ty = new Float64Array(K + 1);
     for (let k = 0; k <= K; k++) { const p = pointAt(P, c, A[k]); tx[k] = p[0] - P[0][0]; ty[k] = p[1] - P[0][1]; }
     const act = pulses.map(q => steps(q, K));
@@ -890,7 +936,7 @@
     // how far apart the directions still are at the smooth joins (degrees), all joins but corners
     const smoothJoins = b.slice(1, -1).map((s, i) => [i + 1, turnAt(P, c, s, h), s]).filter(([, t, s]) => t < cornerDeg && !atCorner(s));
     const joinOff = smoothJoins.reduce((mx, [j]) => { let d = par[j][0] - par[j - 1][0] - par[j - 1][1]; d -= Math.round(d / (2 * Math.PI)) * 2 * Math.PI; return Math.max(mx, Math.abs(d) * 180 / Math.PI); }, 0);
-    const fit = { b, par, flow, err: worst / w, joinOff, turns: b.slice(1, -1).map(s => turnAt(P, c, s, h)) };
+    const fit = { b, par, flow, bends, err: worst / w, joinOff, turns: b.slice(1, -1).map(s => turnAt(P, c, s, h)) };
     if (FITS.size > 3000) FITS.clear();
     FITS.set(key, fit);
     return fit;
@@ -951,9 +997,9 @@
     return { base, shaken: shaky ? shaken : null };
   }
   function freeMotion(prims, P, c, w, h, st, gauss, vary, seed, at, where) {
-    const fit = fitArcs(prims, P, c, w, h, st.joinSmooth, st.cornerDeg), total = c[c.length - 1];
+    const fit = fitArcs(prims, P, c, w, h, st.joinSmooth, st.cornerDeg, st.ovBend), total = c[c.length - 1];
     const mark = { at, n: fit.b.length - 1 }, entry = movesOf(st.moves, mark, w), own = entry ? entry.set : null;
-    const pulses = timing(P, c, fit.b, h, st, gauss, vary, prims.junctions, fit.flow, own);
+    const pulses = timing(P, c, fit.b, h, st, gauss, vary, prims.junctions, fit.flow, own, fit.bends);
     const heads = freeHeadings(fit.par, st, gauss, vary, st.shake > 0 ? rng((seed || 1) ^ 0x5bd1e995) : null, own);
     const arcs = heads.shaken || heads.base;
     const K = Math.ceil(Math.max(...pulses.map(q => q.t0 + q.T)) / FDT);
@@ -1263,7 +1309,8 @@
       const strokes = [], fades = [], prims = [], groups = [], airs = [];
       const free = hand.free === true;
       let t = 0, penAt = null;                 // where the pen last left the paper (this svg's units)
-      placements.forEach(pl => {
+      let carry = null;                        // a hand variant's move to this letter from the last one (Hooks), begun there
+      placements.forEach((pl, pi) => {
         // this letter's hand: the hand's own settings for it, if it has any (letters)
         const name = pl.unit ? pl.unit.n : (data.glyphs[pl.key] || {}).n, lh = handStyle(letterStyle(hand, name));
         const tilt = (lh.tilt || 0) * Math.PI / 180, slant = lh.slant || 0;
@@ -1278,7 +1325,51 @@
           return;
         }
         const w = pl.unit ? pl.unit.w : data.glyphs[pl.key].w;
-        let mask = null, freeAt = null, fontAt = null;
+        let mask = null;
+        // a hand variant: each stroke's line first, placed where its pen landed (airPlan: the font's move from the
+        // last stroke's end, turned by tilt, plus Landing; a letter's first stroke at the font's start), then Hooks
+        // between strokes, and on to the next letter of the word (the move begun here, ended there: carry)
+        const pre = free ? [] : null, lead = carry;
+        carry = null;
+        if (free) {
+          let fa = null, fo = null;
+          pl.strokes.forEach((primList, i) => {
+            const dot = primList.length === 1 && primList[0].dot, P0 = primList[0].points[0];
+            const lastPr = primList[primList.length - 1], Pend = dot ? P0 : lastPr.points[lastPr.points.length - 1];
+            const x = { dot };
+            if (!dot) {
+              const seed0 = (Math.round(pl.gx) * 73856093) ^ (Math.round(pl.gy) * 19349663) ^ (P0[0] * 83492791 | 0) ^ (P0[1] * 2654435761 | 0);
+              x.m = motion(primList, w, lh, seed0);
+            }
+            x.O = P0;
+            if (fa) {
+              const dx = P0[0] - fo[0], dy = P0[1] - fo[1];
+              x.plan = airPlan(fa, [fa[0] + dx * Math.cos(tilt) - dy * Math.sin(tilt), fa[1] + dx * Math.sin(tilt) + dy * Math.cos(tilt)], lh,
+                               (Math.round(pl.gx) * 40503) ^ (Math.round(pl.gy) * 7919) ^ (i * 104729));
+              x.O = x.plan.to;
+            }
+            x.raw = dot ? [x.O] : x.m.free.points().map(([px, py]) => [px + x.O[0], py + x.O[1]]);
+            const e = x.plan ? x.plan.err : [0, 0], end = dot ? x.O : x.raw[x.raw.length - 1];
+            fa = [end[0] - e[0], end[1] - e[1]]; fo = Pend;
+            pre.push(x);
+          });
+          pre.forEach((x, i) => {
+            if (x.dot) return;
+            const next = pre[i + 1], dt = x.m.free.dt;
+            if (x.plan && !pre[i - 1].dot) { x.raw = hookStart(x.raw, x.plan, dt); x.hs = x.plan.h > 0; }
+            else if (!i && lead) { x.raw = hookStart(x.raw, lead, dt); x.plan = lead; x.hs = true; }
+            if (next && next.plan && !next.dot) x.raw = hookEnd(x.raw, next.plan, dt);
+            else if (!next && lh.hooks > 0) {        // the last stroke: on to the next letter of the word, if it follows at once
+              const nx = placements[pi + 1], ns = nx && nx.strokes && nx.strokes[0];
+              if (ns && !(ns.length === 1 && ns[0].dot) && nx.gy === pl.gy && (nx.gap || 0) <= GAP.cluster) {
+                const q = ns[0].points[0], e = x.raw[x.raw.length - 1];
+                carry = airPlan(e, [nx.gx - pl.gx + q[0], q[1]], lh, 0, false);
+                x.raw = hookEnd(x.raw, carry, dt);
+              }
+            }
+            x.hooked = true;
+          });
+        }
         if (!free) {
           const id = 'ikd-mask-' + (++maskSeq);
           mask = el('mask', { id }, grp);
@@ -1286,15 +1377,12 @@
           ink.setAttribute('mask', `url(#${id})`);
           groups.push({ mask, ink });
         }
-        pl.strokes.forEach(primList => {
+        pl.strokes.forEach((primList, si) => {
           if (primList.length === 1 && primList[0].dot) {       // a dot: a tap, a disc growing at its centre
             const R = primList[0].dot, c0 = primList[0].points[0];
             let D = c0;
-            if (free) {
-              if (freeAt) { const dx = c0[0] - fontAt[0], dy = c0[1] - fontAt[1]; D = [freeAt[0] + dx * Math.cos(tilt) - dy * Math.sin(tilt), freeAt[1] + dx * Math.sin(tilt) + dy * Math.cos(tilt)]; }
-              freeAt = D; fontAt = c0;
-              if (slant) D = lean(D, slant);
-            }
+            const x = pre && pre[si];
+            if (x) { D = x.O; if (slant) D = lean(D, slant); }
             const from = [pl.gx + D[0], pl.gy - D[1]];
             if (penAt) {
               const air = airTime(Math.hypot(from[0] - penAt[0], from[1] - penAt[1]), lh), wait = Math.max(pending, air);
@@ -1324,22 +1412,18 @@
           });
           // free hand: the model's own line (glyph units); it starts at the font's start, or where the
           // pen got to plus the font's move to here
-          const seed0 = (Math.round(pl.gx) * 73856093) ^ (Math.round(pl.gy) * 19349663) ^ (P[0][0] * 83492791 | 0) ^ (P[0][1] * 2654435761 | 0);
           let F = null, mFree = null;
-          if (free) {
-            mFree = motion(primList, w, lh, seed0);
-            let O = P[0];
-            if (freeAt) { const dx = P[0][0] - fontAt[0], dy = P[0][1] - fontAt[1]; O = [freeAt[0] + dx * Math.cos(tilt) - dy * Math.sin(tilt), freeAt[1] + dx * Math.sin(tilt) + dy * Math.cos(tilt)]; }
-            const raw = mFree.free.points().map(([x, y]) => [x + O[0], y + O[1]]);
-            freeAt = raw[raw.length - 1]; fontAt = P[P.length - 1];
-            F = slant ? raw.map(q => lean(q, slant)) : raw;
+          const x = pre && pre[si];
+          if (x) {
+            mFree = x.m;
+            F = slant ? x.raw.map(q => lean(q, slant)) : x.raw;
           }
           const S0 = F ? F[0] : P[0];
           // to the start: the pen moves through the air, taking as long as the distance needs (at
           // least the pause asked for between glyphs and syllables)
           const from = [pl.gx + S0[0], pl.gy - S0[1]];
           if (penAt) {
-            const air = airTime(Math.hypot(from[0] - penAt[0], from[1] - penAt[1]), lh), wait = Math.max(pending, air);
+            const air = x && x.hs ? x.plan.T : airTime(Math.hypot(from[0] - penAt[0], from[1] - penAt[1]), lh), wait = Math.max(pending, air);
             airs.push({ a: penAt, b: from, t0: t + wait - air, T: air });
             t += wait;
           } else t += pending;
@@ -1379,7 +1463,7 @@
             }
           }
           const item = { line, wide, nib, P: Q, c, total, parts, m, t0: t, t1: end, gx: pl.gx, gy: pl.gy, w, shown: 0,
-                         free: !!F, own: F ? m.at(m.T) : 0, fontTotal: s0 };
+                         free: !!F, own: F ? m.at(m.T) : 0, fontTotal: s0, byTime: x && x.hooked && x.raw !== null && lh.hooks > 0 ? mFree.free.dt : 0 };
           strokes.push(item);
           parts.forEach((pa, k) => prims.push({ item, k, down: pa.down }));
           t = end;
@@ -1447,6 +1531,7 @@
       function lengthAt(it, elapsed) {
         if (elapsed <= it.t0) return 0;
         if (elapsed >= it.t1) return it.total;
+        if (it.byTime) { const u = Math.max(0, Math.min(it.c.length - 1, (elapsed - it.t0) / it.byTime)), k = Math.min(it.c.length - 2, Math.floor(u)); return it.c[k] + (u - k) * (it.c[k + 1] - it.c[k]); }   // with hooks: its points, one every dt ms
         if (it.free) return it.own > 0 ? it.total * Math.min(1, it.m.at(elapsed - it.t0) / it.own) : 0;   // its own line, slanted or not
         return Math.min(it.m.at(elapsed - it.t0), it.total);
       }
@@ -2331,6 +2416,6 @@
     };
   }
 
-  global.Anulekha = { create, GAP, SPEEDS, STYLE, FONT_FORM, handStyle, letterStyle, PRESETS, HAND_PEN, penOf, nibPts, nibQuads, DOT_TIME, segmentStroke, cornerPoints, cumLen, movesOf, timedJoins, joinPlace, motion, airTime, pulse: progress, lean };
+  global.Anulekha = { create, GAP, SPEEDS, STYLE, FONT_FORM, handStyle, letterStyle, PRESETS, HAND_PEN, penOf, nibPts, nibQuads, DOT_TIME, segmentStroke, cornerPoints, cumLen, movesOf, timedJoins, joinPlace, motion, airTime, airPlan, hookEnd, hookStart, pulse: progress, lean };
   global.IkshuDuctus = global.Anulekha;      // the name the Ikshu pages first used
 })(typeof window !== 'undefined' ? window : this);

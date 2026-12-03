@@ -115,11 +115,12 @@ overlap (off: each start waits for the changed stroke before it, and σ and μ a
 tempo; the default hand is the same either way; Hand variants only). The settings are in three groups, by
 what they change (measured: a variant's line and its timing with each setting changed alone): **Speed**
 (Tempo, Pen-up time, Pauses; in font form also New movement at and Pieces): the timing only, the letter stays
-the same; **Speed and shape** (Flow smooth / corners, σ, μ, Variation; under More: Flow at cusps
-and at junctions, linked to those two until set apart, Bigger takes longer,
+the same; **Speed and shape** (Flow smooth / corners, σ, μ, Variation; under More: Flow at cusps,
+at junctions and at bends (where a hand variant's line is cut only so the model can draw it in arcs, as in the
+middle of an S), linked to those two until set apart, Bigger takes longer,
 Keep the start times; σ and μ each have a link: closed, up- and down-strokes share the value; click it and each
 has its own): timing that also moves a variant's line, as overlapping strokes
-round the corners; **Shape** (Curvature, Tilt, Slant, Shakiness, Retrace loop; under More: Smooth joins,
+round the corners; **Shape** (Curvature, Tilt, Slant, Shakiness, Retrace loop; under More: Landing, Hooks, Smooth joins,
 Corners from): the line itself, the timing as it was; **Pen** (hand variants: Pen width, Flat nib, Nib angle,
 Thinnest): what the line is drawn with: round (an even line, 1.15 × the font's stroke width by default) or a flat
 nib held at an angle, thin along it and thick across it, its ink the area it sweeps. Font form shows Speed only; the letter panel's overrides
@@ -130,7 +131,10 @@ the timing within about ×2), the accepted range a little beyond; tempo, μ, pen
 curvature slide on a ratio scale; each setting's tooltip gives its reason. Variants have Tilt (every direction turned), Slant
 (a lean, like italics) and Retrace loop (where the pen goes straight back over a line, as at the foot of
 Y's stem, it comes back beside it instead: a loop that opens towards where the pen goes next; it shows
-open from about 1.3 stroke widths). A letter can also time some of its joins itself, as part of how it is
+open from about 1.3 stroke widths), Landing (after a pen lift the next stroke lands off by a share of the distance
+the pen moved in the air, partly on in the writing direction: a hurried B comes out like 13) and Hooks (the pen leaves
+and meets the paper still moving, so a stroke's end bends towards the next stroke, and between letters of a word towards
+the next letter). A letter can also time some of its joins itself, as part of how it is
 written, in every hand: in the workspace's speed profile (P) click a join's marker and pick Carry through, Short
 pause or Full stop, or drag it (left: the next movement starts earlier, right: later). A pause goes by the hand's
 Tempo, so a fast hand pauses briefly, and the letter keeps its shape. It is saved with the glyph's fix
@@ -336,6 +340,17 @@ starts (Ideal line), a ring where each movement starts (Movements), the pen's sp
 movement, and its time, number of movements and, in a hand variant, how far it strays from the ideal line at its worst,
 in stroke widths. Hover a shape (or Enter) to write it; Play all writes them all; Keep playing; ¼× to 4×; Size.
 **Save as a hand file** downloads the settings as a hands file for the editor's Handwriting › Import….
+
+### How the pen moves (an explainer)
+
+`/motion` (from the start page, the Handwriting panel's "How it works ↗" and the playground; `app/motion.html`)
+explains the motion with live figures drawn by the library, in five tabs (each has its own address, e.g. `/motion#font`):
+**Ductus** (a B written in three ductus, the same hands giving each its own variants, and how a letter is written in
+overlapping movements), **Modelling handwriting** (the B with the six basic settings, and each alone, low and high),
+**From font to handwriting** (font form and hand variants side by side, and where movements start in each), **All
+settings** (every setting with its own example, grouped as in the Handwriting panel, each with a folded How; changing them
+for one letter or one movement) and **The mathematics** (one movement as a lognormal speed pulse, the six numbers of each
+movement, each overridable as in the Movements tab, how Anulekha chooses them, our μ and the model's μ, longer strokes).
 
 ## Planned
 

@@ -4,6 +4,61 @@ Changes to how Anulekha behaves: what changed, why, how, and what was measured. 
 Pages carry their own copy of the library (`writer.js`, `elements.js`), so a page gets a change only
 when it is rebuilt or its copy replaced.
 
+## 2026-12-03 · Landing and Hooks: the pen's move through the air
+
+**Before.** Between two strokes the pen only took time: a hand variant's next stroke started exactly where the font's
+did (from where the last one ended), and every stroke began and ended at rest.
+
+**Why.** Real writing does neither: after a pen lift the next stroke lands a little off target (in hurried writing a B
+comes apart, like 13), and the pen leaves and meets the paper still moving, so strokes end and start with small hooks
+towards each other. Both come from the same thing, the pen's move through the air, which in the model is a movement like
+any other.
+
+**Now.** That move is a movement of the model, with two settings under Shape › More (hand variants only, off by
+default): **Landing**, how far off it lands (a share of the distance, half in the writing direction, half at random;
+each stroke aimed anew, so errors don't add up), and **Hooks**, how much it overlaps the strokes on either side (a stroke's
+end bends towards the next; on a page, a letter's last stroke towards the next letter of the word).
+
+**Measured.** Ikshu: Landing 10 % moves strokes after a lift by 0.5 stroke widths (median; 90 %: 1.9), 30 %: 1.5 (5.6);
+Hooks 0.5 moves a stroke's end 0.56 widths (90 %: 1.05), 1: 1.86 (2.35), the writing 3–6 % quicker. Off: identical drawing
+(checked on pages, in the editor and on the demo pages).
+
+## 2026-12-03 · How the pen moves, in five tabs
+
+The explainer page is now five tabs, plain first: **Ductus** (a B in three ductus, the same hands giving each its own
+variants: only the retraced one loops, only the lifted one comes apart, a letter written in overlapping movements), **Modelling handwriting** (six basic settings on the B), **From font
+to handwriting** (font form and hand variants), **All settings** (every setting in one plain sentence with its example)
+and **The mathematics** (the model's numbers and Anulekha's rules, as before). The playground has the three B's too.
+
+## 2026-12-02 · Flow (bends): how the pen passes the seams between a hand variant's arcs
+
+**Before.** The model draws each movement as one circular arc, so a hand variant cuts a stroke wherever one arc can't
+follow it: where a bend reverses (the middle of an S) or tightens. Those cuts were timed like any smooth join, by Flow
+(smooth): on the S the pen slowed to about 60 % of its top speed in its middle. Font form doesn't cut there (it times
+the font's own line, which can bend any way) and was left as it is.
+
+**Why.** Fluent writers are fastest where a line is straightest (the two-thirds power law), so an ease in the middle of an
+S reads as hesitation; careful and learning writers do ease there. Writers differ, and without recordings there is no one
+right value, so it is a setting.
+
+**Now.** Flow (bends), under Speed and shape › More, hand variants only, per letter too: the overlap at those cuts.
+Linked to Flow (smooth) by default, so every hand is unchanged until it is set apart. The line is fitted to the font with
+the hand's own value (as with timed joins), so changing it keeps the letter's shape where the model can.
+
+**Measured.** Ikshu (451 strokes): 43 % of a variant's joins are such cuts; the speed there, the lowest between the two
+movements' peaks as a share of the higher, median 33 % at the default, 16 % at 0.5, 53 % at 0.75; the worst point of the
+line 0.19–0.21 stroke widths (90 %: 0.30–0.32) from 0 to 0.75, the timing ×1.39 to ×0.95. Above 0.8 the line strays (0.37,
+90 %: 0.88 at 0.85): two arcs overlapping that much can't keep an S's shape (the S at 0.75: its middle at 81 % of the top
+speed, the line 0.7 widths off; at 0.3: 0.02). The slider stops at 0.8. Defaults: identical drawing (checked against the
+previous library on 453 strokes in three hands).
+
+## 2026-12-02 · How the pen moves: an explainer page
+
+`/motion`: how the trajectory is made, with live figures drawn by the library: the sigma-lognormal model, the six numbers
+of each movement on a semicircle and a right angle (each can be changed, as in the Movements tab), how Anulekha chooses
+them by default, how they can be overridden, Anulekha's μ against the model's, and every setting with its own example.
+The playground's shapes and drawing code moved into `app/pen-demo.js`, shared by both pages (no change in what it draws).
+
 ## 2026-12-02 · The playground
 
 A new page, `/playground` (from the start page and the Handwriting panel; also a static page beside `writer.js`):

@@ -1,0 +1,683 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>How the Pen Moves</title>
+<!-- Anulekha: how the pen moves, explained with live examples. Copyright (C) 2026 Vinodh Rajan Sampath.
+     GPL-3.0-or-later (see LICENSE). Every figure is drawn by the library itself (writer.js, through
+     pen-demo.js), so the numbers are the ones a page uses. Served by the editor at /motion; works as a
+     static page beside writer.js and pen-demo.js. -->
+<style>
+  :root {
+    color-scheme: light dark;
+    --paper: #f7f7f7; --card: #ffffff; --line: #e2e2e2; --ink: #111111; --dim: #7a7a7a; --hover: #f1f1f1;
+    --glyph: #111111; --trace: #9a9a9a; --soft: #c9c9c9;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) { --paper: #121212; --card: #1b1b1b; --line: #2e2e2e; --ink: #ececec; --dim: #9a9a9a; --hover: #242424; --glyph: #ececec; --trace: #6e6e6e; --soft: #444; }
+  }
+  :root[data-theme="dark"] { --paper: #121212; --card: #1b1b1b; --line: #2e2e2e; --ink: #ececec; --dim: #9a9a9a; --hover: #242424; --glyph: #ececec; --trace: #6e6e6e; --soft: #444; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--paper); color: var(--ink); font: 15px/1.6 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  header { display: flex; align-items: center; gap: 14px; padding: 10px 18px; border-bottom: 1px solid var(--line); position: sticky; top: 0; background: var(--paper); z-index: 5; flex-wrap: wrap; }
+  header b { font-weight: 650; }
+  header a { color: var(--dim); font-size: 0.88rem; }
+  main { max-width: 860px; margin: 0 auto; padding: 18px 16px 80px; }
+  h1 { font-size: 1.7rem; margin: 18px 0 4px; letter-spacing: -0.01em; }
+  h2 { font-size: 1.25rem; margin: 46px 0 8px; padding-top: 10px; border-top: 1px solid var(--line); }
+  h3 { font-size: 1.02rem; margin: 26px 0 6px; }
+  p, li { max-width: 46em; }
+  .lead { color: var(--dim); font-size: 1.02rem; margin-top: 0; }
+  code, .f { font: 0.9em ui-monospace, Menlo, monospace; }
+  .formula { font: 0.92rem/1.7 ui-monospace, Menlo, monospace; background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 10px 14px; overflow-x: auto; white-space: pre; }
+  nav.toc { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 10px 16px; font-size: 0.9rem; }
+  nav.toc ol { margin: 4px 0; padding-left: 20px; }
+  nav.toc a { color: inherit; }
+  .fig { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 12px; margin: 14px 0; }
+  .fig .cap { font-size: 0.84rem; color: var(--dim); margin-top: 6px; }
+  .fig-row { display: grid; grid-template-columns: minmax(200px, 1fr) minmax(240px, 1.3fr); gap: 14px; align-items: start; }
+  .fig-row.two { grid-template-columns: 1fr 1fr; }
+  .fig-row.three { grid-template-columns: 1fr 1fr 1fr; }
+  @media (max-width: 680px) { .fig-row, .fig-row.two, .fig-row.three { grid-template-columns: 1fr; } }
+  main a { color: inherit; }
+  svg.draw { width: 100%; aspect-ratio: 1; display: block; background: var(--paper); border-radius: 8px; }
+  svg.chart { width: 100%; height: 150px; display: block; }
+  svg.chart text { font: 10px system-ui, sans-serif; fill: var(--dim); }
+  .ctl { display: grid; grid-template-columns: 9.5em 1fr 5.2em; gap: 8px; align-items: center; font-size: 0.86rem; margin: 3px 0; }
+  .ctl input[type=range] { width: 100%; accent-color: var(--ink); }
+  .ctl .v { text-align: right; font-variant-numeric: tabular-nums; }
+  .btn { padding: 4px 11px; border-radius: 7px; border: 1px solid var(--line); background: var(--card); color: var(--ink); font: inherit; font-size: 0.84rem; cursor: pointer; }
+  .btn:hover { border-color: var(--ink); }
+  .btn.on { background: var(--ink); color: var(--paper); border-color: var(--ink); }
+  .bar { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 6px 0; }
+  table.mv { border-collapse: collapse; width: 100%; font-size: 0.84rem; font-variant-numeric: tabular-nums; }
+  table.mv th, table.mv td { padding: 4px 6px; border-bottom: 1px solid var(--line); text-align: right; }
+  table.mv th:first-child, table.mv td:first-child { text-align: left; }
+  table.mv tr.sel td { background: var(--hover); font-weight: 600; }
+  table.mv tbody tr { cursor: pointer; }
+  .read { font-size: 0.84rem; color: var(--dim); font-variant-numeric: tabular-nums; }
+  .cards6 { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 10px; margin: 12px 0; }
+  .c6 { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; font-size: 0.88rem; }
+  .c6 b { font-size: 0.95rem; }
+  .settings { display: grid; grid-template-columns: repeat(auto-fill, minmax(255px, 1fr)); gap: 12px; margin-top: 12px; }
+  .set { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 9px 11px 10px; font-size: 0.85rem; }
+  .set h4 { margin: 0; font-size: 0.95rem; }
+  .set .acts { color: var(--dim); font-size: 0.78rem; margin: 2px 0 4px; }
+  .set svg.draw { margin: 6px 0 4px; cursor: pointer; }
+  .set .ctl { grid-template-columns: 1fr 4.6em; }
+  .set p { margin: 4px 0; }
+  .muted { color: var(--dim); }
+  h3.grp { margin: 26px 0 0; font-size: 1.05rem; }
+  h3.grp .muted { font-weight: 400; font-size: 0.85rem; margin-left: 6px; }
+  .set details { margin-top: 2px; color: var(--dim); font-size: 0.82rem; }
+  .set details summary { cursor: pointer; }
+  nav.tabs { display: flex; flex-wrap: wrap; gap: 4px; position: sticky; top: 45px; z-index: 4; background: var(--paper); padding: 8px 0; border-bottom: 1px solid var(--line); margin-top: 10px; }
+  nav.tabs button { font: inherit; font-size: 0.9rem; padding: 6px 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--card); color: var(--ink); cursor: pointer; }
+  nav.tabs button:hover { border-color: var(--ink); }
+  nav.tabs button[aria-selected="true"] { background: var(--ink); color: var(--paper); border-color: var(--ink); }
+  section.tab h2, section.tab h3, section.part { scroll-margin-top: 110px; }
+  section.tab > h2:first-child { border-top: 0; margin-top: 18px; }
+  section.part > h2 { font-size: 1.12rem; }
+  .vgrid { display: grid; grid-template-columns: 8em 1fr 1fr 1fr; gap: 8px 10px; align-items: center; }
+  .vgrid .vh { text-align: center; font-weight: 650; font-size: 0.9rem; }
+  .vgrid .vl span { display: block; color: var(--dim); font-size: 0.8rem; }
+  .vgrid svg.draw { max-width: 260px; margin: 0 auto; }
+  .vgrid .read { text-align: center; }
+  .exs { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 10px; }
+  .exs .read { text-align: center; }
+  .lohi { display: grid; grid-template-columns: repeat(auto-fill, minmax(255px, 1fr)); gap: 12px; }
+  .lohi .two { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+  .lohi .read { text-align: center; }
+  @media (max-width: 680px) { .vgrid { grid-template-columns: 5em 1fr 1fr 1fr; } }
+  .key { display: inline-block; width: 18px; height: 0; border-top: 3px solid var(--ink); vertical-align: middle; margin-right: 4px; }
+  .key.ghost { border-top: 3px dashed var(--trace); }
+  .key.ideal { border-top: 8px solid var(--soft); }
+</style>
+</head>
+<body>
+<header><b>How the pen moves</b><a href="/" id="home">Anulekha</a><a href="/playground" id="to-pg">The playground</a><span style="flex:1"></span><span class="read">Every drawing is live: hover it to see it written.</span></header>
+<main id="main">
+<h1>How the pen moves</h1>
+<p class="lead">How Anulekha writes a letter: its ductus, how a hand is modelled, how a font becomes handwriting. Every drawing is live: hover it (or press its ▶) to see it written.</p>
+<nav class="tabs" role="tablist">
+  <button type="button" role="tab" data-tab="ductus">Ductus</button>
+  <button type="button" role="tab" data-tab="modelling">Modelling handwriting</button>
+  <button type="button" role="tab" data-tab="font">From font to handwriting</button>
+  <button type="button" role="tab" data-tab="settings">All settings</button>
+  <button type="button" role="tab" data-tab="maths">The mathematics</button>
+</nav>
+
+<!-- ============================================================ 1. ductus -->
+<section class="tab" id="t-ductus" role="tabpanel">
+<h2>Ductus: the movement of a hand to produce a character</h2>
+<p>A letter on the page is a shape. The <b>ductus</b> is how it was made: which strokes, in what order, in which direction, and where the pen was lifted. The same shape can be written in more than one way.</p>
+
+<h3>One B, three ductus</h3>
+<div class="fig"><div class="fig-row three">
+  <div><svg class="draw" id="fb1"></svg><div class="read"><b>Ductus 1</b>: up the stem from the bottom, then round both bowls to the bottom. One stroke.</div></div>
+  <div><svg class="draw" id="fb2"></svg><div class="read"><b>Ductus 2</b>: the stem from top to bottom; the pen lifted; then the bowls from the top to the bottom. Two strokes.</div></div>
+  <div><svg class="draw" id="fb3"></svg><div class="read"><b>Ductus 3</b>: down the stem, back up over it, then round both bowls to the bottom. One stroke, going back over the stem.</div></div>
+</div><div class="bar"><button class="btn" id="fb-play">▶ Play all</button></div>
+<div class="cap">Numbered: where each stroke starts; arrows: which way the pen goes (beside the line, the second time over it). All three end as the same B.</div></div>
+
+<h3>The ductus determines the variants</h3>
+<p>Now let a hand write them. Each row is one hand, writing all three: the hand's habits are the same, but they act on different movements. In ductus 1 the pen never leaves the paper between the stem and the bowls, so a quick hand carries the stem round into the bowl and the top of the B shrinks; in ductus 2 the stem stands on its own and the bowls start fresh at the top. And where the pen is lifted, a hurried hand doesn't land exactly where it aimed: ductus 2's bowls land beside the stem, a B like 13, while ductus 1 and 3, never lifting, can't come apart. A hand that loops where it goes back over a line (Retrace loop) turns ductus 3's stem into a loop, a cursive B; ductus 1 and 2 never go back over a line, so they have nothing to loop. Each ductus gives its own family of plausible handwritten B's.</p>
+<div class="fig"><div class="vgrid" id="fvar"></div>
+<div class="cap"><span class="key ideal"></span>the font's B, <span class="key"></span>the hand's. Hover one to see it written.</div></div>
+
+<h3>A letter is written in movements</h3>
+<p>A hand doesn't draw a stroke at an even speed. Each stroke is made of a few <b>movements</b>: each speeds up quickly and slows down gently, and the next one starts before the last has finished. Where they overlap they blend, so the pen slows between them but rarely stops, and the line comes out as one continuous stroke.</p>
+<div class="fig" id="f1"><div class="fig-row">
+  <div><svg class="draw" id="f1-draw"></svg><div class="bar"><button class="btn" id="f1-play">▶ Play</button><span class="seg"><button class="btn on" data-kind="1">Hand variant</button> <button class="btn" data-kind="0">Font form</button></span></div></div>
+  <div><svg class="chart" id="f1-chart"></svg><div class="cap"><span class="key"></span>the pen's speed, <span class="key ghost"></span>each movement's own speed. Where two movements overlap, their speeds add up: the pen slows between them but doesn't stop.</div><div class="read" id="f1-read"></div></div>
+</div><div class="cap"><span class="key ideal"></span>the font's line, <span class="key"></span>what the pen draws; a ring where each movement starts.</div></div>
+<p>The same on more shapes: a ring where each movement starts.</p>
+<div class="fig"><div class="exs" id="fex"></div></div>
+</section>
+
+<!-- ============================================================ 2. modelling -->
+<section class="tab" id="t-modelling" role="tabpanel" hidden>
+<h2>Modelling handwriting</h2>
+<p>Anulekha describes a hand with a few numbers, taken from a model of how hands move (the sigma-lognormal model of R. Plamondon): every movement is one <b>speed pulse</b>, and a hand is a set of habits for those pulses:</p>
+<ul>
+  <li><b>how long</b> each movement takes: <b>Tempo</b>;</li>
+  <li><b>how much</b> one movement runs into the next: <b>Flow</b>, along a smooth line and at corners;</li>
+  <li><b>the shape of each pulse</b>: how it ends (<b>σ</b>) and how late it is fastest (<b>μ</b>);</li>
+  <li><b>how much it varies</b> from one movement to the next: <b>Variation</b>.</li>
+</ul>
+<p>Change them, and the B (ductus 1) is written by a different hand:</p>
+<div class="fig"><div class="fig-row">
+  <div><svg class="draw" id="fm-draw"></svg><div class="bar"><button class="btn" id="fm-play">▶ Play</button><button class="btn" id="fm-reset">Default</button></div></div>
+  <div><div id="fm-ctl"></div><svg class="chart" id="fm-chart"></svg><div class="read" id="fm-read"></div></div>
+</div><div class="cap"><span class="key ghost"></span>the default hand, <span class="key"></span>with your settings; the chart is the pen's speed.</div></div>
+<h3>Each one alone</h3>
+<p>Low on the left, high on the right; everything else as the default.</p>
+<div class="lohi" id="flohi"></div>
+</section>
+
+<!-- ============================================================ 3. font to handwriting -->
+<section class="tab" id="t-font" role="tabpanel" hidden>
+<h2>From font to handwriting</h2>
+<p>A font gives a letter's shape, not its motion. Anulekha keeps the two apart, and offers two kinds of hand:</p>
+<ul>
+  <li><b>Font form</b>: the pen follows the font's own line exactly. Only the <b>speed</b> comes from the model, so the letter always looks as designed: the typeface, written.</li>
+  <li><b>Hand variant</b>, the handwriting form: first the model is fitted to the font's line, finding the movements a writer would make to write it; then the hand's habits change those movements, and the model draws the letter. Corners round, lines lean or wobble: a handwritten version of the font.</li>
+</ul>
+<div class="fig"><div class="fig-row two">
+  <div><svg class="draw" id="f3k-font"></svg><div class="read" id="f3k-font-r"></div></div>
+  <div><svg class="draw" id="f3k-hand"></svg><div class="read" id="f3k-hand-r"></div></div>
+</div>
+  <div class="bar"><button class="btn" id="f3k-play">▶ Play both</button><button class="btn" id="f3k-reset">Default</button></div>
+  <div class="ctl"><span>Tempo</span><input type="range" id="f3k-tempo" min="120" max="900" step="10"><span class="v" id="f3k-tempo-v"></span></div>
+  <div class="ctl"><span>Flow (corners)</span><input type="range" id="f3k-sharp" min="0" max="0.9" step="0.05"><span class="v" id="f3k-sharp-v"></span></div>
+  <div class="cap">Left in font form, right in a hand variant; <span class="key ghost"></span>the default. Tempo changes both: only how fast. Flow (corners) changes only the hand variant: more flow and the pen runs into the next movement early and rounds the corners; less, it nearly stops and they stay sharp. Font form takes only the settings that change speed alone, so the letter never changes shape.</div></div>
+<h3>Where a movement starts</h3>
+<ul>
+  <li>Where the pen turns from going <b>up</b> to going <b>down</b>, or back.</li>
+  <li>At <b>corners</b>, and in font form at any turn sharper than <b>New movement at</b>.</li>
+  <li>In a hand variant also where the line has to be <b>split into arcs</b>: the model draws each movement as one arc, bending one way only, so an S needs one more movement where its bend reverses.</li>
+</ul>
+<div class="fig"><div class="bar" id="f41-bar"></div><svg class="draw" id="f41-draw" style="aspect-ratio:1.5"></svg><div class="cap">A ring where each movement starts. Font form follows the font's own line exactly; the model only sets the speed, so a movement can bend any way and the S needs 3. A hand variant draws the line with the model, one arc per movement, so the S is also cut where its bend reverses: 4. How much the pen slows there is the hand's Flow (bends) (All settings).</div></div>
+</section>
+
+<!-- ============================================================ 4. all settings -->
+<section class="tab" id="t-settings" role="tabpanel" hidden>
+<h2>All settings</h2>
+<p>Each card changes one setting on its own; <span class="key ghost"></span>dashed is the default, <span class="key"></span>solid with the setting. <b>How</b> under a card says exactly what it changes. Grouped as in the editor's Handwriting panel.</p>
+<div id="settings"></div>
+<h3>For one letter, or one movement</h3>
+<p>A hand's settings apply to every letter. Two more levels sit on top of them, each for when the one before isn't enough:</p>
+<ol>
+  <li><b>The hand</b> (the Handwriting panel): every letter.</li>
+  <li><b>This letter only</b>: the same settings, for one letter in this hand.</li>
+  <li><b>The Movements tab</b>: one movement's own numbers, set exactly (see <a href="#d-six">the six numbers</a>).</li>
+</ol>
+<p>A letter's <b>joins</b> can also be timed in its ductus (a short pause, a full stop, or carry through), and those hold in every hand. To try the settings on more shapes, or one you draw yourself: <a href="/playground" id="to-pg2">the playground</a>.</p>
+</section>
+
+<!-- ============================================================ 5. the mathematics -->
+<section class="tab" id="t-maths" role="tabpanel" hidden>
+<h2 class="first">The mathematics</h2>
+<p>The model's own numbers and the rules Anulekha adds to them.</p>
+<section class="part" id="d-model"><h2>The model: one movement's speed</h2>
+<p>A single movement on a straight line. Its speed over time is a <b>lognormal</b> curve: it rises fast, peaks early and then tails off slowly, the shape measured in quick human movements (R. Plamondon's kinematic theory). In the model:</p>
+<div class="formula">speed  v(t) = D / (σ·√(2π)·(t − t₀)) · exp( −(ln(t − t₀) − μ)² / (2σ²) )
+peak at       t₀ + e^(μ − σ²)
+direction     θ(t) = θs + (θe − θs) · ½·[1 + erf((ln(t − t₀) − μ) / (σ·√2))]</div>
+<p><b>t₀</b> is when it starts, <b>D</b> how far it carries the pen, and <b>μ</b> and <b>σ</b> its timing: μ is the log of its median time (a delay), σ how spread out it is in log time. The direction turns from <b>θs</b> to <b>θe</b> in step with the distance covered, so a movement is an arc (a straight line when θs = θe). Overlapping movements add up as vectors: the pen blends their directions.</p>
+<div class="fig"><div class="fig-row">
+  <div><svg class="draw" id="f2-draw" style="aspect-ratio:2"></svg><div class="bar"><button class="btn" id="f2-play">▶ Play</button><button class="btn" id="f2-reset">Default</button></div>
+    <div class="ctl"><span>σ, spread</span><input type="range" id="f2-sigma" min="0.1" max="0.9" step="0.01"><span class="v" id="f2-sigma-v"></span></div>
+    <div class="ctl"><span>μ, delay (ln s)</span><input type="range" id="f2-mu" min="-3" max="-0.5" step="0.01"><span class="v" id="f2-mu-v"></span></div></div>
+  <div><svg class="chart" id="f2-chart"></svg><div class="read" id="f2-read"></div></div>
+</div><div class="cap">Larger σ: the same quick rise, a longer and slower ending. Larger μ: everything later and slower. Both change only time here (the line is straight): their effect on the shape comes where movements overlap.</div></div>
+</section>
+
+<section class="part" id="d-six"><h2>The six numbers of a movement</h2>
+<p>Every movement has six numbers: <b>t₀, D, μ, σ, θs, θe</b>. Below are the ones Anulekha found for a semicircle and a right angle in the default hand variant. Click a movement, then change any of its numbers: the line is drawn again by the model with that one number replaced. This is exactly what the editor's Movements tab does.</p>
+<div class="fig">
+  <div class="bar"><button class="btn on" data-s3="semi">Semicircle</button><button class="btn" data-s3="a90">Right angle</button><span style="flex:1"></span><button class="btn" id="f3-play">▶ Play</button><button class="btn" id="f3-reset">Back to the found values</button></div>
+  <div class="fig-row">
+    <div><svg class="draw" id="f3-draw"></svg></div>
+    <div><table class="mv"><thead><tr><th>Movement</th><th>t₀ ms</th><th>D</th><th>μ</th><th>σ</th><th>θs °</th><th>θe °</th></tr></thead><tbody id="f3-rows"></tbody></table>
+      <div id="f3-ctl" style="margin-top:8px"></div>
+      <svg class="chart" id="f3-chart"></svg><div class="read" id="f3-read"></div></div>
+  </div>
+  <div class="cap"><span class="key ideal"></span>the font's line, <span class="key ghost"></span>as found, <span class="key"></span>with your change.</div>
+</div>
+<div class="cards6">
+  <div class="c6"><b>t₀: when it starts</b> <span class="muted">(ms from the stroke's start)</span><p>Earlier: it overlaps the movement before it more, so the join between them is rounded off more (and the letter is quicker). Later: less overlap, a sharper join, and with a gap the pen stops between them.</p></div>
+  <div class="c6"><b>D: how far it carries the pen</b> <span class="muted">(font units)</span><p>Its length along its own arc. Longer: this part of the line grows, and everything after it is pushed along (the end of the stroke moves). Shorter: the stroke falls short.</p></div>
+  <div class="c6"><b>μ: its delay</b> <span class="muted">(ln of seconds)</span><p>A time scale: larger, the whole pulse slower and later, so it lasts longer and overlaps its neighbours more (rounder joins); the distance stays.</p></div>
+  <div class="c6"><b>σ: its spread</b> <span class="muted">(in log time)</span><p>Larger: a long, slow ending. Its tail then overlaps the next movement more, so the join rounds; smaller, it stops briskly. The distance stays.</p></div>
+  <div class="c6"><b>θs: its direction at the start</b> <span class="muted">(degrees, 0 = right, 90 = up)</span><p>Turns the whole movement: the line leaves in that direction, and everything after it is turned with it.</p></div>
+  <div class="c6"><b>θe: its direction at the end</b> <span class="muted">(degrees)</span><p>With θs, how much it turns: θe − θs. Equal: a straight line; ±180°: a half circle. A bigger turn bends it more tightly over the same length.</p></div>
+</div>
+<p>A movement's numbers don't act alone: what you see is the <b>sum</b> of all the pulses. That is why t₀, μ and σ, which are only about time, still change the shape: they decide how much neighbouring movements overlap, and overlap blends their directions.</p>
+</section>
+
+<section class="part" id="d-chosen"><h2>How the six numbers are chosen</h2>
+<p>A pen recording would give all six numbers by fitting the recorded speed. A font has no speed, only the shape, so Anulekha makes them in four steps; only the last is a fit.</p>
+<h3>Cutting a stroke into movements</h3>
+<p>Where the vertical movement reverses by more than half a stroke width (the up- and down-strokes of the thesis); at corners (a turn of 75° or more in the centreline) and at turns sharper than New movement at (50°, font form); in a hand variant also wherever one circular arc can't follow the line within 0.6 of a stroke width, cut where the line strays most from a steady turn.</p>
+<h3>Timing: how long, and when each starts</h3>
+<p>These are <b>Anulekha's rules</b>, not the model's (a recording would give them):</p>
+<div class="formula">duration  T = Tempo × (length / 300)^b      Tempo 480 ms; b, Bigger takes longer: 0.5
+start     t₀(next) = t₀ + T − overlap × the shorter of the two times
+overlap   Flow (smooth), 65 %, where the path runs on,
+          easing to Flow (corners), 35 %, at a turn of 120°;
+          Flow (cusps) from 150°, Flow (junctions) where lines meet,
+          Flow (bends) at the arcs' cuts (each if set apart)
+never     peak before the movement before it has</div>
+<div class="fig"><div class="fig-row">
+  <div><svg class="draw" id="f42-draw"></svg><div class="bar"><button class="btn" id="f42-play">▶ Play</button></div>
+    <div class="ctl"><span>Tempo</span><input type="range" id="f42-tempo" min="120" max="900" step="10"><span class="v" id="f42-tempo-v"></span></div>
+    <div class="ctl"><span>Flow (corners)</span><input type="range" id="f42-sharp" min="0" max="0.9" step="0.05"><span class="v" id="f42-sharp-v"></span></div></div>
+  <div><table class="mv"><thead><tr><th>Movement</th><th>length</th><th>T ms</th><th>t₀ ms</th><th>overlap</th></tr></thead><tbody id="f42-rows"></tbody></table>
+    <svg class="chart" id="f42-chart"></svg><div class="read" id="f42-read"></div></div>
+</div><div class="cap">The right angle in the default hand variant, with the numbers worked out.</div></div>
+<h3>σ and μ</h3>
+<p>σ is the hand's σ (0.45 by default), the same for every movement (or one for up-strokes and one for down-strokes, if set apart). μ is worked out for each movement from its duration: see <a href="#d-mu">our μ</a>.</p>
+<h3>D, θs, θe: fitted to the font</h3>
+<p>Now the pen has its timing; what is left is where it goes. For each stroke, once, Anulekha finds the D, θs and θe of every movement that make the model's line lie on the font's line (Levenberg–Marquardt, a least-squares fit), with the timing of the <b>default hand</b> (Flow (bends) and timed joins: the hand's own). A second aim keeps neighbouring movements heading the same way where they meet (<b>Smooth joins</b>), except at corners (<b>Corners from</b>, 100°). The result is what a writer with the default timing would have to do to write this letter; the letter panel shows how close it got.</p>
+<p>A hand variant then keeps those D, θs, θe and changes the timing (and its own shape settings): different overlaps, a different letter. <b>Font form</b> doesn't fit a shape at all: the pen is held on the font's line, the pulses only set its speed, and each D is adjusted so every stretch comes out at its length.</p>
+</section>
+
+<section class="part" id="d-mu"><h2>Our μ and the model's μ</h2>
+<p>In the model, μ is in <b>log seconds</b>: the log of a pulse's median time. Published fits of handwriting put it around −1.5 to −2. Anulekha's <b>μ setting is not that μ</b>.</p>
+<ul>
+  <li>Each pulse is drawn on its own <b>normalised time</b>, from 0 to 1.6 (where it has done 99 % of its distance). <b>Tempo</b> (and the length) decide how long a movement really takes: T.</li>
+  <li>The setting holds a number p (0.55 by default; the slider shows μ = ln p) on that normalised scale. With σ, it fixes where the peak falls: at e^(ln p − σ²) / 1.6 = <b>28 %</b> of the movement's time at the defaults. It doesn't set speed.</li>
+  <li>The model's μ for a movement follows from both: <span class="f">μ = ln(p × T / 1.6) + (σ² − 0.45²)</span>. The last part keeps the peak where it was when σ changes, so σ draws out the ending without moving the rise.</li>
+</ul>
+<div class="fig"><div class="fig-row">
+  <div><svg class="draw" id="f5-draw"></svg><div class="bar"><button class="btn" id="f5-play">▶ Play</button></div>
+    <div class="ctl"><span>μ setting (p)</span><input type="range" id="f5-p" min="0.2" max="1" step="0.01"><span class="v" id="f5-p-v"></span></div>
+    <div class="ctl"><span>Tempo</span><input type="range" id="f5-tempo" min="120" max="900" step="10"><span class="v" id="f5-tempo-v"></span></div>
+    <label class="read"><input type="checkbox" id="f5-resp" checked> Keep the start times</label></div>
+  <div><table class="mv"><thead><tr><th>Movement</th><th>length</th><th>T ms</th><th>model's μ</th><th>peak at</th></tr></thead><tbody id="f5-rows"></tbody></table>
+    <svg class="chart" id="f5-chart"></svg><div class="read" id="f5-read"></div></div>
+</div><div class="cap">The short and long line, then the semicircle's two movements. The model's μ differs per movement because their durations differ (longer lines take longer). Raising p with Keep the start times on: the start times stay where Tempo put them, the pulses get longer, so they overlap more and the semicircle rounds out; off, everything simply waits (like a slower Tempo).</div></div>
+<p><b>Why have it at all?</b> A pulse needs a shape of its own, independent of how long it lasts: where the peak falls and how long the tail is. p and σ give that shape; Tempo and the length give the duration. Keeping them apart lets the timing rules set durations without changing the shape of the pulse, and gives one knob, p, that changes how much movements overlap, which is what rounds a hand's joins. If every movement took the same time (Bigger takes longer at 0), a single model μ for the whole hand would do, as in the model as usually fitted.</p>
+</section>
+
+<section class="part" id="d-size"><h2>Longer strokes take longer</h2>
+<p>In the model as usually fitted, a writer's μ is about constant, so every movement takes about the same time whatever its length (isochrony): a long stroke is simply faster. Anulekha's default gives longer movements a little more time (the square root of the length): Bigger takes longer.</p>
+<div class="fig"><div class="fig-row">
+  <div><svg class="draw" id="f6-draw"></svg><div class="bar"><button class="btn" id="f6-play">▶ Play</button></div>
+    <div class="ctl"><span>Bigger takes longer</span><input type="range" id="f6-b" min="0" max="1" step="0.05"><span class="v" id="f6-b-v"></span></div></div>
+  <div><table class="mv"><thead><tr><th>Stroke</th><th>length</th><th>T ms</th><th>model's μ</th><th>top speed</th></tr></thead><tbody id="f6-rows"></tbody></table>
+    <svg class="chart" id="f6-chart"></svg></div>
+</div><div class="cap">0: both take 480 ms, so the long line is four times as fast (one μ for both, the model as published). 0.5: the long line takes twice as long. 1: the same speed, four times as long.</div></div>
+</section>
+
+
+</section>
+<p class="muted" style="margin-top:30px">The model: R. Plamondon, "A kinematic theory of rapid human movements" (Biological Cybernetics, 1995) and the sigma-lognormal papers after it. The method of finding the ductus and the up / down primitives: V. R. Sampath, <i>Quantifying Scribal Behavior</i>, PhD thesis, St Andrews, 2016.</p>
+</main>
+<script>
+'use strict';
+const LIB = location.pathname.startsWith('/motion') ? '/lib/' : '../', DEMO = location.pathname.startsWith('/motion') ? '/lib/' : './';
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+let A, P, W, pts, STYLE, SET = null;
+const FRAME = [-90, -90, 690, 690];
+
+// ---------------------------------------------------------------- drawing
+// a hand: the default with some settings; the hand variant unless free: false
+const hand = (o = {}, free = true) => Object.assign({}, STYLE, { free }, o);
+// a view: an SVG with the ideal line, a ghost (dashed: another hand), the ink, movement rings; draw() again
+// whenever a setting changes; play() writes it
+function view(svg, box = FRAME) {
+  svg.setAttribute('viewBox', `${box[0]} ${-box[3]} ${box[2] - box[0]} ${box[3] - box[1]}`);
+  svg.innerHTML = '<g transform="scale(1,-1)"><g class="ideal"></g><g class="ghost"></g><g class="rest"></g><g class="anim"></g><g class="marks"></g></g>';
+  const g = k => svg.querySelector('g.' + k);
+  const V = { svg, tl: null, raf: 0, onTime: null,
+    draw(sh, style, { ghost = null, rings = true, seed = 1, marks = '' } = {}) {
+      V.sh = sh; V.tl = P.timeline(sh, style, seed);
+      g('ideal').innerHTML = sh.path.map(st => { const Q = A.cornerPoints(sh.E, st, sh.cn), e0 = sh.E[st[0].slice(0, -1)];
+        return st.length === 1 && e0.dot ? `<circle cx="${(Q[0][0] + Q[Q.length - 1][0]) / 2}" cy="${Q[0][1]}" r="${e0.dot}" fill="var(--soft)"/>`
+          : `<polyline points="${pts(Q)}" fill="none" stroke="var(--soft)" stroke-width="${W}" stroke-linecap="round" stroke-linejoin="round" opacity="0.55"/>`; }).join('');
+      g('ghost').innerHTML = ghost ? P.timeline(sh, ghost, seed).items.map(it => it.F ? `<polyline points="${pts(it.F)}" fill="none" stroke="var(--trace)" stroke-width="7" stroke-dasharray="14 10" stroke-linecap="round"/>` : '').join('') : '';
+      g('rest').innerHTML = V.tl.items.map(it => P.inkOf(V.tl, it)).join('');
+      g('marks').innerHTML = rings ? V.tl.items.flatMap(it => it.dot ? [] : [{ t: 0, s: 0 }].concat(it.m.joins()).map(j => {
+        const p = it.F ? P.penAt(V.tl, it.t0 + j.t + (j.t ? 0 : 0.01)) || it.F[0] : P.alongIdeal(it, j.s);
+        return `<circle cx="${p[0].toFixed(1)}" cy="${p[1].toFixed(1)}" r="${0.22 * W}" fill="var(--card)" stroke="var(--ink)" stroke-width="5"/>`; })).join('') + marks : marks;
+      return V.tl;
+    },
+    play(speed = 1) {
+      const tl = V.tl; if (!tl || !tl.total) return;
+      cancelAnimationFrame(V.raf);
+      const start = performance.now(), rest = g('rest'), anim = g('anim');
+      rest.style.opacity = '0.15';
+      const tick = now => {
+        const t = (now - start) * speed;
+        anim.innerHTML = tl.items.map(it => t <= it.t0 ? '' : P.inkOf(tl, it, Math.min(t - it.t0, it.T))).join('');
+        const p = P.penAt(tl, Math.min(t, tl.total));
+        if (p) anim.insertAdjacentHTML('beforeend', `<circle cx="${p[0]}" cy="${p[1]}" r="${0.3 * W}" fill="var(--ink)" fill-opacity="${p[2] ? 0.35 : 1}" stroke="var(--card)" stroke-width="5"/>`);
+        if (V.onTime) V.onTime(t <= tl.total ? t : null);
+        if (t < tl.total + 250) { V.raf = requestAnimationFrame(tick); return; }
+        anim.innerHTML = ''; rest.style.opacity = ''; V.raf = 0;
+      };
+      V.raf = requestAnimationFrame(tick);
+    } };
+  svg.addEventListener('mouseenter', () => { clearTimeout(V.ht); V.ht = setTimeout(() => V.play(), 120); });
+  svg.addEventListener('mouseleave', () => clearTimeout(V.ht));
+  return V;
+}
+// a speed chart: the pen's speed (solid) and each movement's own pulse (dashed), a line at the time t
+function chart(svg, tl, { pulses = true, H = 150, span = null } = {}) {
+  const Wd = 600, ml = 40, mr = 8, mt = 10, mb = 20, total = span || tl.total || 1;
+  svg.setAttribute('viewBox', `0 0 ${Wd} ${H}`);
+  const profs = tl.items.map(it => it.dot ? null : it.m.profile());
+  let vmax = 1; profs.forEach(p => p && p.speed.forEach(v => { vmax = Math.max(vmax, v); }));
+  const top = Math.ceil(vmax / 1000) * 1000 || 1000;
+  const X = t => ml + t / total * (Wd - ml - mr), Y = v => H - mb - v / top * (H - mt - mb);
+  let out = `<line x1="${ml}" x2="${Wd - mr}" y1="${Y(0)}" y2="${Y(0)}" stroke="var(--line)"/><line x1="${ml}" x2="${Wd - mr}" y1="${Y(top)}" y2="${Y(top)}" stroke="var(--line)"/>`
+    + `<text x="${ml - 5}" y="${Y(top) + 4}" text-anchor="end">${(top / 1000).toFixed(0)}k</text><text x="${ml - 5}" y="${Y(0) + 4}" text-anchor="end">0</text>`
+    + `<text x="${Wd - mr}" y="${H - 5}" text-anchor="end">${(total / 1000).toFixed(2)} s</text><text x="${ml}" y="${H - 5}">0</text><text x="${ml + 4}" y="${mt + 8}">units/s</text>`;
+  tl.items.forEach((it, i) => {
+    if (it.air) out += `<line x1="${X(it.air.t0)}" x2="${X(it.t0)}" y1="${Y(0) - 2}" y2="${Y(0) - 2}" stroke="var(--trace)" stroke-dasharray="3 3"/>`;
+    const p = profs[i]; if (!p) return;
+    if (pulses) p.pulses.forEach(q => { out += `<polyline points="${q.v.map((v, k) => `${X(it.t0 + k * p.dt).toFixed(1)},${Y(v).toFixed(1)}`).join(' ')}" fill="none" stroke="var(--trace)" stroke-width="1.3" stroke-dasharray="4 3"/>`; });
+    out += `<polyline points="${p.speed.map((v, k) => `${X(it.t0 + k * p.dt).toFixed(1)},${Y(v).toFixed(1)}`).join(' ')}" fill="none" stroke="var(--ink)" stroke-width="2"/>`;
+  });
+  out += `<line class="head" y1="${mt}" y2="${H - mb}" stroke="var(--ink)" visibility="hidden"/>`;
+  svg.innerHTML = out;
+  return t => { const h = svg.querySelector('.head'); if (!h) return; if (t === null) { h.setAttribute('visibility', 'hidden'); return; } h.setAttribute('x1', X(t)); h.setAttribute('x2', X(t)); h.setAttribute('visibility', 'visible'); };
+}
+const movesOf = tl => tl.items.flatMap(it => it.dot ? [] : it.m.movements());
+// a movement's own values (the Movements tab's): moves for the hand, found by its stroke's mark
+const withMoves = (style, tl, si, set) => Object.assign({}, style, { moves: [{ at: tl.items[si].m.mark.at, n: tl.items[si].m.mark.n, set }] });
+const f0 = v => Math.round(v), f2 = v => v.toFixed(2);
+function slider(id, value, fmt, on) { const r = $(id), v = $(id + '-v'); r.value = value; v.textContent = fmt(+r.value); r.oninput = () => { v.textContent = fmt(+r.value); on(+r.value); }; }
+
+// ---------------------------------------------------------------- 1. the semicircle, both ways
+function sec1() {
+  const V = view($('f1-draw')), sh = P.shape('semi');
+  let free = true, head = null;
+  const draw = () => {
+    const tl = V.draw(sh, hand({}, free));
+    head = chart($('f1-chart'), tl); V.onTime = head;
+    const ms = movesOf(tl);
+    $('f1-read').textContent = `${ms.length} movements, ${(tl.total / 1000).toFixed(2)} s` + (free ? `; the model's line stays within ${tl.items[0].m.fitError.toFixed(2)} of a stroke width of the font's` : '; the pen stays on the font\'s line');
+  };
+  document.querySelectorAll('#f1 [data-kind]').forEach(b => b.onclick = () => { free = b.dataset.kind === '1'; document.querySelectorAll('#f1 [data-kind]').forEach(x => x.classList.toggle('on', x === b)); draw(); });
+  $('f1-play').onclick = () => V.play();
+  draw();
+}
+// ---------------------------------------------------------------- 2. one pulse
+function sec2() {
+  const V = view($('f2-draw'), [-60, 180, 660, 420]), sh = P.shape('hline');
+  const base = hand(), tl0 = P.timeline(sh, base, 1), m0 = movesOf(tl0)[0];
+  let sigma = m0.sigma, mu = m0.mu, head = null;
+  const draw = () => {
+    const st = withMoves(base, tl0, 0, { 0: { sigma, mu } }), tl = V.draw(sh, st, { rings: false });
+    head = chart($('f2-chart'), tl, { pulses: false, span: 1600 }); V.onTime = head;
+    const m = movesOf(tl)[0], peak = Math.exp(m.mu - m.sigma * m.sigma) * 1000;
+    $('f2-read').innerHTML = `Lasts ${f0(m.T)} ms (to 99 % of its distance) · peaks after ${f0(peak)} ms, <b>${f0(100 * peak / m.T)} %</b> of its time · top speed ${f0(Math.max(...tl.items[0].m.profile().speed))} units/s · D ${f0(m.D)} units, the same throughout.`;
+  };
+  slider('f2-sigma', sigma, f2, v => { sigma = v; draw(); });
+  slider('f2-mu', mu, f2, v => { mu = v; draw(); });
+  $('f2-reset').onclick = () => { sigma = m0.sigma; mu = m0.mu; $('f2-sigma').value = sigma; $('f2-mu').value = mu; $('f2-sigma-v').textContent = f2(sigma); $('f2-mu-v').textContent = f2(mu); draw(); };
+  $('f2-play').onclick = () => V.play();
+  draw();
+}
+// ---------------------------------------------------------------- 3. the six numbers
+const SIX = [['t0', 't₀', 'ms', f0], ['D', 'D', 'units', f0], ['mu', 'μ', 'ln s', f2], ['sigma', 'σ', '', f2], ['thS', 'θs', '°', f0], ['thE', 'θe', '°', f0]];
+function sec3() {
+  const V = view($('f3-draw'));
+  let id = 'semi', sh, base = hand(), tl0, found, sel = 0, own = {}, head = null;
+  const load = () => { sh = P.shape(id); tl0 = P.timeline(sh, base, 1); found = movesOf(tl0); own = {}; sel = Math.min(sel, found.length - 1); };
+  const range = (k, m) => k === 't0' ? [0, Math.max(800, m.t0 + 600), 5] : k === 'D' ? [Math.round(0.3 * m.D), Math.round(1.8 * m.D), 1] : k === 'mu' ? [m.mu - 1, m.mu + 1, 0.01] : k === 'sigma' ? [0.1, 0.9, 0.01] : [Math.round(m[k] - 120), Math.round(m[k] + 120), 1];
+  const draw = () => {
+    const set = {}; Object.entries(own).forEach(([i, o]) => { if (Object.keys(o).length) set[i] = o; });
+    const st = Object.keys(set).length ? withMoves(base, tl0, 0, set) : base, tl = V.draw(sh, st, { ghost: Object.keys(set).length ? base : null });
+    head = chart($('f3-chart'), tl); V.onTime = head;
+    const ms = movesOf(tl);
+    $('f3-rows').innerHTML = ms.map((m, i) => `<tr data-i="${i}" class="${i === sel ? 'sel' : ''}"><td>${i + 1}${m.down ? ' ↓' : ' ↑'}</td>${SIX.map(([k, , , f]) => `<td>${f(m[k])}${own[i] && own[i][k] !== undefined ? '*' : ''}</td>`).join('')}</tr>`).join('');
+    $('f3-rows').querySelectorAll('tr').forEach(r => r.onclick = () => { sel = +r.dataset.i; draw(); ctl(); });
+    $('f3-read').textContent = `${(tl.total / 1000).toFixed(2)} s · strays ${P.strayOf(tl).toFixed(2)} stroke widths from the ideal line · * your value · ↑ / ↓ an up- or down-stroke`;
+  };
+  const ctl = () => {
+    const m = found[sel];
+    $('f3-ctl').innerHTML = `<div class="read" style="margin-bottom:4px">Movement ${sel + 1}: change its numbers</div>` + SIX.map(([k, label, unit]) => { const [a, b, s] = range(k, m), v = own[sel] && own[sel][k] !== undefined ? own[sel][k] : m[k];
+      return `<div class="ctl"><span>${label}${unit ? ' <span class="muted">' + unit + '</span>' : ''}</span><input type="range" data-six="${k}" min="${a}" max="${b}" step="${s}" value="${v}"><span class="v" data-sv="${k}">${SIX.find(x => x[0] === k)[3](v)}</span></div>`; }).join('');
+    $('f3-ctl').querySelectorAll('[data-six]').forEach(r => r.oninput = () => { const k = r.dataset.six; (own[sel] = own[sel] || {})[k] = +r.value; $('f3-ctl').querySelector(`[data-sv="${k}"]`).textContent = SIX.find(x => x[0] === k)[3](+r.value); draw(); });
+  };
+  document.querySelectorAll('[data-s3]').forEach(b => b.onclick = () => { id = b.dataset.s3; document.querySelectorAll('[data-s3]').forEach(x => x.classList.toggle('on', x === b)); sel = 0; load(); draw(); ctl(); });
+  $('f3-reset').onclick = () => { own = {}; draw(); ctl(); };
+  $('f3-play').onclick = () => V.play();
+  load(); draw(); ctl();
+}
+// ---------------------------------------------------------------- 4.1 cuts
+function sec41() {
+  // three shapes in a row, font form above, the hand variant below; each cell is the 780-unit frame, y up
+  const svg = $('f41-draw'), ids = ['semi', 'a90', 'scurve'], cell = 800;
+  svg.setAttribute('viewBox', `-90 0 ${3 * cell} ${2 * cell}`);
+  let out = '';
+  [false, true].forEach((free, row) => ids.forEach((id, i) => {
+    const sh = P.shape(id), tl = P.timeline(sh, hand({}, free), 1), dx = i * cell, top = row * cell;
+    out += `<text x="${dx + 300}" y="${top + 60}" text-anchor="middle" font-size="46" fill="var(--dim)" font-family="system-ui">${free ? 'hand variant' : 'font form'}: ${movesOf(tl).length} movements</text>`;
+    out += `<g transform="translate(${dx},${top + 720}) scale(1,-1)">` + tl.items.map(it => `<polyline points="${pts(it.F || it.P)}" fill="none" stroke="var(--soft)" stroke-width="${W}" stroke-linecap="round" stroke-linejoin="round"/>`).join('')
+      + tl.items.flatMap(it => [{ t: 0, s: 0 }].concat(it.m.joins()).map(j => { const p = it.F ? (P.penAt(tl, it.t0 + j.t + 0.01) || it.F[0]) : P.alongIdeal(it, j.s); return `<circle cx="${p[0]}" cy="${p[1]}" r="${0.3 * W}" fill="var(--card)" stroke="var(--ink)" stroke-width="7"/>`; })).join('') + '</g>';
+  }));
+  svg.innerHTML = out;
+  $('f41-bar').innerHTML = '<span class="read">Semicircle · right angle · S-curve: above in font form, below in the hand variant</span>';
+}
+// ---------------------------------------------------------------- 4.2 timing
+function sec42() {
+  const V = view($('f42-draw')), sh = P.shape('a90');
+  let o = { tempo: STYLE.tempo, ovSharp: STYLE.ovSharp }, head = null;
+  const draw = () => {
+    const tl = V.draw(sh, hand(o), { ghost: o.tempo !== STYLE.tempo || o.ovSharp !== STYLE.ovSharp ? hand() : null });
+    head = chart($('f42-chart'), tl); V.onTime = head;
+    const ms = movesOf(tl);
+    $('f42-rows').innerHTML = ms.map((m, i) => `<tr><td>${i + 1}</td><td>${f0(m.L)}</td><td>${f0(m.planned)}</td><td>${f0(m.t0)}</td><td>${i ? f0(100 * (ms[i - 1].t0 + ms[i - 1].planned - m.t0) / Math.min(ms[i - 1].planned, m.planned)) + ' %' : '–'}</td></tr>`).join('');
+    $('f42-read').textContent = `T = ${o.tempo} × (${f0(ms[0].L)} / 300)^0.5 = ${f0(o.tempo * Math.sqrt(Math.max(ms[0].L, 40) / 300))} ms; the corner turns 90°, so its overlap is 65 % − (65 − ${f0(100 * o.ovSharp)}) % × 90/120 = ${f0(65 - (65 - 100 * o.ovSharp) * 0.75)} % · total ${(tl.total / 1000).toFixed(2)} s · strays ${P.strayOf(tl).toFixed(2)} w`;
+  };
+  slider('f42-tempo', o.tempo, v => v + ' ms', v => { o.tempo = v; draw(); });
+  slider('f42-sharp', o.ovSharp, v => f0(100 * v) + ' %', v => { o.ovSharp = v; draw(); });
+  $('f42-play').onclick = () => V.play();
+  draw();
+}
+// ---------------------------------------------------------------- 5. our μ
+function sec5() {
+  const V = view($('f5-draw')), sh = P.shape('semi'), sl = P.shape('shortlong');
+  let o = { peak: STYLE.peak, tempo: STYLE.tempo, response: true }, head = null;
+  const draw = () => {
+    const st = hand(o), tl = V.draw(sh, st, { ghost: o.peak !== STYLE.peak || o.tempo !== STYLE.tempo || !o.response ? hand() : null });
+    head = chart($('f5-chart'), tl); V.onTime = head;
+    const rows = movesOf(P.timeline(sl, st, 1)).map((m, i) => ['line ' + (i ? 'long' : 'short'), m]).concat(movesOf(tl).map((m, i) => ['semicircle ' + (i + 1), m]));
+    $('f5-rows').innerHTML = rows.map(([n, m]) => `<tr><td>${n}</td><td>${f0(m.L)}</td><td>${f0(m.T)}</td><td><b>${f2(m.mu)}</b></td><td>${f0(100 * Math.exp(m.mu - m.sigma * m.sigma) * 1000 / m.T)} %</td></tr>`).join('');
+    $('f5-read').textContent = `The setting: μ = ln ${o.peak.toFixed(2)} = ${Math.log(o.peak).toFixed(2)}, the same for every movement; the model's μ (bold) is worked out per movement · semicircle ${(tl.total / 1000).toFixed(2)} s, strays ${P.strayOf(tl).toFixed(2)} w`;
+  };
+  slider('f5-p', o.peak, v => 'ln ' + v.toFixed(2), v => { o.peak = v; draw(); });
+  slider('f5-tempo', o.tempo, v => v + ' ms', v => { o.tempo = v; draw(); });
+  $('f5-resp').onchange = () => { o.response = $('f5-resp').checked; draw(); };
+  $('f5-play').onclick = () => V.play();
+  draw();
+}
+// ---------------------------------------------------------------- 6. Bigger takes longer
+function sec6() {
+  const V = view($('f6-draw')), sh = P.shape('shortlong');
+  let b = STYLE.sizeLaw;
+  const draw = () => {
+    const tl = V.draw(sh, hand({ sizeLaw: b }), { rings: false });
+    V.onTime = chart($('f6-chart'), tl);
+    $('f6-rows').innerHTML = tl.items.map((it, i) => { const m = it.m.movements()[0]; return `<tr><td>${i ? 'long' : 'short'}</td><td>${f0(m.L)}</td><td>${f0(m.T)}</td><td>${f2(m.mu)}</td><td>${f0(Math.max(...it.m.profile().speed))}</td></tr>`; }).join('');
+  };
+  slider('f6-b', b, f2, v => { b = v; draw(); });
+  $('f6-play').onclick = () => V.play();
+  draw();
+}
+// ---------------------------------------------------------------- 7. every setting
+// [setting, shape, what it does (plain), how (exactly), value to try, kind (font form: false), other settings]
+const EVERY = [
+  ['tempo', 'semi', 'How fast the hand writes: lower is quicker. Only the speed changes, never the shape.', 'Sets each movement\'s time, T = Tempo × (length/300)^b, and moves the start times with it, so the overlaps stay: the same shape, faster or slower.', 300, false],
+  ['lift', 'equals', 'How long the pen takes in the air between strokes.', 'The pen travels from one stroke\'s end to the next one\'s start in (80 ms + 0.6 × a movement\'s time for that distance) × this. The strokes themselves don\'t change.', 2, false],
+  ['cutDeg', 'a120', 'Font form: how sharp a turn has to be before the pen slows down and starts a new movement there.', 'A turn sharper than this starts a new movement. Lower: more, smaller movements, the pen slowing at more places; 180 (off): only up / down reversals and corners. A hand variant makes its own movements (arcs).', 70, false],
+  ['split', 'hline', 'Font form: each movement broken into several, so the speed rises and falls along a line: a hesitant hand.', 'Each movement made of this many smaller ones, each its own pulse.', 3, false],
+  ['ovSmooth', 'semi', 'How early the next movement starts where the line carries on. More: the pen hardly slows at joins (fluent); less: it slows at every join (careful).', 'The overlap, as a share of the shorter movement\'s time, where the path carries on smoothly. In a hand variant more overlap also rounds the join a little.', 0.2, true],
+  ['ovSharp', 'a90', 'The same at corners. Low: the pen nearly stops and the corner stays sharp; high: it carries on and rounds the corner.', 'The overlap where the path turns 120° or more, eased between this and Flow (smooth) for gentler turns.', 0.8, true],
+  ['ovCusp', 'a10', 'The same where the pen turns right back on itself, as at the point of this hairpin. Follows Flow (corners) until set apart.', 'The overlap at a turn of 150° or more (this hairpin turns 170°). Set apart, a hand can carry through its cusps (they round into a loop) or stop dead at them, without changing its other corners.', 0.8, true, { ovCusp: 0.35 }],
+  ['ovJunction', 'tretrace', 'The same where the pen passes a place where three or more lines meet. Follows Flow (smooth) until set apart.', 'The overlap at a join within 0.75 of a stroke width of a place where three or more lines meet.', 0.1, true, { ovJunction: 0.65 }],
+  ['ovBend', 'scurve', 'The same in the middle of an S, and wherever a hand variant\'s line is cut only so it can be drawn in arcs. Higher: the pen sweeps through (the S flattens a little); lower: it eases there. Follows Flow (smooth) until set apart.', 'The overlap at a cut made because one arc can\'t follow the line: where a bend reverses or tightens. The line is fitted to the font with this value. Two arcs blended that much can\'t keep an S\'s exact shape, so at high values it flattens.', 0.75, true],
+  ['sigma', 'a90', 'How each movement ends. Larger: a long, slow ending that runs into the next movement, so joins round and the letter softens.', 'The model\'s σ for every movement; its rise is kept. With Keep the start times, the next movement still starts at the same time, so the long ending overlaps it.', 0.7, true],
+  ['sigmaDown', 'zigzag', 'The same for the down-strokes alone: here the zigzag\'s down-strokes change, its up-strokes don\'t.', 'Its own σ for movements that end lower than they start (Anulekha\'s grouping: the model has one σ per movement).', 0.7, true],
+  ['peak', 'a90', 'How late each movement reaches its top speed. Later: movements run into each other more, so joins round.', 'p, the setting behind μ: where the peak falls on each pulse\'s own time (see our μ, under the hood). With Keep the start times the starts stay, so the longer pulses overlap more.', 0.85, true],
+  ['peakDown', 'zigzag', 'The same for the down-strokes alone.', 'Its own p for movements that end lower than they start.', 0.85, true],
+  ['variation', 'circle', 'Every movement a little different, at random, so no two letters are alike. Hover again for another try.', 'Each movement\'s tempo, σ, μ and overlap vary, and its direction and length drift slowly (an AR(1) series), seeded by where it is written.', 0.8, true],
+  ['sizeLaw', 'rect', 'How much more time a long line gets than a short one. 0: all take the same time, so long ones are faster; 1: the same speed, so long ones take longer.', 'T = Tempo × (length/300)^this. It changes how long and short movements overlap, so a little of the shape.', 0, true],
+  ['response', 'a90', 'Whether σ and μ change how much movements run into each other (on) or simply slow the writing (off). Here with σ 0.7.', 'On (the model\'s way): the start times come from Tempo and Flow as with the default pulse, so σ and μ change the overlap. Off: each start waits for the changed pulse, so σ and μ act like a second Tempo.', false, true, { sigma: 0.7 }],
+  ['curve', 'semi', 'Bends drawn tighter (above 1) or rounder and wider (below 1).', 'Each movement\'s length is divided by this to the power of how much it turns (a half turn or more: fully), the straighter ones making up the length; the directions stay.', 1.6, true],
+  ['tilt', 'square', 'The whole letter turned by this angle.', 'Adds this angle to every movement\'s θs and θe.', 15, true],
+  ['slant', 'square', 'The letter leans like italics: uprights lean, the baseline stays.', 'A shear of the drawn line after the model (x + y·tan).', 15, true],
+  ['shake', 'hline', 'A small wobble from movement to movement, like an unsteady hand. Hover again for another try.', 'A fresh small turn at every join (shared by the two movements meeting there), and the drift it would build up taken out again, so the line wobbles without wandering.', 0.8, true],
+  ['loop', 'B3', 'Where the pen goes back over a line, it comes back beside it, as a loop this many stroke widths wide: here the B\'s stem, written down and back up.', 'The line the hand is fitted to goes round a half circle and comes back beside the way out, so the hand writes the loop in one go.', 1.5, true],
+  ['landing', 'B2', 'After a pen lift the next stroke lands off by this share of the distance the pen moved in the air: this B\'s bowls land beside its stem, a B like 13.', 'The move through the air aims at where the font\'s next stroke starts (from where the last one ended, as drawn) and misses by this share of its length: half of it on in the writing direction (the hand moves on as it lifts), half at random. Each stroke is aimed anew, so the errors don\'t add up within a letter. A letter\'s first stroke always starts at its place.', 0.25, true],
+  ['hooks', 'equals', 'The pen leaves and meets the paper still moving: the top line\'s end bends down towards the second, and the second starts coming in.', 'The move through the air is a movement of the model too; with Hooks it starts before the last stroke has ended and the pen lands before it has finished, so their velocities add up, as Flow does at a join: the end of one stroke bends towards the next, and the next starts with a little of the move left. The overlap is a fixed time ((0.12 + 0.13 × Hooks) × Tempo), so a long move through the air hooks hardly more than a short one. Between letters of a word on a page, the last stroke hooks towards the next letter.', 1, true],
+  ['joinSmooth', 'scurve', 'How smoothly movements join, against staying exactly on the font\'s line.', 'How strongly the fit is asked to make each movement start heading where the last one ended. 0: closest to the font, small corners at the joins; higher: smooth, a little further away.', 1, true],
+  ['cornerDeg', 'a120', 'How sharp a turn has to be to stay a corner when Smooth joins rounds the rest. Here with Smooth joins at its strongest.', 'Where the line turns more than this, Smooth joins leaves the join alone. This obtuse angle turns 60°: below 60 it stays sharp. Marked corners (75° and more) are always left alone.', 40, true, { joinSmooth: 1 }],
+  ['penWidth', 'circle', 'How wide the pen is, compared with the font\'s stroke.', 'Times the stroke width; 1.15 gives as much ink as the font.', 0.6, true],
+  ['flat', 'circle', 'A broad nib, like a calligraphy pen: thin one way, thick the other.', 'The ink is swept by a flat nib: thin where the pen moves along it, thick across it.', true, true],
+  ['nibAngle', 'circle', 'The angle the broad nib is held at: where the thick and thin parts fall.', 'From the horizontal.', -30, true, { flat: true }],
+  ['nibThin', 'circle', 'How thin the broad nib\'s thinnest line is.', 'A share of the nib\'s width.', 0.5, true, { flat: true }],
+];
+const LABEL = k => ({ response: 'Keep the start times', flat: 'Flat nib' })[k] || P.PARAMS[k][0];
+const GROUP_NOTE = { speed: 'Font form uses only these.', both: 'Hand variants only.', shape: 'Hand variants only.', pen: 'Hand variants only.' };
+function sec7() {
+  const at = Object.fromEntries(EVERY.map(e => [e[0], e])), card = k => { const [, , plain, how] = at[k];
+    return `<div class="set" data-k="${k}"><h4>${esc(LABEL(k))}</h4><svg class="draw"></svg><div class="ctl" data-c></div><div class="read" data-r></div><p>${esc(plain)}</p><details><summary>How</summary><p>${esc(how)}</p></details></div>`; };
+  const groups = P.GROUPS.map(g => ({ g, ks: g.main.concat(g.more).filter(k => at[k]) }));
+  const shown = new Set(groups.flatMap(x => x.ks)), rest = EVERY.map(e => e[0]).filter(k => !shown.has(k));
+  if (rest.length) groups[0].ks.push(...rest);
+  $('settings').innerHTML = groups.map(({ g, ks }) => `<h3 class="grp">${esc(g.title)} <span class="muted">${esc(g.cap)}. ${GROUP_NOTE[g.id] || ''}</span></h3><div class="settings">${ks.map(card).join('')}</div>`).join('');
+  EVERY.forEach(([k, id, , , start, free, extra = {}]) => {
+    const card = $('settings').querySelector(`.set[data-k="${k}"]`), V = view(card.querySelector('svg.draw')), sh = P.shape(id), bool = typeof start === 'boolean';
+    const base = hand(extra, free), T0 = P.timeline(sh, base, 1).total;
+    let v = start;
+    const draw = () => {
+      const tl = V.draw(sh, Object.assign({}, base, { [k]: v }), { ghost: free ? base : null, rings: false });
+      card.querySelector('[data-r]').textContent = `${(tl.total / 1000).toFixed(2)} s (default ${(T0 / 1000).toFixed(2)} s)`;
+    };
+    const c = card.querySelector('[data-c]');
+    if (bool) { c.innerHTML = `<label class="read" style="grid-column:1/-1"><input type="checkbox" ${v ? 'checked' : ''}> ${esc(LABEL(k))}</label>`; c.querySelector('input').onchange = e => { v = e.target.checked; draw(); }; }
+    else {
+      const D = P.def(k, SET);
+      c.innerHTML = `<input type="range" ${D.log ? 'min="0" max="1000" step="1"' : `min="${D.span[0]}" max="${D.span[1]}" step="${D.step}"`} value="${P.toPos(D, v)}"><span class="v">${esc(P.show(D, v))}</span>`;
+      c.querySelector('input').oninput = e => { v = P.fromPos(D, +e.target.value); c.querySelector('.v').textContent = P.show(D, v); draw(); };
+    }
+    draw();
+  });
+}
+// ---------------------------------------------------------------- 3. two kinds of hand
+function secKinds() {
+  const sh = P.shape('B1'), Vf = view($('f3k-font')), Vh = view($('f3k-hand'));
+  let o = { tempo: STYLE.tempo, ovSharp: STYLE.ovSharp };
+  const draw = () => {
+    const changed = o.tempo !== STYLE.tempo || o.ovSharp !== STYLE.ovSharp;
+    const a = Vf.draw(sh, hand(o, false), { rings: false }), b = Vh.draw(sh, hand(o), { rings: false, ghost: changed ? hand() : null });
+    $('f3k-font-r').textContent = `Font form: ${(a.total / 1000).toFixed(2)} s (default ${(P.timeline(sh, hand({}, false), 1).total / 1000).toFixed(2)} s)`;
+    $('f3k-hand-r').textContent = `Hand variant: ${(b.total / 1000).toFixed(2)} s (default ${(P.timeline(sh, hand(), 1).total / 1000).toFixed(2)} s)`;
+  };
+  slider('f3k-tempo', o.tempo, v => v + ' ms', v => { o.tempo = v; draw(); });
+  slider('f3k-sharp', o.ovSharp, v => f0(100 * v) + ' %', v => { o.ovSharp = v; draw(); });
+  $('f3k-play').onclick = () => { Vf.play(); Vh.play(); };
+  $('f3k-reset').onclick = () => { o = { tempo: STYLE.tempo, ovSharp: STYLE.ovSharp }; $('f3k-tempo').value = o.tempo; $('f3k-sharp').value = o.ovSharp; $('f3k-tempo-v').textContent = o.tempo + ' ms'; $('f3k-sharp-v').textContent = f0(100 * o.ovSharp) + ' %'; draw(); };
+  draw();
+}
+
+// ---------------------------------------------------------------- tab 1: the ductus
+// where each stroke starts (numbered) and which way it goes (arrows), on the font's line: SVG in the drawing's
+// own coordinates (y up; text turned back upright)
+function ductusMarks(sh) {
+  let out = '';
+  const seen = new Set();               // edges already drawn: the second time over one, its arrow goes beside it
+  sh.path.forEach((st, i) => {
+    const Q = A.cornerPoints(sh.E, st, sh.cn), c = A.cumLen(Q), L = c[c.length - 1];
+    const at = s => { let k = 1; while (k < Q.length - 1 && c[k] < s) k++; const u = c[k] > c[k - 1] ? (s - c[k - 1]) / (c[k] - c[k - 1]) : 0; return [Q[k - 1][0] + u * (Q[k][0] - Q[k - 1][0]), Q[k - 1][1] + u * (Q[k][1] - Q[k - 1][1])]; };
+    const dir = s => { const a = at(Math.max(0, s - 6)), b = at(Math.min(L, s + 6)), n = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; return [(b[0] - a[0]) / n, (b[1] - a[1]) / n]; };
+    let acc = 0;
+    const mids = st.map(ref => { const id = ref.slice(0, -1), e = sh.E[id], l = A.cumLen(e.points), m = acc + l[l.length - 1] / 2; acc += l[l.length - 1]; const again = seen.has(id); seen.add(id); return [m, again]; });
+    for (const [s, again] of mids) {
+      const d = dir(s), n = [-d[1], d[0]], r = 0.32 * W, q = at(s), off = again ? 0.95 * W : 0, p = [q[0] + n[0] * off, q[1] + n[1] * off];
+      const tri = [[p[0] + d[0] * r, p[1] + d[1] * r], [p[0] - d[0] * r + n[0] * r * 0.8, p[1] - d[1] * r + n[1] * r * 0.8], [p[0] - d[0] * r - n[0] * r * 0.8, p[1] - d[1] * r - n[1] * r * 0.8]];
+      out += `<polygon points="${pts(tri)}" fill="var(${again ? '--ink' : '--card'})"/>`;
+    }
+    const d = dir(0), q = [Q[0][0] - d[0] * 0.95 * W, Q[0][1] - d[1] * 0.95 * W];
+    out += `<circle cx="${Q[0][0]}" cy="${Q[0][1]}" r="${0.2 * W}" fill="var(--card)"/>`
+      + `<circle cx="${q[0]}" cy="${q[1]}" r="${0.42 * W}" fill="var(--ink)"/><text transform="translate(${q[0]},${q[1]}) scale(1,-1)" text-anchor="middle" dy="0.35em" font-size="${0.55 * W}" font-family="system-ui" font-weight="700" fill="var(--paper)">${i + 1}</text>`;
+  });
+  return out;
+}
+function secDuctus() {
+  const Vs = [1, 2, 3].map(w => { const V = view($('fb' + w)), sh = P.shape('B' + w); V.draw(sh, hand({}, false), { rings: false, marks: ductusMarks(sh) }); return V; });
+  $('fb-play').onclick = () => Vs.forEach(V => V.play());
+}
+// the same hands, both ductus
+const HURRIED = { tempo: 250, ovSmooth: 0.85, ovSharp: 0.85, ovCusp: 0.3, sigma: 0.6, peak: 0.7 };
+const FLUENT = { tempo: 300, ovSmooth: 0.85, ovSharp: 0.8, ovCusp: 0.3, sigma: 0.5, slant: 10 };
+const HANDS = [
+  ['Default', 'the default hand variant', {}],
+  ['Fluent', 'quick and slanted, each movement running into the next', FLUENT],
+  ['Looped', 'Fluent, looping where it goes back over a line (Retrace loop 2.2)', Object.assign({ loop: 2.2 }, FLUENT)],
+  ['Hurried', 'faster still, corners carried through', HURRIED],
+  ['Hurried, lifting', 'and after a pen lift the next stroke lands off (Landing 25 %)', Object.assign({ landing: 0.25, hooks: 0.5 }, HURRIED)],
+];
+function secVariants() {
+  const box = $('fvar');
+  box.innerHTML = '<div></div>' + [1, 2, 3].map(w => `<div class="vh">Ductus ${w}</div>`).join('') + HANDS.map(([n, what], i) => `<div class="vl"><b>${esc(n)}</b><span>${esc(what)}</span></div>` + [1, 2, 3].map(w => `<div><svg class="draw" data-v="${i}-${w}"></svg><div class="read" data-r="${i}-${w}"></div></div>`).join('')).join('');
+  HANDS.forEach(([, , o], i) => [1, 2, 3].forEach(w => {
+    const V = view(box.querySelector(`[data-v="${i}-${w}"]`)), tl = V.draw(P.shape('B' + w), hand(o), { rings: false, seed: 3 });
+    box.querySelector(`[data-r="${i}-${w}"]`).textContent = `${(tl.total / 1000).toFixed(2)} s`;
+  }));
+}
+function secExamples() {
+  const ids = ['semi', 'a90', 'scurve', 'circle', 'loop', 'zigzag'];
+  $('fex').innerHTML = ids.map(id => `<div><svg class="draw" data-x="${id}"></svg><div class="read" data-xr="${id}"></div></div>`).join('');
+  ids.forEach(id => {
+    const V = view($('fex').querySelector(`[data-x="${id}"]`)), tl = V.draw(P.shape(id), hand());
+    const name = P.ROWS.flatMap(r => r.shapes).find(x => x.id === id).name;
+    $('fex').querySelector(`[data-xr="${id}"]`).textContent = `${name}: ${movesOf(tl).length} movements`;
+  });
+}
+// ---------------------------------------------------------------- tab 2: modelling
+const BASIC = ['tempo', 'ovSmooth', 'ovSharp', 'sigma', 'peak', 'variation'];
+const LOHI = { tempo: [200, 900], ovSmooth: [0.1, 0.85], ovSharp: [0, 0.85], sigma: [0.2, 0.75], peak: [0.3, 0.95], variation: [0, 0.6] };
+function secModel() {
+  const V = view($('fm-draw')), sh = P.shape('B1');
+  let o = {}, head = null;
+  const draw = () => {
+    const tl = V.draw(sh, hand(o), { rings: false, ghost: Object.keys(o).length ? hand() : null, seed: 3 });
+    head = chart($('fm-chart'), tl, { pulses: false }); V.onTime = head;
+    $('fm-read').textContent = `${(tl.total / 1000).toFixed(2)} s (default ${(P.timeline(sh, hand(), 3).total / 1000).toFixed(2)} s)`;
+  };
+  const ctl = () => {
+    $('fm-ctl').innerHTML = BASIC.map(k => { const D = P.def(k, SET), v = o[k] !== undefined ? o[k] : STYLE[k];
+      return `<div class="ctl"><span title="${esc(P.PARAMS[k][1])}">${esc(P.PARAMS[k][0])}</span><input type="range" data-m="${k}" ${D.log ? 'min="0" max="1000" step="1"' : `min="${D.span[0]}" max="${D.span[1]}" step="${D.step}"`} value="${P.toPos(D, v)}"><span class="v" data-mv="${k}">${esc(P.show(D, v))}</span></div>`; }).join('');
+    $('fm-ctl').querySelectorAll('[data-m]').forEach(r => r.oninput = () => { const k = r.dataset.m, D = P.def(k, SET), v = P.fromPos(D, +r.value);
+      if (Math.abs(v - STYLE[k]) < 1e-9) delete o[k]; else o[k] = v; $('fm-ctl').querySelector(`[data-mv="${k}"]`).textContent = P.show(D, v); draw(); });
+  };
+  $('fm-play').onclick = () => V.play();
+  $('fm-reset').onclick = () => { o = {}; ctl(); draw(); };
+  ctl(); draw();
+  const sh2 = P.shape('B1');
+  $('flohi').innerHTML = BASIC.map(k => `<div class="set"><h4>${esc(P.PARAMS[k][0])}</h4><div class="two"><div><svg class="draw" data-lh="${k}-0"></svg><div class="read" data-lr="${k}-0"></div></div><div><svg class="draw" data-lh="${k}-1"></svg><div class="read" data-lr="${k}-1"></div></div></div><p>${esc(P.PARAMS[k][1])}</p></div>`).join('');
+  BASIC.forEach(k => LOHI[k].forEach((v, i) => {
+    const D = P.def(k, SET), V2 = view($('flohi').querySelector(`[data-lh="${k}-${i}"]`)), tl = V2.draw(sh2, hand({ [k]: v }), { rings: false, seed: 3 + i });
+    $('flohi').querySelector(`[data-lr="${k}-${i}"]`).textContent = `${P.show(D, v)} · ${(tl.total / 1000).toFixed(2)} s`;
+  }));
+}
+// ---------------------------------------------------------------- the tabs
+// each tab draws when first shown; #ductus, #modelling, #font, #settings, #maths, or a part of the mathematics (#d-…)
+const TABS = { ductus: [secDuctus, secVariants, sec1, secExamples], modelling: [secModel], font: [secKinds, sec41], settings: [sec7], maths: [sec2, sec3, sec42, sec5, sec6] };
+const done = {};
+function showTab(name, part) {
+  if (!TABS[name]) name = 'ductus';
+  document.querySelectorAll('section.tab').forEach(t => { t.hidden = t.id !== 't-' + name; });
+  document.querySelectorAll('nav.tabs button').forEach(b => b.setAttribute('aria-selected', b.dataset.tab === name));
+  if (!done[name]) { done[name] = true; TABS[name].forEach(f => { try { f(); } catch (e) { console.error(f.name, e); } }); }
+  if (part) { const el = document.getElementById(part); if (el) el.scrollIntoView(); }
+}
+function route() {
+  const h = location.hash.slice(1);
+  if (h.startsWith('d-')) showTab('maths', h); else showTab(h);
+}
+
+async function start() {
+  A = window.Anulekha; P = window.PenDemo; W = P.W; pts = P.pts; STYLE = A.STYLE;
+  try { SET = await (await fetch(LIB + 'settings.json')).json(); } catch (e) { SET = P.SET_COPY; }
+  if (!location.pathname.startsWith('/motion')) { $('home').removeAttribute('href'); $('to-pg').setAttribute('href', 'playground.html'); $('to-pg2').setAttribute('href', 'playground.html'); }
+  document.querySelectorAll('nav.tabs button').forEach(b => b.onclick = () => { history.replaceState(null, '', '#' + b.dataset.tab); showTab(b.dataset.tab); });
+  addEventListener('hashchange', route);
+  route();
+}
+const s = document.createElement('script');
+s.src = LIB + 'writer.js';
+s.onload = () => { const d = document.createElement('script'); d.src = DEMO + 'pen-demo.js'; d.onload = start; document.head.appendChild(d); };
+document.head.appendChild(s);
+</script>
+</body>
+</html>

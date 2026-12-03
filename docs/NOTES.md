@@ -189,6 +189,25 @@ then the way back offset by d, easing onto the line over its last ≤ 2 widths; 
 the pen turns to after s2 (at a stroke's end: away from where it came). Skipped where either leg is
 shorter than 2d. Same-direction retraces (R's bar walked twice) are not loops. The pen is 1.15 w
 wide, so a loop shows open from ~1.3.
+**Landing and Hooks** (`landing`, `hooks`, hand variants only; 2026-12-03; the owner: a B "like 13", and the one-stroke B
+"curved at the final"; named from the literature: in-air movement / pen-up strokes landing off target, and hooks,
+the forensic examiners' initial and terminal strokes, coarticulation in graphonomics). One change: the pen's move through
+the air is a movement of the model (`airPlan(a, b, style, seed, land)`: a pulse from the last stroke's drawn end towards
+where the font's next stroke would start). Landing: it lands off by landing × the distance (half +x, the writing
+direction; half random, seeded), `err` taken off again before aiming the stroke after (each stroke aimed by eye: errors
+don't add up; chained, they did: 90 % 4 w at 0.05); a letter's first stroke stays at its place. Hooks: the pulse starts
+(0.12 + 0.13 × hooks) × tempo ms before the last stroke ends (at most half its time) and the pen lands that long before it
+ends (`hookEnd`, `hookStart` on the lines, 1 ms apart); a fixed time, so a long move hooks hardly more than a short one
+(a share of the air time first: up to 13 w); the time in the air that much shorter. Not across taps (dots). Three places
+chain strokes, all changed alike: writer.js `reveal` (precomputes a letter's lines, then hooks; the last stroke hooks
+towards the next letter when it follows at once on the same line, gap ≤ GAP.cluster, `carry`; a hooked line is drawn by
+time, `byTime`), the editor's `timeline` (within the letter), pen-demo's `timeline` (a shape's `exit`: where a next
+letter would start; the B's: on the baseline to the right). Ikshu: Landing 0.1 moves strokes after a lift 0.50 w (median;
+90 % 1.86), 0.3: 1.50 (5.57); Hooks 0.25: ends 0.20 w (0.57), 0.5: 0.56 (1.05), 1: 1.86 (2.35), writing 3–6 % quicker.
+Defaults identical: the page writer on 160 Ikshu glyphs in font form and three variants vs the last commit's library;
+the editor's timeline 1,197 / 1,197 vs the old function; the demo pages' shapes 113 / 120 (the 7: dots now at their
+centre, were 20 units off). On a B hooks hardly show (both its lifts and its end are on its own ink), so the motion page
+shows them on "=".
 
 **Per-letter settings** (`letters`: {glyph name: {setting: value}} inside a hand's settings;
 2026-11-26, the owner chose "each hand keeps its own"): `Anulekha.letterStyle(hand, name)` puts them
@@ -324,6 +343,33 @@ when a changed big glyph has miniatures with own fixes not changed now (`ask` go
 the follow at once; big #3 unsaved -> the miniature's path changes; own fix -> line + no question when both changed;
 Keep / Apply; Follow; × unlinks at once; Confirm all 564 -> all following in 2.6 s; no console errors. No links: output
 byte-identical. Possible later: a Python port of the editor's trace snapper for the 57 that differ.
+**How the pen moves** (2026-12-02; the owner: "a real page with live samples in the app", not a .md): `app/motion.html` at
+`/motion` (server route; links: start page, Handwriting panel "How it works ↗", playground header). Shares `app/pen-demo.js`
+with the playground (served at `/lib/pen-demo.js`; static: beside the page): the shapes (`ROWS`, `shape(id)`), `ownGraph`,
+the settings table (`PARAMS`, `GROUPS`, `SET_COPY`, `def(k, SET)`, `toPos` / `fromPos` / `show`), `timeline`, `penAt`,
+`inkOf`, `strayOf`; the playground takes them in `start()` (checked: its tests give the same numbers). Sections: 1 the
+semicircle both kinds + speed with each pulse; 2 one pulse (hline, `moves` override of σ, μ: peak 28 % at the defaults); 3
+the six numbers live (movements() table, sliders per movement through `moves`, ghost = as found); 4.1 cuts (semi, a90, S in
+both kinds: S 3 / 4); 4.2 timing table and formula with live numbers (a90: overlap 43 %); 5 our μ (short 150 → −2.15, long
+600 → −1.46, semicircle −1.61; p, Tempo, Keep the start times); 6 Bigger takes longer (shortlong); 7 every setting (`EVERY`:
+shape, tag, acts on, text, start value, kind, base), Flow (cusps) on the hairpin (the acute angle measures < 150°, so no
+cusp) and Corners from on the obtuse angle with Smooth joins 1 (stray 0.37 → 0.08: a marked corner is exempt anyway).
+Checked: values match the formulas, overrides redraw, opened from disk; no console errors.
+Rewritten in two layers (2026-12-03; the owner: "too technical"): plain first, no formulas: 1 movements (semicircle, f1),
+2 where a movement starts (f41), 3 two kinds of hand (`secKinds`: the right angle in font form and variant side by side,
+Tempo + Flow (corners): font form ignores Flow), 4 the setting cards grouped as `PenDemo.GROUPS` (`EVERY` = [key, shape,
+plain sentence, How (folded), start, kind, base]; tags / "acts on" / stray readout gone, times kept), 5 the three levels;
+then 6 **Under the hood**, folded `details.deep` (d-model, d-six, d-chosen, d-mu, d-size): the old sections 2–6 as they
+were. Then (2026-12-03, the owner's outline) **five tabs** (`showTab`, `route`; `#ductus` `#modelling` `#font` `#settings`
+`#maths`, a `#d-…` opens the maths tab at that part; each tab draws when first shown, `TABS`): 1 Ductus ("the movement of a
+hand to produce a character": B in three ductus, `PenDemo` shapes (`bShape`, `B_WAYS`) B1 = up the stem, both bowls, one
+stroke / B2 = stem down, lift, bowls / B3 = stem down, back up it (a retrace), bowls; `ductusMarks`: numbered starts, an
+arrow at the middle of each edge, beside the line (ink) the second time over an edge; then the three B's in five hands,
+`HANDS`: Default, Fluent (slanted), Looped (Fluent + Retrace loop 2.2: only B3 loops), Hurried (B1's top bowl collapses),
+Hurried, lifting (Landing 0.25: only B2 comes apart, 13); Fluent and Hurried have ovCusp 0.3, else B3's stem, down and back
+up at 85–90 % overlap, cancelled out (a cusp needs the pen to stop); then movements: f1 + six shapes); 2 Modelling (B1 with the six basic settings, `BASIC`, and each alone low / high, `LOHI`); 3 From font to
+handwriting (font form vs variant on B1, `secKinds`; where movements start, f41); 4 All settings (the cards, the three
+levels); 5 The mathematics (the old parts, open). The B's are in the playground too (row "A letter, three ways"); the Retrace loop card shows on B3.
 **The playground** (2026-12-02; the owner: "a play around where people can play with the parameters", shapes from a
 straight line to a T with a retrace, plus "your own shape drawn"): `app/playground.html` at `/playground` (server
 route; linked from the start page and the Handwriting panel's hands-io row), the library from `/lib/` or `../` (static).
@@ -415,6 +461,16 @@ number of movements, so Movements changes of that stroke go unused.
 A, **the hand's**: ovCusp (turn >= CUSP_DEG 150°; Ikshu's joins: almost none at 120–170°) and ovJunction (in place of ovSmooth within
 0.75 w of a node of 3+ edges, `cornerPoints`' `.junctions`; 16 % of joins); −1 = linked to ovSharp / ovSmooth (settings.json `unset`),
 hand variants, per letter too, under Speed and shape › More. C (one letter in one hand) is the Movements tab.
+**ovBend** (2026-12-02; the owner asked why the S is 3 movements in font form and 4 in a variant, then two personas, a
+handwriting analyst and a type designer, both said: keep font form at 3, the variant's ease at the S's middle is an artefact
+of the arcs, fluent writers are fastest there (two-thirds power law); the owner: "my S can be different from another
+person's", so a setting, not a rule): Flow (bends), in place of ovSmooth at a join `arcCuts` made (the 'ref' motion's
+`bends`, carried by `fitArcs`; join kind `bend`), −1 linked to ovSmooth. The fit's reference uses the hand's value
+(fitArcs key `|b` only when set), as timed joins do: without that the S strays 0.9 w at 0.3 (with: 0.02). Ikshu: 43 % of a
+variant's joins are bends; speed there (lowest between the peaks / the higher peak) median 33 % at the default, 53 % at 0.75;
+0.85+ makes the fit stray (0.37 / 0.88 w worst, 90 %): two arcs blended that much can't keep an S (at 0.75 it strays
+0.7 w, its middle at 81 % speed), hence span 0–0.8. Defaults byte-identical (453 strokes x 3 hands vs HEAD). Written up
+in CHANGES.md. Not tried: more movements per S, which could keep the shape and the sweep.
 Nothing timed: byte-identical ductus.json, identical drawing. Fixed with it: a change of the writing habits dropped the
 skeleton edits of fixes that had picked a guess (`set_profile`).
 **Pen lifts** (2026-12-01; both personas' first request, Latin t f x A 4 and Tamil அ ஆ written as one stroke going back

@@ -746,7 +746,7 @@ async function showProjects() {
       </div>
       <p class="hero-line">Works out how every letter of a font is written, lets you correct it, and writes text with it the way a hand moves.</p>
       <div class="hero-hint" id="hero-hint"></div>
-      <p class="note" style="margin-top:10px"><a href="/playground" target="_blank" rel="noopener">The playground ↗</a>: simple shapes, a line, a circle, corners, retraces, written by the pen; try every setting of the hand on them.</p>
+      <p class="note" style="margin-top:10px"><a href="/playground" target="_blank" rel="noopener">The playground ↗</a>: simple shapes, a line, a circle, corners, retraces, written by the pen; try every setting of the hand on them. <a href="/motion" target="_blank" rel="noopener">How the pen moves ↗</a>: the model behind it, explained with live examples.</p>
     </section>
     <h2>Projects</h2><div class="list" id="plist"><div class="note">Loading…</div></div>
     <h2>New project</h2><div class="row"><input type="text" id="pname" placeholder="Name, e.g. Ikshu or My family" size="30">
@@ -1937,6 +1937,7 @@ const HAND_PARAMS = [
   ['ovSharp', 'Flow (corners)', 0, 0.9, 0.05, pctf, 'The same at a corner of 120° or more. Low: the pen nearly stops at every corner.'],
   ['ovCusp', 'Flow (cusps)', 0, 0.9, 0.05, pctf, 'The same where the pen turns right back (150° or more). Linked: as Flow (corners).'],
   ['ovJunction', 'Flow (junctions)', 0, 0.9, 0.05, pctf, 'The same where the pen passes a place three or more lines meet. Linked: as Flow (smooth).'],
+  ['ovBend', 'Flow (bends)', 0, 0.8, 0.05, pctf, 'The same where a line is cut only so the model can draw it in arcs: where a bend reverses (the middle of an S) or tightens. High: the pen sweeps through (fluent; the S flattens a little); low: it eases there (careful, learning). Linked: as Flow (smooth).'],
   ['sigma', 'σ, pulse spread', 0.15, 0.7, 0.01, v => v.toFixed(2), 'The spread of each movement\'s lognormal speed pulse. Small: brisk, it ends as quickly as it starts (practised); large: sluggish, a long slow ending (tired, older). The rise takes as long either way.'],
   ['peak', 'μ, delay', 0.3, 0.9, 0.01, v => 'ln ' + v.toFixed(2), 'μ = ln of this: the system\'s delay, a time scale in the model. Higher: every movement slower (like Tempo, but as the nerves and muscles would have it).'],
   ['cutDeg', 'New movement at', 20, 180, 5, v => v >= 180 ? 'off' : v + '°', 'A turn sharper than this starts a new movement (one always starts where the path turns from up to down). Lower: more, smaller movements.'],
@@ -1951,6 +1952,8 @@ const HAND_PARAMS = [
   ['slant', 'Slant', -30, 30, 1, v => v + '°', 'Free hand: the letter leans like italics, uprights leaning and the baseline staying (a shear of the drawn letter, not a model parameter). Positive: to the right.'],
   ['sigmaDown', 'σ ↓ down', 0.1, 0.8, 0.01, v => v.toFixed(2), 'The down-strokes\' own σ (a movement that ends lower than it starts). Up and down are Anulekha\'s grouping: the model has only a σ for each movement.'],
   ['peakDown', 'μ ↓ down', 0.2, 1, 0.01, v => 'ln ' + v.toFixed(2), 'The down-strokes\' own μ = ln of this (a movement that ends lower than it starts). Up and down are Anulekha\'s grouping: the model has only a μ for each movement.'],
+  ['landing', 'Landing', 0, 0.3, 0.01, v => v > 0 ? Math.round(100 * v) + ' %' : 'off', 'Free hand: after a pen lift the next stroke lands off by this share of the distance the pen moved in the air, half of it on in the writing direction, half at random: the parts of a letter come apart, as in hurried writing (a B like 13).'],
+  ['hooks', 'Hooks', 0, 1, 0.05, v => v > 0 ? v.toFixed(2) : 'off', 'Free hand: the pen leaves and meets the paper still moving, so a stroke\'s end bends towards where the pen goes next, and the next stroke starts coming in: the move through the air overlaps the strokes on either side.'],
   ['loop', 'Retrace loop', 0, 3, 0.1, v => v > 0 ? v.toFixed(1) + ' w' : 'off', 'Free hand: where the pen goes straight back over a line it has just drawn (a retrace), it comes back beside it instead, a loop this many stroke widths wide (centre to centre) that opens towards where the pen goes next. It shows open from about 1.3 (the pen is 1.15 wide); below that it fills in. Off: back over the same line.'],
   ['penWidth', 'Pen width', 0.4, 2.5, 0.05, v => v.toFixed(2) + '×', 'Free hand: how wide the pen is, times the font\'s stroke width (1.15: the same ink as the font). A flat nib: its full width.'],
   ['nibAngle', 'Nib angle', -90, 90, 1, v => v + '°', 'A flat nib: the angle it is held at, from the horizontal. Strokes along the nib come out thin, across it thick (an edged pen: about 30° in Latin italic).'],
@@ -1973,8 +1976,8 @@ const handShown = free => HAND_PARAMS.filter(([k]) => free ? !HAND_PINNED_ONLY.i
 // main: always shown; more: under the group's More. Font form shows only what its kind uses (Speed).
 const HAND_GROUPS = [
   { id: 'speed', title: 'Speed', cap: 'how fast; the letter stays the same', main: ['tempo', 'lift', 'pauses', 'cutDeg', 'split'], more: [] },
-  { id: 'both', title: 'Speed and shape', cap: 'how the pen moves, and so how the letter comes out', main: ['ovSmooth', 'ovSharp', 'sigma', 'sigmaDown', 'peak', 'peakDown', 'variation'], more: ['ovCusp', 'ovJunction', 'sizeLaw', 'response'] },
-  { id: 'shape', title: 'Shape', cap: 'the line itself; the timing stays', main: ['curve', 'tilt', 'slant', 'shake', 'loop'], more: ['joinSmooth', 'cornerDeg'] },
+  { id: 'both', title: 'Speed and shape', cap: 'how the pen moves, and so how the letter comes out', main: ['ovSmooth', 'ovSharp', 'sigma', 'sigmaDown', 'peak', 'peakDown', 'variation'], more: ['ovCusp', 'ovJunction', 'ovBend', 'sizeLaw', 'response'] },
+  { id: 'shape', title: 'Shape', cap: 'the line itself; the timing stays', main: ['curve', 'tilt', 'slant', 'shake', 'loop'], more: ['landing', 'hooks', 'joinSmooth', 'cornerDeg'] },
   { id: 'pen', title: 'Pen', cap: 'what the line is drawn with', main: ['penWidth', 'flat', 'nibAngle', 'nibThin'], more: [] },
 ];
 // σ and μ, each linked or not: linked, up- and down-strokes share it (the down one is 0); not linked, the
@@ -1983,8 +1986,8 @@ const HAND_GROUPS = [
 // letters', into its own values, exactly what it drew with
 const LINK_DOWN = { sigma: 'sigmaDown', peak: 'peakDown' }, LINK_UP = { sigmaDown: 'sigma', peakDown: 'peak' };
 const LINK_OLD = { sigmaDown: 'downSigma', peakDown: 'downMu' };
-// Flow at cusps and junctions: linked (-1), it is Flow (corners)'s / Flow (smooth)'s; its slider sets it apart
-const FLOW_AS = { ovCusp: 'ovSharp', ovJunction: 'ovSmooth' };
+// Flow at cusps, junctions and bends: linked (-1), it is Flow (corners)'s / Flow (smooth)'s; its slider sets it apart
+const FLOW_AS = { ovCusp: 'ovSharp', ovJunction: 'ovSmooth', ovBend: 'ovSmooth' };
 const oldMult = (st, dk) => { const m = st[LINK_OLD[dk]]; return typeof m === 'number' ? m : 1; };
 const isLinked = (st, dk) => !(st[dk] > 0) && oldMult(st, dk) === 1;
 const downVal = (st, dk) => st[dk] > 0 ? st[dk] : st[LINK_UP[dk]] * oldMult(st, dk);
@@ -2154,7 +2157,7 @@ function renderHand() {
     <div class="seg htabs" role="tablist" aria-label="Kind of hand"><button type="button" role="tab" data-free="0" aria-selected="${!free}" class="${free ? '' : 'on'}" title="The font's outline, traced: a hand of this kind changes only how the pen moves along it. A page's Default (★) is one">Font form</button><button type="button" role="tab" data-free="1" aria-selected="${free}" class="${free ? 'on' : ''}" title="The model draws the letter itself: every setting applies and the shape follows (the grey in the preview is the font)">Hand variants</button></div>
     <div class="note">${free ? 'The model draws the letter; its shape follows the settings.' : 'Traces the font; only the speed changes.'}</div>
     <div class="hpresets">${presetsFor(free).map(n => `<button type="button" data-p="${n}" class="${handIs(HAND_PRESETS[n]) ? 'on' : ''}" title="A preset">${n}</button>`).join('')}${mine.map(([hd, i]) => `<button type="button" data-u="${i}" class="mine${handIs(hd.settings) ? ' on' : ''}" title="Your hand: click to use it${HAND.defaultHand === hd.name ? '. ★: the Default of pages made from this project' : ''}">${free ? '' : `<span class="cx star" data-act="star" title="${HAND.defaultHand === hd.name ? 'The Default of pages made from this project (click: the library\'s own again)' : 'Make this the Default of pages made from this project'}">${HAND.defaultHand === hd.name ? '★' : '☆'}</span>`}${esc(hd.name)}<span class="cx" data-act="rename" title="Rename">✎</span><span class="cx" data-act="delete" title="Delete">×</span></button>`).join('')}<button type="button" class="add" id="h-saveas" title="Keep these settings as a hand of your own (${free ? 'a hand variant' : 'font form'})">＋ Save as…</button></div>
-    <div class="hands-io"><button class="linkbtn" id="h-export" title="Download this project's hands as a file" ${HAND.hands.length ? '' : 'disabled'}>Export hands</button><button class="linkbtn" id="h-import" title="Add hands from a file exported from Anulekha">Import…</button><input type="file" id="h-import-file" accept=".json,application/json" hidden><a class="linkbtn" href="/playground" target="_blank" rel="noopener" title="Simple shapes (a line, a circle, corners, retraces) written with any settings: see what each one does">Playground ↗</a></div>
+    <div class="hands-io"><button class="linkbtn" id="h-export" title="Download this project's hands as a file" ${HAND.hands.length ? '' : 'disabled'}>Export hands</button><button class="linkbtn" id="h-import" title="Add hands from a file exported from Anulekha">Import…</button><input type="file" id="h-import-file" accept=".json,application/json" hidden><a class="linkbtn" href="/playground" target="_blank" rel="noopener" title="Simple shapes (a line, a circle, corners, retraces) written with any settings: see what each one does">Playground ↗</a><a class="linkbtn" href="/motion" target="_blank" rel="noopener" title="How the pen moves: the model, the six numbers of each movement, and what every setting does, with live examples">How it works ↗</a></div>
     <div class="note" id="hand-msg"></div>${HAND.undo ? `<div class="note hundo">Now ${esc(HAND.undo.what)}; your settings before${HAND.undo.n ? `, with ${HAND.undo.n} letter${HAND.undo.n > 1 ? 's' : ''} of their own,` : ''} were replaced. <button type="button" class="linkbtn" id="h-undo">Undo</button></div>` : ''}</div>
     <div class="hcol">${handGroupsHTML(free, row, k => k === 'flat' && free ? `<label class="row hbox" title="A broad, flat nib: the line thin along the nib, thick across it (round: an even line)"><input type="checkbox" id="h-flat" ${d.flat ? 'checked' : ''}> Flat nib</label>` : k === 'response' && free ? `<label class="row hbox" title="Ticked, as in the model: σ and μ change the strokes, so how much they overlap; unticked, each start waits for the stroke before it, so σ and μ act like a second Tempo"><input type="checkbox" id="h-resp" ${d.response ? 'checked' : ''}> Keep the start times</label>` : '')}</div>`;
   box.querySelectorAll('.lk').forEach(b => b.onclick = () => {
@@ -3948,33 +3951,52 @@ const hashStr = s => { let h = 2166136261; for (const ch of String(s)) h = Math.
 // Tilt turns the pen-up moves as it turns every stroke; slant leans the drawn letter (a shear).
 function timeline(g, path, style, seed) {
   style = Anulekha.letterStyle(style, g.n);                // this letter's own settings in this hand, if any
-  const items = []; let t = 0, prev = null, prevFont = null;
+  const items = [];
   const tilt = ((style && style.free && style.tilt) || 0) * Math.PI / 180, slant = (style && style.free && style.slant) || 0;
   const turn = ([x, y]) => [x * Math.cos(tilt) - y * Math.sin(tilt), x * Math.sin(tilt) + y * Math.cos(tilt)];
   const strokes = path.map(st => duDotOf(g, st) ? null : duStrokePoints(g, st)), timed = Anulekha.timedJoins(strokes, duTiming(g.n), g.w);
   timed.forEach((l, i) => { if (l.length) strokes[i].joins = l; });
-  path.forEach((stroke, i) => {
-    const P = strokes[i] || duStrokePoints(g, stroke), c = duCum(P);
-    const m = Anulekha.motion(Anulekha.segmentStroke(P, g.w), g.w, style, (seed + 7919 * (i + 1)) | 0);
-    let O = null;
-    if (m.free) { if (prev) { const v = turn([P[0][0] - prevFont[0], P[0][1] - prevFont[1]]); O = [prev[0] + v[0], prev[1] + v[1]]; } else O = P[0]; }
-    const start = O || P[0];
+  // each stroke's line, placed: a hand variant's starts where its pen landed (Anulekha.airPlan: the font's move
+  // from the last stroke's end, turned by tilt, plus Landing); then Hooks between strokes (not taps)
+  const S = path.map((stroke, i) => {
+    const P = strokes[i] || duStrokePoints(g, stroke);
+    return { stroke, P, c: duCum(P), dt: duDotOf(g, stroke), m: Anulekha.motion(Anulekha.segmentStroke(P, g.w), g.w, style, (seed + 7919 * (i + 1)) | 0) };
+  });
+  let prev = null, prevFont = null;
+  S.forEach((x, i) => {
+    if (x.m.free) {
+      if (prev) { const v = turn([x.P[0][0] - prevFont[0], x.P[0][1] - prevFont[1]]); x.plan = Anulekha.airPlan(prev, [prev[0] + v[0], prev[1] + v[1]], style, (seed + 104729 * (i + 1)) | 0); x.O = x.plan.to; }
+      else x.O = x.P[0];
+      x.raw = x.m.free.points().map(([px, py]) => [px + x.O[0], py + x.O[1]]);
+    }
+    prev = x.raw ? (x.dt ? x.raw[0] : x.raw[x.raw.length - 1]) : (x.dt ? x.dt.c : x.P[x.P.length - 1]);
+    if (x.plan) prev = [prev[0] - x.plan.err[0], prev[1] - x.plan.err[1]];   // the next is aimed from where this would have been
+    prevFont = x.dt ? x.dt.c : x.P[x.P.length - 1];
+  });
+  S.forEach((x, i) => {
+    if (!x.raw || x.dt) return;
+    const next = S[i + 1], dt = x.m.free.dt;
+    if (x.plan && !S[i - 1].dt) { x.raw = Anulekha.hookStart(x.raw, x.plan, dt); x.hs = x.plan.h > 0; }
+    if (next && next.plan && !next.dt) x.raw = Anulekha.hookEnd(x.raw, next.plan, dt);
+  });
+  let t = 0, last = null;
+  S.forEach(x => {
+    const F = x.raw && slant ? x.raw.map(p => Anulekha.lean(p, slant)) : x.raw;
+    const start = F ? F[0] : x.P[0];
     let air = null;
-    if (prev) {
-      const a = Anulekha.lean(prev, slant), b = Anulekha.lean(start, slant), d = Math.hypot(b[0] - a[0], b[1] - a[1]), T = Anulekha.airTime(d, style);
+    if (last) {
+      const a = Anulekha.lean(last, slant), b = Anulekha.lean(x.raw ? x.raw[0] : x.P[0], slant), d = Math.hypot(b[0] - a[0], b[1] - a[1]);
+      const T = x.hs ? x.plan.T : Anulekha.airTime(d, style);
       air = { a, b, d, t0: t, T }; t += T;
     }
-    const raw = m.free ? m.free.points().map(([x, y]) => [x + O[0], y + O[1]]) : null;
-    const F = raw && slant ? raw.map(p => Anulekha.lean(p, slant)) : raw;
-    const dt = duDotOf(g, stroke);
-    if (dt) {                            // a dot: a tap at its centre (free hand: where the pen got to)
-      const T = Anulekha.DOT_TIME * m.T, at = F ? F[0] : dt.c;
-      items.push({ P: [at, at], c: [0, 0], m, air, t0: t, T, F: null, dot: { c: at, r: dt.r } }); t += T;
-      prev = raw ? raw[0] : dt.c; prevFont = dt.c;
+    if (x.dt) {                          // a dot: a tap at its centre (free hand: where the pen got to)
+      const T = Anulekha.DOT_TIME * x.m.T, at = F ? F[0] : x.dt.c;
+      items.push({ P: [at, at], c: [0, 0], m: x.m, air, t0: t, T, F: null, dot: { c: at, r: x.dt.r } }); t += T;
+      last = x.raw ? x.raw[0] : x.dt.c;
       return;
     }
-    items.push({ P, c, m, air, t0: t, T: m.T, F, Fdt: m.free ? m.free.dt : 5 }); t += m.T;
-    prev = raw ? raw[raw.length - 1] : P[P.length - 1]; prevFont = P[P.length - 1];
+    items.push({ P: x.P, c: x.c, m: x.m, air, t0: t, T: x.m.T, F, Fdt: x.m.free ? x.m.free.dt : 5 }); t += x.m.T;
+    last = x.raw ? x.raw[x.raw.length - 1] : x.P[x.P.length - 1];
   });
   return { items, total: t, free: !!(style && style.free), style, strokes, lost: timed.lost };
 }
@@ -4388,7 +4410,7 @@ function jdBar(tl) {
     duEl('circle', { class: 'jn-at', cx: at[0], cy: at[1], r: 0.75 * w, fill: 'none', stroke: 'var(--trace)', 'stroke-width': 3, 'vector-effect': 'non-scaling-stroke', 'pointer-events': 'none' }, duFlip);
   }
   if (bar.hidden) { bar.innerHTML = ''; return; }
-  const x = i >= 0 ? st.joins[i] : null, kind = x && { cusp: 'a cusp', junction: 'a junction', join: x.j.turn >= 60 ? 'a corner' : 'smooth' }[x.j.kind];
+  const x = i >= 0 ? st.joins[i] : null, kind = x && { cusp: 'a cusp', junction: 'a junction', bend: 'a bend (cut for the arcs)', join: x.j.turn >= 60 ? 'a corner' : 'smooth' }[x.j.kind];
   const off = x ? '' : ' disabled';
   bar.innerHTML = (st.joins.length ? `<span class="jn-btns">` +
       `<button type="button" data-f="" class="${x && !x.j.set ? 'on' : ''}" title="This join as each hand times it"${off}>As the hand</button>` +
