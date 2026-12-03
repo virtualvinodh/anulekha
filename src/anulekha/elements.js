@@ -36,6 +36,10 @@
          outline: what shows faint under the pen and of the words to come: font (the font's outline,
          the default), hand (a hand variant's own line) or off. With a hand variant the text is
          shown in the hand, still (.shown, .showHand(on), .progress while it is being drawn).
+         still="drawn": in font form too, the letters stay as the pen drew them when the writing ends
+         (the text underneath, invisible), instead of the page's own text coming back: no change at all
+         between the last moment of the writing and after (browsers draw text a little differently
+         from the same outline drawn as a shape). For short texts: banners, headings.
          Events (bubbling): anulekha-start, anulekha-progress {written, runs}, anulekha-end {ok},
          anulekha-show-progress {done, total} (the text being drawn in the hand).
 
@@ -67,6 +71,9 @@
   const BG = 'var(--anulekha-controls-bg, #222)', FG = 'var(--anulekha-controls-fg, #fff)';
   const CSS = `
 :where(anulekha-text, anulekha-controls) { display: block; }
+/* the text as thin as the pen's ink: macOS draws text a little bolder than the same outline drawn as a shape, so the
+   letters thickened (+8 % ink) the moment the writing ended and the text came back */
+:where(anulekha-text) { -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; }
 :where(anulekha-font) { display: none; }
 .anulekha-group { display: inline-flex; align-items: stretch; border-radius: var(--anulekha-radius, 6px); overflow: hidden; user-select: none;
   background: ${BG}; color: ${FG}; font: var(--anulekha-controls-font, 600 0.88rem/1 system-ui, -apple-system, sans-serif); }
@@ -327,10 +334,13 @@ body.anulekha-pen-mode anulekha-text[pen] :is(input[type="text"], textarea) { cu
     }
     static get observedAttributes() { return ['outline', 'guide']; }
     attributeChangedCallback() { if (this._shown) this.showHand(true); }
+    // still="drawn": the letters stay drawn when the writing ends, in font form too
+    get keepDrawn() { return this.getAttribute('still') === 'drawn'; }
     // the hand changed: a hand variant shows the text in the hand, a font-form hand the font itself
+    // (still="drawn": drawn, once it has been written)
     syncHand() {
       if (this.writing) return;
-      const f = this.fontEl, want = !!(f && f.free);
+      const f = this.fontEl, want = !!(f && f.free) || (this.keepDrawn && !!this._shown);
       if (want || this._shown) this.showHand(want);
     }
     // how far the text in the hand has been drawn (0..1), null when done
@@ -373,13 +383,13 @@ body.anulekha-pen-mode anulekha-text[pen] :is(input[type="text"], textarea) { cu
     if (!root) return;
     const emit = (type, detail) => textEl.dispatchEvent(new CustomEvent(type, { bubbles: true, detail }));
     const p = W.playInline(root, Object.assign({
-      speed: SPEEDS[state.speedIdx][1], canSeek: () => !state.pen, keepHand: f.free,
+      speed: SPEEDS[state.speedIdx][1], canSeek: () => !state.pen, keepHand: f.free || textEl.keepDrawn,
       onEnd: ok => {
         clearInterval(state.progT);
         if (state.playing === p) { state.playing = null; state.current = null; }
         // a hand variant: the text stays in the hand (stopped early: shown in it again); the hand may
         // have changed meanwhile
-        if (f.free) textEl.showHand(true); else if (textEl.shown) textEl.showHand(false);
+        if (f.free || textEl.keepDrawn) textEl.showHand(true); else if (textEl.shown) textEl.showHand(false);
         refresh(); emit('anulekha-end', { ok });
       },
       onError: err => { allControls().forEach(c => c.showError && c.showError(err)); },

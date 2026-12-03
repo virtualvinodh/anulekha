@@ -41,7 +41,8 @@
                                         A hand variant (free: true): every setting, the model draws the
                                         letters as a pen line (Anulekha.HAND_PEN × the stroke width)
                                         over the font's faint outline (opts.guide); opts.keepHand
-                                        (playInline) leaves the text in the hand when it is done
+                                        (playInline) leaves the text in the hand when it is done (in
+                                        font form: the outlines as drawn, not the page's text)
    A player: { done (Promise), stop(), pause(), resume(), speed, paused }.
    Helpers (the Ductus tab used them; kept for other pages): glyph, edgesOf, strokePoints, cumLen, segmentStroke,
    strokesFor, checkPath, outlineOf, GAP. Also Anulekha.motion(segmentStroke(points, w), w): how fast the
@@ -1275,6 +1276,26 @@
     // (a node of 3+ lines) it is MASK_NARROW wide instead: the stroke's own band only. ----
     const MASK_W = 1.45, MASK_NARROW = 1.05, JUNCTION_R = 1.25;
     const junctionCache = new WeakMap();
+    // a font-form stroke's free ends: the centreline stops short of the outline's tip (by about half a stroke
+    // width, more at a blunt end), past what the mask's round end reaches, so the tip only came with the full
+    // letters at the end (they "thickened"). A short piece of mask, END_CAP widths on along the line, shows it
+    // when the pen gets there (a stroke's start or end, or where it turns back in a retrace). Only at a line's
+    // own end (a node of one edge), not where it meets another (where ink must not come early)
+    // A sharp corner of the line (a node in cn the pen turns at by SHARP_TIP or more, as at the foot of an n's stem)
+    // has the same: its outline's point is past the mask's round join; a piece on out through the point, one straight
+    // on the way the line came (CORNER_ON widths: the h's stem runs on 1.3 widths below where its centreline turns into
+    // the arch) and a round patch CORNER_DISC widths in radius on the corner.
+    const END_CAP = 0.5, CORNER_CAP = 0.8, CORNER_ON = 1.3, CORNER_DISC = 1.1, SHARP_TIP = 60, endCache = new WeakMap();
+    function endsOf(g) {                       // a glyph's or unit's compact entry -> { ends: [[x, y]], corners: [[x, y]] }
+      if (!g || !g.e || !g.nd) return { ends: [], corners: [] };
+      if (!endCache.has(g)) {
+        const deg = {};
+        for (const id in g.e) { const [a, b] = g.e[id]; deg[a] = (deg[a] || 0) + 1; deg[b] = (deg[b] || 0) + 1; }
+        endCache.set(g, { ends: Object.keys(deg).filter(n => deg[n] === 1 && g.nd[n]).map(n => g.nd[n]),
+                          corners: (g.cn || []).filter(n => g.nd[n]).map(n => g.nd[n]) });
+      }
+      return endCache.get(g);
+    }
     function junctionsOf(g) {                  // a glyph's or unit's compact entry -> [[x, y], ...]
       if (!g || !g.e || !g.nd) return [];
       if (!junctionCache.has(g)) {
@@ -1470,7 +1491,52 @@
               }
             }
           }
-          const item = { line, wide, nib, P: Q, c, total, parts, m, t0: t, t1: end, gx: pl.gx, gy: pl.gy, w, shown: 0,
+          // the free ends the stroke comes to (at its start or end, or turning back there in a retrace): each gets
+          // a short piece of mask on past it, the way the line runs into it, shown when the pen has got there
+          let caps = null;
+          if (!free && P.length > 1) {
+            caps = [];
+            const EC = endsOf(pl.unit || data.glyphs[pl.key]);
+            const along = (i, dir, back = 0.3) => {   // the unit direction from the line `back` widths away (dir: -1 before, +1 after) into P[i]
+              let k = i; while (k + dir >= 0 && k + dir < P.length && Math.hypot(P[k][0] - P[i][0], P[k][1] - P[i][1]) < back * w) k += dir;
+              const dx = P[i][0] - P[k][0], dy = P[i][1] - P[k][1], n = Math.hypot(dx, dy);
+              return n < 1e-6 ? null : [dx / n, dy / n];
+            };
+            const capAt = (i, d, len = END_CAP) => caps.push({ s: c[i], el: el('polyline', { points: ptsAttr([P[i], [P[i][0] + d[0] * len * w, P[i][1] + d[1] * len * w]]),
+              fill: 'none', stroke: '#fff', 'stroke-width': MASK_W * w, 'stroke-linecap': 'round', visibility: 'hidden' }, mask) });
+            // sharp corners: out through the point (the way in, minus the way out)
+            for (const e of EC.corners) {
+              let i = -1, bd = Infinity;
+              for (let k = 1; k < P.length - 1; k++) { const d = Math.hypot(P[k][0] - e[0], P[k][1] - e[1]); if (d < bd) { bd = d; i = k; } }
+              if (i < 0 || bd > 0.5 * w) continue;
+              const a = along(i, -1), b = along(i, 1);
+              if (!a || !b) continue;
+              const turn = Math.acos(Math.max(-1, Math.min(1, -(a[0] * b[0] + a[1] * b[1])))) * 180 / Math.PI;   // b points back: −b is the way out
+              if (turn < SHARP_TIP) continue;
+              const ox = a[0] + b[0], oy = a[1] + b[1], n = Math.hypot(ox, oy);
+              capAt(i, n < 1e-6 ? a : [ox / n, oy / n], CORNER_CAP);
+              const on = along(i, -1, 1.2) || a;      // straight on, the way the line came from 1.2 widths back (a foot below the corner, as an h's)
+              capAt(i, on, CORNER_ON);
+              // and a round patch on the corner (a foot that flares, as an h's where the arch rises), CORNER_DISC widths across each way
+              caps.push({ s: c[i], el: el('polyline', { points: ptsAttr([P[i], P[i]]), fill: 'none', stroke: '#fff', 'stroke-width': 2 * CORNER_DISC * w,
+                                                        'stroke-linecap': 'round', visibility: 'hidden' }, mask) });
+            }
+            for (const e of EC.ends) {
+              let bi = -1, bd = Infinity;
+              for (let i = 0; i < P.length; i++) { const d = Math.hypot(P[i][0] - e[0], P[i][1] - e[1]); if (d < bd) { bd = d; bi = i; } }
+              if (bd > 0.5 * w) continue;
+              // the way in: from the line 0.3 w back (before it, or after it at the stroke's start)
+              const back = bi > 0 ? -1 : 1;
+              let k = bi; while (k + back >= 0 && k + back < P.length && Math.hypot(P[k][0] - P[bi][0], P[k][1] - P[bi][1]) < 0.3 * w) k += back;
+              const dx = P[bi][0] - P[k][0], dy = P[bi][1] - P[k][1], n = Math.hypot(dx, dy);
+              if (n < 1e-6) continue;
+              const tipPt = [P[bi][0] + dx / n * END_CAP * w, P[bi][1] + dy / n * END_CAP * w];
+              caps.push({ s: c[bi], el: el('polyline', { points: ptsAttr([P[bi], tipPt]), fill: 'none', stroke: '#fff', 'stroke-width': MASK_W * w,
+                                                         'stroke-linecap': 'round', visibility: 'hidden' }, mask) });
+            }
+            if (!caps.length) caps = null;
+          }
+          const item = { line, wide, nib, caps, P: Q, c, total, parts, m, t0: t, t1: end, gx: pl.gx, gy: pl.gy, w, shown: 0,
                          free: !!F, own: F ? m.at(m.T) : 0, fontTotal: s0, byTime: x && x.hooked && x.raw !== null && lh.hooks > 0 ? mFree.free.dt : 0 };
           strokes.push(item);
           parts.forEach((pa, k) => prims.push({ item, k, down: pa.down }));
@@ -1496,6 +1562,7 @@
         const q = Math.min(it.total, Math.round(s * 2) / 2);
         if (q === it.shown) return;
         const vis = it.nib ? it.nib.g : it.line;
+        if (it.caps) it.caps.forEach(cp => cp.el.setAttribute('visibility', q > 0 && q >= Math.min(cp.s, it.total - 0.5) ? 'visible' : 'hidden'));   // each free end as the pen gets there
         if (q <= 0) {
           vis.setAttribute('visibility', 'hidden');
           if (it.wide) it.wide.forEach(pc => { if (pc.shown > 0) { pc.el.setAttribute('visibility', 'hidden'); pc.shown = 0; } });
@@ -2267,9 +2334,10 @@
           style.remove(); layer.remove();
           if (!handViews.has(root)) root.style.position = prevPos;
         };
-        // a hand variant, keepHand: the text stays in the hand when the writing is done (the written
-        // words stay until the still view has drawn them, so the font does not flash in between)
-        if (free && ok && opts.keepHand) {
+        // keepHand: the text stays in the hand when the writing is done, a hand variant's line or, in font
+        // form, the font's outlines as drawn (the written words stay until the still view has drawn
+        // them, so the font does not flash in between)
+        if (ok && opts.keepHand) {
           player.handView = showHand(root, opts);
           player.handView.whenDone(cleanup);
           setTimeout(cleanup, 30000);            // (in case it never finishes)

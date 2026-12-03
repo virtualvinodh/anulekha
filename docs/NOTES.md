@@ -501,7 +501,16 @@ Editor: Split adds / removes it (◆ at `op.at`, `duSkelApply`); old fixes' `spl
 units (written as one) keep split points.
 **The start page** (2026-12-02; the owner: "the front page is bland"): the banner, "Anulekha" written on opening in font form
 (~4.8 s); a click (or Enter) writes it in the hand variant Flowing (free, slant 8), again: font form; a click during writing
-restarts (kept from the library, which would move the pen there). Reduced motion: shown still. The font, after three tries
+restarts (kept from the library, which would move the pen there). Reduced motion: shown still. The word shows faint first
+and is written over (outline auto: the font's letters in font form, the hand's in the variant; 2026-12-03, the owner).
+It and the project cards have `still="drawn"` (elements.js `keepDrawn`: the writer's keepHand in font form too, so the
+writing ends in `showHand`'s still view, the font's outlines drawn: no swap back to the page's text, which some browsers
+draw bolder than the drawn outline; the owner saw the banner thicken at the end even after `-webkit-font-smoothing`).
+Font form's mask got tip caps (`endsOf`, END_CAP 0.5 w at free ends; at cn corners turning ≥ SHARP_TIP 60°: CORNER_CAP
+0.8 w out through the point, CORNER_ON 1.3 w straight on the way the line came from 1.2 w back, and a round patch
+CORNER_DISC 1.1 w in radius; the owner: "the h still shows thickening": Shantell's h stem runs on 1.3 w below where its
+centreline turns into the arch; shown when the pen gets there): the centreline stops short of the outline's tips, so they came only with
+the full letters (measured on the banner by a pixel diff of the last writing frame against the still view). The font, after three tries
 the owner turned down (Grantha alone; Kalam, a handwriting font, with Grantha under it; Nunito, "a sans with clean, smooth
 outlines"): **Shantell Sans** (Arrow Type) at its default instance, weight 300 (static, fontTools' instancer; a 600 copy
 looked unlike the chart the owner picked it from, and its k needed a fix), OFL with **no Reserved Font Name** (Quicksand,

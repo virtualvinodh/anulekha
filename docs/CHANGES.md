@@ -4,6 +4,27 @@ Changes to how Anulekha behaves: what changed, why, how, and what was measured. 
 Pages carry their own copy of the library (`writer.js`, `elements.js`), so a page gets a change only
 when it is rebuilt or its copy replaced.
 
+## 2026-12-03 · No thickening when the writing ends; the start page
+
+**Before.** Text written in font form got visibly bolder the moment the writing ended: while the pen writes, the
+letters are the font's outline drawn as a shape; at the end the page's own text comes back, and macOS draws text a
+little bolder than the same outline drawn as a shape (measured on the banner: 38.8 → 42.0 average ink, +8 %).
+
+**Now.** Three changes. (1) The library's stylesheet gives `anulekha-text` the same smoothing as the ink
+(`-webkit-font-smoothing: antialiased`; text in an `anulekha-text` looks a little lighter on macOS, other systems
+unaffected); measured 39.1 → 39.2 in Chromium, but the owner still saw it thicken in their browser. (2) `still="drawn"` on
+an `anulekha-text`: the letters stay as the pen drew them (font form too; the text underneath, invisible, still
+selectable), redrawn when the layout changes; the start page's banner and project cards use it. (3) Font form drew
+every stroke short of its tips: the pen's mask follows the centreline, which stops short of the outline's tip at a free
+end, and its round join doesn't reach a sharp corner's point (the foot of an n), so those tips only came with the full
+letters at the end. Now a short piece of mask (0.5 widths at a free end; at a corner turning 60° or more, 0.8 out through the point, 1.3
+straight on the way the line came, and a round patch 1.1 in radius) shows each tip when the pen gets there; the h's
+foot, whose stem runs on below where its centreline turns into the arch, needed the last two. Banner: last frame of the writing 39.24, after 39.2 (the pen's dot leaving).
+
+Also on the start page: the banner shows the word faint first and writes over it; the project cards' sample letters
+shrink to fit the card (Tulu-Tigalari's were cut off); the intro's links take the page's colour; an empty project says
+"No fonts yet".
+
 ## 2026-12-03 · A Measured preset, from the literature
 
 A hand variant preset with values from published measurements of handwriting: Tempo 180 (strokes of 100–200 ms), σ 0.27
