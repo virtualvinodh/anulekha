@@ -27,7 +27,8 @@ tabs, two kinds of hand:
   of this kind.
 - **Hand variants** (`free: true`): every setting, and the model draws the letter: how much longer
   bigger movements take, flow (how early the next movement starts, on smooth joins and at
-  corners), σ and μ of the pulses, variation, shakiness, curvature, tilt, slant, …; preset Unsteady.
+  corners), σ and μ of the pulses, variation, shakiness, curvature, tilt, slant, …; presets Unsteady and Measured (values from published
+  measurements of handwriting: natural speed, σ 0.27, durations growing as length^0.4).
 
 A preview with its speed profile. Saved in `anulekha.json` (`handwriting`); a page passes the same
 settings to the writer as `Anulekha.create({ style })` (defaults: `Anulekha.STYLE`;
@@ -88,7 +89,7 @@ marks). The sample line is in the font's own script: the one named in the font's
 Latin, Greek and Cyrillic, else Latin. Save in the editor, then Reload font.
 
 **On a page** (the elements): `<anulekha-font … hands="hands.json" presets>` offers hands (the
-editor's Export hands file; `presets`: the library's Fluent, Careful, Unsteady too), and
+editor's Export hands file; `presets`: the library's Fluent, Careful, Unsteady, Measured too), and
 `<anulekha-controls>` then has a hand menu beside the speed: Default, then **Font form** and **Hand
 variants**. Picking a variant shows the text in the hand, still, in place of the font (the text stays
 underneath for selecting and copying), drawn a few words at a time, those on screen first, with a

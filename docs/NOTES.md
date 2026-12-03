@@ -640,7 +640,15 @@ is the one table: hard (server's `HANDWRITING`, derived), span (the slider), ste
 words, why. Measured with a sweep (scratch `sweep.js`: 80 Ikshu strokes, a variant, each setting alone; the
 free-hand points are relative to the stroke's start: add it). Span: worst stray ≲ 1–1.5 w and timing ≲ ×2;
 hard a little past. Literature found nothing handwriting-specific for σ / μ (speech fits σ 0.12–0.15, μ −1.5;
-a calligraphy model fixes σ 0.1), so the measurement decides. Curvature keeps hard 0 (Grantha's workbench has
+a calligraphy model fixes σ 0.1), so the measurement decides. **Measured** (2026-12-03, a literature check, sources in
+settings.json's why): fast pen strokes σ 0.27 ± 0.06 (Laurent, Plamondon & Begon 2020); handwriting strokes peak at ~48 %
+of their time (Caligiuri et al. 2014); strokes 100–200 ms (van Galen 1991), ~120 ms for 7 mm (Bisio et al. 2017);
+within words duration ~ length^0.35–0.42 (Miranda et al. 2018); the two-thirds power law β 0.339 on drawn ellipses
+(Viviani & Schneider 1991), none found for handwriting itself. No sigma-lognormal fits of whole letters found. Found with
+it: where the speed peaks within a pulse (as a share of its time to 99 %) depends on σ alone (28 % at 0.45, 49 % at 0.27);
+the μ setting p only stretches the pulse against the planned time (the motion page had said it set the peak; corrected).
+The preset **Measured** (a hand variant: tempo 180, σ 0.27, sizeLaw 0.4, the rest default) is there to try; the defaults
+are unchanged (480 ms kept on purpose, readable animation). Curvature keeps hard 0 (Grantha's workbench has
 it). Editor: `ctlRow` / `ctlWire` (slider over the span, log where marked; the value typed, to a tenth of the
 step; beyond the span: slider pinned, `.beyond`), `/lib/settings.json` loaded with the font page.
 Handwriting panel (settings in `HAND_GROUPS`: Speed / Speed and shape / Shape, each its More, by what they

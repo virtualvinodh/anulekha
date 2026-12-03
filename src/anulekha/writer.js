@@ -209,6 +209,9 @@
     Fluent: { tempo: 150, cutDeg: 70, lift: 0.6, pauses: 0.6 },
     Careful: { tempo: 600, cutDeg: 30, split: 2, lift: 1.6, pauses: 2 },
     Unsteady: { free: true, tempo: 620, sigma: 0.6, peak: 0.5, ovSmooth: 0.25, ovSharp: 0, lift: 1.5, pauses: 1.5, variation: 0.8, shake: 0.5 },
+    // from published measurements of handwriting (2026-12-03, docs/NOTES.md "Measured"): fast strokes' σ 0.27 (the
+    // speed peaking at 49 % of a movement, as measured ~48 %), strokes of 100–200 ms, durations growing as length^0.4
+    Measured: { free: true, tempo: 180, sigma: 0.27, sizeLaw: 0.4 },
   });
   // one lognormal pulse: progress(u) for u = 0..1 of its time, where it is fastest (uPeak), and how
   // much longer than the default pulse it lasts (tm). It runs to x = span on the lognormal's own

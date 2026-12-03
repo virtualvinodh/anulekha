@@ -4,6 +4,13 @@ Changes to how Anulekha behaves: what changed, why, how, and what was measured. 
 Pages carry their own copy of the library (`writer.js`, `elements.js`), so a page gets a change only
 when it is rebuilt or its copy replaced.
 
+## 2026-12-03 · A Measured preset, from the literature
+
+A hand variant preset with values from published measurements of handwriting: Tempo 180 (strokes of 100–200 ms), σ 0.27
+(fast pen strokes; the speed then peaks at 49 % of a movement, as measured ~48 %), Bigger takes longer 0.4 (durations within
+words). The defaults are unchanged. The motion page's account of the μ setting is corrected: it sets how long each pulse
+lasts, while where the speed peaks within it is σ's alone. Sources in settings.json and NOTES.
+
 ## 2026-12-03 · Retrace loop crosses itself, as in a cursive l
 
 **Before.** Where the pen went back over a line, the hand's Retrace loop came back on the side the pen turned to next,
