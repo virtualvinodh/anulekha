@@ -4,6 +4,16 @@ Changes to how Anulekha behaves: what changed, why, how, and what was measured. 
 Pages carry their own copy of the library (`writer.js`, `elements.js`), so a page gets a change only
 when it is rebuilt or its copy replaced.
 
+## 2026-12-03 · Update a font; one-font projects open straight into the font
+
+**Before.** A new version of a font could only be added as another font, with no fixes; a project's card opened the
+project page even when it held one font.
+
+**Now.** Update font… replaces the font's file (the old one kept), compares the letters by outline and computes only the
+changed and new ones; fixes on changed letters are carried over by where their lines run (moved or resized letters too),
+and the ones that no longer fit are listed to check, their old fixes kept aside. A card of a project with one font opens
+that font.
+
 ## 2026-12-03 · No thickening when the writing ends; the start page
 
 **Before.** Text written in font form got visibly bolder the moment the writing ended: while the pen writes, the

@@ -303,7 +303,14 @@ def follow(small, big, big_fix, profile=INDIC):
     if cb is None or cs is None:
         return None, "no centreline to compare"
     m = measure(cb, cs)
-    (sx, sy), (tx, ty) = m["scale"], m["shift"]
+    return carry(small, big, big_fix, profile, m["scale"], m["shift"])
+
+
+def carry(small, big, big_fix, profile=INDIC, scale=(1, 1), shift=(0, 0)):
+    """big's fix carried onto small through scale and shift (a miniature: its pair's; a glyph's new
+    version after a font update: none), by where its lines run, not by their ids: (fix, note), note
+    None when the path could be carried (or small's own guess #1 already draws it)."""
+    (sx, sy), (tx, ty) = scale, shift
     T = lambda p: [p[0] * sx + tx, p[1] * sy + ty]
     R = lambda p: [round(v) for v in T(p)]
     fix, w = {}, small["strokeWidth"]
@@ -363,6 +370,46 @@ def followers(doc, names=None):
         if s in touch or b in touch:
             out.append((s, b)); touch.add(s)
     return out
+
+
+# ---------------------------------------------------------------- a font updated (a new version of its file)
+# The glyphs whose outline is the same keep their analysis (Compute's cache) and so their fixes; a changed
+# glyph's fix names lines of its old centreline, so it is carried to the new one by where they run (follow: the
+# old and new centrelines measured against each other, so a letter moved or resized carries too): kept if the new path draws as the old one did, else set aside (the fixes file's "updateKept")
+# and the glyph left on its guess (graph edits and timing carried where they could be) and listed to check.
+def update_fixes(old_d, new_d, doc, changed, removed, profile=INDIC):
+    """doc (the fixes file, changed in place) after a font update: old_d / new_d the ductus.json before and
+    after, changed / removed the glyph names. -> {carried, check, kept, removedFixes} (names)."""
+    fixes = doc.setdefault("ductus", {})
+    kept = doc.setdefault("updateKept", {})
+    report = dict(carried=[], check=[], removedFixes=[])
+    for n in sorted(changed):
+        fix = fixes.get(n)
+        if not fix: continue
+        old, new = (old_d.get("glyphs") or {}).get(n), (new_d.get("glyphs") or {}).get(n)
+        if not old or not new or not old.get("chosen") or not old["chosen"].get("path"):
+            kept[n] = fix; fixes.pop(n); report["check"].append(n); continue
+        found = dict(new, **new["base"]) if "base" in new else dict(new)
+        for k in ("base", "graphEdits", "graphProblems", "follows", "followFix", "followNote"): found.pop(k, None)
+        try:                                     # (by its centreline's scale and shift: a letter moved or resized carries too)
+            carried, note = follow(found, old, fix, profile)
+        except Exception as e:                   # (a glyph that can't be carried must not stop the update)
+            carried, note = None, f"{type(e).__name__}: {e}"
+        if note is None:
+            if carried: fixes[n] = carried
+            else: fixes.pop(n)                   # its new guess #1 draws as the old path did
+            report["carried"].append(n)
+        else:
+            kept[n] = fix
+            if carried: fixes[n] = carried
+            else: fixes.pop(n)
+            report["check"].append(n)
+    for n in sorted(removed):                    # a glyph no longer in the font: its fix set aside
+        if n in fixes:
+            kept[n] = fixes.pop(n); report["removedFixes"].append(n)
+    rv = set(doc.get("reviewed") or [])          # a changed letter is to be looked at again
+    doc["reviewed"] = sorted(rv - set(changed))
+    return report
 
 
 FLOW = (-3, 0.9)        # a timed join's flow: from a wait of three times the tempo to as much overlap as a hand may have

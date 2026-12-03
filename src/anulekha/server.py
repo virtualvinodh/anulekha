@@ -92,7 +92,9 @@ class Store:
             if os.path.isfile(p):
                 with open(p, encoding="utf-8") as f:
                     m = json.load(f)
-                out.append(dict(id=d, name=m.get("name", d), fonts=len(m.get("fonts", []))))
+                fonts = m.get("fonts", [])
+                # (one font: the start page opens it directly, the project page only when there are more)
+                out.append(dict(id=d, name=m.get("name", d), fonts=len(fonts), font=fonts[0]["id"] if len(fonts) == 1 else None))
         return out
 
     def create(self, name):
@@ -316,8 +318,10 @@ class Store:
     # reviewed: the glyphs looked at and found right as they are (the editor's "Looks right")
     # miniatures: {smaller glyph: the glyph it is a miniature of}, links confirmed by hand (the
     # Miniatures tab, from minis.find); notMiniatures: ["small>big", ...], links turned down
+    # updateKept: {glyph: its fix} set aside when the font was updated (build.update_fixes): the glyph changed and
+    # its path could not be carried over, or it is no longer in the font
     SECTIONS = {"ductus": dict, "joins": dict, "together": list, "apart": list, "paths": dict, "reviewed": list,
-                "miniatures": dict, "notMiniatures": list}
+                "miniatures": dict, "notMiniatures": list, "updateKept": dict}
 
     def doc(self, pid, fid):
         """The font's fixes file, every section present."""
@@ -610,6 +614,91 @@ class Store:
             with z.open(n) as src, open(out, "wb") as f:
                 shutil.copyfileobj(src, f)
 
+    def update_font(self, pid, fid, filename, body):
+        """A new version of a font (more glyphs, improved ones): its file replaces the font's (the old file, its
+        glyph list and pen paths kept in fonts/history/<font>/<time>/), and the glyphs are compared by outline:
+        unchanged / changed / new / removed. The next Compute redoes only the changed and new (its cache is by
+        outline) and then carries the changed glyphs' fixes over (build.update_fixes). -> the comparison."""
+        m, pd = self.meta(pid), self.pdir(pid)
+        f = next((x for x in m.get("fonts", []) if x["id"] == fid), None)
+        if f is None: raise KeyError(f"no font {fid!r}")
+        name = os.path.basename(filename or "font")
+        ext = os.path.splitext(name)[1].lower()
+        if ext not in FONT_EXT and ext != ".zip":
+            raise ValueError("drop a .ttf, an .otf, or a .zip holding a .ufo folder")
+        job = self.jobs.get((pid, fid))
+        if job and job["running"]:
+            raise ValueError("Compute is running: let it finish first")
+        rel = os.path.join("fonts", fid + (".ufo" if ext == ".zip" else ext))
+        tmp = os.path.join(pd, "fonts", f".{fid}.new" + (".ufo" if ext == ".zip" else ext))
+        if os.path.isdir(tmp): shutil.rmtree(tmp)
+        elif os.path.exists(tmp): os.remove(tmp)
+        if ext == ".zip": self._unzip_ufo(body, tmp)
+        else:
+            with open(tmp, "wb") as fh: fh.write(body)
+        try:
+            glyphs = read_glyphs(tmp)
+        except Exception as e:
+            shutil.rmtree(tmp) if os.path.isdir(tmp) else os.remove(tmp)
+            raise ValueError(f"could not read {name}: {type(e).__name__}: {e}")
+        bd = self.bdir(pid, fid)
+        os.makedirs(bd, exist_ok=True)
+        old = []
+        if os.path.exists(os.path.join(bd, "glyphs.json")):
+            with open(os.path.join(bd, "glyphs.json"), encoding="utf-8") as fh: old = json.load(fh)
+        # the old version kept: its file, glyph list and pen paths
+        stamp = time.strftime("%Y-%m-%d_%H-%M-%S")
+        hd = os.path.join(pd, "fonts", "history", fid, stamp)
+        os.makedirs(hd, exist_ok=True)
+        cur = os.path.join(pd, f["file"])
+        if os.path.exists(cur): shutil.move(cur, os.path.join(hd, os.path.basename(cur)))
+        for n in ("glyphs.json", "ductus.json"):
+            if os.path.exists(os.path.join(bd, n)): shutil.copy2(os.path.join(bd, n), os.path.join(hd, n))
+        self._keep_version(os.path.join(pd, "fixes"), fid, os.path.join(pd, "fixes", fid + ".json"),
+                           json.dumps(self.doc(pid, fid)) + " ", force=True)
+        shutil.move(tmp, os.path.join(pd, rel))
+        with open(os.path.join(bd, "glyphs.json"), "w", encoding="utf-8") as fh:
+            json.dump(glyphs, fh, ensure_ascii=False, separators=(",", ":"))
+        # compared by outline (what Compute's cache goes by)
+        was = {g["name"]: g for g in old}
+        now = {g["name"]: g for g in glyphs}
+        changed = sorted(n for n in now if n in was and (now[n]["d"] != was[n]["d"]))
+        new = sorted(n for n in now if n not in was)
+        removed = sorted(n for n in was if n not in now)
+        report = dict(at=time.strftime("%Y-%m-%d %H:%M"), name=name, before=f.get("name"), history=os.path.relpath(hd, pd),
+                      unchanged=len(now) - len(changed) - len(new), changed=changed, new=new, removed=removed, pending=True)
+        with open(os.path.join(bd, "update.json"), "w", encoding="utf-8") as fh:
+            json.dump(report, fh, ensure_ascii=False)
+        f.update(file=rel, name=name, updated=report["at"])
+        self.save_meta(pid, m)
+        return report
+
+    def update_report(self, pid, fid):
+        p = os.path.join(self.bdir(pid, fid), "update.json")
+        if not os.path.exists(p): return None
+        with open(p, encoding="utf-8") as fh: return json.load(fh)
+
+    def after_update(self, pid, fid):
+        """After the Compute that follows an update: the changed glyphs' fixes carried over to their new
+        centrelines (build.update_fixes), the fixes saved and applied. -> the report, completed."""
+        from .build import refinalize, update_fixes
+        rep_ = self.update_report(pid, fid)
+        if not rep_ or not rep_.get("pending"): return rep_
+        pd, bd = self.pdir(pid), self.bdir(pid, fid)
+        old_p = os.path.join(pd, rep_["history"], "ductus.json")
+        old_d = {}
+        if os.path.exists(old_p):
+            with open(old_p, encoding="utf-8") as fh: old_d = json.load(fh)
+        with open(os.path.join(bd, "ductus.json"), encoding="utf-8") as fh: new_d = json.load(fh)
+        doc, profile = self.doc(pid, fid), self.profile(pid)
+        res = update_fixes(old_d, new_d, doc, rep_["changed"], rep_["removed"], profile)
+        self.save_doc(pid, fid, doc, keep=True)
+        refinalize(bd, doc, [n for n in rep_["changed"] if n in new_d.get("glyphs", {})], profile)
+        rep_.update(res, pending=False)
+        with open(os.path.join(bd, "update.json"), "w", encoding="utf-8") as fh:
+            json.dump(rep_, fh, ensure_ascii=False)
+        return rep_
+
     def remove_font(self, pid, fid):
         m, pd = self.meta(pid), self.pdir(pid)
         f = self.font(pid, fid)
@@ -629,6 +718,8 @@ class Store:
         dp = os.path.join(bd, "ductus.json")
         doc = self.doc(pid, f["id"])
         info = dict(f, computed=os.path.exists(dp), fixes=len(doc["ductus"]) + len(doc["paths"]))
+        up = self.update_report(pid, f["id"])
+        if up: info["update"] = up
         if info["computed"]:
             with open(dp, encoding="utf-8") as fh:
                 head = fh.read(400)          # {"version":1,"profile":[...],...: no need to load it all
@@ -664,6 +755,10 @@ class Store:
         def run():
             try:
                 job["result"] = compute(path, glyphs, bd, doc, profile, progress, lambda: job["cancel"], texts=texts)
+                if not job["result"].get("cancelled"):
+                    up = self.update_report(pid, fid)
+                    if up and up.get("pending"):          # a font just updated: its changed glyphs' fixes carried over
+                        job["result"]["update"] = self.after_update(pid, fid)
             except Exception as e:
                 job["error"] = f"{type(e).__name__}: {e}"
             finally:
@@ -777,6 +872,8 @@ def make_handler(store):
                         store.remove_font(pid, fid); return self.send_json({"ok": True})
                     if not rest and method == "GET":
                         return self.send_json(store.font_info(pid, f))
+                    if rest == ["update"] and method == "POST":
+                        return self.send_json(store.update_font(pid, fid, unquote(self.headers.get("X-Filename", "")), self.body()))
                     bd = store.bdir(pid, fid)
                     if rest == ["categories"]:
                         if method == "GET": return self.send_json(store.categories(pid, fid))

@@ -172,7 +172,13 @@ projects, each card with the first letters of its font's own script, written on 
 Drop a font on the start page and a project is made for it and opened. A **project** is a folder holding one or more fonts. Drop a `.ttf`,
 an `.otf`, or a `.zip` of a `.ufo` into a project: the glyph grid appears at once (outlines, the
 characters they map to). **Compute pen paths** analyses every glyph in parallel with a progress
-bar (Ikshu's 1,500 glyphs: about 15 s; again after a change: only what changed). The cards then
+bar (Ikshu's 1,500 glyphs: about 15 s; again after a change: only what changed). A project of one font opens straight
+into it from its card. **Update font…** (on the font page, or dropping a font of the same name on the project and
+choosing Update) takes a new version of the font: its file replaces the old one (kept in the project's history), the
+letters are compared by outline, and Compute redoes only the changed and new ones. Your fixes on changed letters are
+carried over by where their lines run, so a letter moved, resized or slightly redrawn keeps its path; where a path no
+longer fits, the letter goes back to its guess, its old fix is kept aside, and it is listed under the filter "Update: to
+check" ("New or changed in the update" lists them all). Fixes of glyphs no longer in the font are kept aside too. The cards then
 show each glyph's path and start, `?` on the ones worth checking; filter by those, by hand-fixed,
 by no path; hovering a card shows which way its pen goes (an arrow on every edge it walks) and
 where each stroke starts (numbered), and plays it in the current hand. With a hand variant, every

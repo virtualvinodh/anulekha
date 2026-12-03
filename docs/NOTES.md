@@ -317,7 +317,22 @@ Written up in docs/CHANGES.md.
 ## The editor (anulekha serve)
 
 Projects (folders with `anulekha.json`, `fonts/`, `fixes/<font>.json`, `texts/`, `categories/`,
-`build/<font>/`). Drop TTF / OTF / zipped UFO; Compute (parallel, cached); grid with one shared
+`build/<font>/`). Drop TTF / OTF / zipped UFO; Compute (parallel, cached);
+**Update font** (2026-12-03; the owner: "the glyphs that match don't get updated and the new get recomputed?"):
+`Store.update_font` (POST `…/fonts/F/update`, X-Filename): the new file replaces the font's (the old file, glyphs.json and
+ductus.json moved / copied to `fonts/history/<font>/<time>/`, the fixes file kept as a version), glyphs compared by outline
+(`d`, what Compute's cache goes by): unchanged / changed / new / removed, written to `build/<font>/update.json` with
+`pending`. The next Compute (the font page starts it when pending) redoes only changed + new, then `Store.after_update`:
+`build.update_fixes` carries each changed glyph's own fix with `follow` (the miniatures' carry: old and new centrelines
+measured against each other, so moved / resized letters carry; graph ops and timing through the scale, the path kept only
+if it draws as the old one did, else the glyph's own guess that draws so), else the old fix goes to the fixes file's
+`updateKept` (a new SECTION), partial fix (ops, timing) kept, the glyph listed in `check`; removed glyphs' fixes to
+`updateKept` too; changed glyphs drop out of `reviewed`; then refinalize. `carry(small, big, fix, profile, scale, shift)` is
+`follow`'s core. Editor: Update font… (`updateFont`, `UPD`, `updDone`), filters "New or changed in the update" and "Update:
+to check"; the project page asks Update / Add as another font when a dropped font's name matches one. Checked on a copy of
+the banner project with a font version that moved A.alt2 12 units, squashed A.alt3 to 85 %, dropped k.alt1 and added u.alt3:
+3 of 33 analysed, both A fixes carried (Node ops moved / scaled; A.alt3's lines renumbered, carried by drawing), A.alt2's
+Looks right cleared; in the browser both ways in. Not done: renamed glyphs (seen as removed + new). grid with one shared
 scale per font (5th-95th percentile frame) and a Size slider; categories (drag selected glyphs);
 **Miniatures** (2026-11-30; the owner: "use the structural forms", not names or components): `minis.find`
 on the computed centrelines (an edited glyph's `base`): 160 points along each, normalised to its box; shortlist
@@ -534,7 +549,9 @@ in the project's ★ hand, cached in build/<font>/teaser.anulekha (key: ductus.j
 `…/projects/P/teaser` -> {font, text} (the first font with paths), `…/fonts/F/teaser.anulekha`. Still on opening (the owner),
 written on hover at 3× (`player.speed`; at the hand's own speed ~15 s), a hover on another card takes over, the banner is not
 interrupted; leaving the page stops the writing. Dropping a font on the start page makes a project named after it and opens
-the font. The editor now loads elements.js too. Fixed with it: elements.js's own `const CSS` (its stylesheet) shadowed the
+the font. A project of one font opens that font from its card (`Store.projects` gives `font`; 2026-12-03, the owner:
+"shouldn't each font be its own project?" -> keep families, skip the level when there is one font); its project page is
+one click up (the breadcrumb). The editor now loads elements.js too. Fixed with it: elements.js's own `const CSS` (its stylesheet) shadowed the
 browser's, so `font="name"` on an anulekha-text threw (`CSS.escape`) and the pen's syllable highlight never turned on (now
 `global.CSS`; pages need no ::highlight rule unless they want it shown).
 **The path as text** (2026-12-02; the owner: "the trajectory as plain text … when I select from the list it should update,

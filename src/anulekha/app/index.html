@@ -760,8 +760,10 @@ async function showProjects() {
   homeDrop();
   const list = await api('');
   if (view.kind !== 'projects') return;
-  $('plist').innerHTML = list.length ? list.map((p, i) => `<div class="item" data-i="${i}"><a class="open" href="#/p/${enc(p.id)}"><h3>${esc(p.name)}</h3></a>
-      <a class="teaser" href="#/p/${enc(p.id)}" tabindex="-1" aria-hidden="true"></a>
+  // a project of one font opens that font (its project page, to add or remove fonts, is a click up from it)
+  const openOf = p => p.font ? `#/p/${enc(p.id)}/f/${enc(p.font)}` : `#/p/${enc(p.id)}`;
+  $('plist').innerHTML = list.length ? list.map((p, i) => `<div class="item" data-i="${i}"><a class="open" href="${openOf(p)}"><h3>${esc(p.name)}</h3></a>
+      <a class="teaser" href="${openOf(p)}" tabindex="-1" aria-hidden="true"></a>
       <div class="note">${p.fonts} font${p.fonts === 1 ? '' : 's'}</div></div>`).join('') : '<div class="note">No projects yet: drop a font below, or name one and Create.</div>';
   list.forEach((p, i) => teaser(p, $('plist').querySelector(`[data-i="${i}"]`), i));
   const create = async () => {
@@ -888,8 +890,19 @@ async function showProject(pid) {
     showProject(pid);
   });
   const drop = $('drop'), pick = $('fpick');
+  // a font of the same name as one here: a new version of it (Update) or another font (Add)
+  const stemOf = n => String(n || '').replace(/\.(ttf|otf|zip|ufo)$/i, '').toLowerCase();
+  const sameAs = file => p.fonts.find(f => stemOf(f.name) === stemOf(file.name) || f.id.toLowerCase() === stemOf(file.name).replace(/[^a-z0-9_-]+/g, '-'));
   const upload = async files => {
     for (const file of files) {
+      const same = sameAs(file);
+      if (same && await ask({ title: `${file.name}: a new version of ${same.id}?`, text: `Update replaces ${same.id}'s file and keeps its fixes: letters that are the same keep their pen paths, changed ones are analysed again and their fixes carried over where they still fit. Or add it as another font, with no fixes.`, ok: 'Update', cancel: 'Add as another font' })) {
+        $('dmsg').textContent = `Reading ${file.name}…`; $('dmsg').className = 'note';
+        try { await api(`/${enc(pid)}/fonts/${enc(same.id)}/update`, { method: 'POST', headers: { 'X-Filename': enc(file.name) }, body: file }); }
+        catch (e) { $('dmsg').textContent = `${file.name}: ${e.message}`; $('dmsg').className = 'note bad'; return; }
+        location.hash = `#/p/${enc(pid)}/f/${enc(same.id)}`;      // its page computes what changed
+        return;
+      }
       $('dmsg').textContent = `Reading ${file.name}…`; $('dmsg').className = 'note';
       try {
         const f = await api(`/${enc(pid)}/fonts`, { method: 'POST', headers: { 'X-Filename': enc(file.name) }, body: file });
@@ -915,6 +928,8 @@ async function showProject(pid) {
 
 // ---------------------------------------------------------------- one font: the grid
 let GLYPHS = [], GLYPH = {}, DU = {}, duFixes = {}, duSaved = {}, FILTER = 'all', QUERY = '', shown = [];
+// the font's last update (a new version of its file): { changed, new, removed, unchanged, pending, carried, check, removedFixes }
+let UPD = null;
 // the glyphs looked at and found right as they are ("Looks right"; saved with the fixes)
 let REVIEWED = new Set(), REVIEWED_SAVED = new Set();
 let pollT = 0;
@@ -923,6 +938,7 @@ async function showFont(pid, fid) {
   view = { kind: 'font', pid, fid };
   const [p, f] = await Promise.all([api('/' + enc(pid)), api(`/${enc(pid)}/fonts/${enc(fid)}`)]);
   crumbs([[`#/p/${enc(pid)}`, p.name], [`#/p/${enc(pid)}/f/${enc(fid)}`, fid]]);
+  UPD = f.update || null;
   HAB.saved = normProfile(p.profile); HAB.draft = JSON.parse(JSON.stringify(HAB.saved)); HAB.stale = !!f.stale;
   await loadSettings();
   HAND.draft = Object.assign({}, Anulekha.STYLE, unmultiplied(p.handwriting || {})); HAND.preview = null; HAND.hands = (p.hands || []).map(h => ({ name: h.name, settings: unmultiplied(h.settings || {}) })); HAND.defaultHand = p.defaultHand || null;
@@ -932,7 +948,7 @@ async function showFont(pid, fid) {
       <div id="progress" hidden><div class="bar"><i></i></div><span class="note" id="ptext"></span><button class="btn" id="pcancel">Cancel</button></div>
       <span class="note" id="cmsg"></span>
       <span style="flex:1"></span>
-      <span class="note as-note" id="as-note" hidden></span><button class="btn" id="saveall" hidden></button><button class="btn" id="hist-open" title="Earlier versions of this font's fixes, kept by the project: restore one">History…</button>
+      <span class="note as-note" id="as-note" hidden></span><button class="btn" id="saveall" hidden></button><button class="btn" id="upd-open" title="A new version of this font (more glyphs, improved ones): its file replaces this one; Compute redoes only what changed and carries your fixes over to the changed letters">Update font…</button><input type="file" id="upd-pick" accept=".ttf,.otf,.zip" hidden><button class="btn" id="hist-open" title="Earlier versions of this font's fixes, kept by the project: restore one">History…</button>
       <a class="btn" id="try-font" target="_blank" rel="noopener" title="A sample page: type text and watch this font written, as a page would show it (saved fixes and hands)">Try it ↗</a>
       <a class="btn" id="export-pkg" title="One file for web pages: this font, its pen paths and the project's hands">Export package</a>
       <button class="btn" id="embed-open" type="button" title="A page that writes this font, ready to upload, and the snippet for a page of your own">Put on a site…</button>
@@ -980,6 +996,8 @@ async function showFont(pid, fid) {
   $('pcancel').onclick = () => api(`/${enc(pid)}/fonts/${enc(fid)}/compute`, { method: 'DELETE' });
   $('saveall').onclick = () => { AS.err = null; duSave(); };
   $('hist-open').onclick = openHistory;
+  $('upd-open').onclick = () => $('upd-pick').click();
+  $('upd-pick').onchange = () => { const file = $('upd-pick').files[0]; $('upd-pick').value = ''; updateFont(file); };
   let cz = 1.3;
   try { cz = parseFloat(localStorage.getItem('anulekha.zoom')) || cz; } catch (e) { }
   renderGridOpts();
@@ -993,6 +1011,8 @@ async function showFont(pid, fid) {
   { let f0 = null; try { f0 = localStorage.getItem(fromKey()); } catch (e) { } HAND.from = HAND.hands.some(h => h.name === f0) ? f0 : null; }
   renderTabs(); renderCats(); renderChips(); renderGrid(); computeState(f.job || null); renderHabits(); renderHand();
   if (f.job && f.job.running) poll();
+  // a font just updated: Compute redoes what changed and carries the fixes over
+  else if (UPD && UPD.pending) { $('cmsg').textContent = `${UPD.name}: ${updWords(UPD)}. Computing what changed…`; startCompute(true); }
 }
 let UNITS = [], JR = {}, WAO = { joins: {}, together: [], apart: [] }, WAO_SAVED = null, WAO_INFO = {}, FTAB = 'glyphs', TEXTS = [];
 async function loadDuctus() {
@@ -1031,6 +1051,8 @@ const FILTERS = [
   ['reviewed', 'Reviewed ✓', g => isReviewed(g.name)],
   ['fixed', 'Hand-fixed ✎', g => isFixed(g.name)],
   ['nopath', 'No pen path', g => !g.empty && !DU[g.name]],
+  ['updated', 'New or changed in the update', g => !!UPD && (UPD.changed.includes(g.name) || UPD.new.includes(g.name))],
+  ['updcheck', 'Update: to check', g => !!UPD && (UPD.check || []).includes(g.name)],
   ['empty', 'Empty', g => g.empty],
 ];
 function renderChips() {
@@ -2820,7 +2842,36 @@ async function poll() {
   await loadDuctus();
   if (view !== v) return;
   if (job.result && !job.result.cancelled) HAB.stale = false;
+  if (job.result && job.result.update) {         // the Compute after an update: the page again, with the fixes as carried over
+    const u = job.result.update;
+    await showFont(v.pid, v.fid);
+    if (!view || view.kind !== 'font' || view.fid !== v.fid) return;
+    $('cmsg').className = 'note' + ((u.check || []).length ? ' bad' : ' good');
+    $('cmsg').textContent = updDone(u);
+    return;
+  }
   computeState(job); loadFontFace(); renderTabs(); renderChips(); renderGrid(); renderHabits(); handPreview();
+}
+
+// ---------------------------------------------------------------- a new version of the font
+const nOf = (n, one, many) => `${n} ${n === 1 ? one : many}`;
+const updWords = u => `${u.unchanged} unchanged, ${u.changed.length} changed, ${u.new.length} new, ${u.removed.length} removed`;
+function updDone(u) {
+  const parts = [`Updated (${updWords(u)})`];
+  if (u.carried.length) parts.push(`${nOf(u.carried.length, 'fix', 'fixes')} carried over to the changed letters`);
+  if (u.check.length) parts.push(`${nOf(u.check.length, 'letter', 'letters')} to check: the path could not be carried (filter "Update: to check"; the old fix is kept aside)`);
+  if (u.removedFixes.length) parts.push(`fixes of ${nOf(u.removedFixes.length, 'removed glyph', 'removed glyphs')} kept aside`);
+  return parts.join(' · ') + '.';
+}
+async function updateFont(file) {
+  if (!file) return;
+  if ((duUnsavedCount() || AS.busy) && !await saveNow()) { $('cmsg').textContent = `Not updated: the fixes could not be saved first (${AS.err}).`; $('cmsg').className = 'note bad'; return; }
+  if (!await ask({ title: `Update ${view.fid} with ${file.name}?`, text: 'Its file replaces this font\'s (the old one is kept in the project\'s history). Letters whose outline is the same keep their pen paths and fixes; changed ones are analysed again and their fixes carried over where they still fit; new ones are analysed.', ok: 'Update' })) return;
+  $('cmsg').className = 'note'; $('cmsg').textContent = `Reading ${file.name}…`;
+  try {
+    await api(`/${enc(view.pid)}/fonts/${enc(view.fid)}/update`, { method: 'POST', headers: { 'X-Filename': enc(file.name) }, body: file });
+  } catch (e) { $('cmsg').textContent = `${file.name}: ${e.message}`; $('cmsg').className = 'note bad'; return; }
+  showFont(view.pid, view.fid);                   // its glyphs again; the Compute starts there (UPD.pending)
 }
 
 // ---------------------------------------------------------------- the glyph window: Ikshu's glyph viewer's
