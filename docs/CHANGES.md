@@ -4,6 +4,42 @@ Changes to how Anulekha behaves: what changed, why, how, and what was measured. 
 Pages carry their own copy of the library (`writer.js`, `elements.js`), so a page gets a change only
 when it is rebuilt or its copy replaced.
 
+## 2026-12-04 · Teach: a letter large, with its plan, in place of Learn
+
+**Before.** Learn (a button on a page's controls, 2026-12-03) wrote the page's own text one part at a time, at text size.
+Not usable: the numbered marks crowded small letters, and going through a whole text part by part was slow.
+
+**Now.** `<anulekha-teach>` shows one letter (or syllable) large, as a copybook does: faint over ruled lines (on by
+default, `lines="off"`), each part (an up or down stroke) a hollow ring with its number on the line where it starts and a
+chevron on the line after it pointing the way to go, dotted lines for pen lifts. It waits for Play (the pen follows the
+numbers at half speed: the ring being written fills, written ones fade) or Next (one part at a time); ◀ back, ↺ the plan
+again; `size`, `speed`, `autoplay`. The ✎ pen's click opens such a card, playing at once (before: the syllable written
+enlarged in a popover, without its plan), in either kind of hand; so does a click in Try it's letter grid, and the editor's
+Teach ↗ (was Learn ↗). Learn's button, steps and keys are gone from `<anulekha-controls>` (a `learn` attribute is ignored),
+from Try it and the site kit; the motion page's B's keep theirs, renamed Step. A ring that would cover an earlier one (a
+part starting where the one before ended) slides along its own line until clear. Writer API: `plan(root, {drawn})`,
+`lines(text)`, `playInline`'s `stops` and `player.setStops`; `Anulekha.teach(text, {at, font})`.
+
+**Checked** in Try it (Tamil, Ikshu): plan, Next, Back, Play to the end, ↺, the pen's card, the grid's card (kept in view),
+keys; letters of 5–9 parts read clearly. The dotted circle's composites (40+ parts) are crowded however marked.
+
+## 2026-12-03 · Learn: one stroke at a time
+
+A Learn button on a page's controls (`learn`): the text written one stroke at a time, at half speed, a stroke being
+each part of a pen stroke between its turns from down to up (so a letter written in one go is taken in its parts). The
+letter's whole plan shows first, faint: every part numbered where it starts, with an arrow, and a dotted line for each pen
+lift. In Try it, a click on a letter learns it alone, large. Next (Space, →), Back (←), Write the rest, a counter. On in Try it and the site kit's page; the editor's
+letter preview opens it (Learn ↗); the explainer's B's have it. Pages without `learn`: unchanged.
+
+## 2026-12-03 · Plainer names, and the settings in tabs
+
+**Before.** 31 controls in four groups, several named after the model (σ, μ, "Flow (cusps)", "Keep the start times").
+
+**Now.** Five tabs, Speed, Flow, Form, Irregularity, Pen (a Traced hand: Speed only), and plain names (Time per stroke,
+Flow at curves / corners / reversals / junctions / inflections, Easing, Lag, Roundness, Rotate, Landing error, Nib, Hairline…),
+the model's terms in the tooltips. The two kinds of hand are called Traced and Freehand (font form and hand variants
+before), on pages' hand menus too. Only labels changed: saved hands, packages and pages work as before.
+
 ## 2026-12-03 · Update a font; one-font projects open straight into the font
 
 **Before.** A new version of a font could only be added as another font, with no fixes; a project's card opened the

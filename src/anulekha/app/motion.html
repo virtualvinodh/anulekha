@@ -118,18 +118,18 @@
   <div><svg class="draw" id="fb1"></svg><div class="read"><b>Ductus 1</b>: up the stem from the bottom, then round both bowls to the bottom. One stroke.</div></div>
   <div><svg class="draw" id="fb2"></svg><div class="read"><b>Ductus 2</b>: the stem from top to bottom; the pen lifted; then the bowls from the top to the bottom. Two strokes.</div></div>
   <div><svg class="draw" id="fb3"></svg><div class="read"><b>Ductus 3</b>: down the stem, back up over it, then round both bowls to the bottom. One stroke, going back over the stem.</div></div>
-</div><div class="bar"><button class="btn" id="fb-play">▶ Play all</button></div>
+</div><div class="bar"><button class="btn" id="fb-play">▶ Play all</button><button class="btn" id="fb-learn" title="One stroke at a time in all three (Space or → for the next)">Step</button><button class="btn" id="fb-next" hidden>Next ▶</button><span class="read" id="fb-count" aria-live="polite"></span></div>
 <div class="cap">Numbered: where each stroke starts; arrows: which way the pen goes (beside the line, the second time over it). All three end as the same B.</div></div>
 
 <h3>The ductus determines the variants</h3>
-<p>Now let a hand write them. Each row is one hand, writing all three: the hand's habits are the same, but they act on different movements. In ductus 1 the pen never leaves the paper between the stem and the bowls, so a quick hand carries the stem round into the bowl and the top of the B shrinks; in ductus 2 the stem stands on its own and the bowls start fresh at the top. And where the pen is lifted, a hurried hand doesn't land exactly where it aimed: ductus 2's bowls land beside the stem, a B like 13, while ductus 1 and 3, never lifting, can't come apart. A hand that loops where it goes back over a line (Retrace loop) turns ductus 3's stem into a loop, a cursive B; ductus 1 and 2 never go back over a line, so they have nothing to loop. Each ductus gives its own family of plausible handwritten B's.</p>
+<p>Now let a hand write them. Each row is one hand, writing all three: the hand's habits are the same, but they act on different movements. In ductus 1 the pen never leaves the paper between the stem and the bowls, so a quick hand carries the stem round into the bowl and the top of the B shrinks; in ductus 2 the stem stands on its own and the bowls start fresh at the top. And where the pen is lifted, a hurried hand doesn't land exactly where it aimed: ductus 2's bowls land beside the stem, a B like 13, while ductus 1 and 3, never lifting, can't come apart. A hand that loops where it goes back over a line (Retrace loops) turns ductus 3's stem into a loop, a cursive B; ductus 1 and 2 never go back over a line, so they have nothing to loop. Each ductus gives its own family of plausible handwritten B's.</p>
 <div class="fig"><div class="vgrid" id="fvar"></div>
 <div class="cap"><span class="key ideal"></span>the font's B, <span class="key"></span>the hand's. Hover one to see it written.</div></div>
 
 <h3>A letter is written in movements</h3>
 <p>A hand doesn't draw a stroke at an even speed. Each stroke is made of a few <b>movements</b>: each speeds up quickly and slows down gently, and the next one starts before the last has finished. Where they overlap they blend, so the pen slows between them but rarely stops, and the line comes out as one continuous stroke.</p>
 <div class="fig" id="f1"><div class="fig-row">
-  <div><svg class="draw" id="f1-draw"></svg><div class="bar"><button class="btn" id="f1-play">▶ Play</button><span class="seg"><button class="btn on" data-kind="1">Hand variant</button> <button class="btn" data-kind="0">Font form</button></span></div></div>
+  <div><svg class="draw" id="f1-draw"></svg><div class="bar"><button class="btn" id="f1-play">▶ Play</button><span class="seg"><button class="btn on" data-kind="1">Freehand</button> <button class="btn" data-kind="0">Traced</button></span></div></div>
   <div><svg class="chart" id="f1-chart"></svg><div class="cap"><span class="key"></span>the pen's speed, <span class="key ghost"></span>each movement's own speed. Where two movements overlap, their speeds add up: the pen slows between them but doesn't stop.</div><div class="read" id="f1-read"></div></div>
 </div><div class="cap"><span class="key ideal"></span>the font's line, <span class="key"></span>what the pen draws; a ring where each movement starts.</div></div>
 <p>The same on more shapes: a ring where each movement starts.</p>
@@ -141,9 +141,9 @@
 <h2>Modelling handwriting</h2>
 <p>Anulekha describes a hand with a few numbers, taken from a model of how hands move (the sigma-lognormal model of R. Plamondon): every movement is one <b>speed pulse</b>, and a hand is a set of habits for those pulses:</p>
 <ul>
-  <li><b>how long</b> each movement takes: <b>Tempo</b>;</li>
+  <li><b>how long</b> each movement takes: <b>Time per stroke</b>;</li>
   <li><b>how much</b> one movement runs into the next: <b>Flow</b>, along a smooth line and at corners;</li>
-  <li><b>the shape of each pulse</b>: how it ends (<b>σ</b>) and how late it is fastest (<b>μ</b>);</li>
+  <li><b>the shape of each pulse</b>: how it ends (<b>Easing</b>, the model's σ) and how long it lingers (<b>Lag</b>, μ);</li>
   <li><b>how much it varies</b> from one movement to the next: <b>Variation</b>.</li>
 </ul>
 <p>Change them, and the B (ductus 1) is written by a different hand:</p>
@@ -161,24 +161,24 @@
 <h2>From font to handwriting</h2>
 <p>A font gives a letter's shape, not its motion. Anulekha keeps the two apart, and offers two kinds of hand:</p>
 <ul>
-  <li><b>Font form</b>: the pen follows the font's own line exactly. Only the <b>speed</b> comes from the model, so the letter always looks as designed: the typeface, written.</li>
-  <li><b>Hand variant</b>, the handwriting form: first the model is fitted to the font's line, finding the movements a writer would make to write it; then the hand's habits change those movements, and the model draws the letter. Corners round, lines lean or wobble: a handwritten version of the font.</li>
+  <li><b>Traced</b>: the pen follows the font's own line exactly. Only the <b>speed</b> comes from the model, so the letter always looks as designed: the typeface, written.</li>
+  <li><b>Freehand</b>: first the model is fitted to the font's line, finding the movements a writer would make to write it; then the hand's habits change those movements, and the model draws the letter. Corners round, lines lean or wobble: a handwritten version of the font.</li>
 </ul>
 <div class="fig"><div class="fig-row two">
   <div><svg class="draw" id="f3k-font"></svg><div class="read" id="f3k-font-r"></div></div>
   <div><svg class="draw" id="f3k-hand"></svg><div class="read" id="f3k-hand-r"></div></div>
 </div>
   <div class="bar"><button class="btn" id="f3k-play">▶ Play both</button><button class="btn" id="f3k-reset">Default</button></div>
-  <div class="ctl"><span>Tempo</span><input type="range" id="f3k-tempo" min="120" max="900" step="10"><span class="v" id="f3k-tempo-v"></span></div>
-  <div class="ctl"><span>Flow (corners)</span><input type="range" id="f3k-sharp" min="0" max="0.9" step="0.05"><span class="v" id="f3k-sharp-v"></span></div>
-  <div class="cap">Left in font form, right in a hand variant; <span class="key ghost"></span>the default. Tempo changes both: only how fast. Flow (corners) changes only the hand variant: more flow and the pen runs into the next movement early and rounds the corners; less, it nearly stops and they stay sharp. Font form takes only the settings that change speed alone, so the letter never changes shape.</div></div>
+  <div class="ctl"><span>Time per stroke</span><input type="range" id="f3k-tempo" min="120" max="900" step="10"><span class="v" id="f3k-tempo-v"></span></div>
+  <div class="ctl"><span>Flow at corners</span><input type="range" id="f3k-sharp" min="0" max="0.9" step="0.05"><span class="v" id="f3k-sharp-v"></span></div>
+  <div class="cap">Left traced, right freehand; <span class="key ghost"></span>the default. Time per stroke changes both: only how fast. Flow at corners changes only freehand: more flow and the pen runs into the next movement early and rounds the corners; less, it nearly stops and they stay sharp. Traced takes only the settings that change speed alone, so the letter never changes shape.</div></div>
 <h3>Where a movement starts</h3>
 <ul>
   <li>Where the pen turns from going <b>up</b> to going <b>down</b>, or back.</li>
-  <li>At <b>corners</b>, and in font form at any turn sharper than <b>New movement at</b>.</li>
-  <li>In a hand variant also where the line has to be <b>split into arcs</b>: the model draws each movement as one arc, bending one way only, so an S needs one more movement where its bend reverses.</li>
+  <li>At <b>corners</b>, and in traced writing at any turn sharper than <b>Slow down at turns over</b>.</li>
+  <li>In freehand also where the line has to be <b>split into arcs</b>: the model draws each movement as one arc, bending one way only, so an S needs one more movement where its bend reverses.</li>
 </ul>
-<div class="fig"><div class="bar" id="f41-bar"></div><svg class="draw" id="f41-draw" style="aspect-ratio:1.5"></svg><div class="cap">A ring where each movement starts. Font form follows the font's own line exactly; the model only sets the speed, so a movement can bend any way and the S needs 3. A hand variant draws the line with the model, one arc per movement, so the S is also cut where its bend reverses: 4. How much the pen slows there is the hand's Flow (bends) (All settings).</div></div>
+<div class="fig"><div class="bar" id="f41-bar"></div><svg class="draw" id="f41-draw" style="aspect-ratio:1.5"></svg><div class="cap">A ring where each movement starts. Traced, the pen follows the font's own line exactly; the model only sets the speed, so a movement can bend any way and the S needs 3. Freehand, the model draws the line, one arc per movement, so the S is also cut where its bend reverses: 4. How much the pen slows there is the hand's Flow at inflections (All settings).</div></div>
 </section>
 
 <!-- ============================================================ 4. all settings -->
@@ -208,14 +208,14 @@ direction     θ(t) = θs + (θe − θs) · ½·[1 + erf((ln(t − t₀) − μ
 <p><b>t₀</b> is when it starts, <b>D</b> how far it carries the pen, and <b>μ</b> and <b>σ</b> its timing: μ is the log of its median time (a delay), σ how spread out it is in log time. The direction turns from <b>θs</b> to <b>θe</b> in step with the distance covered, so a movement is an arc (a straight line when θs = θe). Overlapping movements add up as vectors: the pen blends their directions.</p>
 <div class="fig"><div class="fig-row">
   <div><svg class="draw" id="f2-draw" style="aspect-ratio:2"></svg><div class="bar"><button class="btn" id="f2-play">▶ Play</button><button class="btn" id="f2-reset">Default</button></div>
-    <div class="ctl"><span>σ, spread</span><input type="range" id="f2-sigma" min="0.1" max="0.9" step="0.01"><span class="v" id="f2-sigma-v"></span></div>
+    <div class="ctl"><span>σ (Easing)</span><input type="range" id="f2-sigma" min="0.1" max="0.9" step="0.01"><span class="v" id="f2-sigma-v"></span></div>
     <div class="ctl"><span>μ, delay (ln s)</span><input type="range" id="f2-mu" min="-3" max="-0.5" step="0.01"><span class="v" id="f2-mu-v"></span></div></div>
   <div><svg class="chart" id="f2-chart"></svg><div class="read" id="f2-read"></div></div>
 </div><div class="cap">Larger σ: the same quick rise, a longer and slower ending. Larger μ: everything later and slower. Both change only time here (the line is straight): their effect on the shape comes where movements overlap.</div></div>
 </section>
 
 <section class="part" id="d-six"><h2>The six numbers of a movement</h2>
-<p>Every movement has six numbers: <b>t₀, D, μ, σ, θs, θe</b>. Below are the ones Anulekha found for a semicircle and a right angle in the default hand variant. Click a movement, then change any of its numbers: the line is drawn again by the model with that one number replaced. This is exactly what the editor's Movements tab does.</p>
+<p>Every movement has six numbers: <b>t₀, D, μ, σ, θs, θe</b>. Below are the ones Anulekha found for a semicircle and a right angle in the default freehand hand. Click a movement, then change any of its numbers: the line is drawn again by the model with that one number replaced. This is exactly what the editor's Movements tab does.</p>
 <div class="fig">
   <div class="bar"><button class="btn on" data-s3="semi">Semicircle</button><button class="btn" data-s3="a90">Right angle</button><span style="flex:1"></span><button class="btn" id="f3-play">▶ Play</button><button class="btn" id="f3-reset">Back to the found values</button></div>
   <div class="fig-row">
@@ -240,54 +240,55 @@ direction     θ(t) = θs + (θe − θs) · ½·[1 + erf((ln(t − t₀) − μ
 <section class="part" id="d-chosen"><h2>How the six numbers are chosen</h2>
 <p>A pen recording would give all six numbers by fitting the recorded speed. A font has no speed, only the shape, so Anulekha makes them in four steps; only the last is a fit.</p>
 <h3>Cutting a stroke into movements</h3>
-<p>Where the vertical movement reverses by more than half a stroke width (the up- and down-strokes of the thesis); at corners (a turn of 75° or more in the centreline) and at turns sharper than New movement at (50°, font form); in a hand variant also wherever one circular arc can't follow the line within 0.6 of a stroke width, cut where the line strays most from a steady turn.</p>
+<p>Where the vertical movement reverses by more than half a stroke width (the up- and down-strokes of the thesis); at corners (a turn of 75° or more in the centreline) and at turns sharper than Slow down at turns over (50°, traced); in freehand also wherever one circular arc can't follow the line within 0.6 of a stroke width, cut where the line strays most from a steady turn.</p>
 <h3>Timing: how long, and when each starts</h3>
 <p>These are <b>Anulekha's rules</b>, not the model's (a recording would give them):</p>
-<div class="formula">duration  T = Tempo × (length / 300)^b      Tempo 480 ms; b, Bigger takes longer: 0.5
+<div class="formula">duration  T = Tempo × (length / 300)^b      Tempo (Time per stroke) 480 ms;
+          b (Extra time for long strokes) 0.5
 start     t₀(next) = t₀ + T − overlap × the shorter of the two times
-overlap   Flow (smooth), 65 %, where the path runs on,
-          easing to Flow (corners), 35 %, at a turn of 120°;
-          Flow (cusps) from 150°, Flow (junctions) where lines meet,
-          Flow (bends) at the arcs' cuts (each if set apart)
+overlap   Flow at curves, 65 %, where the path runs on,
+          easing to Flow at corners, 35 %, at a turn of 120°;
+          Flow at reversals from 150°, Flow at junctions where lines meet,
+          Flow at inflections at the arcs' cuts (each if set apart)
 never     peak before the movement before it has</div>
 <div class="fig"><div class="fig-row">
   <div><svg class="draw" id="f42-draw"></svg><div class="bar"><button class="btn" id="f42-play">▶ Play</button></div>
-    <div class="ctl"><span>Tempo</span><input type="range" id="f42-tempo" min="120" max="900" step="10"><span class="v" id="f42-tempo-v"></span></div>
-    <div class="ctl"><span>Flow (corners)</span><input type="range" id="f42-sharp" min="0" max="0.9" step="0.05"><span class="v" id="f42-sharp-v"></span></div></div>
+    <div class="ctl"><span>Time per stroke</span><input type="range" id="f42-tempo" min="120" max="900" step="10"><span class="v" id="f42-tempo-v"></span></div>
+    <div class="ctl"><span>Flow at corners</span><input type="range" id="f42-sharp" min="0" max="0.9" step="0.05"><span class="v" id="f42-sharp-v"></span></div></div>
   <div><table class="mv"><thead><tr><th>Movement</th><th>length</th><th>T ms</th><th>t₀ ms</th><th>overlap</th></tr></thead><tbody id="f42-rows"></tbody></table>
     <svg class="chart" id="f42-chart"></svg><div class="read" id="f42-read"></div></div>
-</div><div class="cap">The right angle in the default hand variant, with the numbers worked out.</div></div>
+</div><div class="cap">The right angle in the default freehand hand, with the numbers worked out.</div></div>
 <h3>σ and μ</h3>
 <p>σ is the hand's σ (0.45 by default), the same for every movement (or one for up-strokes and one for down-strokes, if set apart). μ is worked out for each movement from its duration: see <a href="#d-mu">our μ</a>.</p>
 <h3>D, θs, θe: fitted to the font</h3>
-<p>Now the pen has its timing; what is left is where it goes. For each stroke, once, Anulekha finds the D, θs and θe of every movement that make the model's line lie on the font's line (Levenberg–Marquardt, a least-squares fit), with the timing of the <b>default hand</b> (Flow (bends) and timed joins: the hand's own). A second aim keeps neighbouring movements heading the same way where they meet (<b>Smooth joins</b>), except at corners (<b>Corners from</b>, 100°). The result is what a writer with the default timing would have to do to write this letter; the letter panel shows how close it got.</p>
-<p>A hand variant then keeps those D, θs, θe and changes the timing (and its own shape settings): different overlaps, a different letter. <b>Font form</b> doesn't fit a shape at all: the pen is held on the font's line, the pulses only set its speed, and each D is adjusted so every stretch comes out at its length.</p>
+<p>Now the pen has its timing; what is left is where it goes. For each stroke, once, Anulekha finds the D, θs and θe of every movement that make the model's line lie on the font's line (Levenberg–Marquardt, a least-squares fit), with the timing of the <b>default hand</b> (Flow at inflections and timed joins: the hand's own). A second aim keeps neighbouring movements heading the same way where they meet (<b>Smooth joins</b>), except at corners (<b>Sharp corners at turns over</b>, 100°). The result is what a writer with the default timing would have to do to write this letter; the letter panel shows how close it got.</p>
+<p>A freehand hand then keeps those D, θs, θe and changes the timing (and its own shape settings): different overlaps, a different letter. <b>Traced</b> writing doesn't fit a shape at all: the pen is held on the font's line, the pulses only set its speed, and each D is adjusted so every stretch comes out at its length.</p>
 </section>
 
 <section class="part" id="d-mu"><h2>Our μ and the model's μ</h2>
 <p>In the model, μ is in <b>log seconds</b>: the log of a pulse's median time. Published fits of handwriting put it around −1.5 to −2. Anulekha's <b>μ setting is not that μ</b>.</p>
 <ul>
-  <li>Each pulse is drawn on its own <b>normalised time</b>, from 0 to 1.6 (where it has done 99 % of its distance). <b>Tempo</b> (and the length) decide how long a movement really takes: T.</li>
-  <li>The setting holds a number p (0.55 by default; the slider shows μ = ln p) on that normalised scale. It sets how long each pulse lasts compared with the time Tempo plans for the movement: at 0.55 exactly that time; higher, a longer, slower pulse (with Keep the start times, movements then overlap more); lower, a shorter, brisker one.</li>
+  <li>Each pulse is drawn on its own <b>normalised time</b>, from 0 to 1.6 (where it has done 99 % of its distance). <b>Time per stroke</b> (and the length) decide how long a movement really takes: T.</li>
+  <li>The setting holds a number p (0.55 by default; the slider shows μ = ln p) on that normalised scale. It sets how long each pulse lasts compared with the time planned for the movement (by Time per stroke): at 0.55 exactly that time; higher, a longer, slower pulse (with slowed strokes running into the next, movements then overlap more); lower, a shorter, brisker one.</li>
   <li>Where the peak falls within a pulse depends on <b>σ alone</b>: at <b>28 %</b> of its time at σ 0.45, 49 % at σ 0.27 (the share measured in handwriting strokes, about 48 %).</li>
   <li>The model's μ for a movement follows from both: <span class="f">μ = ln(p × T / 1.6) + (σ² − 0.45²)</span>. The last part keeps the peak where it was when σ changes, so σ draws out the ending without moving the rise.</li>
 </ul>
 <div class="fig"><div class="fig-row">
   <div><svg class="draw" id="f5-draw"></svg><div class="bar"><button class="btn" id="f5-play">▶ Play</button></div>
-    <div class="ctl"><span>μ setting (p)</span><input type="range" id="f5-p" min="0.2" max="1" step="0.01"><span class="v" id="f5-p-v"></span></div>
-    <div class="ctl"><span>Tempo</span><input type="range" id="f5-tempo" min="120" max="900" step="10"><span class="v" id="f5-tempo-v"></span></div>
-    <label class="read"><input type="checkbox" id="f5-resp" checked> Keep the start times</label></div>
+    <div class="ctl"><span>Lag (p, behind μ)</span><input type="range" id="f5-p" min="0.2" max="1" step="0.01"><span class="v" id="f5-p-v"></span></div>
+    <div class="ctl"><span>Time per stroke</span><input type="range" id="f5-tempo" min="120" max="900" step="10"><span class="v" id="f5-tempo-v"></span></div>
+    <label class="read"><input type="checkbox" id="f5-resp" checked> Slowed strokes run into the next</label></div>
   <div><table class="mv"><thead><tr><th>Movement</th><th>length</th><th>T ms</th><th>model's μ</th><th>peak at</th></tr></thead><tbody id="f5-rows"></tbody></table>
     <svg class="chart" id="f5-chart"></svg><div class="read" id="f5-read"></div></div>
-</div><div class="cap">The short and long line, then the semicircle's two movements. The model's μ differs per movement because their durations differ (longer lines take longer). Raising p with Keep the start times on: the start times stay where Tempo put them, the pulses get longer, so they overlap more and the semicircle rounds out; off, everything simply waits (like a slower Tempo).</div></div>
-<p><b>Why have it at all?</b> A pulse needs a shape of its own, independent of how long it lasts: where the peak falls and how long the tail is; σ gives that. Tempo and the length give the duration planned, and p how long the pulse really lasts compared with it. Keeping them apart lets the timing rules set durations without changing the shape of the pulse, and gives one knob, p, that changes how much movements overlap, which is what rounds a hand's joins. If every movement took the same time (Bigger takes longer at 0), a single model μ for the whole hand would do, as in the model as usually fitted.</p>
+</div><div class="cap">The short and long line, then the semicircle's two movements. The model's μ differs per movement because their durations differ (longer lines take longer). Raising p, with slowed strokes running into the next: the start times stay where they were planned, the pulses get longer, so they overlap more and the semicircle rounds out; off, everything simply waits (like a slower speed).</div></div>
+<p><b>Why have it at all?</b> A pulse needs a shape of its own, independent of how long it lasts: where the peak falls and how long the tail is; σ gives that. Time per stroke and the length give the duration planned, and p how long the pulse really lasts compared with it. Keeping them apart lets the timing rules set durations without changing the shape of the pulse, and gives one knob, p, that changes how much movements overlap, which is what rounds a hand's joins. If every movement took the same time (Extra time for long strokes at 0), a single model μ for the whole hand would do, as in the model as usually fitted.</p>
 </section>
 
 <section class="part" id="d-size"><h2>Longer strokes take longer</h2>
-<p>In the model as usually fitted, a writer's μ is about constant, so every movement takes about the same time whatever its length (isochrony): a long stroke is simply faster. Anulekha's default gives longer movements a little more time (the square root of the length): Bigger takes longer.</p>
+<p>In the model as usually fitted, a writer's μ is about constant, so every movement takes about the same time whatever its length (isochrony): a long stroke is simply faster. Anulekha's default gives longer movements a little more time (the square root of the length): Extra time for long strokes.</p>
 <div class="fig"><div class="fig-row">
   <div><svg class="draw" id="f6-draw"></svg><div class="bar"><button class="btn" id="f6-play">▶ Play</button></div>
-    <div class="ctl"><span>Bigger takes longer</span><input type="range" id="f6-b" min="0" max="1" step="0.05"><span class="v" id="f6-b-v"></span></div></div>
+    <div class="ctl"><span>Extra time for long strokes</span><input type="range" id="f6-b" min="0" max="1" step="0.05"><span class="v" id="f6-b-v"></span></div></div>
   <div><table class="mv"><thead><tr><th>Stroke</th><th>length</th><th>T ms</th><th>model's μ</th><th>top speed</th></tr></thead><tbody id="f6-rows"></tbody></table>
     <svg class="chart" id="f6-chart"></svg></div>
 </div><div class="cap">0: both take 480 ms, so the long line is four times as fast (one μ for both, the model as published). 0.5: the long line takes twice as long. 1: the same speed, four times as long.</div></div>
@@ -327,13 +328,18 @@ function view(svg, box = FRAME) {
         return `<circle cx="${p[0].toFixed(1)}" cy="${p[1].toFixed(1)}" r="${0.22 * W}" fill="var(--card)" stroke="var(--ink)" stroke-width="5"/>`; })).join('') + marks : marks;
       return V.tl;
     },
-    play(speed = 1) {
+    // from, until (ms): play only that stretch and hold at its end (Step: one stroke at a time)
+    play(speed = 1, from = 0, until = null) {
       const tl = V.tl; if (!tl || !tl.total) return;
       cancelAnimationFrame(V.raf);
       const start = performance.now(), rest = g('rest'), anim = g('anim');
       rest.style.opacity = '0.15';
       const tick = now => {
-        const t = (now - start) * speed;
+        const t = Math.min(until === null ? Infinity : until, from + (now - start) * speed);
+        if (until !== null && t >= until) {      // held at the end of the stretch
+          anim.innerHTML = tl.items.map(it => t <= it.t0 ? '' : P.inkOf(tl, it, Math.min(t - it.t0, it.T))).join('');
+          V.raf = 0; return;
+        }
         anim.innerHTML = tl.items.map(it => t <= it.t0 ? '' : P.inkOf(tl, it, Math.min(t - it.t0, it.T))).join('');
         const p = P.penAt(tl, Math.min(t, tl.total));
         if (p) anim.insertAdjacentHTML('beforeend', `<circle cx="${p[0]}" cy="${p[1]}" r="${0.3 * W}" fill="var(--ink)" fill-opacity="${p[2] ? 0.35 : 1}" stroke="var(--card)" stroke-width="5"/>`);
@@ -343,7 +349,7 @@ function view(svg, box = FRAME) {
       };
       V.raf = requestAnimationFrame(tick);
     } };
-  svg.addEventListener('mouseenter', () => { clearTimeout(V.ht); V.ht = setTimeout(() => V.play(), 120); });
+  svg.addEventListener('mouseenter', () => { if (V.learning) return; clearTimeout(V.ht); V.ht = setTimeout(() => V.play(), 120); });
   svg.addEventListener('mouseleave', () => clearTimeout(V.ht));
   return V;
 }
@@ -440,12 +446,12 @@ function sec41() {
   let out = '';
   [false, true].forEach((free, row) => ids.forEach((id, i) => {
     const sh = P.shape(id), tl = P.timeline(sh, hand({}, free), 1), dx = i * cell, top = row * cell;
-    out += `<text x="${dx + 300}" y="${top + 60}" text-anchor="middle" font-size="46" fill="var(--dim)" font-family="system-ui">${free ? 'hand variant' : 'font form'}: ${movesOf(tl).length} movements</text>`;
+    out += `<text x="${dx + 300}" y="${top + 60}" text-anchor="middle" font-size="46" fill="var(--dim)" font-family="system-ui">${free ? 'freehand' : 'traced'}: ${movesOf(tl).length} movements</text>`;
     out += `<g transform="translate(${dx},${top + 720}) scale(1,-1)">` + tl.items.map(it => `<polyline points="${pts(it.F || it.P)}" fill="none" stroke="var(--soft)" stroke-width="${W}" stroke-linecap="round" stroke-linejoin="round"/>`).join('')
       + tl.items.flatMap(it => [{ t: 0, s: 0 }].concat(it.m.joins()).map(j => { const p = it.F ? (P.penAt(tl, it.t0 + j.t + 0.01) || it.F[0]) : P.alongIdeal(it, j.s); return `<circle cx="${p[0]}" cy="${p[1]}" r="${0.3 * W}" fill="var(--card)" stroke="var(--ink)" stroke-width="7"/>`; })).join('') + '</g>';
   }));
   svg.innerHTML = out;
-  $('f41-bar').innerHTML = '<span class="read">Semicircle · right angle · S-curve: above in font form, below in the hand variant</span>';
+  $('f41-bar').innerHTML = '<span class="read">Semicircle · right angle · S-curve: above traced, below freehand</span>';
 }
 // ---------------------------------------------------------------- 4.2 timing
 function sec42() {
@@ -480,7 +486,7 @@ function sec5() {
   $('f5-play').onclick = () => V.play();
   draw();
 }
-// ---------------------------------------------------------------- 6. Bigger takes longer
+// ---------------------------------------------------------------- 6. Extra time for long strokes
 function sec6() {
   const V = view($('f6-draw')), sh = P.shape('shortlong');
   let b = STYLE.sizeLaw;
@@ -496,30 +502,30 @@ function sec6() {
 // ---------------------------------------------------------------- 7. every setting
 // [setting, shape, what it does (plain), how (exactly), value to try, kind (font form: false), other settings]
 const EVERY = [
-  ['tempo', 'semi', 'How fast the hand writes: lower is quicker. Only the speed changes, never the shape.', 'Sets each movement\'s time, T = Tempo × (length/300)^b, and moves the start times with it, so the overlaps stay: the same shape, faster or slower.', 300, false],
+  ['tempo', 'semi', 'How fast the hand writes: lower is quicker. Only the speed changes, never the shape.', 'Sets each movement\'s time, T = Time per stroke × (length/300)^b, and moves the start times with it, so the overlaps stay: the same shape, faster or slower.', 300, false],
   ['lift', 'equals', 'How long the pen takes in the air between strokes.', 'The pen travels from one stroke\'s end to the next one\'s start in (80 ms + 0.6 × a movement\'s time for that distance) × this. The strokes themselves don\'t change.', 2, false],
-  ['cutDeg', 'a120', 'Font form: how sharp a turn has to be before the pen slows down and starts a new movement there.', 'A turn sharper than this starts a new movement. Lower: more, smaller movements, the pen slowing at more places; 180 (off): only up / down reversals and corners. A hand variant makes its own movements (arcs).', 70, false],
-  ['split', 'hline', 'Font form: each movement broken into several, so the speed rises and falls along a line: a hesitant hand.', 'Each movement made of this many smaller ones, each its own pulse.', 3, false],
-  ['ovSmooth', 'semi', 'How early the next movement starts where the line carries on. More: the pen hardly slows at joins (fluent); less: it slows at every join (careful).', 'The overlap, as a share of the shorter movement\'s time, where the path carries on smoothly. In a hand variant more overlap also rounds the join a little.', 0.2, true],
-  ['ovSharp', 'a90', 'The same at corners. Low: the pen nearly stops and the corner stays sharp; high: it carries on and rounds the corner.', 'The overlap where the path turns 120° or more, eased between this and Flow (smooth) for gentler turns.', 0.8, true],
-  ['ovCusp', 'a10', 'The same where the pen turns right back on itself, as at the point of this hairpin. Follows Flow (corners) until set apart.', 'The overlap at a turn of 150° or more (this hairpin turns 170°). Set apart, a hand can carry through its cusps (they round into a loop) or stop dead at them, without changing its other corners.', 0.8, true, { ovCusp: 0.35 }],
-  ['ovJunction', 'tretrace', 'The same where the pen passes a place where three or more lines meet. Follows Flow (smooth) until set apart.', 'The overlap at a join within 0.75 of a stroke width of a place where three or more lines meet.', 0.1, true, { ovJunction: 0.65 }],
-  ['ovBend', 'scurve', 'The same in the middle of an S, and wherever a hand variant\'s line is cut only so it can be drawn in arcs. Higher: the pen sweeps through (the S flattens a little); lower: it eases there. Follows Flow (smooth) until set apart.', 'The overlap at a cut made because one arc can\'t follow the line: where a bend reverses or tightens. The line is fitted to the font with this value. Two arcs blended that much can\'t keep an S\'s exact shape, so at high values it flattens.', 0.75, true],
-  ['sigma', 'a90', 'How each movement ends. Larger: a long, slow ending that runs into the next movement, so joins round and the letter softens.', 'The model\'s σ for every movement; its rise is kept. With Keep the start times, the next movement still starts at the same time, so the long ending overlaps it.', 0.7, true],
+  ['cutDeg', 'a120', 'Traced: how sharp a turn has to be before the pen slows down and starts a new movement there.', 'A turn sharper than this starts a new movement. Lower: more, smaller movements, the pen slowing at more places; 180 (off): only up / down reversals and corners. Freehand makes its own movements (arcs).', 70, false],
+  ['split', 'hline', 'Traced: each movement broken into several, so the speed rises and falls along a line: a hesitant hand.', 'Each movement made of this many smaller ones, each its own pulse.', 3, false],
+  ['ovSmooth', 'semi', 'How early the next movement starts where the line carries on. More: the pen hardly slows at joins (fluent); less: it slows at every join (careful).', 'The overlap, as a share of the shorter movement\'s time, where the path carries on smoothly. In freehand more overlap also rounds the join a little.', 0.2, true],
+  ['ovSharp', 'a90', 'The same at corners. Low: the pen nearly stops and the corner stays sharp; high: it carries on and rounds the corner.', 'The overlap where the path turns 120° or more, eased between this and Flow at curves for gentler turns.', 0.8, true],
+  ['ovCusp', 'a10', 'The same where the pen turns right back on itself, as at the point of this hairpin. Follows Flow at corners until set apart.', 'The overlap at a turn of 150° or more (this hairpin turns 170°). Set apart, a hand can carry through its cusps (they round into a loop) or stop dead at them, without changing its other corners.', 0.8, true, { ovCusp: 0.35 }],
+  ['ovJunction', 'tretrace', 'The same where the pen passes a place where three or more lines meet. Follows Flow at curves until set apart.', 'The overlap at a join within 0.75 of a stroke width of a place where three or more lines meet.', 0.1, true, { ovJunction: 0.65 }],
+  ['ovBend', 'scurve', 'The same in the middle of an S, and wherever a freehand line is cut only so it can be drawn in arcs. Higher: the pen sweeps through (the S flattens a little); lower: it eases there. Follows Flow at curves until set apart.', 'The overlap at a cut made because one arc can\'t follow the line: where a bend reverses or tightens. The line is fitted to the font with this value. Two arcs blended that much can\'t keep an S\'s exact shape, so at high values it flattens.', 0.75, true],
+  ['sigma', 'a90', 'How each movement ends. Larger: a long, slow ending that runs into the next movement, so joins round and the letter softens.', 'The model\'s σ for every movement; its rise is kept. With slowed strokes running into the next, the next movement still starts at the same time, so the long ending overlaps it.', 0.7, true],
   ['sigmaDown', 'zigzag', 'The same for the down-strokes alone: here the zigzag\'s down-strokes change, its up-strokes don\'t.', 'Its own σ for movements that end lower than they start (Anulekha\'s grouping: the model has one σ per movement).', 0.7, true],
-  ['peak', 'a90', 'How long each movement\'s pulse lasts: longer, it is slower and later, so movements run into each other more and joins round.', 'p, the setting behind μ: how long each pulse lasts compared with the time Tempo plans (see our μ, under the hood; where the peak falls within it is σ\'s). With Keep the start times the starts stay, so the longer pulses overlap more.', 0.85, true],
+  ['peak', 'a90', 'How long each movement\'s pulse lasts: longer, it is slower and later, so movements run into each other more and joins round.', 'p, the setting behind μ: how long each pulse lasts compared with the time planned for it (see our μ, under the hood; where the peak falls within it is σ\'s). With slowed strokes running into the next, the starts stay, so the longer pulses overlap more.', 0.85, true],
   ['peakDown', 'zigzag', 'The same for the down-strokes alone.', 'Its own p for movements that end lower than they start.', 0.85, true],
   ['variation', 'circle', 'Every movement a little different, at random, so no two letters are alike. Hover again for another try.', 'Each movement\'s tempo, σ, μ and overlap vary, and its direction and length drift slowly (an AR(1) series), seeded by where it is written.', 0.8, true],
-  ['sizeLaw', 'rect', 'How much more time a long line gets than a short one. 0: all take the same time, so long ones are faster; 1: the same speed, so long ones take longer.', 'T = Tempo × (length/300)^this. It changes how long and short movements overlap, so a little of the shape.', 0, true],
-  ['response', 'a90', 'Whether σ and μ change how much movements run into each other (on) or simply slow the writing (off). Here with σ 0.7.', 'On (the model\'s way): the start times come from Tempo and Flow as with the default pulse, so σ and μ change the overlap. Off: each start waits for the changed pulse, so σ and μ act like a second Tempo.', false, true, { sigma: 0.7 }],
+  ['sizeLaw', 'rect', 'How much more time a long line gets than a short one. 0: all take the same time, so long ones are faster; 1: the same speed, so long ones take longer.', 'T = Time per stroke × (length/300)^this. It changes how long and short movements overlap, so a little of the shape.', 0, true],
+  ['response', 'a90', 'Whether σ and μ change how much movements run into each other (on) or simply slow the writing (off). Here with σ 0.7.', 'On (the model\'s way): the start times come from Time per stroke and Flow as with the default pulse, so σ and μ change the overlap. Off: each start waits for the changed pulse, so σ and μ act like a slower speed.', false, true, { sigma: 0.7 }],
   ['curve', 'semi', 'Bends drawn tighter (above 1) or rounder and wider (below 1).', 'Each movement\'s length is divided by this to the power of how much it turns (a half turn or more: fully), the straighter ones making up the length; the directions stay.', 1.6, true],
   ['tilt', 'square', 'The whole letter turned by this angle.', 'Adds this angle to every movement\'s θs and θe.', 15, true],
   ['slant', 'square', 'The letter leans like italics: uprights lean, the baseline stays.', 'A shear of the drawn line after the model (x + y·tan).', 15, true],
   ['shake', 'hline', 'A small wobble from movement to movement, like an unsteady hand. Hover again for another try.', 'A fresh small turn at every join (shared by the two movements meeting there), and the drift it would build up taken out again, so the line wobbles without wandering.', 0.8, true],
   ['loop', 'B3', 'Where the pen goes back over a line, it comes back beside it, as a loop this many stroke widths wide: here the B\'s stem, written down and back up.', 'The line the hand is fitted to goes round a half circle and comes back beside the way out, so the hand writes the loop in one go.', 1.5, true],
   ['landing', 'B2', 'After a pen lift the next stroke lands off by this share of the distance the pen moved in the air: this B\'s bowls land beside its stem, a B like 13.', 'The move through the air aims at where the font\'s next stroke starts (from where the last one ended, as drawn) and misses by this share of its length: half of it on in the writing direction (the hand moves on as it lifts), half at random. Each stroke is aimed anew, so the errors don\'t add up within a letter. A letter\'s first stroke always starts at its place.', 0.25, true],
-  ['hooks', 'equals', 'The pen leaves and meets the paper still moving: the top line\'s end bends down towards the second, and the second starts coming in.', 'The move through the air is a movement of the model too; with Hooks it starts before the last stroke has ended and the pen lands before it has finished, so their velocities add up, as Flow does at a join: the end of one stroke bends towards the next, and the next starts with a little of the move left. The overlap is a fixed time ((0.12 + 0.13 × Hooks) × Tempo), so a long move through the air hooks hardly more than a short one. Between letters of a word on a page, the last stroke hooks towards the next letter.', 1, true],
-  ['loopSide', 'B3', 'Which side the loop comes back on (with Retrace loop): crossing, as in a cursive l (the default); open, a hairpin opening into what follows, as in a quick print h. Here open.', 'Crossing: the way back runs on the side away from where the pen goes next and crosses the way out to get there. Open: it runs on that side, so the loop opens into what follows. At the very end of a stroke (nothing follows) both come back away from where the pen came. Per letter too, so a hand can loop its l crossing and its n open.', -1, true, { loop: 1.5 }],
+  ['hooks', 'equals', 'The pen leaves and meets the paper still moving: the top line\'s end bends down towards the second, and the second starts coming in.', 'The move through the air is a movement of the model too; with Hooks it starts before the last stroke has ended and the pen lands before it has finished, so their velocities add up, as Flow does at a join: the end of one stroke bends towards the next, and the next starts with a little of the move left. The overlap is a fixed time ((0.12 + 0.13 × Hooks) × Time per stroke), so a long move through the air hooks hardly more than a short one. Between letters of a word on a page, the last stroke hooks towards the next letter.', 1, true],
+  ['loopSide', 'B3', 'Which side the loop comes back on (with Retrace loops): crossing, as in a cursive l (the default); open, a hairpin opening into what follows, as in a quick print h. Here open.', 'Crossing: the way back runs on the side away from where the pen goes next and crosses the way out to get there. Open: it runs on that side, so the loop opens into what follows. At the very end of a stroke (nothing follows) both come back away from where the pen came. Per letter too, so a hand can loop its l crossing and its n open.', -1, true, { loop: 1.5 }],
   ['joinSmooth', 'scurve', 'How smoothly movements join, against staying exactly on the font\'s line.', 'How strongly the fit is asked to make each movement start heading where the last one ended. 0: closest to the font, small corners at the joins; higher: smooth, a little further away.', 1, true],
   ['cornerDeg', 'a120', 'How sharp a turn has to be to stay a corner when Smooth joins rounds the rest. Here with Smooth joins at its strongest.', 'Where the line turns more than this, Smooth joins leaves the join alone. This obtuse angle turns 60°: below 60 it stays sharp. Marked corners (75° and more) are always left alone.', 40, true, { joinSmooth: 1 }],
   ['penWidth', 'circle', 'How wide the pen is, compared with the font\'s stroke.', 'Times the stroke width; 1.15 gives as much ink as the font.', 0.6, true],
@@ -527,8 +533,8 @@ const EVERY = [
   ['nibAngle', 'circle', 'The angle the broad nib is held at: where the thick and thin parts fall.', 'From the horizontal.', -30, true, { flat: true }],
   ['nibThin', 'circle', 'How thin the broad nib\'s thinnest line is.', 'A share of the nib\'s width.', 0.5, true, { flat: true }],
 ];
-const LABEL = k => ({ response: 'Keep the start times', flat: 'Flat nib' })[k] || P.PARAMS[k][0];
-const GROUP_NOTE = { speed: 'Font form uses only these.', both: 'Hand variants only.', shape: 'Hand variants only.', pen: 'Hand variants only.' };
+const LABEL = k => ({ response: 'Slowed strokes run into the next', flat: 'Broad nib' })[k] || P.PARAMS[k][0];
+const GROUP_NOTE = { speed: 'Traced uses only these.', flow: 'Freehand only.', form: 'Freehand only.', irregular: 'Freehand only.', pen: 'Freehand only.' };
 function sec7() {
   const at = Object.fromEntries(EVERY.map(e => [e[0], e])), card = k => { const [, , plain, how] = at[k];
     return `<div class="set" data-k="${k}"><h4>${esc(LABEL(k))}</h4><svg class="draw"></svg><div class="ctl" data-c></div><div class="read" data-r></div><p>${esc(plain)}</p><details><summary>How</summary><p>${esc(how)}</p></details></div>`; };
@@ -561,8 +567,8 @@ function secKinds() {
   const draw = () => {
     const changed = o.tempo !== STYLE.tempo || o.ovSharp !== STYLE.ovSharp;
     const a = Vf.draw(sh, hand(o, false), { rings: false }), b = Vh.draw(sh, hand(o), { rings: false, ghost: changed ? hand() : null });
-    $('f3k-font-r').textContent = `Font form: ${(a.total / 1000).toFixed(2)} s (default ${(P.timeline(sh, hand({}, false), 1).total / 1000).toFixed(2)} s)`;
-    $('f3k-hand-r').textContent = `Hand variant: ${(b.total / 1000).toFixed(2)} s (default ${(P.timeline(sh, hand(), 1).total / 1000).toFixed(2)} s)`;
+    $('f3k-font-r').textContent = `Traced: ${(a.total / 1000).toFixed(2)} s (default ${(P.timeline(sh, hand({}, false), 1).total / 1000).toFixed(2)} s)`;
+    $('f3k-hand-r').textContent = `Freehand: ${(b.total / 1000).toFixed(2)} s (default ${(P.timeline(sh, hand(), 1).total / 1000).toFixed(2)} s)`;
   };
   slider('f3k-tempo', o.tempo, v => v + ' ms', v => { o.tempo = v; draw(); });
   slider('f3k-sharp', o.ovSharp, v => f0(100 * v) + ' %', v => { o.ovSharp = v; draw(); });
@@ -596,15 +602,36 @@ function ductusMarks(sh) {
 }
 function secDuctus() {
   const Vs = [1, 2, 3].map(w => { const V = view($('fb' + w)), sh = P.shape('B' + w); V.draw(sh, hand({}, false), { rings: false, marks: ductusMarks(sh) }); return V; });
-  $('fb-play').onclick = () => Vs.forEach(V => V.play());
+  $('fb-play').onclick = () => { learnEnd(); Vs.forEach(V => V.play()); };
+  // Step: each B one stroke at a time (all three together; a B with fewer strokes waits, finished)
+  let step = -1;
+  const ends = V => V.tl.items.map(it => it.t0 + it.T);
+  const learnEnd = () => { step = -1; Vs.forEach(V => { V.learning = false; }); $('fb-next').hidden = true; $('fb-count').textContent = ''; $('fb-learn').textContent = 'Step'; };
+  const advance = () => {
+    step++;
+    const most = Math.max(...Vs.map(V => ends(V).length));
+    if (step >= most) { learnEnd(); Vs.forEach(V => V.draw(V.sh, hand({}, false), { rings: false, marks: ductusMarks(V.sh) })); return; }
+    Vs.forEach(V => { const e = ends(V), from = step ? e[Math.min(step - 1, e.length - 1)] : 0, until = e[Math.min(step, e.length - 1)]; if (step < e.length) V.play(0.5, step ? e[step - 1] : 0, until); });
+    $('fb-count').textContent = `Stroke ${step + 1}: ` + Vs.map((V, i) => `B${i + 1} ${step < ends(V).length ? `${step + 1} of ${ends(V).length}` : 'done'}`).join(' · ');
+  };
+  $('fb-learn').onclick = () => {
+    if (step >= 0) { learnEnd(); Vs.forEach(V => { cancelAnimationFrame(V.raf); V.draw(V.sh, hand({}, false), { rings: false, marks: ductusMarks(V.sh) }); }); return; }
+    Vs.forEach(V => { V.learning = true; }); $('fb-next').hidden = false; $('fb-learn').textContent = 'Stop'; advance();
+  };
+  $('fb-next').onclick = advance;
+  document.addEventListener('keydown', e => {
+    if (step < 0 || /^(INPUT|TEXTAREA)$/.test(e.target.tagName)) return;
+    if (e.key === ' ' || e.key === 'ArrowRight') { e.preventDefault(); advance(); }
+    else if (e.key === 'Escape') learnEnd();
+  });
 }
 // the same hands, both ductus
 const HURRIED = { tempo: 250, ovSmooth: 0.85, ovSharp: 0.85, ovCusp: 0.3, sigma: 0.6, peak: 0.7 };
 const FLUENT = { tempo: 300, ovSmooth: 0.85, ovSharp: 0.8, ovCusp: 0.3, sigma: 0.5, slant: 10 };
 const HANDS = [
-  ['Default', 'the default hand variant', {}],
+  ['Default', 'the default freehand hand', {}],
   ['Fluent', 'quick and slanted, each movement running into the next', FLUENT],
-  ['Looped', 'Fluent, looping where it goes back over a line (Retrace loop 2.2)', Object.assign({ loop: 2.2 }, FLUENT)],
+  ['Looped', 'Fluent, looping where it goes back over a line (Retrace loops 2.2)', Object.assign({ loop: 2.2 }, FLUENT)],
   ['Hurried', 'faster still, corners carried through', HURRIED],
   ['Hurried, lifting', 'and after a pen lift the next stroke lands off (Landing 25 %)', Object.assign({ landing: 0.25, hooks: 0.5 }, HURRIED)],
 ];

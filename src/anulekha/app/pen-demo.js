@@ -179,45 +179,46 @@ function simplify(P, eps = 4) {               // Ramer-Douglas-Peucker
 // [key, label, tip] in the editor's groups (by what they change); ranges, steps and units from the
 // package's settings.json (the editor's and the server's one table)
 const PARAMS = {
-  tempo: ['Tempo', 'How long a movement of 300 font units takes. Lower: a faster writer.'],
-  lift: ['Pen-up time', 'Lifting the pen and moving it through the air to the next stroke.'],
+  tempo: ['Time per stroke', 'How long a stroke of 300 font units takes (Tempo): higher is slower.'],
+  lift: ['Air time', 'The pen lifted and moved through the air to the next stroke: times as long as usual.'],
   pauses: ['Pauses', 'Between glyphs, syllables, words and lines, when text is written (none here: one shape at a time).'],
-  cutDeg: ['New movement at', 'Font form: a turn sharper than this starts a new movement. Lower: more, smaller movements.'],
-  split: ['Pieces', 'Font form: each movement made of this many smaller ones: broken, hesitant writing.'],
-  ovSmooth: ['Flow (smooth)', 'How early the next movement starts where the path carries on smoothly. Low: the pen slows at every join; high: it carries through.'],
-  ovSharp: ['Flow (corners)', 'The same at a corner (a turn of 120° or more). Low: the pen nearly stops at every corner.'],
-  ovCusp: ['Flow (cusps)', 'The same where the pen turns right back (150° or more).'],
-  ovJunction: ['Flow (junctions)', 'The same where the pen passes a place three or more lines meet.'],
-  ovBend: ['Flow (bends)', 'The same where a line is cut only so the model can draw it in arcs: where a bend reverses (the middle of an S) or tightens. High: the pen sweeps through; low: it eases there.'],
-  sigma: ['σ, pulse spread', 'The model\'s σ: how each movement ends. Small: brisk; large: a long, slow ending. The rise takes as long either way.'],
-  sigmaDown: ['σ ↓ down', 'σ for the down-strokes alone (a movement that ends lower than it starts).'],
-  peak: ['μ, delay', 'The model\'s delay, relative to the movement\'s time (μ = ln of this). Higher: every movement slower, the start times kept, so movements overlap more.'],
-  peakDown: ['μ ↓ down', 'μ for the down-strokes alone.'],
-  variation: ['Variation', 'Each movement\'s tempo, shape and flow vary at random: play again for another attempt.'],
-  sizeLaw: ['Bigger takes longer', 'Time grows as length to this power. 0: every movement takes the same time (the model as published); 0.5: the square root; 1: constant speed.'],
-  curve: ['Curvature', 'Above 1, the bends get tighter and the straighter parts make up the length; below 1, rounder and wider.'],
-  tilt: ['Tilt', 'Every movement\'s direction turned by this: the whole shape tilts, baseline and all.'],
+  cutDeg: ['Slow down at turns over', 'Traced: at a turn sharper than this the pen slows and starts a new movement. 180: only where it turns from up to down.'],
+  split: ['Hesitation', 'Traced: each movement broken into this many: halting writing.'],
+  ovSmooth: ['Flow at curves', 'How early the next movement starts where the line carries on smoothly. Low: the pen slows at every join; high: it carries through.'],
+  ovSharp: ['Flow at corners', 'The same at a corner (a turn of 120° or more). Low: the pen nearly stops at every corner.'],
+  ovCusp: ['Flow at reversals', 'The same where the pen turns right back (150° or more, a hairpin).'],
+  ovJunction: ['Flow at junctions', 'The same where the pen passes a place three or more lines meet.'],
+  ovBend: ['Flow at inflections', 'The same where a curve reverses its bend (the middle of an S). High: the pen sweeps through; low: it eases there.'],
+  sigma: ['Easing', 'How each movement ends (the model\'s σ). Small: snappy; large: a long, gentle ending. The rise takes as long either way.'],
+  sigmaDown: ['Easing, downward', 'Easing for the downward movements alone (a movement that ends lower than it starts).'],
+  peak: ['Lag', 'How long each movement lasts against the time planned for it (μ = ln of this). Higher: longer and later, so movements overlap more.'],
+  peakDown: ['Lag, downward', 'Lag for the downward movements alone.'],
+  variation: ['Variation', 'Each movement\'s timing, shape and flow vary at random: play again for another attempt.'],
+  sizeLaw: ['Extra time for long strokes', 'Time grows as length to this power. 0: every movement the same time (the model as published); 0.5: the square root; 1: the same speed.'],
+  curve: ['Roundness', 'Above 1, the bends get tighter and the straighter parts make up the length; below 1, rounder and wider.'],
+  tilt: ['Rotate', 'Every movement\'s direction turned by this: the whole shape turns, baseline and all.'],
   slant: ['Slant', 'The shape leans like italics, uprights leaning, the baseline staying.'],
   shake: ['Shakiness', 'A fresh small turn at every join: the line wobbles from movement to movement.'],
-  landing: ['Landing', 'After a pen lift the next stroke lands off by this share of the distance in the air, partly on in the writing direction: the parts of a letter come apart.'],
-  hooks: ['Hooks', 'The pen leaves and meets the paper still moving: a stroke\'s end bends towards where the pen goes next, and the next starts coming in.'],
-  loopSide: ['Loop', 'With Retrace loop: crossing, as in a cursive l; open, a hairpin opening into what follows.'],
-  loop: ['Retrace loop', 'Where the pen goes straight back over a line, it comes back beside it: a loop this many stroke widths wide.'],
-  joinSmooth: ['Smooth joins', 'How strictly two movements share their direction where they meet, against following the ideal line as closely as possible.'],
-  cornerDeg: ['Corners from', 'Where the line turns more sharply than this, a join stays a corner (Smooth joins leaves it alone).'],
-  penWidth: ['Pen width', 'How wide the pen is, times the stroke width (1.15: the same ink as a font).'],
-  nibAngle: ['Nib angle', 'A flat nib: the angle it is held at, from the horizontal.'],
-  nibThin: ['Thinnest', 'A flat nib: its thinnest line, a share of its width.'],
+  landing: ['Landing error', 'After a pen lift the next stroke lands off its place by this share of the distance in the air: the parts of a letter come apart.'],
+  hooks: ['Hooks', 'The pen leaves and meets the paper still moving: a stroke\'s end bends towards where it goes next, and the next starts coming in.'],
+  loopSide: ['Loop style', 'With Retrace loops: crossed, as in a cursive l; open, a hairpin opening into what follows.'],
+  loop: ['Retrace loops', 'Where the pen goes straight back over a line, it comes back beside it: a loop this many stroke widths wide.'],
+  joinSmooth: ['Smooth joins (fit)', 'How the model is fitted to the shape: 0, as true to the line as it can be; higher, smoother joins, a little further from it.'],
+  cornerDeg: ['Sharp corners at turns over', 'Where the line turns more sharply than this, a join stays a sharp corner (Smooth joins leaves it alone).'],
+  penWidth: ['Nib width', 'How wide the pen is, times the stroke width (1.15: as much ink as the font).'],
+  nibAngle: ['Nib angle', 'A broad nib: the angle it is held at, from the horizontal.'],
+  nibThin: ['Hairline', 'A broad nib: its thinnest line, a share of its width.'],
 };
 const GROUPS = [
-  { id: 'speed', title: 'Speed', cap: 'the timing only', main: ['tempo', 'lift', 'cutDeg', 'split'], more: [] },
-  { id: 'both', title: 'Speed and shape', cap: 'how the pen moves, and so how the shape comes out', main: ['ovSmooth', 'ovSharp', 'sigma', 'sigmaDown', 'peak', 'peakDown', 'variation'], more: ['ovCusp', 'ovJunction', 'ovBend', 'sizeLaw', 'response'] },
-  { id: 'shape', title: 'Shape', cap: 'the line itself', main: ['curve', 'tilt', 'slant', 'shake', 'loop', 'loopSide'], more: ['landing', 'hooks', 'joinSmooth', 'cornerDeg'] },
-  { id: 'pen', title: 'Pen', cap: 'what the line is drawn with', main: ['penWidth', 'flat', 'nibAngle', 'nibThin'], more: [] },
+  { id: 'speed', title: 'Speed', cap: 'how fast; the shapes stay as they are', main: ['tempo', 'lift', 'sizeLaw', 'cutDeg', 'split'], more: [] },
+  { id: 'flow', title: 'Flow', cap: 'how one movement runs into the next, and how each ends', main: ['ovSmooth', 'ovSharp', 'ovCusp', 'ovJunction', 'ovBend', 'sigma', 'sigmaDown', 'peak', 'peakDown', 'response'], more: [] },
+  { id: 'form', title: 'Form', cap: 'the shape', main: ['slant', 'tilt', 'curve', 'cornerDeg', 'loop', 'loopSide', 'hooks'], more: ['joinSmooth'] },
+  { id: 'irregular', title: 'Irregularity', cap: 'no two alike', main: ['variation', 'shake', 'landing'], more: [] },
+  { id: 'pen', title: 'Pen', cap: 'what the line is drawn with', main: ['flat', 'penWidth', 'nibAngle', 'nibThin'], more: [] },
 ];
 const PINNED_ONLY = ['cutDeg', 'split'];
 // the ranges as settings.json had them when this page was made: used when it can't be read (a page opened from disk)
-const SET_COPY = {"tempo":{"hard":[30,3000],"span":[100,1000],"step":10,"log":true,"unit":"ms"},"sizeLaw":{"hard":[0,1.5],"span":[0,1],"step":0.05},"ovSmooth":{"hard":[0,0.95],"span":[0,0.9],"step":0.05,"scale":100,"unit":"%"},"ovSharp":{"hard":[0,0.95],"span":[0,0.9],"step":0.05,"scale":100,"unit":"%"},"ovCusp":{"linked":"ovSharp","unset":-1,"hard":[0,0.95],"span":[0,0.9],"step":0.05,"scale":100,"unit":"%"},"ovJunction":{"linked":"ovSmooth","unset":-1,"hard":[0,0.95],"span":[0,0.9],"step":0.05,"scale":100,"unit":"%"},"ovBend":{"linked":"ovSmooth","unset":-1,"hard":[0,0.95],"span":[0,0.8],"step":0.05,"scale":100,"unit":"%"},"sigma":{"hard":[0.05,1.0],"span":[0.1,0.8],"step":0.01},"peak":{"hard":[0.1,1.5],"span":[0.2,1.0],"step":0.01,"log":true,"prefix":"ln"},"cutDeg":{"hard":[10,180],"span":[20,180],"step":5,"unit":"°","words":{"180":"off"}},"split":{"hard":[1,6],"span":[1,4],"step":1,"prefix":"×"},"lift":{"hard":[0.1,6],"span":[0.25,4],"step":0.05,"log":true,"unit":"×"},"pauses":{"hard":[0,6],"span":[0,3],"step":0.1,"unit":"×"},"variation":{"hard":[0,1.5],"span":[0,1],"step":0.05,"scale":100,"unit":"%"},"shake":{"hard":[0,1.5],"span":[0,1],"step":0.05,"scale":100,"unit":"%"},"joinSmooth":{"hard":[0,1],"span":[0,1],"step":0.05,"scale":100,"unit":"%"},"cornerDeg":{"hard":[10,180],"span":[30,180],"step":5,"unit":"°","words":{"180":"none"}},"tilt":{"hard":[-45,45],"span":[-30,30],"step":1,"unit":"°"},"slant":{"hard":[-45,45],"span":[-30,30],"step":1,"unit":"°"},"sigmaDown":{"linked":"sigma","hard":[0.01,1.6],"span":[0.1,0.8],"step":0.01},"peakDown":{"linked":"peak","hard":[0.02,6],"span":[0.2,1.0],"step":0.01,"log":true,"prefix":"ln"},"downSigma":{"hard":[0.2,2.5],"span":[0.5,2],"step":0.05,"log":true,"unit":"×"},"downMu":{"hard":[0.2,4],"span":[0.5,2],"step":0.05,"log":true,"unit":"×"},"landing":{"hard":[0,0.5],"span":[0,0.3],"step":0.01,"scale":100,"unit":"%","words":{"0":"off"}},"hooks":{"hard":[0,1.5],"span":[0,1],"step":0.05,"words":{"0":"off"}},"loop":{"hard":[0,5],"span":[0,3],"step":0.1,"unit":"w","words":{"0":"off"}},"loopSide":{"hard":[-1,1],"span":[-1,1],"step":2,"words":{"1":"crossing","-1":"open"}},"curve":{"hard":[0,3],"span":[0.5,2],"step":0.05,"log":true,"unit":"×"},"penWidth":{"hard":[0.2,4],"span":[0.4,2.5],"step":0.05,"log":true,"unit":"×"},"nibAngle":{"hard":[-90,90],"span":[-90,90],"step":1,"unit":"°"},"nibThin":{"hard":[0,1],"span":[0,0.6],"step":0.01,"scale":100,"unit":"%"}};
+const SET_COPY = {"tempo":{"hard":[30,3000],"span":[100,1000],"step":10,"log":true,"unit":"ms"},"sizeLaw":{"hard":[0,1.5],"span":[0,1],"step":0.05},"ovSmooth":{"hard":[0,0.95],"span":[0,0.9],"step":0.05,"scale":100,"unit":"%"},"ovSharp":{"hard":[0,0.95],"span":[0,0.9],"step":0.05,"scale":100,"unit":"%"},"ovCusp":{"linked":"ovSharp","unset":-1,"hard":[0,0.95],"span":[0,0.9],"step":0.05,"scale":100,"unit":"%"},"ovJunction":{"linked":"ovSmooth","unset":-1,"hard":[0,0.95],"span":[0,0.9],"step":0.05,"scale":100,"unit":"%"},"ovBend":{"linked":"ovSmooth","unset":-1,"hard":[0,0.95],"span":[0,0.8],"step":0.05,"scale":100,"unit":"%"},"sigma":{"hard":[0.05,1.0],"span":[0.1,0.8],"step":0.01},"peak":{"hard":[0.1,1.5],"span":[0.2,1.0],"step":0.01,"log":true,"prefix":"ln"},"cutDeg":{"hard":[10,180],"span":[20,180],"step":5,"unit":"°","words":{"180":"off"}},"split":{"hard":[1,6],"span":[1,4],"step":1,"prefix":"×"},"lift":{"hard":[0.1,6],"span":[0.25,4],"step":0.05,"log":true,"unit":"×"},"pauses":{"hard":[0,6],"span":[0,3],"step":0.1,"unit":"×"},"variation":{"hard":[0,1.5],"span":[0,1],"step":0.05,"scale":100,"unit":"%"},"shake":{"hard":[0,1.5],"span":[0,1],"step":0.05,"scale":100,"unit":"%"},"joinSmooth":{"hard":[0,1],"span":[0,1],"step":0.05,"scale":100,"unit":"%"},"cornerDeg":{"hard":[10,180],"span":[30,180],"step":5,"unit":"°","words":{"180":"none"}},"tilt":{"hard":[-45,45],"span":[-30,30],"step":1,"unit":"°"},"slant":{"hard":[-45,45],"span":[-30,30],"step":1,"unit":"°"},"sigmaDown":{"linked":"sigma","hard":[0.01,1.6],"span":[0.1,0.8],"step":0.01},"peakDown":{"linked":"peak","hard":[0.02,6],"span":[0.2,1.0],"step":0.01,"log":true,"prefix":"ln"},"downSigma":{"hard":[0.2,2.5],"span":[0.5,2],"step":0.05,"log":true,"unit":"×"},"downMu":{"hard":[0.2,4],"span":[0.5,2],"step":0.05,"log":true,"unit":"×"},"landing":{"hard":[0,0.5],"span":[0,0.3],"step":0.01,"scale":100,"unit":"%","words":{"0":"off"}},"hooks":{"hard":[0,1.5],"span":[0,1],"step":0.05,"words":{"0":"off"}},"loop":{"hard":[0,5],"span":[0,3],"step":0.1,"unit":"widths","words":{"0":"off"}},"loopSide":{"hard":[-1,1],"span":[-1,1],"step":2,"words":{"1":"crossed","-1":"open"}},"curve":{"hard":[0,3],"span":[0.5,2],"step":0.05,"log":true,"unit":"×"},"penWidth":{"hard":[0.2,4],"span":[0.4,2.5],"step":0.05,"log":true,"unit":"×"},"nibAngle":{"hard":[-90,90],"span":[-90,90],"step":1,"unit":"°"},"nibThin":{"hard":[0,1],"span":[0,0.6],"step":0.01,"scale":100,"unit":"%"}};
 const def = (k, SET) => {
   const s = (SET || SET_COPY)[k] || {}, d = A.STYLE[k];
   return { span: s.span || [0, 1], hard: s.hard || s.span || [0, 1], step: s.step || 0.01, log: !!s.log, scale: s.scale || 1, unit: s.unit || '', prefix: s.prefix || '', words: s.words || {}, linked: s.linked, unset: s.unset !== undefined ? s.unset : 0, d };
@@ -226,7 +227,7 @@ const toPos = (D, v) => D.log ? Math.round(1000 * Math.log(v / D.span[0]) / Math
 const fromPos = (D, p) => { if (!D.log) return +p; const v = D.span[0] * Math.pow(D.span[1] / D.span[0], p / 1000); return Math.round(v / D.step) * D.step; };
 const show = (D, v) => D.words[String(v)] || ((D.prefix ? D.prefix + ' ' : '') + (+(v * D.scale).toFixed(D.step * D.scale < 1 ? 2 : 0)) + (D.unit ? ' ' + D.unit : ''));
 // a down-stroke's σ / μ, and Flow at cusps / junctions: linked (0 / -1: as the other) or their own
-const LINK = { sigmaDown: ['sigma', 'as σ'], peakDown: ['peak', 'as μ'], ovCusp: ['ovSharp', 'as Flow (corners)'], ovJunction: ['ovSmooth', 'as Flow (smooth)'], ovBend: ['ovSmooth', 'as Flow (smooth)'] };
+const LINK = { sigmaDown: ['sigma', 'as Easing'], peakDown: ['peak', 'as Lag'], ovCusp: ['ovSharp', 'as Flow at corners'], ovJunction: ['ovSmooth', 'as Flow at curves'], ovBend: ['ovSmooth', 'as Flow at curves'] };
 
 // ---------------------------------------------------------------- writing a shape
 // its timeline: each stroke's motion (the library's), the pen's way through the air between strokes,

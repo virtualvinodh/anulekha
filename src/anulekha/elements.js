@@ -31,7 +31,8 @@
          drawn over in turn; a click on a word jumps the pen there). write: only this part of it
          (querySelector inside, evaluated each time, e.g. ":scope > .tab.active"); exclude: parts
          never written; unit: what a word may not cross. With pen, the ✎ pen works anywhere in it:
-         the syllable under the pointer is highlighted, a click writes it enlarged in a small card;
+         the syllable under the pointer is highlighted, a click opens it large in a card, as
+         <anulekha-teach autoplay> (written at once, numbered; Esc or a click outside closes it);
          pen-exclude: parts the pen ignores. font: an anulekha-font's name (default: the first).
          outline: what shows faint under the pen and of the words to come: font (the font's outline,
          the default), hand (a hand variant's own line) or off. With a hand variant the text is
@@ -56,6 +57,14 @@
          Keys: W writes / stops, E toggles the pen, on the controls that are visible (not while
          typing); Esc turns the pen off. Theme: --anulekha-controls-bg, --anulekha-controls-fg,
          --anulekha-controls-font, --anulekha-radius. Placement and margins are the page's.
+
+     <anulekha-teach size="12rem" speed="0.5" lines="off" autoplay font="f" text="அ">அ</anulekha-teach>
+         one letter (or syllable) large, as a copybook teaches it: faint over ruled lines (lines="off":
+         none), each part of each stroke (its up and down strokes) a ring with its number where it
+         starts and a chevron on the line the way to go, a dotted line for each pen lift. ▶ Play: the pen
+         follows the numbers (Pause, Write the rest); Next ▶ / ◀ (Space, →, ←): one part at a time; ↺: the
+         plan again. Events anulekha-step, anulekha-end. The pen's card is one (Anulekha.teach(text,
+         {at, font}) opens it from a script); theme: --anulekha-card-bg, --anulekha-card-fg.
 
    One writing at a time and one pen per page; the speed is shared. Script API:
      Anulekha.stop()          stop writing
@@ -85,6 +94,9 @@
 .anulekha-group .anulekha-play .prog { font-weight: 400; opacity: 0.75; font-size: 0.85em; font-variant-numeric: tabular-nums; }
 .anulekha-group .anulekha-speed { min-width: 3em; justify-content: center; font-variant-numeric: tabular-nums; }
 .anulekha-group .anulekha-pen { padding-right: 15px; }
+.anulekha-group .anulekha-lcount { display: inline-flex; align-items: center; padding: 0 12px; font-weight: 400; font-variant-numeric: tabular-nums; white-space: nowrap;
+  border-left: 1px solid color-mix(in srgb, ${FG} 28%, transparent); }
+.anulekha-group [hidden] { display: none !important; }
 .anulekha-group .anulekha-speed, .anulekha-group .anulekha-pen { border-left: 1px solid color-mix(in srgb, ${FG} 28%, transparent); }
 .anulekha-group .anulekha-pen[aria-pressed="true"] { background: ${FG}; color: ${BG}; box-shadow: inset 0 0 0 2px ${BG}; }
 .anulekha-group .anulekha-menubtn { border-left: 1px solid color-mix(in srgb, ${FG} 28%, transparent); padding-right: 24px; font-weight: 500; gap: 6px;
@@ -95,6 +107,19 @@
   border-radius: var(--anulekha-radius, 6px); background: ${BG}; color: ${FG}; box-shadow: 0 8px 28px rgba(0, 0, 0, 0.28);
   font: var(--anulekha-controls-font, 600 0.88rem/1 system-ui, -apple-system, sans-serif); font-weight: 500; }
 .anulekha-menu[hidden] { display: none !important; }
+anulekha-teach { display: inline-flex; flex-direction: column; align-items: center; gap: 10px; outline: none; }
+anulekha-teach:focus-visible { outline: 2px solid currentColor; outline-offset: 6px; border-radius: 4px; }
+.anulekha-teach-box { position: relative; align-self: stretch; display: flex; justify-content: center; padding: 0 0.5em; }
+.anulekha-teach-lines { position: absolute; left: 0; top: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
+.anulekha-teach-letter { position: relative; line-height: 1.6; white-space: nowrap; }
+.anulekha-teach-bar { white-space: nowrap; }
+.anulekha-teach-bar button + button, .anulekha-teach-bar .anulekha-lcount { border-left: 1px solid color-mix(in srgb, ${FG} 28%, transparent); }
+.anulekha-teach-bar button:disabled { opacity: 0.4; cursor: default; background: none; }
+.anulekha-teach-bar .anulekha-lcount[hidden] { display: none; }
+.anulekha-card { width: max-content; position: fixed; z-index: 2147482000; box-sizing: border-box; max-width: calc(100vw - 16px); padding: 16px 20px 14px;
+  background: var(--anulekha-card-bg, Canvas); color: var(--anulekha-card-fg, CanvasText); border-radius: 12px; box-shadow: 0 10px 36px rgba(0, 0, 0, 0.3); }
+.anulekha-card-x { all: unset; position: absolute; right: 8px; top: 6px; padding: 2px 6px; cursor: pointer; font: 22px/1 system-ui, sans-serif; opacity: 0.55; }
+.anulekha-card-x:hover, .anulekha-card-x:focus-visible { opacity: 1; }
 .anulekha-menu .head { padding: 9px 14px 4px; font-size: 0.72em; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; opacity: 0.6; }
 .anulekha-menu [role="option"] { all: unset; box-sizing: border-box; display: block; width: 100%; padding: 7px 14px 7px 28px; cursor: pointer; white-space: nowrap; position: relative; }
 .anulekha-menu [role="option"]:hover, .anulekha-menu [role="option"]:focus-visible { background: color-mix(in srgb, ${FG} 16%, transparent); }
@@ -432,7 +457,7 @@ body.anulekha-pen-mode anulekha-text[pen] :is(input[type="text"], textarea) { cu
     const f = t.fontEl, W = f && f.writer;
     if (!W) return null;
     const s = W.syllableAt(x, y, { within: t, exclude: skip });
-    return s ? Object.assign(s, { W }) : null;
+    return s ? Object.assign(s, { W, fontEl: f }) : null;
   }
   let penRaf = 0, penAt = null;
   document.addEventListener('pointermove', e => {
@@ -450,7 +475,7 @@ body.anulekha-pen-mode anulekha-text[pen] :is(input[type="text"], textarea) { cu
     const s = penTarget(e.clientX, e.clientY, e.target);
     if (!s) return;
     e.stopPropagation(); e.preventDefault();          // not the text's own click
-    s.W.popover(s.range, s.text);
+    teachCard(s.range, s.text, s.fontEl);
   }, true);
   document.addEventListener('keydown', e => {
     if (e.key === 'Escape' && state.pen && !document.querySelector('.ikd-pop')) { setPen(false); return; }
@@ -466,7 +491,7 @@ body.anulekha-pen-mode anulekha-text[pen] :is(input[type="text"], textarea) { cu
   });
 
   // the outlines (the writer's guide): [value, on the button, in the menu]
-  const GUIDES = [['font', 'Font form', 'Font form: the font\'s outline, faint'], ['hand', 'Hand', 'Hand: the hand\'s own line, faint'], ['off', 'None', 'None']];
+  const GUIDES = [['font', 'Font', 'Font: the font\'s own letters, faint'], ['hand', 'Hand', 'Hand: the hand\'s own letters, faint'], ['off', 'None', 'None']];
   // A menu of the controls' own (a <select>'s list is the browser's and takes no theme): the button
   // opens a list in the controls' colours under it; arrows, Enter, Esc; a click outside closes it.
   // items() -> [{value, label, on} | {head}], pick(value)
@@ -523,7 +548,7 @@ body.anulekha-pen-mode anulekha-text[pen] :is(input[type="text"], textarea) { cu
         '<button type="button" class="anulekha-speed" title="Writing speed (click to change)"></button>' +
         '<button type="button" class="anulekha-hand anulekha-menubtn" hidden aria-haspopup="listbox" aria-expanded="false" title="The hand that writes"><span class="cap">hand</span><span class="v"></span></button>' +
         '<button type="button" class="anulekha-guide anulekha-menubtn" aria-haspopup="listbox" aria-expanded="false" title="The outline: what shows faint under the pen and of the words still to come"><span class="cap">outline</span><span class="v"></span></button>' +
-        '<button type="button" class="anulekha-pen" aria-pressed="false" title="Pen: click any syllable to watch just that one written, enlarged (E; Esc to stop)">✎</button>' +
+        '<button type="button" class="anulekha-pen" aria-pressed="false" title="Pen: click any syllable to see it written large, numbered stroke by stroke (E; Esc to stop)">✎</button>' +
         '<span class="anulekha-busy" hidden role="progressbar" aria-label="Drawing the text in the hand"><span></span></span></span>';
       this.querySelector('.anulekha-play').addEventListener('click', () => write(this.textEl));
       this.querySelector('.anulekha-speed').addEventListener('click', () => {
@@ -537,8 +562,8 @@ body.anulekha-pen-mode anulekha-text[pen] :is(input[type="text"], textarea) { cu
         const f = this.fontEl, list = f ? f.handList : [], isVar = h => h.settings.free === true;
         if (!list.some(isVar)) return list.map(h => ({ value: h.name, label: f.handLabel(h.name), on: h.name === f.hand }));
         const [d, ...rest] = list, item = h => ({ value: h.name, label: f.handLabel(h.name), on: h.name === f.hand });
-        return [item(d)].concat(rest.some(h => !isVar(h)) ? [{ head: 'Font form' }] : [], rest.filter(h => !isVar(h)).map(item),
-                                [{ head: 'Hand variants' }], rest.filter(isVar).map(item));
+        return [item(d)].concat(rest.some(h => !isVar(h)) ? [{ head: 'Traced' }] : [], rest.filter(h => !isVar(h)).map(item),
+                                [{ head: 'Freehand' }], rest.filter(isVar).map(item));
       }, v => { const f = this.fontEl; if (f) { f.setHand(v); try { localStorage.setItem('anulekha.hand.' + (f.getAttribute('name') || ''), v); } catch (e) { } } });
       // the outline menu: font form (the font's outline) or none; a hand variant also its own line
       menu(this, this.querySelector('.anulekha-guide'), () => {
@@ -613,9 +638,186 @@ body.anulekha-pen-mode anulekha-text[pen] :is(input[type="text"], textarea) { cu
     }
   }
 
+  // ---- <anulekha-teach>: one letter (or syllable), large, as a copybook teaches it ----
+  // <anulekha-teach font="name" size="12rem" speed="0.5" lines="off" autoplay>அ</anulekha-teach> (or text="அ").
+  // Shows its plan first: the letter faint, its strokes numbered where they start, with arrows, a dotted line for each
+  // pen lift (W.plan), over ruled lines (ascender, letter height, baseline, descender; lines="off": none). Underneath:
+  // ▶ Play (the pen follows the numbers), ◀ / Next ▶ (one stroke at a time; Space, →, ←), ↺ (the plan again).
+  // Events anulekha-step, anulekha-end. autoplay: plays once when ready (the ✎ pen's card does).
+  class AnulekhaTeach extends HTMLElement {
+    connectedCallback() {
+      if (this._built) return;
+      this._built = true;
+      const text = (this.getAttribute('text') || this.textContent).trim();
+      this.text = text;
+      this.innerHTML = '<div class="anulekha-teach-box"><svg class="anulekha-teach-lines" aria-hidden="true"></svg><div class="anulekha-teach-letter"></div></div>' +
+        '<div class="anulekha-group anulekha-teach-bar" role="group">' +
+        '<button type="button" data-t="play" title="Write it, following the numbers"><span class="ico">▶</span> <span class="lbl">Play</span></button>' +
+        '<button type="button" data-t="back" title="Back one stroke (←)" aria-label="Back one stroke">◀</button>' +
+        '<button type="button" data-t="next" title="One stroke at a time (Space or →)">Next ▶</button>' +
+        '<button type="button" data-t="again" title="From the start: the plan" aria-label="From the start">↺</button>' +
+        '<span class="anulekha-lcount" aria-live="polite"></span></div>';
+      const box = this.letterEl;
+      box.textContent = text;
+      box.style.fontSize = this.getAttribute('size') || '12rem';
+      this.querySelector('.anulekha-teach-bar').setAttribute('aria-label', 'Learn to write ' + text);
+      this.querySelectorAll('.anulekha-teach-bar button').forEach(b => b.addEventListener('click', () => this.act(b.dataset.t)));
+      this.addEventListener('keydown', e => {
+        if (e.ctrlKey || e.metaKey || e.altKey) return;
+        if (e.key === ' ' && e.target !== this) return;          // a button in focus takes its own Space
+        if (e.key === ' ' || e.key === 'ArrowRight') { e.preventDefault(); e.stopPropagation(); this.act('next'); }
+        else if (e.key === 'ArrowLeft') { e.preventDefault(); e.stopPropagation(); this.act('back'); }
+      });
+      if (!this.hasAttribute('tabindex')) this.tabIndex = 0;
+      this.say('');
+      const f = this._font || fontFor(this);
+      if (!f) return;
+      f.ready().then(W => {
+        if (!W || !this.isConnected) return;
+        this.W = W; this.f = f;
+        if (f.family) box.style.fontFamily = `'${f.family}'`;
+        (document.fonts ? document.fonts.ready : Promise.resolve()).then(() => requestAnimationFrame(() => {
+          if (!this.isConnected) return;
+          this.reset(false);
+          if (this.hasAttribute('autoplay')) this._auto = setTimeout(() => this.act('play', true), 700);
+        }));
+      });
+      if (typeof ResizeObserver !== 'undefined') { this._ro = new ResizeObserver(() => this.drawLines()); this._ro.observe(box); }
+    }
+    disconnectedCallback() {
+      clearTimeout(this._auto);
+      if (this.p) this.p.stop();
+      if (this._plan) this._plan.remove();
+      if (this._ro) this._ro.disconnect();
+    }
+    get letterEl() { return this.querySelector('.anulekha-teach-letter'); }
+    get playing() { return this.p && !this.p.stopped ? this.p : null; }
+    say(t, info) {
+      const c = this.querySelector('.anulekha-lcount');
+      if (c) { c.textContent = t; c.hidden = !t; }
+      const p = this.playing, L = info || null;
+      const pl = this.querySelector('[data-t="play"]');
+      if (pl) {
+        const going = p && !p.paused;
+        pl.querySelector('.ico').textContent = going ? '❚❚' : '▶';
+        pl.querySelector('.lbl').textContent = going ? 'Pause' : (p ? 'Write the rest' : 'Play');
+      }
+      const back = this.querySelector('[data-t="back"]'), next = this.querySelector('[data-t="next"]');
+      if (back) back.disabled = !p || (L && !L.done && L.paused);
+      if (next) next.disabled = !!(p && !p.paused);
+    }
+    // the plan, still (drawn: as written, after Play)
+    reset(drawn) {
+      if (!this.W) return;
+      if (this._plan) this._plan.remove();
+      this._plan = this.W.plan(this.letterEl, { drawn });
+      this.drawLines();
+      this.say(drawn ? 'Written' : '');
+    }
+    drawLines() {
+      const svg = this.querySelector('.anulekha-teach-lines');
+      if (!svg || !this.W) return;
+      if (this.getAttribute('lines') === 'off') { svg.innerHTML = ''; return; }
+      const L = this.W.lines(this.text), letter = this.letterEl;
+      if (!letter.firstChild) return;
+      const r = document.createRange(); r.selectNodeContents(letter);
+      const tr = r.getBoundingClientRect(), br = svg.getBoundingClientRect();
+      if (!tr.height) return;
+      const k = (parseFloat(getComputedStyle(letter).fontSize) || 16) / L.upem;
+      const base = tr.top + tr.height * L.asc / (L.asc + L.desc) - br.top;
+      const ys = [[base - L.asc * k, 1], [base - L.height * k, 1], [base, 0], [base + L.desc * k, 1]];
+      svg.innerHTML = ys.map(([y, dash]) => `<line x1="0" x2="100%" y1="${y.toFixed(1)}" y2="${y.toFixed(1)}" stroke="currentColor" stroke-opacity="${dash ? 0.22 : 0.45}" stroke-width="1"${dash ? ' stroke-dasharray="5 5"' : ''}/>`).join('');
+    }
+    // write it: the pen follows the numbers (stops false) or one stroke at a time (stops true)
+    start(stops) {
+      if (!this.W) return;
+      clearTimeout(this._auto);
+      if (this._plan) { this._plan.remove(); this._plan = null; }
+      const speed = parseFloat(this.getAttribute('speed')) || 0.5;
+      const p = this.p = this.W.playInline(this.letterEl, {
+        learn: true, stops, speed, seek: false, follow: false, family: this.f.family,
+        onStep: info => {
+          if (!info || this.p !== p) return;
+          const where = `stroke ${info.stroke} of ${info.strokes}` + (info.letters > 1 ? ` · letter ${info.letter} of ${info.letters}` : '');
+          this.say(!info.paused ? where[0].toUpperCase() + where.slice(1) : info.done >= info.total ? 'Written' : 'Next: ' + where, info);
+          this.dispatchEvent(new CustomEvent('anulekha-step', { bubbles: true, detail: info }));
+        },
+        onEnd: ok => {
+          if (this.p !== p) return;
+          this.p = null;
+          const again = this._again; this._again = false;
+          this.reset(ok && !again);
+          this.dispatchEvent(new CustomEvent('anulekha-end', { bubbles: true, detail: { ok } }));
+        },
+      });
+      if (p.stopped) { this.p = null; this.reset(false); return; }
+      this.say(stops ? 'Next: stroke 1' : 'Stroke 1');
+    }
+    act(what, auto) {
+      if (!auto) clearTimeout(this._auto);             // a press of the reader's own cancels a pending autoplay
+      const p = this.playing;
+      if (what === 'again') { if (p) { this._again = true; p.stop(); } else this.reset(false); return; }
+      if (what === 'play') {
+        if (!p) this.start(false);
+        else if (p.paused) { p.setStops(false); p.next(); }
+        else p.setStops(true);                       // pause: stop at the end of this stroke
+        this.say(this.querySelector('.anulekha-lcount').textContent);
+        return;
+      }
+      if (what === 'next') { if (!p) this.start(true); else { p.setStops(true); if (p.paused) p.next(); } return; }
+      if (what === 'back' && p) p.back();
+    }
+  }
+  // the ✎ pen's card: the syllable clicked, large, in an <anulekha-teach> that plays at once
+  let card = null;
+  function teachCard(at, text, fontEl) {
+    if (card) card.close();
+    const el = document.createElement('div');
+    el.className = 'anulekha-card'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', 'Writing ' + text);
+    el.innerHTML = '<button type="button" class="anulekha-card-x" aria-label="Close" title="Close (Esc)">×</button>';
+    const t = document.createElement('anulekha-teach');
+    t._font = fontEl;
+    t.setAttribute('text', text); t.setAttribute('size', 'min(10rem, 24vw)'); t.setAttribute('autoplay', '');
+    el.appendChild(t);
+    document.body.appendChild(el);
+    const place = () => {
+      const cw = el.offsetWidth, ch = el.offsetHeight;
+      const r = at ? at.getBoundingClientRect() : { left: innerWidth / 2, width: 0, top: innerHeight * 0.12 - 10, bottom: innerHeight * 0.12 - 10 };
+      el.style.left = Math.max(8, Math.min(r.left + r.width / 2 - cw / 2, innerWidth - cw - 8)) + 'px';
+      let top = r.bottom + 10;
+      if (top + ch > innerHeight - 8) top = Math.max(8, r.top - ch - 10);
+      el.style.top = top + 'px';
+    };
+    const outside = e => { if (!el.contains(e.target)) close(); };
+    // keys while the card is open: Esc closes it; Space / → the next part, ← back (not while typing, a button takes its Space)
+    const esc = e => {
+      if (e.key === 'Escape') { e.stopPropagation(); close(); return; }
+      if (e.ctrlKey || e.metaKey || e.altKey || t.contains(e.target)) return;      // (the element handles its own)
+      const x = e.target;
+      if (x && (x.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(x.tagName))) return;
+      if ((e.key === ' ' && !(x.closest && x.closest('button'))) || e.key === 'ArrowRight') { e.preventDefault(); e.stopPropagation(); t.act('next'); }
+      else if (e.key === 'ArrowLeft') { e.preventDefault(); e.stopPropagation(); t.act('back'); }
+    };
+    function close() {
+      el.remove(); if (ro) ro.disconnect();
+      document.removeEventListener('pointerdown', outside, true); document.removeEventListener('keydown', esc, true);
+      if (card && card.el === el) card = null;
+    }
+    el.querySelector('.anulekha-card-x').onclick = close;
+    const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(() => place()) : null;   // it grows as the font comes
+    if (ro) ro.observe(el);
+    setTimeout(() => { document.addEventListener('pointerdown', outside, true); document.addEventListener('keydown', esc, true); }, 0);
+    place();
+    card = { close, el };
+    return t;
+  }
+  // script API: Anulekha.teach(text, { at: an element or range to show it by (else centred), font: an anulekha-font })
+  A.teach = (text, o = {}) => teachCard(o.at || null, text, o.font || fontFor(document.body));
+
   customElements.define('anulekha-font', AnulekhaFont);
   customElements.define('anulekha-text', AnulekhaText);
   customElements.define('anulekha-controls', AnulekhaControls);
+  customElements.define('anulekha-teach', AnulekhaTeach);
 
   Object.assign(A, { stop, setPen, write: el => write(el) });
   Object.defineProperty(A, 'penOn', { get: () => state.pen, configurable: true });

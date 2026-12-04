@@ -35,7 +35,7 @@
   #letters h2 { margin: 18px 0 8px; }
   #letters h2 small { font-weight: 400; text-transform: none; letter-spacing: 0; }
   .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(64px, 1fr)); gap: 8px; }
-  .grid div { border: 1px solid var(--line); border-radius: 8px; background: var(--card); text-align: center; font-family: var(--font, system-ui), system-ui, sans-serif; font-size: 2rem; line-height: 1.9; }
+  .grid div { cursor: pointer; border: 1px solid var(--line); border-radius: 8px; background: var(--card); text-align: center; font-family: var(--font, system-ui), system-ui, sans-serif; font-size: 2rem; line-height: 1.9; }
   .note { color: var(--dim); font-size: 0.85rem; }
   .bad { color: var(--ink); font-weight: 600; }
   input[type="range"] { accent-color: var(--ink); }
@@ -64,14 +64,14 @@
       <button class="btn" id="reload" type="button" title="Build the package again (after saving fixes or hands in the editor)">Reload font</button>
     </div>
     <p class="note">The font as Export package would make it: the saved pen paths and fixes, and the project's hands (★ the Default). Save in the editor, then Reload font.
-      <b>Write</b> (W) writes your text; <b>✎</b> (E), then a click on any syllable or letter, writes just that one, enlarged.</p>
+      <b>Write</b> (W) writes your text; <b>✎</b> (E), then a click on any syllable or letter, shows just that one large, numbered stroke by stroke.</p>
 
     <anulekha-text id="sample" pen write="#output" exclude="textarea, h2, .note" unit=".grid div, .out" pen-exclude="h2">
       <h2>Your text</h2>
       <textarea id="input" spellcheck="false" placeholder="Type or paste text in the font's script"></textarea>
       <div class="out" id="output"></div>
 
-      <h2>Every letter with a pen path</h2>
+      <h2>Every letter with a pen path <small style="text-transform:none;letter-spacing:0">click one to see how it is written</small></h2>
       <div id="letters"></div>
     </anulekha-text>
   </div>
@@ -171,8 +171,20 @@
     };
     $('input').addEventListener('input', () => { render(); try { localStorage.setItem(key, $('input').value); } catch (e) { } });
     try { texts = await api('/' + enc(pid) + '/texts'); } catch (e) { texts = []; }
-    $('input').value = saved || sampleOf(script);
+    // ?text=…: that text (the editor's Teach ↗ sends a letter); &teach=1: it opens large, as the pen's card (learn=1: the same)
+    $('input').value = q.get('text') || saved || sampleOf(script);
     render(); showLetters();
+    // one letter large, numbered, written at once (<anulekha-teach> in a card): a click in the grid, ?teach=1
+    const teach = (text, at) => {
+      if (window.Anulekha && Anulekha.writing) Anulekha.stop();
+      if (text && window.Anulekha && Anulekha.teach) Anulekha.teach(text, { at, font: fontEl });
+    };
+    if (q.get('teach') || q.get('learn')) fontEl.ready().then(() => teach($('input').value.trim()));
+    $('letters').addEventListener('click', e => {
+      const cell = e.target.closest('.grid div');
+      if (!cell || (window.Anulekha && Anulekha.penOn)) return;      // (the pen opens it itself)
+      teach(cell.textContent, cell);
+    });
     $('size').oninput = () => document.documentElement.style.setProperty('--size', $('size').value + 'rem');
     try {
       texts.forEach((t, i) => { const o = document.createElement('option'); o.value = i; o.textContent = t.name.replace(/\.txt$/, '') + ` (${t.text.length} characters)`; $('texts').appendChild(o); });

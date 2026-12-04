@@ -113,7 +113,7 @@ function renderPanel() {
   const row = k => {
     if (k === 'flat' || k === 'response') {
       if (!free) return '';
-      const [label, tip] = k === 'flat' ? ['Flat nib', 'A broad, flat nib: the line thin along the nib, thick across it'] : ['Keep the start times', 'Ticked, as in the model: σ and μ change the strokes, so how much they overlap; unticked, each start waits for the stroke before it, so σ and μ act like a second Tempo'];
+      const [label, tip] = k === 'flat' ? ['Broad nib', 'A broad, flat nib: the line thin along the nib, thick across it (unticked: round, an even line)'] : ['Slowed strokes run into the next', 'Ticked, as in the model: the next movement starts as planned, so a slower one (Easing, Lag) overlaps it more; unticked, each movement waits for the one before, so Easing and Lag act like a slower speed'];
       return `<div class="row"><label class="ck" title="${esc(tip)}" style="grid-column:1/-1"><input type="checkbox" data-b="${k}" ${HAND[k] ? 'checked' : ''}> ${label}</label></div>`;
     }
     if (!shown(k)) return '';
@@ -125,8 +125,8 @@ function renderPanel() {
   };
   const isPreset = n => { const p = Object.assign({}, A.STYLE, A.PRESETS[n] || {}, { free }); return Object.keys(PARAMS).concat(['flat']).every(k => (p[k] === undefined || HAND[k] === undefined) ? true : Math.abs((+HAND[k]) - (+p[k])) < 1e-9); };
   $('panel').innerHTML = `<h2>The hand</h2>
-    <div class="seg kind"><button type="button" data-kind="0" class="${free ? '' : 'on'}" title="The pen traces the ideal line; only the speed changes">Font form</button><button type="button" data-kind="1" class="${free ? 'on' : ''}" title="The model draws the line itself; its shape follows the settings">Hand variant</button></div>
-    <div class="note">${free ? 'The model draws each shape: it was fitted to the ideal line in the default timing (Flow (bends) in its own), and every setting here moves it.' : 'The pen traces the ideal line exactly: only how fast changes.'}</div>
+    <div class="seg kind"><button type="button" data-kind="0" class="${free ? '' : 'on'}" title="The pen traces the ideal line; only the speed changes">Traced</button><button type="button" data-kind="1" class="${free ? 'on' : ''}" title="Freehand: the model draws the line itself; its shape follows the settings">Freehand</button></div>
+    <div class="note">${free ? 'The model draws each shape: it was fitted to the ideal line in the default timing (Flow at inflections in its own), and every setting here moves it.' : 'The pen traces the ideal line exactly: only how fast changes.'}</div>
     <div class="presets">${presets.map(n => `<button type="button" data-p="${esc(n)}" class="${isPreset(n) ? 'on' : ''}">${esc(n)}</button>`).join('')}</div>
     ${GROUPS.map(gr => {
       const main = gr.main.map(row).join(''), more = gr.more.map(row).join('');

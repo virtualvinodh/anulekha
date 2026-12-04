@@ -138,7 +138,10 @@ the files into a page of your own and paste this where the page should write:
 {snippet}
 
 The hand: {hand}. Readers can pick another from the controls' hand menu{hands}.
-Settings on <anulekha-controls>: hand="NAME", speed="2" (½ to 8), outline="font" | "hand" | "off".
+Settings on <anulekha-controls>: hand="NAME", speed="2" (½ to 8), outline="font" | "hand" | "off". With the pen (✎),
+a click on a letter shows it large, each stroke numbered where it starts. To show one letter so on a page of its own:
+
+    <anulekha-teach size="12rem">LETTER</anulekha-teach>     (lines="off": no ruled lines; autoplay: writes it at once)
 
 Anulekha (anulekha/) is free software under the GNU GPL, version 3 or later (anulekha/LICENSE).
 HarfBuzz (harfbuzz/) is harfbuzzjs, under its own licence (harfbuzz/LICENSE).

@@ -90,6 +90,17 @@
   box-shadow: 0 1px 4px rgba(0,0,0,0.18); }
 .ikd-hover:hover { background: var(--ikd-fg, var(--ink, #222)); color: var(--ikd-bg, var(--paper, #fff)); }
 @media print { .ikd-hover, .ikd-pop, .ikd-bar, .ikd-layer { display: none !important; } }
+.ikd-learn { transition: opacity 0.4s; }
+.ikd-learn .mk { opacity: 0.45; transition: opacity 0.25s; }
+.ikd-learn.all .mk { opacity: 0.75; }
+.ikd-learn .mk.now, .ikd-learn .mk.on { opacity: 1; }
+.ikd-learn .mk.done { opacity: 0; }
+.ikd-learn .mk .ring { fill: Canvas; fill-opacity: 0.6; stroke: currentColor; transition: fill 0.15s, fill-opacity 0.15s; }
+.ikd-learn .mk.on .ring { fill: currentColor; fill-opacity: 1; }
+.ikd-learn .mk text { fill: currentColor; font-family: system-ui, sans-serif; font-weight: 700; text-anchor: middle; dominant-baseline: central; }
+.ikd-learn .mk.on text { fill: Canvas; }
+.ikd-learn .mk .chev { fill: none; stroke: currentColor; stroke-linecap: round; stroke-linejoin: round; }
+.ikd-learn .air { fill: none; stroke: currentColor; opacity: 0.55; stroke-linecap: round; transition: opacity 0.25s; }
 `;
   let cssDone = false;
   function injectCss() {
@@ -1641,7 +1652,17 @@
         fades.forEach(f => f.ink.setAttribute('opacity', 1));
         pen.remove();
       }
-      return { total: t, update, showUntil, settle, prims, pen };
+      // Learn: when the pen gets to s along a stroke's drawn line, and where its parts (its up and down strokes) are on it
+      function timeAt(it, s) {
+        let lo = it.t0, hi = it.t1;
+        for (let k = 0; k < 40 && hi - lo > 0.5; k++) { const mid = (lo + hi) / 2; if (lengthAt(it, mid) < s) lo = mid; else hi = mid; }
+        return hi;
+      }
+      const partsOf = it => it.dot ? [{ s0: 0, s1: it.total }] : it.parts.map(pa => {
+        const f = it.free ? it.total / it.fontTotal : 1;
+        return { s0: pa.s0 * f, s1: Math.min(it.total, (pa.s0 + pa.L) * f) };
+      });
+      return { total: t, update, showUntil, settle, prims, pen, items: strokes, airs, timeAt, partsOf, pointOn: (it, s) => pointAt(it.P, it.c, s) };
     }
 
     // ---- a player: writes text into an svg, one line at a time (a line's animation is only
@@ -2161,7 +2182,137 @@
     }
     const hideHand = root => { if (handViews.has(root)) handViews.get(root).remove(); };
 
+    // ---- a letter's plan, still (<anulekha-teach> before and after it is written): the letter faint (drawn: written), its parts
+    // numbered with arrows and the dotted pen lifts (planOf), all shown; the text underneath invisible. Redrawn when its size
+    // changes. -> { remove() }
+    function plan(root, opts = {}) {
+      const layer = html('div', 'ikd-layer ikd-planview');
+      const prevPos = root.style.position;
+      if (getComputedStyle(root).position === 'static') root.style.position = 'relative';
+      root.appendChild(layer);
+      const hl = HL ? new Highlight() : null, name = 'ikd-plan-' + (++maskSeq), style = html('style', '', document.head);
+      style.textContent = `::highlight(${name}) { color: transparent; }`;
+      if (hl) HLR.set(name, hl);
+      let done = false, t = 0, gen = 0;
+      const skipSel = DROP_SEL + ', .ikd-layer' + (opts.exclude ? ', ' + opts.exclude : '');
+      async function draw() {
+        const my = ++gen;
+        await ready();
+        if (done || my !== gen) return;
+        layer.textContent = ''; if (hl) hl.clear();
+        const o = layer.getBoundingClientRect();
+        textRuns(root, opts).filter(r => !r.plain).forEach(run => segmentsOf(run).forEach(sg => {
+          if (sg.plain) return;
+          sg.ranges = sg.pieces.map(pc => range(pc.node, pc.start, pc.end));
+          const rects = sg.ranges.flatMap(rectsOf);
+          if (!rects.length) return;
+          const el0 = sg.pieces[0].node.parentElement, cs = getComputedStyle(el0), k = (parseFloat(cs.fontSize) || 16) / upem;
+          const lo = Math.min(...rects.map(x => x.left)), hi = Math.max(...rects.map(x => x.right)), r0 = rectsOf(sg.ranges[0])[0];
+          const { shaped } = fitShape(sg, root, skipSel, hi - lo, k);
+          if (!shaped || !shaped.pls.length) return;
+          const svg = el('svg', { width: 1, height: 1, 'aria-hidden': 'true' }, layer);
+          svg.style.cssText = `position:absolute;left:${r0.left - o.left}px;top:${r0.top + r0.height * asc / (asc + desc) - o.top}px;overflow:visible;color:${cs.color}`;
+          const g = el('g', { transform: `scale(${k})` }, svg);
+          shaped.pls[0].gap = 0;
+          const rv = reveal(g, shaped.pls, { ghost: !opts.drawn });
+          if (opts.drawn) { rv.update(rv.total + 1); rv.settle(); } else { rv.update(0); rv.pen.remove(); }
+          const P = planOf(g, rv, k);
+          P.marks.classList.add('all');
+          P.els.forEach(x => { x.mk.setAttribute('visibility', 'visible'); if (x.air) x.air.setAttribute('visibility', 'visible'); });
+          if (hl) sg.ranges.forEach(x => hl.add(x));
+        }));
+      }
+      const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(() => { clearTimeout(t); t = setTimeout(draw, 120); }) : null;
+      if (ro) ro.observe(root);
+      function remove() {
+        if (done) return;
+        done = true; gen++; clearTimeout(t);
+        if (ro) ro.disconnect();
+        if (hl) HLR.delete(name);
+        style.remove(); layer.remove(); root.style.position = prevPos;
+      }
+      draw();
+      return { remove, refresh: draw };
+    }
+    // the font's lines for a ruled guide (<anulekha-teach lines>): ascender, letter height, baseline, descender, in font
+    // units. The letter height: the median top of the letters with pen paths in the block of 128 of text's first character
+    // (a Tamil font's Latin capitals would put it too high for Tamil), else of all of them
+    const ruled = {};
+    function lines(text) {
+      const c = text ? text.codePointAt(0) >> 7 : -1;
+      if (!ruled[c]) {
+        const all = Object.values(data.glyphs).filter(g => g.cp && g.p && g.b);
+        const mine = all.filter(g => [].concat(g.cp).some(x => x >> 7 === c));
+        const tops = (mine.length >= 5 ? mine : all).map(g => g.b[3]).sort((a, b) => a - b);
+        ruled[c] = { upem, asc, desc, height: tops.length ? tops[tops.length >> 1] : 0.5 * upem };
+      }
+      return ruled[c];
+    }
+
     let inline = null;                          // one inline player at a time
+    // A letter's plan, as a copybook shows it (Learn, <anulekha-teach>): each stroke cut into its parts (its up and down
+    // strokes, the analysis's primitives; one under PART_MIN widths joins the one before), numbered through the letter where
+    // they start, with an arrow along each, and a dotted line for each pen lift. g: the svg group the reveal rv was drawn in,
+    // at scale k (px per font unit). -> { steps: [{ it, li, num, first, s0, tEnd }], els: [{ mk, air }], letters, per, marks }
+    const PART_MIN = 0.8;
+    function planOf(g, rv, k) {
+      const items = rv.items.slice().sort((a, b) => a.t0 - b.t0), keys = [], steps = [];
+      const r = Math.max(9 / k, 0.06 * upem), marks = el('g', { class: 'ikd-learn' }, g);
+      const P = (it, p) => [it.gx + p[0], it.gy - p[1]];
+      const count = {};
+      items.forEach((it, si) => {
+        const key = it.gx + ',' + it.gy;
+        let li = keys.indexOf(key); if (li < 0) { keys.push(key); li = keys.length - 1; }
+        const parts = [];
+        rv.partsOf(it).forEach(pa => {
+          if (parts.length && pa.s1 - pa.s0 < PART_MIN * it.w) parts[parts.length - 1].s1 = pa.s1;
+          else if (!parts.length || pa.s1 - pa.s0 >= 1e-6) parts.push(Object.assign({}, pa));
+        });
+        if (parts.length > 1 && parts[0].s1 - parts[0].s0 < PART_MIN * it.w) { parts[1].s0 = parts[0].s0; parts.shift(); }
+        parts.forEach((pa, pi) => {
+          count[li] = (count[li] || 0) + 1;
+          steps.push({ it, li, num: count[li], first: pi === 0, s0: pa.s0, s1: pa.s1, tEnd: pi === parts.length - 1 ? it.t1 : rv.timeAt(it, pa.s1) });
+        });
+      });
+      // each part: a hollow ring with its number on the line where it starts, a chevron on the line after it pointing the way
+      // to go. A ring that would cover an earlier one of its letter (a part starting where the one before ended) slides along
+      // its own line until clear, so every number shows in the plan
+      const ringAt = (it, s) => P(it, rv.pointOn(it, Math.max(0, Math.min(it.total, s))));
+      const geo = [];
+      steps.forEach((st, i) => {
+        const it = st.it, w = st.num > 9 ? 1.35 * r : r;
+        let s0 = st.s0, c = ringAt(it, s0);
+        const clash = q => geo.some((x, j) => steps[j].li === st.li && Math.hypot(x.c[0] - q[0], x.c[1] - q[1]) < x.w + w + 0.15 * r);
+        if (!it.dot) for (let t = 0; t < 40 && clash(c) && s0 + 0.25 * r < st.s1 - 2.5 * r; t++) { s0 += 0.25 * r; c = ringAt(it, s0); }
+        // the chevron: just past the ring, turned along the line there
+        const sc = Math.min(st.s1, s0 + w + 1.0 * r), q = ringAt(it, sc), q2 = ringAt(it, Math.min(it.total, sc + 0.5 * r)), q1 = ringAt(it, sc - 0.5 * r);
+        const n = Math.hypot(q2[0] - q1[0], q2[1] - q1[1]), d = n > 1e-6 ? [(q2[0] - q1[0]) / n, (q2[1] - q1[1]) / n] : [1, 0];
+        geo.push({ c, w, q, d });
+      });
+      const els = steps.map((st, i) => {
+        const it = st.it, { c, w, q, d } = geo[i];
+        const mk = el('g', { class: 'mk', visibility: 'hidden' }, marks);
+        if (w > r) el('rect', { class: 'ring', x: c[0] - w, y: c[1] - r, width: 2 * w, height: 2 * r, rx: r, 'stroke-width': 0.14 * r }, mk);
+        else el('circle', { class: 'ring', cx: c[0], cy: c[1], r, 'stroke-width': 0.14 * r }, mk);
+        const tx = el('text', { x: c[0], y: c[1], 'font-size': 1.15 * r }, mk); tx.textContent = st.num;
+        if (!it.dot) {
+          const h = 0.7 * r, o = 0.55 * h, nx = -d[1], ny = d[0], tip = [q[0] + d[0] * 0.5 * h, q[1] + d[1] * 0.5 * h];
+          el('path', { class: 'chev', 'stroke-width': 0.22 * r,
+            d: `M${tip[0] - d[0] * h + nx * o},${tip[1] - d[1] * h + ny * o}L${tip[0]},${tip[1]}L${tip[0] - d[0] * h - nx * o},${tip[1] - d[1] * h - ny * o}` }, mk);
+        }
+        let air = null;
+        if (st.first && i) {                 // the way through the air from the stroke before (a pen lift), to the ring's edge
+          const e = steps[i - 1].it, from = P(e, e.P[e.P.length - 1]), dx = c[0] - from[0], dy = c[1] - from[1], dd = Math.hypot(dx, dy);
+          if (dd > 1.2 * r) {
+            const to = [c[0] - dx / dd * w * 1.05, c[1] - dy / dd * w * 1.05];
+            air = el('path', { class: 'air', d: `M${from[0]},${from[1]}L${to[0]},${to[1]}`, 'stroke-width': 0.3 * r, 'stroke-dasharray': `${0.45 * r} ${0.85 * r}`, visibility: 'hidden' }, marks);
+          }
+        }
+        return { mk, air };
+      });
+      const per = {}; steps.forEach(st => { per[st.li] = (per[st.li] || 0) + 1; });
+      return { steps, els, letters: keys.length, per, marks };
+    }
     function playInline(root, opts = {}) {
       if (inline) inline.stop();
       hideHand(root);                            // the still hand makes way for the writing
@@ -2204,6 +2355,68 @@
         while (hidden.length) { const [p, c] = hidden.pop(); p.style.color = c; }
       };
       let raf = 0, ri = -1, segs = [], si = 0, cur = null, elapsed = 0, last = null, prevY = null, prevSeen = true;
+      // Learn (opts.learn): one stroke at a time, as a teacher shows a script. The pen stops at the end of each
+      // stroke (player.next() writes the next, player.back() takes one away, player.learnOff() writes the rest);
+      // the letter being written shows where each of its strokes starts, numbered, with an arrow (copybook marks),
+      // and, at a stop, the way the pen goes through the air to the next. opts.onStep({ stroke, strokes, letter,
+      // letters, done, text }) after each change. Per segment (a word): s.L = { items, letterOf, numOf, marks }
+      // opts.stops false: the plan shown and the pen following it without stopping (<anulekha-teach>'s Play);
+      // player.setStops(on) switches while it writes
+      const learn = { on: !!opts.learn, done: 0, stops: opts.stops !== false };
+      player.setStops = on => { learn.stops = !!on; };
+      // Each stroke is cut into its parts (its up and down strokes, the analysis's primitives; one under PART_MIN widths
+      // joins the one before), numbered through the letter: a step is a part. The letter's whole plan (every number,
+      // arrow and the dotted way through the air between its strokes) shows faint when it comes up, the step being or to
+      // be written solid.
+      function learnSetup(s) {
+        if (!learn.on || s.plain || !s.rv.items) return;
+        const g = s.svg.firstChild, k = parseFloat(/scale\(([^)]+)\)/.exec(g.getAttribute('transform'))[1]) || 1;
+        s.L = planOf(g, s.rv, k);
+        learn.done = 0;
+      }
+      // the letter's plan, faint; the step being or to be written solid; its way through the air solid at a stop
+      function learnMarks(s, stopped) {
+        if (!s || !s.L) return;
+        const L = s.L, n = L.steps.length, i = Math.min(learn.done, n - 1), li = L.steps[i].li;
+        // written parts fade; the next one (at a stop) dark, its ring hollow; the one being written filled
+        L.els.forEach((x, j) => {
+          const mine = L.steps[j].li === li, now = j === i && learn.done < n, done = j < learn.done;
+          x.mk.setAttribute('visibility', mine ? 'visible' : 'hidden');
+          x.mk.classList.toggle('now', now && stopped);
+          x.mk.classList.toggle('on', now && !stopped);
+          x.mk.classList.toggle('done', done);
+          if (x.air) { x.air.setAttribute('visibility', mine ? 'visible' : 'hidden'); x.air.style.opacity = done ? '0' : now && stopped ? '' : '0.25'; }
+        });
+      }
+      function learnInfo() {
+        const s = cur, L = s && s.L;
+        if (!L) return null;
+        const n = L.steps.length, i = Math.min(learn.done, n - 1), st = L.steps[i];
+        return { stroke: st.num, strokes: L.per[st.li], letter: st.li + 1, letters: L.letters,
+                 done: learn.done, total: n, text: s.text, paused: player.paused };
+      }
+      const learnTell = () => { if (opts.onStep) opts.onStep(learnInfo()); };
+      // the time the pen stops at next in this segment (the end of the stroke being written), or null: run on
+      const learnStop = () => (learn.on && learn.stops && cur && cur.L && learn.done < cur.L.steps.length ? cur.L.steps[learn.done].tEnd : null);
+      player.next = () => {
+        if (!learn.on || player.stopped || !player.paused) return;
+        if (cur && cur.L) learnMarks(cur, false);
+        player.paused = false; learnTell();
+      };
+      // one stroke back in this word (from a stop: the last one written taken away; while writing: the one being written)
+      player.back = () => {
+        if (!learn.on || player.stopped || !cur || !cur.L) return;
+        if (player.paused) learn.done = Math.max(0, learn.done - 1);
+        const L = cur.L;
+        elapsed = learn.done ? L.steps[learn.done - 1].tEnd : 0;
+        player.paused = true; cur.rv.update(Math.max(0, elapsed)); learnMarks(cur, true); learnTell();
+      };
+      player.learnOff = () => {
+        learn.on = false;
+        segs.concat(kept, cur ? [cur] : []).forEach(x => { if (x && x.L) x.L.marks.remove(); });
+        player.paused = false; if (opts.onStep) opts.onStep(null);
+      };
+      player.learning = () => learn.on;
       // where a segment's origin is, relative to the layer (re-measured on scroll / resize)
       function place(s) {
         const r = rectsOf(s.ranges[0])[0];
@@ -2259,10 +2472,13 @@
         const gap = (prevY === null ? 0 : Math.abs(s.rect.top - prevY) > 2 ? GAP.line : GAP.space) * hand.pauses;
         prevY = s.rect.top;
         elapsed = -gap;
+        learnSetup(s);
+        if (s.L) { learnMarks(s, false); setTimeout(learnTell, 0); }
         return true;
       }
       function endSeg(s) {
         if (s.plain) return;
+        if (s.L) { s.L.marks.remove(); s.L = null; }
         if (free && s.svg) { s.rv.settle(); kept.push(s); }   // the hand stays, the font stays hidden
         else { if (s.svg) s.svg.remove(); unhide(s); }
         player.stats.written++;
@@ -2325,6 +2541,7 @@
         if (cur && !cur.plain) { if (cur.svg) cur.svg.remove(); unhide(cur); }
         if (guideView) guideView.remove();
         if (inline === player) inline = null;
+        if (opts.onStep && learn.on) opts.onStep(null);
         let cleaned = false;
         const cleanup = () => {
           if (cleaned) return;
@@ -2364,6 +2581,17 @@
           if (player.stopped) return;
           if (last !== null && !player.paused) elapsed += Math.min(t - last, 100) * player.speed;
           last = t;
+          if (learn.on && !learn.stops && cur && cur.L) {      // following the plan without stopping: the next number lights up
+            let moved = false;
+            while (learn.done < cur.L.steps.length && elapsed >= cur.L.steps[learn.done].tEnd) { learn.done++; moved = true; }
+            if (moved) { learnMarks(cur, false); learnTell(); }
+          }
+          const stopAt = learnStop();
+          if (stopAt !== null && elapsed >= stopAt && !player.paused) {     // Learn: the stroke is written; wait for Next
+            elapsed = stopAt; player.paused = true; learn.done++;          // (done: strokes written; the marks show the next)
+            cur.rv.update(Math.max(0, elapsed)); learnMarks(cur, true);
+            learnTell();
+          }
           cur.rv.update(Math.max(0, elapsed));
           if (elapsed >= cur.rv.total + 60 && !next()) { finish(true); return; }
           raf = requestAnimationFrame(tick);
@@ -2486,7 +2714,7 @@
     return {
       data, upem, GAP, ready, glyph, outlineOf, edgesOf, strokePoints, cumLen, segmentStroke, strokesFor, checkPath,
       layout, reveal, write, playOver, playInline, popover, closePopover, attachHover, textOf, hasScript, hasTigalari: hasScript,
-      units, joinUnits, syllableAt, showHand, hideHand,
+      units, joinUnits, syllableAt, showHand, hideHand, plan, lines,
       get style() { return hand; },
       setStyle(st) { hand = handStyle(st); },
     };

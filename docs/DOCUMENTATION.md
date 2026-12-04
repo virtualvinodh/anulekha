@@ -90,8 +90,7 @@ Latin, Greek and Cyrillic, else Latin. Save in the editor, then Reload font.
 
 **On a page** (the elements): `<anulekha-font … hands="hands.json" presets>` offers hands (the
 editor's Export hands file; `presets`: the library's Fluent, Careful, Unsteady, Measured too), and
-`<anulekha-controls>` then has a hand menu beside the speed: Default, then **Font form** and **Hand
-variants**. Picking a variant shows the text in the hand, still, in place of the font (the text stays
+`<anulekha-controls>` then has a hand menu beside the speed: Default, then **Traced** and **Freehand**. Picking a variant shows the text in the hand, still, in place of the font (the text stays
 underneath for selecting and copying), drawn a few words at a time, those on screen first, with a
 thin bar along the controls for how far it is (event `anulekha-show-progress`); a hand drawn once
 comes back quickly. Writing in a variant draws the model's pen line and leaves the text in the hand.
@@ -107,36 +106,36 @@ for a file; `build_demo.py … --hands FILE` builds one in.
 click one to use it, ✎ to rename, × to delete, ☆ / ★ to make it the Default of pages made from the
 project (one at a time; none: the library's default hand); Export hands / Import… move them between projects as
 a file. Each tab has its own hands (a font-form hand keeps only its speed settings; a variant every
-setting and `free: true`); ★ only on font-form hands. Keep the start times is not part of a hand.
+setting and `free: true`); ★ only on traced hands. "When strokes slow" is not part of a hand.
 Saved in `anulekha.json` (`hands`).
 
-**Keep the start times** (a tick box, on by default): as in the model, when each stroke starts
-comes from Tempo and Flow, and σ and μ change only the strokes, so they change how much the strokes
-overlap (off: each start waits for the changed stroke before it, and σ and μ act like a second
-tempo; the default hand is the same either way; Hand variants only). The settings are in three groups, by
-what they change (measured: a variant's line and its timing with each setting changed alone): **Speed**
-(Tempo, Pen-up time, Pauses; in font form also New movement at and Pieces): the timing only, the letter stays
-the same; **Speed and shape** (Flow smooth / corners, σ, μ, Variation; under More: Flow at cusps,
-at junctions and at bends (where a hand variant's line is cut only so the model can draw it in arcs, as in the
-middle of an S), linked to those two until set apart, Bigger takes longer,
-Keep the start times; σ and μ each have a link: closed, up- and down-strokes share the value; click it and each
-has its own): timing that also moves a variant's line, as overlapping strokes
-round the corners; **Shape** (Curvature, Tilt, Slant, Shakiness, Retrace loop; under More: Landing, Hooks, Smooth joins,
-Corners from): the line itself, the timing as it was; **Pen** (hand variants: Pen width, Flat nib, Nib angle,
-Thinnest): what the line is drawn with: round (an even line, 1.15 × the font's stroke width by default) or a flat
-nib held at an angle, thin along it and thick across it, its ink the area it sweeps. Font form shows Speed only; the letter panel's overrides
-use the same groups. Each value can be typed (click it: Enter, Esc, ↑ / ↓ a step, Shift ten), past the slider's
-range up to what is accepted. The ranges are one table, `settings.json` in the package (the server's check and
-the sliders): the slider covers the useful part (measured: the letter within about 1–1.5 stroke widths of the font,
-the timing within about ×2), the accepted range a little beyond; tempo, μ, pen-up time and
-curvature slide on a ratio scale; each setting's tooltip gives its reason. Variants have Tilt (every direction turned), Slant
-(a lean, like italics) and Retrace loop (where the pen goes straight back over a line, as at the foot of
-Y's stem, it comes back beside it instead: a loop on the side away from where the pen goes next, crossing over to it as in a cursive l, or with Loop: open, on that
-side, a hairpin opening into what follows, as in a quick print h; per letter too; it shows
-open from about 1.3 stroke widths), Landing (after a pen lift the next stroke lands off by a share of the distance
-the pen moved in the air, partly on in the writing direction: a hurried B comes out like 13) and Hooks (the pen leaves
-and meets the paper still moving, so a stroke's end bends towards the next stroke, and between letters of a word towards
-the next letter). A letter can also time some of its joins itself, as part of how it is
+**Two kinds of hand: Traced and Freehand** (called font form and hand variants in the code, the notes and older
+versions). Traced: the pen follows the font's own line, only the speed changes. Freehand: a model of a moving hand draws
+the letter itself, and every setting applies.
+
+The settings are in five tabs (a Traced hand has only Speed), each value with its unit, typed or slid (click a value: Enter,
+Esc, ↑ / ↓ a step, Shift ten), past the slider's range up to what is accepted:
+
+| Tab | Setting (the model's term, where it is one) | What it does |
+|---|---|---|
+| **Speed** | Time per stroke (Tempo) | how long a stroke of 300 font units takes: higher is slower |
+| | Pauses · Air time | between letters, syllables, words and lines · the pen lifted, moving to the next stroke |
+| | Extra time for long strokes | how much more time a long stroke gets (0: all the same time; 1: the same speed) |
+| | Slow down at turns over · Hesitation | Traced only: where the pen slows and starts a new movement (the drawing shows the turn) · each movement broken into pieces |
+| **Flow** | Flow at curves / corners / reversals / junctions / inflections | how early the next movement starts at each kind of join: high, the pen carries through and joins round; low, it slows, nearly stopping at corners (reversals, junctions and inflections follow curves or corners until set apart) |
+| | Easing (σ) · Lag (μ) | how each movement ends (snappy ↔ gentle) · how long it lingers past its planned time; each can be set apart for the downward movements (the link) |
+| | When strokes slow | run into the next (as in the model: slower strokes overlap more, joins round) or push later (they only slow the writing) |
+| **Form** | Slant · Rotate · Roundness | the letter leans (a shear) · turns · its bends tighter or rounder |
+| | Sharp corners at turns over | where a join stays a sharp corner |
+| | Retrace loops · Loop style · Hooks | where the pen goes back over a line, a loop this many widths wide, crossed (as in a cursive l) or open (a hairpin) · stroke ends bend toward the next stroke |
+| | Advanced: Smooth joins (fit) | how the model is fitted to the font: true to its line ↔ smooth joins |
+| **Irregularity** | Variation · Shakiness · Landing error | every letter a little different · a small wobble at every join · after a pen lift the next stroke lands off its place (a hurried B like 13) |
+| **Pen** | Nib (round / broad) · Nib width · Nib angle · Hairline | an even line, or a broad nib thin along it and thick across it |
+
+The letter panel's overrides use the same tabs. The ranges are one table, `settings.json` in the package (the server's
+check and the sliders): the slider covers the useful part (measured: the letter within about 1–1.5 stroke widths of the
+font, the timing within about ×2), the accepted range a little beyond; each setting's tooltip says what it does and, for
+the model's own, its name there (σ, μ, θ). A letter can also time some of its joins itself, as part of how it is
 written, in every hand: in the workspace's speed profile (P) click a join's marker and pick Carry through, Short
 pause or Full stop, or drag it (left: the next movement starts earlier, right: later). A pause goes by the hand's
 Tempo, so a fast hand pauses briefly, and the letter keeps its shape. It is saved with the glyph's fix
@@ -326,8 +325,28 @@ In a page:
 ```
 
 Write writes the text where it stands (click a word to jump there); with the ✎ pen, a click on a
-syllable writes it enlarged. Keys W and E; theme with `--anulekha-controls-bg` / `-fg`. See
-`demo/` (`python3 demo/build_demo.py FONT DUCTUS_JSON`, then serve the repository and open `/demo/`).
+syllable opens a card with it large, written at once at half speed with its plan (as `<anulekha-teach>` below; Esc or a click
+outside closes it). Keys W and E; theme with `--anulekha-controls-bg` / `-fg` (the card: `--anulekha-card-bg` / `-fg`).
+
+**Teach** (`<anulekha-teach>`, a letter as a copybook teaches it):
+
+```html
+<anulekha-teach size="12rem">அ</anulekha-teach>        <!-- or text="அ"; font="name" picks the anulekha-font -->
+```
+
+It shows the letter (or syllable) large, with its plan, over ruled lines (ascender, letter height, baseline, descender;
+the letter height measured on the font's letters of the same script). Each stroke is taken in its parts (where the pen
+turns from going down to going up: the up and down strokes of the ductus), and each part has a hollow ring with its number
+on the line where it starts and a chevron on the line after it, pointing the way to go; a dotted line shows each pen lift.
+It waits. **▶ Play** writes it following the numbers: the ring of the part being written fills, and fades once the part
+is written (Pause stops at the end of that part, then Write the rest). **Next ▶** (Space or →) writes one part at a time,
+the next one's ring dark; **◀** (←) takes one back; **↺** shows the plan again. Written, it stays with its numbers. A counter
+says where it is ("Next: stroke 2 of 6"), read out by screen readers. Attributes: `size` (any CSS length, default 12rem),
+`speed` (default 0.5), `lines="off"` (no ruled lines), `autoplay` (plays once when ready), `font`. Events `anulekha-step`, `anulekha-end`. It writes in the font's current hand, Traced or Freehand.
+In Try it a click on a letter in the grid opens it so, and the editor's letter preview has **Teach ↗** (the letter in Try
+it); from a script, `Anulekha.teach(text, {at, font})` opens the card.
+
+See `demo/` (`python3 demo/build_demo.py FONT DUCTUS_JSON`, then serve the repository and open `/demo/`).
 The Ikshu Tulu-Tigalari test page uses these elements for all its Write rows and its pen.
 
 ### The playground

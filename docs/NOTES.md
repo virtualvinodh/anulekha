@@ -661,6 +661,54 @@ where sigmaDown / peakDown is 0; the editor turns them into values when hands co
 hands with the owner's own multipliers, with and without variation, identical as multipliers and as values; up
 changed: 948 down-strokes unchanged. Pages need this library for hands with sigmaDown / peakDown (an older one draws them linked).
 `duOwnDraw` refreshes "This letter only" when the hand changes.
+**Names and tabs** (2026-12-03; the owner: "we have to simplify them a lot", then their tabs, reviewed by a type designer, a
+typographer and a writing-systems enthusiast, all three independently: Freehand not Handwritten, junctions not
+crossings, no "Drag", Hairline, the randomness in one tab; the owner: Flow, Easing): labels only, the stored keys stay.
+Traced = font form, Freehand = hand variant (the code, these notes and the data keep the old words). Tabs (`HAND_GROUPS`,
+`handGroupsHTML` with a tab bar, `wireHandTabs`, localStorage `anulekha.handTab`; Traced: Speed alone, no bar): Speed
+(tempo Time per stroke, pauses, lift Air time, sizeLaw Extra time for long strokes, cutDeg Slow down at turns over, split
+Hesitation), Flow (ovSmooth/ovSharp/ovCusp/ovJunction/ovBend Flow at curves/corners/reversals/junctions/inflections, sigma
+Easing, peak Lag, their downward, response as a choice "When strokes slow: Run into the next / Push later"), Form (slant,
+tilt Rotate, curve Roundness, cornerDeg Sharp corners at turns over, loop Retrace loops, loopSide Loop style crossed /
+open, hooks; Advanced: joinSmooth Smooth joins (fit)), Irregularity (variation, shake Shakiness, landing Landing error),
+Pen (flat as a choice Nib: Round / Broad, penWidth Nib width, nibAngle, nibThin Hairline). `choiceRow` for the two choices;
+`turnIcon` draws the turn beside the two angle settings. pen-demo's PARAMS / GROUPS (playground, motion page) the same;
+the motion page's maths tab keeps σ, μ, Tempo in its formulas. Page controls: the hand menu's headings Traced / Freehand,
+the outline menu Font / Hand / None. Not done (the writing-systems reviewer's ideas): delayed strokes (dots, marks,
+headstroke after the word), teaching playback, right-to-left, other instruments, stroke-order variants, a headline guide.
+**Learn → Teach** (2026-12-03 / 04). Learn (from the writing-systems reviewer's "teaching playback"; the owner named it)
+first ran in the page's own text: `<anulekha-controls learn>`, one part at a time at text size. The owner (2026-12-04):
+"not usable at all" (the marks crowd small letters; a whole text part by part is slow), so it was **removed from the page
+controls**, Try it and the site kit (a `learn` attribute is ignored) and replaced by **Teach**, one letter large; the
+machinery stays in writer.js for it. The motion page's B's keep their own (pen-demo `view.play(speed, from, until)`),
+renamed Step.
+- writer.js `playInline(opts.learn, opts.stops, opts.onStep)`: per segment `learnSetup` -> `planOf(g, rv, k)`: the reveal's
+  `items` by t0, letters by placement (gx, gy); a step is a **part**, the stroke's primitives (`rv.partsOf`: its up / down
+  strokes; under PART_MIN 0.8 w joined to the one before), ending at `rv.timeAt(it, s)`, numbered through the letter. Marks
+  in a `g.ikd-learn`: a **hollow ring** (Canvas at 0.6 inside, so the line shows) with the number, centred **on the line**
+  where the part starts (two digits: a pill), and a **chevron on the line** just past it; a dotted air path from the stroke
+  before to the ring's edge; r = max(9 px, 0.06 em). A ring that would cover an earlier ring of its letter slides along its
+  own line (0.25 r steps, ≤ 2.5 r short of the part's end): the owner chose on-line rings + chevrons after a report (numbers
+  on the line at text size were bad UX, at teach size the tracing apps' convention); I had proposed stacking shared starts,
+  sliding was kept so the still plan shows every number. `learnMarks`: written parts fade (`done`), the next at a stop dark
+  and hollow (`now`), the one being written filled (`on`); the plan view (`plan()`) marks all with `.all`. The tick stops at
+  `learnStop()` (stops on); `next()`, `back()` (within the word), `learnOff()`, `setStops(on)`, `learning()`.
+- elements.js `AnulekhaTeach` (`<anulekha-teach size speed lines="off" autoplay font text>`; the owner: the pen's click
+  should write "the individual letter like very big and in half speed with number…", `<anulekha teach a>`, "show the plan
+  and wait", "ruled lines as an option which is on by default"): `W.plan(letter)` (writer.js `plan(root, {drawn})`: a still
+  layer per segment, `reveal(..., {ghost})` at 0, or drawn to the end + settle, all marks shown, the text hidden by a
+  highlight, redrawn on resize), ruled lines from `W.lines(text)` (asc, desc, upem, height = median top of the glyphs with
+  paths in the text's 128-block, ≥ 5, else all: Noto Sans Tamil's Latin capitals put it too high for அ), baseline from the
+  text's range rect. Play = `playInline(letter, {learn, stops: false, speed 0.5, seek: false, follow: false})`, Pause =
+  `setStops(true)` (stops at this part's end, then Write the rest); Next = `stops: true`; ↺ the plan; onEnd -> the plan drawn
+  ("Written"). Any press cancels a pending autoplay. Keys on the element (focusable) and, for the card, on the document.
+- The ✎ pen: `teachCard` (in place of `W.popover`, still in the API): a fixed `.anulekha-card` under / over the syllable
+  (re-placed by a ResizeObserver: it grows as the font comes), a teach at min(10rem, 24vw) with autoplay; Esc (capture, the
+  pen stays on) or a click outside closes. `Anulekha.teach(text, {at, font})` opens it from a script: Try it's grid click,
+  `?teach=1` (`learn=1` too: the editor's **Teach ↗**, `hp-learn`).
+- Checked on Try it (Tamil, Ikshu: plan, Next, Back, Play to the end, ↺, pen card, grid card kept in view, keys; no console
+  errors). Ikshu letters of 5–9 parts read clearly; the dotted circle's composites (40+ parts) are crowded however marked.
+  Not done: Back across words (in the engine).
 **Setting ranges** (2026-11-30; before: picked by eye, two lists that disagreed): `settings.json` (package data)
 is the one table: hard (server's `HANDWRITING`, derived), span (the slider), step, log, scale / unit / prefix /
 words, why. Measured with a sweep (scratch `sweep.js`: 80 Ikshu strokes, a variant, each setting alone; the
