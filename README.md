@@ -60,7 +60,8 @@ folder as `anulekha serve FOLDER`.
 4. **Set the hand** in the Handwriting panel: speed, pauses, and with a hand variant how the hand shapes
    the letters. Save it; a page names the hand it writes in (or uses the library's Default). **The playground** (`/playground`) writes simple
    shapes (lines, curves, corners, retraces, one you draw) with any settings, to see what each one does.
-5. **Try it ↗** writes any text you type. **Put on a site…** makes a folder to upload; **Export package**
+5. **Try it ↗** writes any text you type; **Teach ↗** is a copybook, each letter large with its strokes numbered,
+   written slowly or one stroke at a time. **Put on a site…** makes a folder to upload; **Export package**
    makes the `.anulekha` file alone.
 
 ## On a web page

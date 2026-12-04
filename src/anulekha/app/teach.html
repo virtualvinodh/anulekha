@@ -1,0 +1,302 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Teach a font · Anulekha</title>
+<!-- A copybook for the font open in the editor: one letter (or syllable) large in <anulekha-teach>, the plan
+     numbered stroke by stroke, waiting; written at half speed or one stroke at a time; every letter of the font to pick
+     from. The font's package from the server (as Export package would make it), like Try it.
+     /teach?project=ID&font=ID[&text=அ] (the editor's "Teach ↗"). -->
+<style>
+  :root {
+    color-scheme: light;
+    --paper: #f7f7f7; --card: #ffffff; --line: #e2e2e2; --ink: #111111; --dim: #8a8a8a; --accent: #111111; --accent-ink: #ffffff; --hover: #efefef;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) { color-scheme: dark; --paper: #121212; --card: #1b1b1b; --line: #2e2e2e; --ink: #ececec; --dim: #8e8e8e; --accent: #ececec; --accent-ink: #121212; --hover: #242424; }
+  }
+  :root[data-theme="dark"] { color-scheme: dark; --paper: #121212; --card: #1b1b1b; --line: #2e2e2e; --ink: #ececec; --dim: #8e8e8e; --accent: #ececec; --accent-ink: #121212; --hover: #242424; }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  body { margin: 0; background: var(--paper); color: var(--ink); font: 15px/1.5 system-ui, -apple-system, sans-serif; }
+  header { display: flex; align-items: center; gap: 14px; padding: 12px 20px; border-bottom: 1px solid var(--line); background: var(--card); flex-wrap: wrap; }
+  header h1 { font-size: 1.15rem; margin: 0; }
+  header h1 small { font-weight: 400; color: var(--dim); font-size: 0.95rem; }
+  header a { color: var(--ink); }
+  main { max-width: 1100px; margin: 0 auto; padding: 18px 16px 80px; }
+  h2 { font-size: 0.75rem; letter-spacing: 0.06em; text-transform: uppercase; color: var(--dim); margin: 26px 0 8px; }
+  h2 small { font-weight: 400; text-transform: none; letter-spacing: 0; }
+  .btn, select, input[type="text"] { font: inherit; font-size: 0.85rem; padding: 6px 11px; border-radius: 7px; border: 1px solid var(--line); background: var(--card); color: var(--ink); }
+  .btn, select { cursor: pointer; }
+  .btn:hover:not(:disabled) { border-color: var(--ink); }
+  .btn:disabled { opacity: 0.4; cursor: default; }
+  .note { color: var(--dim); font-size: 0.85rem; }
+  .bad { color: var(--ink); font-weight: 600; }
+  input[type="range"], input[type="checkbox"] { accent-color: var(--ink); }
+  label.opt { display: inline-flex; align-items: center; gap: 6px; font-size: 0.85rem; color: var(--dim); }
+  .pick { display: grid; gap: 10px; max-width: 460px; }
+
+  /* the stage: the letter large, its plan; the letters before and after */
+  .opts { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; margin-bottom: 12px; }
+  .opts input[type="text"] { width: 12em; font-family: var(--font, system-ui), system-ui, sans-serif; font-size: 1.1rem; padding: 4px 10px; }
+  .stage { position: relative; background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 18px 64px 16px; display: flex; flex-direction: column; align-items: center; min-height: 340px; }
+  .stage anulekha-teach { --anulekha-controls-bg: var(--accent); --anulekha-controls-fg: var(--accent-ink); max-width: 100%; }
+  .stage .step { position: absolute; top: 50%; transform: translateY(-50%); width: 40px; height: 64px; border-radius: 10px; border: 1px solid var(--line); background: var(--card);
+    color: var(--ink); font-size: 1.1rem; cursor: pointer; }
+  .stage .step:hover:not(:disabled) { border-color: var(--ink); }
+  .stage .step:disabled { opacity: 0.3; cursor: default; }
+  .stage .prev { left: 12px; } .stage .next { right: 12px; }
+  .seg { display: inline-flex; } .seg .btn { border-radius: 0; } .seg .btn:first-child { border-radius: 7px 0 0 7px; } .seg .btn:last-child { border-radius: 0 7px 7px 0; border-left: 0; }
+  .seg .btn[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+  .sheetlist { flex: 1; } .sheetlist input { flex: 1; min-width: 12em; width: auto !important; }
+  #sheet { --anulekha-controls-bg: var(--accent); --anulekha-controls-fg: var(--accent-ink); --anulekha-sheet-bg: var(--card); --anulekha-sheet-line: var(--line); font-family: var(--font, system-ui); }
+  code { font-size: 0.8rem; background: var(--card); border: 1px solid var(--line); border-radius: 5px; padding: 2px 6px; word-break: break-all; }
+  .which { margin-top: 6px; color: var(--dim); font-size: 0.85rem; min-height: 1.3em; text-align: center; }
+  .which b { color: var(--ink); font-weight: 600; font-family: var(--font, system-ui), system-ui, sans-serif; font-size: 1.05rem; }
+
+  /* every letter */
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(58px, 1fr)); gap: 6px; }
+  .grid button { cursor: pointer; border: 1px solid var(--line); border-radius: 8px; background: var(--card); color: var(--ink); text-align: center;
+    font-family: var(--font, system-ui), system-ui, sans-serif; font-size: 1.8rem; line-height: 1.9; padding: 0; }
+  .grid button:hover { background: var(--hover); }
+  .grid button[aria-current="true"] { border-color: var(--ink); box-shadow: inset 0 0 0 1px var(--ink); }
+</style>
+</head>
+<body>
+<header>
+  <h1>Teach a font <small id="what"></small></h1>
+  <span style="flex:1"></span>
+  <a id="try" href="/try">Try it</a>
+  <a id="back" href="/">Back to the editor</a>
+</header>
+<main>
+  <!-- no project / font in the address: pick one -->
+  <div id="picker" hidden>
+    <h2>Which font</h2>
+    <div class="pick"><select id="pick-font"></select><button class="btn" id="pick-go" type="button">Open</button></div>
+  </div>
+
+  <div id="page" hidden>
+    <div class="opts">
+      <span class="seg" role="group" aria-label="View"><button type="button" class="btn" id="v-one" aria-pressed="true">One letter</button><button type="button" class="btn" id="v-sheet" aria-pressed="false">Sheet</button></span>
+      <label class="opt">Hand <select id="hand" title="The hand that writes: Traced follows the font; Freehand, a model of the hand, draws it"></select></label>
+      <label class="opt">Speed <select id="speed"><option value="0.25">¼×</option><option value="0.5" selected>½×</option><option value="1">1×</option></select></label>
+      <label class="opt">Size <input type="range" id="size" min="6" max="22" step="0.5" value="13"></label>
+      <label class="opt"><input type="checkbox" id="lines" checked> Ruled lines</label>
+      <label class="opt" id="o-write">Write <input type="text" id="custom" spellcheck="false" placeholder="a letter or syllable" title="Any letter, syllable or short word, shaped by the font (Enter)"></label>
+    </div>
+    <div class="stage" id="stage">
+      <button type="button" class="step prev" id="prev" title="The letter before ([)" aria-label="The letter before">‹</button>
+      <div id="slot"></div>
+      <div class="which" id="which"></div>
+      <button type="button" class="step next" id="next" title="The letter after (])" aria-label="The letter after">›</button>
+    </div>
+    <div id="sheetview" hidden>
+      <div class="opts"><label class="opt sheetlist">Letters <input type="text" id="sheet-letters" spellcheck="false" title="The letters of the sheet, apart by spaces (syllables too); a click on a letter below adds or removes it"></label>
+        <button type="button" class="btn" id="sheet-script" title="Every letter of this script">All of the script</button></div>
+      <anulekha-sheet id="sheet" font="teach"></anulekha-sheet>
+      <p class="note">On a page of your own: <code id="sheet-code"></code> <button type="button" class="btn" id="sheet-copy">Copy</button></p>
+    </div>
+    <p class="note" id="help">Each stroke is numbered where it starts, its arrow showing the way. <b>Play</b> writes it at the speed set;
+      <b>Next</b> (Space or →) one stroke at a time, <b>◀</b> (←) back; <b>↺</b> the plan again. [ and ] go to the letter before
+      and after. In the font's saved pen paths and fixes and the project's hands (save in the editor, then reload).</p>
+    <div id="letters"></div>
+  </div>
+  <p class="note" id="status">Loading…</p>
+</main>
+
+<script>
+  try { const t = localStorage.getItem('anulekha-theme'); if (t === 'dark' || t === 'light') document.documentElement.dataset.theme = t; } catch (e) { }
+</script>
+<script type="module">
+  (async () => {
+    const $ = id => document.getElementById(id), enc = encodeURIComponent;
+    const q = new URLSearchParams(location.search), pid = q.get('project'), fid = q.get('font');
+    const status = (t, bad) => { $('status').textContent = t; $('status').className = 'note' + (bad ? ' bad' : ''); };
+    const api = async p => { const r = await fetch('/api/projects' + p); const j = await r.json(); if (!r.ok) throw new Error(j.error || r.status); return j; };
+
+    // ---- no font chosen: the fonts to pick from
+    if (!pid || !fid) {
+      $('picker').hidden = false;
+      try {
+        const sel = $('pick-font'); sel.textContent = '';
+        for (const p of await api('')) if (p.font) sel.add(new Option(p.name, `${enc(p.id)}|${enc(p.font)}`));
+        if (!sel.options.length) sel.add(new Option('No fonts yet'));
+        $('pick-go').onclick = () => { const [a, b] = sel.value.split('|'); location.search = `?project=${a}&font=${b}`; };
+        status(sel.value.includes('|') ? '' : 'No fonts yet: add one in the editor.');
+      } catch (e) { status('Could not list the fonts: ' + e.message, true); }
+      return;
+    }
+
+    // ---- the font, as Try it loads it
+    $('what').textContent = pid;
+    api('/' + enc(pid)).then(p => { $('what').textContent = p.name; document.title = `${p.name} · Teach a font · Anulekha`; }, () => {});
+    $('back').href = `/#/p/${enc(pid)}/f/${enc(fid)}`;
+    $('try').href = `/try?project=${enc(pid)}&font=${enc(fid)}`;
+    const FAMILY = 'AnulekhaTeach';
+    document.documentElement.style.setProperty('--font', `"${FAMILY}"`);
+    const fontEl = document.createElement('anulekha-font');
+    Object.entries({ name: 'teach', package: `/api/projects/${enc(pid)}/fonts/${enc(fid)}/package`, register: FAMILY, family: FAMILY,
+                     harfbuzz: '/lib/harfbuzz/index.mjs', presets: '' }).forEach(([k, v]) => fontEl.setAttribute(k, v));
+    document.body.prepend(fontEl);
+    const load = src => new Promise((ok, no) => { const s = document.createElement('script'); s.src = src + '?v=' + Date.now(); s.onload = ok; s.onerror = no; document.head.appendChild(s); });
+    try { await load('/lib/writer.js'); await load('/lib/elements.js'); }
+    catch (e) { status('Could not load the library from the server.', true); return; }
+    await customElements.whenDefined('anulekha-font');
+    status('Building the package…');
+    let data = null;
+    try { data = await fontEl.load(); } catch (e) { status('No package: ' + (e.message || e) + ' (has the font been computed? Compute in the editor first.)', true); return; }
+    if (!data) { status('No package for this font: compute its pen paths in the editor first.', true); return; }
+    await fontEl.ready();
+    $('page').hidden = false;
+
+    // ---- every letter with a pen path, grouped by Unicode script (as in Try it); the font's own script first
+    const NAMES = ['Latin', 'Greek', 'Cyrillic', 'Armenian', 'Hebrew', 'Arabic', 'Syriac', 'Thaana', 'Nko', 'Devanagari', 'Bengali', 'Gurmukhi',
+      'Gujarati', 'Oriya', 'Tamil', 'Telugu', 'Kannada', 'Malayalam', 'Sinhala', 'Thai', 'Lao', 'Tibetan', 'Myanmar', 'Georgian', 'Hangul', 'Ethiopic',
+      'Cherokee', 'Khmer', 'Mongolian', 'Han', 'Hiragana', 'Katakana', 'Grantha', 'Tulu_Tigalari', 'Brahmi', 'Kharoshthi', 'Sharada', 'Siddham',
+      'Modi', 'Tirhuta', 'Newa', 'Takri', 'Khojki', 'Mahajani', 'Kaithi', 'Syloti_Nagri', 'Saurashtra', 'Chakma', 'Limbu', 'Lepcha', 'Tai_Tham',
+      'Javanese', 'Balinese', 'Sundanese', 'Batak', 'Buginese', 'Cham', 'Meetei_Mayek', 'Ol_Chiki', 'Adlam', 'Vai', 'Bamum', 'Tifinagh',
+      'Canadian_Aboriginal', 'Runic', 'Ogham', 'Coptic', 'Gothic'];
+    const RX = NAMES.map(n => { try { return [n, new RegExp(`\\p{Script=${n}}`, 'u')]; } catch (e) { return null; } }).filter(Boolean);
+    const groupOf = ch => /\p{Script=Inherited}/u.test(ch) ? 'Combining marks' : /\p{Script=Common}/u.test(ch) ? 'Common (digits, punctuation, symbols)'
+      : /\p{Script=Unknown}/u.test(ch) ? 'Other (private use)' : (RX.find(([, x]) => x.test(ch)) || ['U+' + (ch.codePointAt(0) >> 7 << 7).toString(16).toUpperCase().padStart(4, '0') + ' block'])[0];
+    const groups = {};
+    [...(data.letters || '')].forEach(ch => { const k = groupOf(ch); (groups[k] = groups[k] || []).push(ch); });
+    const minor = k => /^(Common|Combining|Other)/.test(k);
+    const named = (fid + ' ' + ((fontEl.manifest || {}).family || '')).toLowerCase().replace(/[\s_-]/g, '');
+    const order = Object.keys(groups).sort((a, b) => (minor(a) - minor(b))
+      || (named.includes(b.toLowerCase().replace(/_/g, '')) - named.includes(a.toLowerCase().replace(/_/g, '')))
+      || groups[b].length - groups[a].length);
+    // within a script, as a copybook would: the characters Unicode names LETTER first (Tamil's ஃ is a sign), in code order
+    let NAME = {};
+    try { NAME = await (await fetch('/lib/unicode-names?c=' + enc(data.letters || ''))).json(); } catch (e) { }
+    const isLetter = c => NAME[c] ? / LETTER /.test(' ' + NAME[c] + ' ') : /\p{L}/u.test(c);
+    order.forEach(k => groups[k].sort((a, b) => (isLetter(b) - isLetter(a)) || a.codePointAt(0) - b.codePointAt(0)));
+    const ALL = order.flatMap(k => groups[k]);
+    const esc = s => s.replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+    $('letters').innerHTML = order.map(k => `<h2>${esc(k.replace(/_/g, ' '))} <small>${groups[k].length}</small></h2>
+      <div class="grid">${groups[k].map(ch => `<button type="button" data-ch="${esc(ch)}">${esc(ch)}</button>`).join('')}</div>`).join('');
+    if (!ALL.length) { status('This font has no letters with pen paths yet.', true); return; }
+
+    // ---- the hand menu: Traced / Freehand, each with its Default first (the library's own, presets, the project's)
+    const KEY = `anulekha-teach.${pid}/${fid}`;
+    const mem = (() => { try { return JSON.parse(localStorage.getItem(KEY) || '{}'); } catch (e) { return {}; } })();
+    const remember = () => { try { localStorage.setItem(KEY, JSON.stringify(mem)); } catch (e) { } };
+    const hands = fontEl.handList, sel = $('hand');
+    [['Traced', h => !h.settings.free], ['Freehand', h => h.settings.free === true]].forEach(([head, of]) => {
+      const g = document.createElement('optgroup'); g.label = head;
+      hands.filter(of).forEach(h => g.appendChild(new Option(fontEl.handLabel(h.name, false), h.name)));
+      if (g.children.length) sel.appendChild(g);
+    });
+    if (mem.hand && hands.some(h => h.name === mem.hand)) fontEl.setHand(mem.hand);
+    sel.value = fontEl.hand;
+    if (mem.speed) $('speed').value = mem.speed;
+    if (mem.size) $('size').value = mem.size;
+    if (mem.lines === false) $('lines').checked = false;
+
+    // ---- the stage: one <anulekha-teach>, made again for each letter or setting
+    let text = null;
+    const cp = s => [...s].map(c => 'U+' + c.codePointAt(0).toString(16).toUpperCase().padStart(4, '0')).join(' ');
+    // shown still, its plan waiting: the reader starts it (Play, Next, Space)
+    const show = (t, { keep = false } = {}) => {
+      t = (t || '').trim();
+      if (!t) return;
+      if (window.Anulekha && Anulekha.writing) Anulekha.stop();
+      text = t;
+      const el = document.createElement('anulekha-teach');
+      el._font = fontEl;
+      el.setAttribute('text', t);
+      el.setAttribute('size', $('size').value + 'rem');
+      el.setAttribute('speed', $('speed').value);
+      if (!$('lines').checked) el.setAttribute('lines', 'off');
+      $('slot').replaceChildren(el);
+      const i = ALL.indexOf(t);
+      const nm = [...t].length === 1 && NAME[t] ? ' · ' + esc(NAME[t].toLowerCase()) : '';
+      $('which').innerHTML = `<b>${esc(t)}</b> · ${cp(t)}${nm}` + (i >= 0 ? ` · ${i + 1} of ${ALL.length}` : '');
+      $('prev').disabled = i <= 0; $('next').disabled = i < 0 || i >= ALL.length - 1;
+      document.querySelectorAll('.grid button').forEach(b => b.setAttribute('aria-current', b.dataset.ch === t ? 'true' : 'false'));
+      if (!keep) {
+        mem.text = t; remember();
+        const u = new URL(location.href); u.searchParams.set('text', t); history.replaceState(null, '', u);
+      }
+    };
+    const step = d => { const i = ALL.indexOf(text); if (i >= 0 && ALL[i + d]) show(ALL[i + d]); };
+    $('prev').onclick = () => step(-1);
+    $('next').onclick = () => step(1);
+    $('letters').addEventListener('click', e => {
+      const b = e.target.closest('.grid button');
+      if (!b) return;
+      if (view === 'sheet') {                              // in or out of the sheet
+        const L = sheetList(), i = L.indexOf(b.dataset.ch);
+        if (i >= 0) L.splice(i, 1); else L.push(b.dataset.ch);
+        setSheet(L); return;
+      }
+      show(b.dataset.ch);
+      $('stage').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    });
+
+    // ---- the sheet: <anulekha-sheet>, a list of letters side by side, each with its plan and its own buttons
+    let view = mem.view === 'sheet' ? 'sheet' : 'one';
+    const sheetList = () => $('sheet-letters').value.trim().split(/\s+/).filter(Boolean);
+    const scriptLetters = t => { const k = order.find(k => groups[k].includes(t)) || order[0]; return groups[k].filter(isLetter); };
+    const sheetAttrs = () => {
+      const sh = $('sheet');
+      sh.setAttribute('size', (+$('size').value * 0.7).toFixed(1) + 'rem');
+      sh.setAttribute('speed', $('speed').value);
+      if ($('lines').checked) sh.removeAttribute('lines'); else sh.setAttribute('lines', 'off');
+    };
+    const setSheet = (L, { build = true } = {}) => {
+      $('sheet-letters').value = L.join(' ');
+      mem.sheet = L; remember();
+      const sh = $('sheet');
+      if (window.Anulekha && Anulekha.writing) Anulekha.stop();
+      if (build) { sheetAttrs(); sh.letters = L; }
+      $('sheet-code').textContent = `<anulekha-sheet font="NAME" letters="${L.join(' ')}"></anulekha-sheet>`;
+      document.querySelectorAll('.grid button').forEach(b => b.setAttribute('aria-current', view === 'sheet' ? String(L.includes(b.dataset.ch)) : String(b.dataset.ch === text)));
+    };
+    const setView = v => {
+      view = v; mem.view = v; remember();
+      $('v-one').setAttribute('aria-pressed', String(v === 'one')); $('v-sheet').setAttribute('aria-pressed', String(v === 'sheet'));
+      $('stage').hidden = v === 'sheet'; $('o-write').hidden = v === 'sheet'; $('sheetview').hidden = v !== 'sheet';
+      $('help').innerHTML = v === 'sheet'
+        ? 'Each letter with its own buttons: <b>▶</b> writes it, <b>◀</b> / <b>Next ▶</b> one stroke at a time (Space, → and ← on the letter in focus), <b>↺</b> its plan again. A click on a letter below adds or removes it.'
+        : HELP;
+      if (v === 'sheet') { if (!$('sheet').children.length) setSheet(mem.sheet && mem.sheet.length ? mem.sheet : scriptLetters(text)); else setSheet(sheetList(), { build: false }); }
+      else if (text) show(text, { keep: true });
+    };
+    const HELP = $('help').innerHTML;
+    $('v-one').onclick = () => setView('one');
+    $('v-sheet').onclick = () => setView('sheet');
+    $('sheet-letters').addEventListener('change', () => setSheet(sheetList()));
+    $('sheet-script').onclick = () => setSheet(scriptLetters(sheetList()[0] || text));
+    $('sheet-copy').onclick = () => { navigator.clipboard && navigator.clipboard.writeText($('sheet-code').textContent); $('sheet-copy').textContent = 'Copied'; setTimeout(() => { $('sheet-copy').textContent = 'Copy'; }, 1200); };
+    $('custom').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); show($('custom').value); } });
+    // a setting changed: the same letter again
+    const again = () => { mem.hand = fontEl.hand; mem.speed = $('speed').value; mem.size = $('size').value; mem.lines = $('lines').checked; remember();
+      if (view === 'sheet') setSheet(sheetList()); else if (text) show(text, { keep: true }); };
+    sel.onchange = () => { fontEl.setHand(sel.value); again(); };
+    $('speed').onchange = again; $('lines').onchange = again;
+    let sizeT = 0; $('size').oninput = () => { clearTimeout(sizeT); sizeT = setTimeout(again, 150); };
+    // keys anywhere on the page (not while typing): [ ] the letter before / after; Space, ←, → to the card
+    document.addEventListener('keydown', e => {
+      const x = e.target;
+      if (e.ctrlKey || e.metaKey || e.altKey || (x && (x.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(x.tagName)))) return;
+      if (view === 'sheet') return;
+      if (e.key === '[') { e.preventDefault(); step(-1); return; }
+      if (e.key === ']') { e.preventDefault(); step(1); return; }
+      const t = $('slot').firstElementChild;
+      if (!t || t.contains(x)) return;                      // (the element handles its own)
+      if ((e.key === ' ' && !(x && x.closest && x.closest('button'))) || e.key === 'ArrowRight') { e.preventDefault(); t.act('next'); }
+      else if (e.key === 'ArrowLeft') { e.preventDefault(); t.act('back'); }
+    });
+
+    const first = q.get('text') || mem.text;
+    show(first && first.trim() ? first : ALL[0], { keep: !q.get('text') && !mem.text });
+    if (first && ALL.indexOf(first.trim()) < 0) $('custom').value = first.trim();
+    if (view === 'sheet') setView('sheet');
+    status(`${ALL.length} letters with a pen path · ${hands.length} hands.`);
+  })();
+</script>
+</body>
+</html>

@@ -47,6 +47,7 @@
 <header>
   <h1>Try a font <small id="what"></small></h1>
   <span style="flex:1"></span>
+  <a id="teach" href="/teach">Teach</a>
   <a id="back" href="/">Back to the editor</a>
 </header>
 <main>
@@ -105,6 +106,7 @@
     $('what').textContent = pid;
     api('/' + enc(pid)).then(p => { $('what').textContent = p.fonts.length > 1 ? `${p.name} › ${fid}` : p.name; }, () => {});
     $('back').href = `/#/p/${enc(pid)}/f/${enc(fid)}`;
+    $('teach').href = `/teach?project=${enc(pid)}&font=${enc(fid)}`;
     document.title = `${fid} · Try a font · Anulekha`;
     const FAMILY = 'AnulekhaTry';
     document.documentElement.style.setProperty('--font', `"${FAMILY}"`);

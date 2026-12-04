@@ -729,12 +729,32 @@ renamed Step.
 - The ✎ pen: `teachCard` (in place of `W.popover`, still in the API): a fixed `.anulekha-card` under / over the syllable
   (re-placed by a ResizeObserver: it grows as the font comes), a teach at min(10rem, 24vw) with autoplay; Esc (capture, the
   pen stays on) or a click outside closes. `Anulekha.teach(text, {at, font})` opens it from a script: Try it's grid click,
-  `?teach=1` (`learn=1` too: the editor's **Teach ↗**, `hp-learn`), the site kit's page (each letter of its lists a
+  `?teach=1` (`learn=1` too), the site kit's page (each letter of its lists a
   `<span>`, a small script on the page: a click with the pen off -> `Anulekha.teach`; checked on a Tamil kit: card,
   Write still writes the spans, with the pen one card only).
 - Checked on Try it (Tamil, Ikshu: plan, Next, Back, Play to the end, ↺, pen card, grid card kept in view, keys; no console
   errors). Ikshu letters of 5–9 parts read clearly; the dotted circle's composites (40+ parts) are crowded however marked.
   Not done: Back across words (in the engine).
+- **The Teach page** (2026-12-04; the owner: "a demo page for anulekha learn cards … just like try it, for writing"):
+  `app/teach.html` at `/teach?project=&font=[&text=]` (server route; the editor's toolbar **Teach ↗** `#teach-font`, the
+  letter preview's `hp-learn` with `&text=`, Try it's header). The package as Try it loads it; one `<anulekha-teach>` in a
+  stage (`show(text)`: made again for every letter or setting change; never autoplays (the owner: the plan waits for
+  Play / Next / Space)), ‹ › / [ ] through `ALL` (scripts as Try it groups them, the font's own first, Common / Combining / Other
+  last; within each, characters named LETTER first by code point: `GET /lib/unicode-names?c=…` -> {char: name}, so Tamil
+  starts அ, not ஃ), the grid below (`aria-current` on the one shown), Write = any text (shaped). Hand select from
+  `fontEl.handList` (optgroups Traced / Freehand, full names: a closed select shows "Default freehand"), Speed ¼ ½ 1, Size,
+  Ruled lines: localStorage `anulekha-teach.P/F` with the last letter; `?text=` kept in the address. Keys on the page:
+  Space / → / ← to the element unless typing. Checked (scratch Tamil): order அ ஆ இ…, Play to Written, Freehand plan
+  6 strokes, Space / → / ←, க்ஷ typed (10 strokes), reload keeps letter / hand / lines, the picker; no console errors.
+- **`<anulekha-sheet>`** (2026-12-04; the owner: "big letters with path shown, each with their own buttons to play … I
+  should give it a list of letters to show as a grid"): elements.js `AnulekhaSheet`, `letters` (spaces apart, else
+  graphemes by `Intl.Segmenter`; or its text), one `<anulekha-teach compact>` per letter (`_font` passed), flex-wrap;
+  `size` default 9rem (6rem crowded the rings), `speed`, `lines`; attribute changes rebuild. `compact` on a teach: icon-only
+  Play (aria-label kept), the count as `.anulekha-teach-count` under the bar. One plays at a time for free (`playInline`
+  stops the inline before; its onEnd resets that card). Teach page: view One letter / Sheet (`setView`, `mem.view`),
+  Letters box (`mem.sheet`), All of the script (its LETTERs), grid clicks toggle, size = slider × 0.7 rem, the snippet +
+  Copy. Checked (8791, Tamil): 35 cards, all plans in 0.3 s; a card's Next stops another's Play (back to its plan);
+  list edits, toggles, reload keeps view and list; no console errors.
 **Setting ranges** (2026-11-30; before: picked by eye, two lists that disagreed): `settings.json` (package data)
 is the one table: hard (server's `HANDWRITING`, derived), span (the slider), step, log, scale / unit / prefix /
 words, why. Measured with a sweep (scratch `sweep.js`: 80 Ikshu strokes, a variant, each setting alone; the

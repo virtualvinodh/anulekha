@@ -967,6 +967,7 @@ async function showFont(pid, fid) {
       <span style="flex:1"></span>
       <span class="note as-note" id="as-note" hidden></span><button class="btn" id="saveall" hidden></button><button class="btn" id="upd-open" title="A new version of this font (more glyphs, improved ones): its file replaces this one; Compute redoes only what changed and carries your fixes over to the changed letters">Update font…</button><input type="file" id="upd-pick" accept=".ttf,.otf,.zip" hidden><button class="btn" id="hist-open" title="Earlier versions of this font's fixes, kept by the project: restore one">History…</button>
       <a class="btn" id="try-font" target="_blank" rel="noopener" title="A sample page: type text and watch this font written, as a page would show it (saved fixes and hands)">Try it ↗</a>
+      <a class="btn" id="teach-font" target="_blank" rel="noopener" title="A copybook: each letter large, its strokes numbered, written slowly or one stroke at a time (saved fixes and hands)">Teach ↗</a>
       <a class="btn" id="export-pkg" title="One file for web pages: this font, its pen paths and the project's hands">Export package</a>
       <button class="btn" id="embed-open" type="button" title="A page that writes this font, ready to upload, and the snippet for a page of your own">Put on a site…</button>
     </div>
@@ -981,7 +982,7 @@ async function showFont(pid, fid) {
     <aside id="letter" aria-label="This letter">
       <div class="lp-head"><div><h3 id="lp-name">No letter picked</h3><div class="note" id="lp-chars">Below: the first letter of the grid. Click one to see it written and to change it alone; double-click to open it in the workspace.</div></div>
         <button class="btn" id="lp-open" title="Trace it, split it, edit its skeleton (or double-click the letter)" disabled>Workspace ↗</button></div>
-      <div class="row" style="justify-content:space-between"><span class="note" id="hp-name"></span><span class="row" style="gap:6px"><span class="pspeed" title="Playback speed"></span><a class="btn" id="hp-learn" target="_blank" rel="noopener" hidden title="Teach: this letter large in Try it, each stroke numbered where it starts, written at once or one stroke at a time (Next). In the page's Default hand">Teach ↗</a><button class="btn" id="hp-play">▶ Play</button></span></div>
+      <div class="row" style="justify-content:space-between"><span class="note" id="hp-name"></span><span class="row" style="gap:6px"><span class="pspeed" title="Playback speed"></span><a class="btn" id="hp-learn" target="_blank" rel="noopener" hidden title="Teach: this letter large on the Teach page, each stroke numbered where it starts, written slowly or one stroke at a time (Next)">Teach ↗</a><button class="btn" id="hp-play">▶ Play</button></span></div>
       <svg id="hp-glyph" role="img" aria-label="The letter, written"></svg>
       <div id="hp-attempts" hidden></div>
       <svg id="hp-speed" role="img" aria-label="Its speed over time"></svg>
@@ -1007,6 +1008,7 @@ async function showFont(pid, fid) {
   $('compute').onclick = () => (rankChanged() ? applyHabits() : startCompute());
   $('compute-more').onclick = () => togglePop($('compute-more'), $('rank-pop'));
   $('try-font').href = `/try?project=${enc(pid)}&font=${enc(fid)}`;
+  $('teach-font').href = `/teach?project=${enc(pid)}&font=${enc(fid)}`;
   $('export-pkg').href = `/api/projects/${enc(pid)}/fonts/${enc(fid)}/package`;
   $('export-pkg').setAttribute('download', `${fid}.anulekha`);
   $('embed-open').onclick = openEmbed;
@@ -2804,7 +2806,7 @@ function handPreview(play) {
   const charsOf = n => GLYPH[n] && GLYPH[n].unicodes.length ? String.fromCodePoint(GLYPH[n].unicodes[0]) : '', u = DU[name];
   const chars = !u.pt ? charsOf(name) : u.kd === 'syllable' ? name : (u.pt.every(([g]) => charsOf(g)) ? u.pt.map(([g]) => charsOf(g)).join('') : '');
   $('hp-learn').hidden = !chars;
-  if (chars) $('hp-learn').href = `/try?project=${enc(view.pid)}&font=${enc(view.fid)}&text=${enc(chars)}&teach=1`;
+  if (chars) $('hp-learn').href = `/teach?project=${enc(view.pid)}&font=${enc(view.fid)}&text=${enc(chars)}`;
   $('hp-name').innerHTML = (DU[name].pt ? unitLabelHTML(name) : esc(name)) + (HAND.preview ? '' : ' (click a letter to see it)');
   const g = duGraph(name, (duEff(name) || {}).splits || []), w = g.w, [x0, y0, x1, y1] = g.b, pad = 1.2 * w;
   svg.setAttribute('viewBox', `${x0 - pad} ${-(y1 + pad)} ${x1 - x0 + 2 * pad} ${y1 - y0 + 2 * pad}`);

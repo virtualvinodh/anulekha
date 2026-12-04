@@ -89,6 +89,15 @@ a pen path, grouped by Unicode script (most letters first; then Common: digits a
 marks). The sample line is in the font's own script: the one named in the font's name, else the largest other than
 Latin, Greek and Cyrillic, else Latin. Save in the editor, then Reload font.
 
+**Teach ↗** (beside Try it; also in the letter preview, for that letter) opens a copybook for the font,
+`/teach?project=ID&font=ID[&text=…]`: one letter large in `<anulekha-teach>` (its plan, each stroke numbered where it
+starts, on ruled lines, waiting for the reader), Play at the speed set, Next / ◀ one stroke at a time, ‹ › (or [ and ]) the letter before and
+after, every letter below grouped by script (the letters Unicode names LETTER first, in code order, so a script's
+alphabet runs in order), or any letter, syllable or short word typed in Write. Hand (Traced / Freehand), Speed (¼×–1×),
+Size and Ruled lines are remembered per font in the browser, and the letter is in the address, so it can be linked.
+**Sheet** (beside One letter) shows a list of letters as an `<anulekha-sheet>`: every letter of the script at first,
+the list edited in Letters or by clicking letters below (in / out), with the snippet for a page of your own.
+
 **On a page** (the elements): `<anulekha-font … hands="hands.json" presets>` offers hands (the
 editor's Export hands file; `presets`: the library's Fluent, Careful, Unsteady, Measured too), and
 `<anulekha-controls>` then has a hand menu beside the speed: Default, then **Traced** and **Freehand**. Picking a variant shows the text in the hand, still, in place of the font (the text stays
@@ -347,8 +356,13 @@ is written (Pause stops at the end of that part, then Write the rest). **Next �
 the next one's ring dark; **◀** (←) takes one back; **↺** shows the plan again. Written, it stays with its numbers. A counter
 says where it is ("Next: stroke 2 of 6"), read out by screen readers. Attributes: `size` (any CSS length, default 12rem),
 `speed` (default 0.5), `lines="off"` (no ruled lines), `autoplay` (plays once when ready), `font`. Events `anulekha-step`, `anulekha-end`. It writes in the font's current hand, Traced or Freehand.
-In Try it a click on a letter in the grid opens it so, and the editor's letter preview has **Teach ↗** (the letter in Try
-it); from a script, `Anulekha.teach(text, {at, font})` opens the card.
+**A sheet of letters**: `<anulekha-sheet font="f" letters="அ ஆ இ ஈ"></anulekha-sheet>` lays out each letter of the list
+(apart by spaces, so syllables too: `letters="கா கி கீ"`; without spaces, one per character) in its own `<anulekha-teach>`,
+side by side and wrapping: each shows its plan and has its own small bar (▶, ◀, Next ▶, ↺, the count under it); one
+plays at a time. `size` (default 9rem), `speed`, `lines="off"` go to every letter; `.letters = [...]` changes the list.
+Theme: `--anulekha-sheet-gap`, `--anulekha-sheet-bg`, `--anulekha-sheet-line`. One `<anulekha-teach compact>` has the small bar too.
+
+In Try it a click on a letter in the grid opens it so; the editor's **Teach ↗** opens the Teach page (above); from a script, `Anulekha.teach(text, {at, font})` opens the card.
 
 See `demo/` (`python3 demo/build_demo.py FONT DUCTUS_JSON`, then serve the repository and open `/demo/`).
 The Ikshu Tulu-Tigalari test page uses these elements for all its Write rows and its pen.

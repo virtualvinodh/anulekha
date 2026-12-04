@@ -4,6 +4,17 @@ Changes to how Anulekha behaves: what changed, why, how, and what was measured. 
 Pages carry their own copy of the library (`writer.js`, `elements.js`), so a page gets a change only
 when it is rebuilt or its copy replaced.
 
+## 2026-12-04 · A Teach page: a copybook for the font
+
+**Before.** A letter could be taught large only in a card: the ✎ pen's, or a click on Try it's letter grid; the editor's
+Teach ↗ opened Try it with the letter's card on top.
+
+**Now.** `/teach` (the editor's **Teach ↗**, beside Try it and in the letter preview) is a page of its own: one letter
+large with its numbered plan on ruled lines, Play / Next / Back, the letter before and after (‹ ›, [ ]), every letter
+below grouped by script with each alphabet in order, and any syllable typed. Hand, speed, size and ruled lines are
+remembered per font; the letter is in the address. **Sheet** shows a list of letters together, each with its plan
+and its own buttons: the new `<anulekha-sheet font="f" letters="அ ஆ இ">` element, for any page.
+
 ## 2026-12-04 · A font is a project
 
 **Before.** The start page listed projects, folders meant to hold one or more fonts; a new one was named first, then a
