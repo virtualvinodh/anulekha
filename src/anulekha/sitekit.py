@@ -104,6 +104,8 @@ PAGE = """<!doctype html>
   .line {{ font-size: clamp(2rem, 6vw, 3.4rem); line-height: 1.6; margin: 20px 0 34px; }}
   h2 {{ font-family: system-ui, -apple-system, sans-serif; font-size: 0.78rem; letter-spacing: 0.06em; text-transform: uppercase; color: var(--dim); margin: 0 0 8px; }}
   .letters {{ font-size: 2rem; line-height: 1.8; word-break: break-all; margin: 0 0 22px; }}
+  .letters span {{ cursor: pointer; border-radius: 4px; }}
+  .letters span:hover {{ background: var(--line); }}
   footer {{ margin-top: 40px; color: var(--dim); font-size: 0.8rem; }}
 </style>
 </head>
@@ -116,10 +118,18 @@ PAGE = """<!doctype html>
     <p class="line">{text}</p>
 {letters}
   </anulekha-text>
-  <footer>Written with Anulekha: press Write, or turn on the pen (✎) and click a word.</footer>
+  <footer>Written with Anulekha: press Write, click a letter to see how it is written, or turn on the pen (✎) and click a word.</footer>
 </main>
 <script src="anulekha/writer.js"></script>
 <script src="anulekha/elements.js"></script>
+<script>
+  // a click on a letter (the pen off): it large, each stroke numbered, written at once (<anulekha-teach> in a card)
+  document.addEventListener('click', e => {{
+    const s = e.target.closest && e.target.closest('.letters span');
+    if (!s || !window.Anulekha || !Anulekha.teach || Anulekha.penOn) return;
+    Anulekha.teach(s.textContent, {{ at: s }});
+  }});
+</script>
 </body>
 </html>
 """
@@ -138,8 +148,8 @@ the files into a page of your own and paste this where the page should write:
 {snippet}
 
 The hand: {hand}. Readers can pick another from the controls' hand menu{hands}.
-Settings on <anulekha-controls>: hand="NAME", speed="2" (½ to 8), outline="font" | "hand" | "off". With the pen (✎),
-a click on a letter shows it large, each stroke numbered where it starts. To show one letter so on a page of its own:
+Settings on <anulekha-controls>: hand="NAME", speed="2" (½ to 8), outline="font" | "hand" | "off". A click on a
+letter in the page's lists (or, with the pen ✎, on any syllable) shows it large, each stroke numbered where it starts. To show one letter so on a page of its own:
 
     <anulekha-teach size="12rem">LETTER</anulekha-teach>     (lines="off": no ruled lines; autoplay: writes it at once)
 
@@ -188,12 +198,12 @@ def build(package_bytes, manifest, hand=None, outline="auto", speed=1, texts=(),
     font = (f'  <anulekha-font name="{html.escape(name)}" package="{html.escape(name)}.anulekha" register="{html.escape(family)}" '
             f'family="{html.escape(family)}" harfbuzz="harfbuzz/index.mjs"></anulekha-font>')
     controls = f'  <anulekha-controls for="anulekha-text"{_attrs(hand=hand, outline=None if outline == "auto" else outline, speed=None if float(speed) == 1 else speed)}></anulekha-controls>'
-    every = "\n".join(f'    <h2>{html.escape(k)} · {len(chs)}</h2>\n    <p class="letters">{html.escape("".join(chs))}</p>' for k, chs in groups(letters))
+    every = "\n".join(f'    <h2>{html.escape(k)} · {len(chs)}</h2>\n    <p class="letters">{"".join(f"<span>{html.escape(c)}</span>" for c in chs)}</p>' for k, chs in groups(letters))
     page = PAGE.format(title=html.escape(title or family), font=font, controls=controls, family=html.escape(family),
                        text=html.escape(text), letters=every)
     hands = manifest.get("hands") or []
     readme = README.format(name=name, rule="=" * (len(name) + 31), snippet=snippet(name, family, hand, outline, speed, text),
-                           hand=hand or (f"Default ({manifest['defaultHand']})" if manifest.get("defaultHand") else "the library's Default"),
+                           hand=hand or "the library's Default (traced)",
                            hands=f" ({', '.join(hands)})" if hands else "")
     buf = io.BytesIO()
     root = f"{name}-site/"

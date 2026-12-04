@@ -4,6 +4,18 @@ Changes to how Anulekha behaves: what changed, why, how, and what was measured. 
 Pages carry their own copy of the library (`writer.js`, `elements.js`), so a page gets a change only
 when it is rebuilt or its copy replaced.
 
+## 2026-12-04 · A page picks its hand; two library defaults
+
+**Before.** A project could mark one saved hand ★ as the Default of its pages, only a traced one; the star showed only
+on saved traced hands, so it was easy to miss (no project had one). Freehand had no default at all.
+
+**Now.** The library always offers two hands of its own: **Default** (traced) and **Default freehand** (the plain
+hand variant), each first under its heading in the hand menu. A page writes in the hand it names (`hand="…"` on
+`<anulekha-font>`, new, or on `<anulekha-controls>`; the site kit's Hand menu sets it), else Default; a reader's own
+pick still wins. The ★ is gone from the editor, and packages no longer carry a project Default (the manifest fields
+stay, unused, for older pages). The start page's banner names its two hands (Quick, Flowing); its pen paths are
+unchanged.
+
 ## 2026-12-04 · Teach: a letter large, with its plan, in place of Learn
 
 **Before.** Learn (a button on a page's controls, 2026-12-03) wrote the page's own text one part at a time, at text size.
@@ -16,9 +28,18 @@ numbers at half speed: the ring being written fills, written ones fade) or Next 
 again; `size`, `speed`, `autoplay`. The ✎ pen's click opens such a card, playing at once (before: the syllable written
 enlarged in a popover, without its plan), in either kind of hand; so does a click in Try it's letter grid, and the editor's
 Teach ↗ (was Learn ↗). Learn's button, steps and keys are gone from `<anulekha-controls>` (a `learn` attribute is ignored),
-from Try it and the site kit; the motion page's B's keep theirs, renamed Step. A ring that would cover an earlier one (a
+from Try it and the site kit; the motion page's B's keep theirs, renamed Step. The site kit's page lists each letter
+in a span of its own, so a click on one (the pen off) opens the teach card, as Try it's grid does. A ring that would cover an earlier one (a
 part starting where the one before ended) slides along its own line until clear. Writer API: `plan(root, {drawn})`,
 `lines(text)`, `playInline`'s `stops` and `player.setStops`; `Anulekha.teach(text, {at, font})`.
+
+**An even pace.** Teach first played the hand's own rhythm at half speed, which looked staggered: in அ the speed fell to
+25–30 % of its peak every 0.3–0.4 s (the model's pulses), and each pen lift crawled for 0.65–0.8 s. Now teach maps the
+player's clock onto the hand's (`playInline`'s `even`): each stroke at the hand's average speed (ink over writing time),
+easing in and out at its ends and to 60 % where a numbered part starts, a pen lift a 130 ms glide (×2 at half speed), dots
+their tap. Same strokes, order and shape; only the timing. Measured (அ, க at half speed): peak / mean speed per part
+~1.3 (was ~2), no crawling at lifts, total time about the same (அ 5.6 s, was 5.3). The bar keeps one width (the counter
+shows "6 strokes" at rest), so the card no longer jumps when Play starts. Pages writing text keep the hand's rhythm.
 
 **Checked** in Try it (Tamil, Ikshu): plan, Next, Back, Play to the end, ↺, the pen's card, the grid's card (kept in view),
 keys; letters of 5–9 parts read clearly. The dotted circle's composites (40+ parts) are crowded however marked.

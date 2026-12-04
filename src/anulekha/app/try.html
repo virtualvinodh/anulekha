@@ -63,7 +63,7 @@
       <select id="texts" title="A text of this project (the editor's Written as one › Texts)"><option value="">Project texts…</option></select>
       <button class="btn" id="reload" type="button" title="Build the package again (after saving fixes or hands in the editor)">Reload font</button>
     </div>
-    <p class="note">The font as Export package would make it: the saved pen paths and fixes, and the project's hands (★ the Default). Save in the editor, then Reload font.
+    <p class="note">The font as Export package would make it: the saved pen paths and fixes, and the project's hands (the hand menu: Traced and Freehand, each with the library's Default). Save in the editor, then Reload font.
       <b>Write</b> (W) writes your text; <b>✎</b> (E), then a click on any syllable or letter, shows just that one large, numbered stroke by stroke.</p>
 
     <anulekha-text id="sample" pen write="#output" exclude="textarea, h2, .note" unit=".grid div, .out" pen-exclude="h2">
@@ -195,7 +195,7 @@
 
     const mf = fontEl.manifest || {};
     status(`${Object.keys(data.glyphs || {}).length} glyphs with a pen path, ${Object.keys(data.units || {}).length} joined units, ` +
-           `${(mf.hands || []).length} saved hand${(mf.hands || []).length === 1 ? '' : 's'}${mf.defaultHand ? `, ★ ${mf.defaultHand} the Default` : ''} · package made ${mf.created || ''}.`);
+           `${(mf.hands || []).length} saved hand${(mf.hands || []).length === 1 ? '' : 's'} · package made ${mf.created || ''}.`);
   })();
 </script>
 </body>

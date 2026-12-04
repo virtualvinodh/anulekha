@@ -33,8 +33,9 @@ LINES = [  # (package file, project in banner/, the word, CSS family)
 # written on opening in font form at Fluent's speed (the library's preset: tempo 150, quick lifts and
 # pauses); a click writes it in Flowing: the model draws the letters, a little slanted (more flow, 0.85 / 0.55,
 # collapsed a two-storey a and left a blob before e in Nunito)
-DEFAULT = {"tempo": 150, "cutDeg": 70, "lift": 0.6, "pauses": 0.6}
-HANDS = [{"name": "Flowing", "settings": {"free": True, "tempo": 170, "slant": 8, "lift": 0.6, "pauses": 0.6}}]
+# the start page names the hand it writes in (anulekha-font hand="Quick"); a click switches to Flowing
+HANDS = [{"name": "Quick", "settings": {"tempo": 150, "cutDeg": 70, "lift": 0.6, "pauses": 0.6}},
+         {"name": "Flowing", "settings": {"free": True, "tempo": 170, "slant": 8, "lift": 0.6, "pauses": 0.6}}]
 HERE = os.path.dirname(os.path.abspath(__file__))
 APP = os.path.join(HERE, "..", "src", "anulekha", "app")
 PROJECTS = os.path.join(HERE, "..", "banner")
@@ -78,7 +79,7 @@ def main():
         font, ductus = ductus_of(store, pid)
         path = store.fpath(pid, font["id"])
         out = os.path.join(APP, out_name)
-        m = package.mini(path, ductus, word, out, hands=HANDS, default=DEFAULT, default_name="Fluent",
+        m = package.mini(path, ductus, word, out, hands=HANDS,
                          name=out_name.rsplit(".", 1)[0], family=family)
         name = TTFont(path)["name"]
         notices.append(f"{name.getDebugName(4)}, {name.getDebugName(5)}: {name.getDebugName(0)}\n"

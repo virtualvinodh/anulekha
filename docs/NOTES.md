@@ -237,22 +237,30 @@ keep the rise time); stretching time per segment made speed jump.
   stroke widths), so applying their timing to the fixed outline would time it with a pen that writes
   a different letter (the owner's objection). STYLE is what the free hand is fitted to, so font
   form's speed is that of a pen that writes the outline. **Hand variants** (`free: true` in the
-  hand's settings): every setting; the model draws. The ★ Default is always font form (server
-  refuses ★ on a variant). Possible later: refit D/θ per hand so flow/σ could return to font form
+  hand's settings): every setting; the model draws. Possible later: refit D/θ per hand so flow/σ could return to font form
   consistently (not started; measure fit error first).
 - **Presets** live in the library (`Anulekha.PRESETS`: Fluent, Careful = font form (speed, lifts,
   pauses, cuts only); Unsteady = variant).
 - **Saved hands** are per project (`anulekha.json` `hands`), with save as / rename / delete /
   export / import in the editor.
-- **The Default of pages** is the saved hand marked **★** (`defaultHand`), else the library's
-  own. The Handwriting panel's slider settings (`handwriting`) are the **workbench**: saved, never
-  published. (We first published the workbench as the Default, which silently made Ikshu's page
-  75 % slower; that is why ★ exists.)
+- **Which hand a page writes in is the page's choice** (2026-12-04; the owner: "let the plugin do this … they set the
+  default hand"; the ★ was hidden: only on saved traced hands, and no project had one). The library always offers two
+  of its own, **Default** (traced, STYLE) and **Default freehand** (`{free: true}`, elements.js `FREE_DEFAULT`), the
+  hand menu Traced › Default, presets, saved / Freehand › Default, presets, saved (`handLabel(name, inMenu)`: both
+  "Default" under their heading); `hand="NAME"` on `<anulekha-font>` (new, read in `handsChanged` until a hand is
+  picked) or on the controls; a reader's remembered pick wins. The ★ is gone from the editor (`HAND.defaultHand` kept
+  null, so a save clears an old one; the server still accepts the field), the package no longer publishes it
+  (`from_project`, `teaser`: no default; manifest `default` / `defaultHand` stay for older pages, unused;
+  `project_default` kept for Ikshu's compile_test_page), the site kit's Hand menu: Default (traced) / Default freehand /
+  saved. The banner names its hands (make_banner `HANDS` Quick + Flowing; the start page `hand="Quick"`; pen paths
+  byte-identical, the font only head.modified). The Handwriting panel's slider settings (`handwriting`) are the
+  **workbench**: saved, never published. (We first published the workbench as the Default, which silently made Ikshu's
+  page 75 % slower; that is why ★ existed.)
 
 ## Packages and pages
 
-- **`.anulekha`** = zip: `manifest.json` (name, project, font, family, script, letters, default,
-  defaultHand, hands, counts), `font.ttf`, `ductus.json` (page_data + script + letters),
+- **`.anulekha`** = zip: `manifest.json` (name, project, font, family, script, letters, default and
+  defaultHand (unused since 2026-12-04), hands, counts), `font.ttf`, `ductus.json` (page_data + script + letters),
   `hands.json`. Every character with a pen path is in script/letters, Latin too (we once
   excluded ≤ U+007F; that broke Latin fonts).
 - Made by the editor's **Export package**, `anulekha package --project DIR --font ID -o X`, or
@@ -545,7 +553,7 @@ older than its font, fixes or anulekha.json, so it works from a fresh clone); se
 `/lib/banner.anulekha`. Default hand: Fluent's speed (tempo 150). `HERO_IDS` writes lines one after the other, if more are
 ever wanted. The project cards: `package.teaser` (the first 5
 letters of the font's own script, `sitekit.main_script`, characters named LETTER first: Tamil's ஃ is a sign), a mini package
-in the project's ★ hand, cached in build/<font>/teaser.anulekha (key: ductus.json, anulekha.json, the font file); GET
+in the library's Default (since 2026-12-04; was the project's ★ hand), cached in build/<font>/teaser.anulekha (key: ductus.json, anulekha.json, the font file); GET
 `…/projects/P/teaser` -> {font, text} (the first font with paths), `…/fonts/F/teaser.anulekha`. Still on opening (the owner),
 written on hover at 3× (`player.speed`; at the hand's own speed ~15 s), a hover on another card takes over, the banner is not
 interrupted; leaving the page stops the writing. Dropping a font on the start page makes a project named after it and opens
@@ -701,11 +709,21 @@ renamed Step.
   paths in the text's 128-block, ≥ 5, else all: Noto Sans Tamil's Latin capitals put it too high for அ), baseline from the
   text's range rect. Play = `playInline(letter, {learn, stops: false, speed 0.5, seek: false, follow: false})`, Pause =
   `setStops(true)` (stops at this part's end, then Write the rest); Next = `stops: true`; ↺ the plan; onEnd -> the plan drawn
-  ("Written"). Any press cancels a pending autoplay. Keys on the element (focusable) and, for the card, on the document.
+  ("Written"). Any press cancels a pending autoplay. **Even pace** (2026-12-04; the owner: Play "very staggered"; measured:
+  frames fine, the hand's pulses dip to 25–30 % every 0.3–0.4 s at half speed, lifts crawl 0.65–0.8 s): `playInline`'s
+  `even` -> `evenPlan(s)` after `planOf`: per item, our time (tau) vs the hand's (mt), both rising: a lead (≤ EVEN_LEAD
+  80) / a lift (EVEN_AIR 130), then the stroke sampled every w/4 (20–300 points) at the hand's average ink speed V × f(x)
+  (smoothstep ramps from 0.15 over min(len/3, 2 w) at both ends, a Gaussian dip of EVEN_DIP 0.4 at each part start), each
+  point's hand time by `rv.timeAt`; dots keep their tap (60–250). `handT()` = `E.at(elapsed)` feeds every `rv.update`; the
+  parts' tEnd moved into our time (`E.of`), so the stops, Next / Back and the auto-numbering run on our clock unchanged.
+  Measured: peak / mean ~1.3 (was ~2), total about the same. Bar widths fixed (play min 9.6em, counter 9.5em, "N strokes"
+  at rest from `plan`'s `onDraw(parts)`): the card no longer moves at Play (it did ~45 px). Keys on the element (focusable) and, for the card, on the document.
 - The ✎ pen: `teachCard` (in place of `W.popover`, still in the API): a fixed `.anulekha-card` under / over the syllable
   (re-placed by a ResizeObserver: it grows as the font comes), a teach at min(10rem, 24vw) with autoplay; Esc (capture, the
   pen stays on) or a click outside closes. `Anulekha.teach(text, {at, font})` opens it from a script: Try it's grid click,
-  `?teach=1` (`learn=1` too: the editor's **Teach ↗**, `hp-learn`).
+  `?teach=1` (`learn=1` too: the editor's **Teach ↗**, `hp-learn`), the site kit's page (each letter of its lists a
+  `<span>`, a small script on the page: a click with the pen off -> `Anulekha.teach`; checked on a Tamil kit: card,
+  Write still writes the spans, with the pen one card only).
 - Checked on Try it (Tamil, Ikshu: plan, Next, Back, Play to the end, ↺, pen card, grid card kept in view, keys; no console
   errors). Ikshu letters of 5–9 parts read clearly; the dotted circle's composites (40+ parts) are crowded however marked.
   Not done: Back across words (in the engine).
@@ -738,7 +756,7 @@ light/dark, own dialogs.
   analysis); a change in Anulekha must keep Ikshu's `ductus.json` identical unless meant to
   change it (diff it).
 - `tools/compile_test_page.py` builds `Ikshu.anulekha` + `ikshu.html` (served; loads the package)
-  + `ikshu-offline.html` (package inside). Hands and the ★ Default come from the editor's
+  + `ikshu-offline.html` (package inside). Hands (and formerly the ★ Default) come from the editor's
   **Ikshu** project (`~/anulekha-projects/Ikshu`, or `$ANULEKHA_PROJECT`), snapshotted to
   `tools/hands.json`. `ikshu.html` no longer works from `file://`; use the offline one.
 - Baselines for regression checks: Sample Texts **12,541 syllables, 0 empty**; Basic tab at 8×

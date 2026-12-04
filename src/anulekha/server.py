@@ -954,8 +954,9 @@ def make_handler(store):
                         try: speed = float(speed); assert 0.5 <= speed <= 8
                         except (ValueError, AssertionError, TypeError): raise ValueError("speed: 0.5 to 8")
                         speed = int(speed) if speed == int(speed) else speed
-                        names = [h["name"] for h in store.meta(pid).get("hands", [])]
+                        names = [h["name"] for h in store.meta(pid).get("hands", [])] + ["Default", "Default freehand"]   # + the library's two
                         if hand and hand not in names: raise ValueError(f"no saved hand {hand!r}")
+                        if hand == "Default": hand = None
                         data = from_project(store.pdir(pid), fid)
                         import zipfile as _zf
                         manifest = json.loads(_zf.ZipFile(io.BytesIO(data)).read("manifest.json"))

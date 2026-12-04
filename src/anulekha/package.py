@@ -9,15 +9,15 @@ An Anulekha package (.anulekha): everything a page needs for one font, in one zi
                     keyed by glyph id in that font file
     hands.json      {"anulekha": "hands", "version": 1, "hands": [{"name", "settings"}, ...]}
 
-"default" is the hand a page writes in unless the reader picks another (the project's ★ hand, or
-the library's own when none is marked); "hands" the ones it offers. A page loads it with <anulekha-font package="X.anulekha">
+"hands" are the ones it offers (beside the library's Default and Default freehand); the page picks the hand it writes
+in (the hand attribute). "default" / "defaultHand" are kept in the manifest for older pages but no longer used: a
+project has no Default of its own (2026-12-04). A page loads it with <anulekha-font package="X.anulekha">
 (or package="#id" with the zip, base64, inside the page), and the library unzips it itself.
 
     build(font_path, ductus, out_path, hands=(), default=None, name=None, project=None, family=None)
-    from_project(project_dir, font_id, out_path)    the editor's project: its pen paths and hands; the
-                                                    Default is the hand marked ★ (defaultHand), else
-                                                    the library's own (the Handwriting panel's
-                                                    settings are the workbench, never published)
+    from_project(project_dir, font_id, out_path)    the editor's project: its pen paths and hands (the
+                                                    Handwriting panel's settings are the workbench,
+                                                    never published)
     read(path) -> {"manifest", "ductus", "hands", "font": bytes}
     mini(font_path, ductus, text, out_path=None, ...)   a package for one text only: the font cut
                                                     down to the glyphs that write it (fontTools'
@@ -56,7 +56,8 @@ def _hands_list(hands):
 
 
 def project_default(meta):
-    """(name, settings) of the project's ★ hand, or (None, {}): the library's default hand."""
+    """(name, settings) of the project's old ★ hand, or (None, {}). Not used by Anulekha any more (a page picks its
+    hand); kept for scripts that call it (Ikshu's compile_test_page)."""
     name = meta.get("defaultHand")
     h = next((x for x in meta.get("hands", []) if x.get("name") == name), None) if name else None
     return (name, dict(h["settings"])) if h else (None, {})
@@ -96,7 +97,7 @@ def build(font_path, ductus, out_path=None, hands=(), default=None, name=None, p
 
 def from_project(project_dir, font_id, out_path=None):
     """A package from an editor project: the font's computed pen paths (build/<font>/ductus.json),
-    the project's saved hands, and its Handwriting settings as the default hand."""
+    the project's saved hands (the workbench is not published; a page picks its hand)."""
     with open(os.path.join(project_dir, "anulekha.json"), encoding="utf-8") as f:
         meta = json.load(f)
     font = next((x for x in meta.get("fonts", []) if x["id"] == font_id), None)
@@ -112,8 +113,7 @@ def from_project(project_dir, font_id, out_path=None):
     if os.path.isdir(path):                       # a UFO: the compiled copy (glyph ids as the page uses them)
         from .units import compile_ufo
         path = compile_ufo(path, bdir)
-    dname, dsettings = project_default(meta)
-    return build(path, ductus, out_path, hands=meta.get("hands", []), default=dsettings, default_name=dname,
+    return build(path, ductus, out_path, hands=meta.get("hands", []),
                  name=font_id, project=meta.get("name"))
 
 
@@ -168,8 +168,7 @@ def teaser(project_dir, font_id, n=5):
     if os.path.isdir(path):
         from .units import compile_ufo
         path = compile_ufo(path, bdir)
-    dname, dsettings = project_default(meta)
-    data = mini(path, ductus, text, None, default=dsettings, default_name=dname, name=font_id, project=meta.get("name"))
+    data = mini(path, ductus, text, None, name=font_id, project=meta.get("name"))
     return data, text
 
 

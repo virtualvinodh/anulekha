@@ -2201,6 +2201,7 @@
         if (done || my !== gen) return;
         layer.textContent = ''; if (hl) hl.clear();
         const o = layer.getBoundingClientRect();
+        let parts = 0;
         textRuns(root, opts).filter(r => !r.plain).forEach(run => segmentsOf(run).forEach(sg => {
           if (sg.plain) return;
           sg.ranges = sg.pieces.map(pc => range(pc.node, pc.start, pc.end));
@@ -2217,10 +2218,12 @@
           const rv = reveal(g, shaped.pls, { ghost: !opts.drawn });
           if (opts.drawn) { rv.update(rv.total + 1); rv.settle(); } else { rv.update(0); rv.pen.remove(); }
           const P = planOf(g, rv, k);
+          parts += P.steps.length;
           P.marks.classList.add('all');
           P.els.forEach(x => { x.mk.setAttribute('visibility', 'visible'); if (x.air) x.air.setAttribute('visibility', 'visible'); });
           if (hl) sg.ranges.forEach(x => hl.add(x));
         }));
+        if (opts.onDraw) opts.onDraw(parts);       // how many parts the plan numbers
       }
       const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(() => { clearTimeout(t); t = setTimeout(draw, 120); }) : null;
       if (ro) ro.observe(root);
@@ -2373,7 +2376,64 @@
         const g = s.svg.firstChild, k = parseFloat(/scale\(([^)]+)\)/.exec(g.getAttribute('transform'))[1]) || 1;
         s.L = planOf(g, s.rv, k);
         learn.done = 0;
+        if (opts.even) evenPlan(s);
       }
+      // An even teaching pace (opts.even, <anulekha-teach>): the hand's own model writes in pulses, quick then slow at every
+      // join, and slowed down for teaching that rhythm shows as stop-go (measured in அ at half speed: the speed falls to 25-30 %
+      // of its peak every 0.3-0.4 s, and a pen lift crawls for 0.65-0.8 s). Here the player's clock (elapsed) runs on its own
+      // time, mapped to the hand's: each stroke at the hand's own average speed (ink over writing time), easing in and out at its
+      // ends and a little (to 60 %) where a numbered part starts; a pen lift a quick EVEN_AIR glide; dots keep their tap. The
+      // strokes, their order and their shape are the hand's; only when the pen gets where changes. s.E = { tau, mt }: matching
+      // times (ours, the hand's), both rising; the parts' ends (tEnd) are moved into our time.
+      const EVEN_AIR = 130, EVEN_LEAD = 80, EVEN_DIP = 0.4;
+      function evenPlan(s) {
+        const L = s.L, rv = s.rv, items = [];
+        L.steps.forEach(st => { if (!items.includes(st.it)) items.push(st.it); });
+        let ink = 0, time = 0;
+        items.forEach(it => { if (!it.dot && it.total > 0) { ink += it.total; time += it.t1 - it.t0; } });
+        const V = ink > 0 && time > 0 ? ink / time : 0;
+        if (!V) return;
+        const sm = x => (x <= 0 ? 0 : x >= 1 ? 1 : x * x * (3 - 2 * x));
+        const tau = [0], mt = [0];
+        let T = 0, M = 0;
+        const push = (dT, m) => { T += Math.max(0, dT); M = Math.max(M, m); tau.push(T); mt.push(M); };
+        items.forEach((it, i) => {
+          push(i === 0 ? Math.min(Math.max(0, it.t0), EVEN_LEAD) : EVEN_AIR, it.t0);
+          if (it.dot || !(it.total > 0)) { push(Math.max(60, Math.min(it.t1 - it.t0, 250)), it.t1); return; }
+          const len = it.total, w = it.w || len / 10, ramp = Math.max(1e-6, Math.min(len / 3, 2 * w)), bw = ramp / 2;
+          const starts = L.steps.filter(st => st.it === it && st.s0 > 1e-6).map(st => st.s0);
+          const f = x => {
+            let v = Math.min(1, 0.15 + 0.85 * sm(x / ramp)) * Math.min(1, 0.15 + 0.85 * sm((len - x) / ramp));
+            starts.forEach(b => { v *= 1 - EVEN_DIP * Math.exp(-(((x - b) / bw) ** 2)); });
+            return v;
+          };
+          const N = Math.max(20, Math.min(300, Math.ceil(len / (w / 4))));
+          for (let k = 1, x0 = 0; k <= N; k++) {
+            const x = len * k / N;
+            push((x - x0) / (V * f((x0 + x) / 2)), k === N ? it.t1 : rv.timeAt(it, x));
+            x0 = x;
+          }
+        });
+        const find = (arr, v) => { let lo = 0, hi = arr.length - 1; while (lo < hi) { const m = (lo + hi) >> 1; if (arr[m] < v) lo = m + 1; else hi = m; } return lo; };
+        // ours -> the hand's (before 0: as it is, the pause before a word; past the end: the hand's time runs on)
+        const at = x => {
+          if (x <= 0) return x;
+          if (x >= T) return M + (x - T);
+          const k = Math.max(1, find(tau, x)), a = tau[k - 1], b = tau[k];
+          return b > a ? mt[k - 1] + (mt[k] - mt[k - 1]) * (x - a) / (b - a) : mt[k];
+        };
+        // the hand's -> ours (the first moment we get there)
+        const of = t => {
+          if (t <= 0) return t;
+          if (t >= M) return T + (t - M);
+          const k = Math.max(1, find(mt, t)), a = mt[k - 1], b = mt[k];
+          return b > a ? tau[k - 1] + (tau[k] - tau[k - 1]) * (t - a) / (b - a) : tau[k];
+        };
+        L.steps.forEach(st => { st.tEnd = of(st.tEnd); });
+        s.E = { at, of, total: T };
+      }
+      // the hand's time now (the even pace maps ours onto it)
+      const handT = () => (cur && cur.E ? cur.E.at(elapsed) : elapsed);
       // the letter's plan, faint; the step being or to be written solid; its way through the air solid at a stop
       function learnMarks(s, stopped) {
         if (!s || !s.L) return;
@@ -2409,7 +2469,7 @@
         if (player.paused) learn.done = Math.max(0, learn.done - 1);
         const L = cur.L;
         elapsed = learn.done ? L.steps[learn.done - 1].tEnd : 0;
-        player.paused = true; cur.rv.update(Math.max(0, elapsed)); learnMarks(cur, true); learnTell();
+        player.paused = true; cur.rv.update(Math.max(0, handT())); learnMarks(cur, true); learnTell();
       };
       player.learnOff = () => {
         learn.on = false;
@@ -2589,11 +2649,11 @@
           const stopAt = learnStop();
           if (stopAt !== null && elapsed >= stopAt && !player.paused) {     // Learn: the stroke is written; wait for Next
             elapsed = stopAt; player.paused = true; learn.done++;          // (done: strokes written; the marks show the next)
-            cur.rv.update(Math.max(0, elapsed)); learnMarks(cur, true);
+            cur.rv.update(Math.max(0, handT())); learnMarks(cur, true);
             learnTell();
           }
-          cur.rv.update(Math.max(0, elapsed));
-          if (elapsed >= cur.rv.total + 60 && !next()) { finish(true); return; }
+          cur.rv.update(Math.max(0, handT()));
+          if (handT() >= cur.rv.total + 60 && !next()) { finish(true); return; }
           raf = requestAnimationFrame(tick);
         };
         raf = requestAnimationFrame(tick);

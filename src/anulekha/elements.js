@@ -10,16 +10,18 @@
          Promise of {hb, font} (a page that already loads HarfBuzz), or give src (the font file)
          and harfbuzz (harfbuzzjs's index.mjs) and the element loads them.
          hands="hands.json | #json-script-id": hands to offer (the editor's Export hands file, or a
-         list of {name, settings}); presets: offer the library's ready-made hands too. Script:
-         .hands (the list), .hand (the one in use, by name; "Default" is the writer's own),
-         .setHand(name). Two kinds of hand: font form (it traces the font; only its speed, pen lifts,
-         pauses and cuts apply) and hand variants (settings with free: true: the model draws the
-         letters, and the texts are shown in the hand, drawn a few words at a time). The Default is
-         always font form. .variant (the hand in use is one), .fontForm (a variant shown in the
+         list of {name, settings}); presets: offer the library's ready-made hands too. hand="NAME":
+         the hand the page writes in (any hand on offer; default: Default; the controls' hand
+         attribute does the same, and a reader's own pick wins). Script: .hands (the list), .hand
+         (the one in use, by name), .setHand(name). Two kinds of hand: Traced (font form: it traces
+         the font; only its speed, pen lifts, pauses and cuts apply) and Freehand (hand variants,
+         settings with free: true: the model draws the letters, and the texts are shown in the hand,
+         drawn a few words at a time). Always on offer: the library's own of each kind, "Default"
+         (traced) and "Default freehand". .variant (the hand in use is one), .fontForm (a variant shown in the
          font's form anyway), .free (the letters drawn by the hand: variant and not fontForm).
      <anulekha-font name="f" package="Ikshu.anulekha | #script-id" register="Ikshu" harfbuzz="…/index.mjs">
          or all of it from one package (anulekha package / the editor's Export package: a zip of the
-         font, its pen paths and hands, the default hand among them); #script-id: the zip, base64,
+         font, its pen paths and hands); #script-id: the zip, base64,
          inside the page (a page opened from disk cannot fetch). The library unzips it itself.
          register: the CSS family to register the package's font as (for the page's text).
          .fontBytes(): the font file's bytes (for a page running its own HarfBuzz).
@@ -76,6 +78,7 @@
   const A = global.Anulekha;
   if (!A || !global.customElements || customElements.get('anulekha-text')) return;
 
+  const FREE_DEFAULT = 'Default freehand';           // the library's plain hand variant (Default: its traced hand)
   const PEN_CURSOR = `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24'%3E%3Cpath d='M3 21l1.2-4.6L16.8 3.8a1.6 1.6 0 0 1 2.3 0l1.1 1.1a1.6 1.6 0 0 1 0 2.3L7.6 19.8z' fill='%23fff' stroke='%23222' stroke-width='1.5' stroke-linejoin='round'/%3E%3C/svg%3E") 3 21, crosshair`;
   const BG = 'var(--anulekha-controls-bg, #222)', FG = 'var(--anulekha-controls-fg, #fff)';
   const CSS = `
@@ -115,7 +118,8 @@ anulekha-teach:focus-visible { outline: 2px solid currentColor; outline-offset: 
 .anulekha-teach-bar { white-space: nowrap; }
 .anulekha-teach-bar button + button, .anulekha-teach-bar .anulekha-lcount { border-left: 1px solid color-mix(in srgb, ${FG} 28%, transparent); }
 .anulekha-teach-bar button:disabled { opacity: 0.4; cursor: default; background: none; }
-.anulekha-teach-bar .anulekha-lcount[hidden] { display: none; }
+.anulekha-teach-bar [data-t="play"] { min-width: 9.6em; justify-content: center; }
+.anulekha-teach-bar .anulekha-lcount { min-width: 9.5em; justify-content: center; }
 .anulekha-card { width: max-content; position: fixed; z-index: 2147482000; box-sizing: border-box; max-width: calc(100vw - 16px); padding: 16px 20px 14px;
   background: var(--anulekha-card-bg, Canvas); color: var(--anulekha-card-fg, CanvasText); border-radius: 12px; box-shadow: 0 10px 36px rgba(0, 0, 0, 0.3); }
 .anulekha-card-x { all: unset; position: absolute; right: 8px; top: 6px; padding: 2px 6px; cursor: pointer; font: 22px/1 system-ui, sans-serif; opacity: 0.55; }
@@ -196,7 +200,6 @@ body.anulekha-pen-mode anulekha-text[pen] :is(input[type="text"], textarea) { cu
           if (manifest.format !== 'anulekha-package') throw new Error(`${src}: not an Anulekha package`);
           this._manifest = manifest;
           this._fontBytes = files.get(manifest.font);
-          this._default = manifest.default || {};
           if (!this._data) this._data = json('ductus.json');
           this._pkgHands = normHands(files.has('hands.json') ? json('hands.json') : []);
           const fam = this.getAttribute('register');
@@ -264,21 +267,24 @@ body.anulekha-pen-mode anulekha-text[pen] :is(input[type="text"], textarea) { cu
       }
       return this._handsP;
     }
-    // every hand on offer: the writer's own (Default), the library's presets (presets), the page's
-    // (the Default always traces the font: it is never a hand variant)
+    // every hand on offer: the library's two defaults (Default traces the font, Default freehand is the plain hand
+    // variant), its presets (presets attribute), the package's and the page's. Which one a page writes in is the page's
+    // choice: the hand attribute (here or on the controls), else Default. (A package's own "default" is not used.)
     get handList() {
-      const def = Object.assign({}, this._default || {}); delete def.free;
-      const own = [{ name: 'Default', settings: def }];
+      const own = [{ name: 'Default', settings: {} }, { name: FREE_DEFAULT, settings: { free: true } }];
       const pre = this.hasAttribute('presets') ? Object.entries(A.PRESETS || {}).map(([name, settings]) => ({ name, settings })) : [];
-      return own.concat(pre, this.hands);
+      const seen = new Set(), out = [];
+      for (const h of own.concat(pre, this.hands)) if (!seen.has(h.name)) { seen.add(h.name); out.push(h); }   // first of a name wins
+      return out;
     }
     get hand() { return this._hand || 'Default'; }
-    // a hand's name as shown: the Default says which saved hand it is, if the package names one
-    handLabel(name) { const d = this._manifest && this._manifest.defaultHand; return name === 'Default' && d ? `Default (${d})` : name; }
+    // a hand's name as shown (inMenu: under its kind's heading, where both defaults are just "Default")
+    handLabel(name, inMenu) { return name === FREE_DEFAULT && inMenu ? 'Default' : name; }
     set hand(name) { this.setHand(name); }
     setHand(name) {
       const h = this.handList.find(x => x.name === name);
       this._hand = h ? h.name : 'Default';
+      this._picked = true;
       this.apply();
     }
     // a hand variant (its settings have free: true): the model draws the letters, and the texts are
@@ -300,6 +306,8 @@ body.anulekha-pen-mode anulekha-text[pen] :is(input[type="text"], textarea) { cu
       document.querySelectorAll('anulekha-text').forEach(t => { if (t.fontEl === this && t.syncHand) t.syncHand(); });
     }
     handsChanged() {
+      const want = !this._picked && this.getAttribute('hand');          // the page's pick, once its hands are known
+      if (want && this.handList.some(h => h.name === want)) this._hand = want;
       if (!this.handList.some(h => h.name === this.hand)) this._hand = 'Default';
       this.apply();
     }
@@ -557,13 +565,11 @@ body.anulekha-pen-mode anulekha-text[pen] :is(input[type="text"], textarea) { cu
         refresh();
       });
       this.querySelector('.anulekha-pen').addEventListener('click', () => setPen(!state.pen));
-      // the hand menu: Default, then Font form and Hand variants (each under its heading)
+      // the hand menu: Traced, then Freehand, each with its Default first
       menu(this, this.querySelector('.anulekha-hand'), () => {
         const f = this.fontEl, list = f ? f.handList : [], isVar = h => h.settings.free === true;
-        if (!list.some(isVar)) return list.map(h => ({ value: h.name, label: f.handLabel(h.name), on: h.name === f.hand }));
-        const [d, ...rest] = list, item = h => ({ value: h.name, label: f.handLabel(h.name), on: h.name === f.hand });
-        return [item(d)].concat(rest.some(h => !isVar(h)) ? [{ head: 'Traced' }] : [], rest.filter(h => !isVar(h)).map(item),
-                                [{ head: 'Freehand' }], rest.filter(isVar).map(item));
+        const item = h => ({ value: h.name, label: f.handLabel(h.name, true), on: h.name === f.hand });
+        return [{ head: 'Traced' }].concat(list.filter(h => !isVar(h)).map(item), [{ head: 'Freehand' }], list.filter(isVar).map(item));
       }, v => { const f = this.fontEl; if (f) { f.setHand(v); try { localStorage.setItem('anulekha.hand.' + (f.getAttribute('name') || ''), v); } catch (e) { } } });
       // the outline menu: font form (the font's outline) or none; a hand variant also its own line
       menu(this, this.querySelector('.anulekha-guide'), () => {
@@ -694,7 +700,7 @@ body.anulekha-pen-mode anulekha-text[pen] :is(input[type="text"], textarea) { cu
     get playing() { return this.p && !this.p.stopped ? this.p : null; }
     say(t, info) {
       const c = this.querySelector('.anulekha-lcount');
-      if (c) { c.textContent = t; c.hidden = !t; }
+      if (c) c.textContent = t || '\u00a0';
       const p = this.playing, L = info || null;
       const pl = this.querySelector('[data-t="play"]');
       if (pl) {
@@ -710,9 +716,9 @@ body.anulekha-pen-mode anulekha-text[pen] :is(input[type="text"], textarea) { cu
     reset(drawn) {
       if (!this.W) return;
       if (this._plan) this._plan.remove();
-      this._plan = this.W.plan(this.letterEl, { drawn });
+      this._plan = this.W.plan(this.letterEl, { drawn, onDraw: n => { if (!this.playing && !drawn) this.say(n === 1 ? '1 stroke' : n + ' strokes'); } });
       this.drawLines();
-      this.say(drawn ? 'Written' : '');
+      this.say(drawn ? 'Written' : '\u00a0');
     }
     drawLines() {
       const svg = this.querySelector('.anulekha-teach-lines');
@@ -735,7 +741,7 @@ body.anulekha-pen-mode anulekha-text[pen] :is(input[type="text"], textarea) { cu
       if (this._plan) { this._plan.remove(); this._plan = null; }
       const speed = parseFloat(this.getAttribute('speed')) || 0.5;
       const p = this.p = this.W.playInline(this.letterEl, {
-        learn: true, stops, speed, seek: false, follow: false, family: this.f.family,
+        learn: true, stops, even: true, speed, seek: false, follow: false, family: this.f.family,
         onStep: info => {
           if (!info || this.p !== p) return;
           const where = `stroke ${info.stroke} of ${info.strokes}` + (info.letters > 1 ? ` · letter ${info.letter} of ${info.letters}` : '');

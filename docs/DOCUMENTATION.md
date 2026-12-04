@@ -23,8 +23,7 @@ tabs, two kinds of hand:
   tempo, the turn that starts a new movement, pieces per movement, pen-up time, pauses
   (`Anulekha.FONT_FORM`). The rest (flow, σ, μ, …) would change the shape in a real pen, so a
   font-form hand leaves them at the library's (the hand the free hand is fitted to): the pen moves
-  as one that writes exactly the outline. Presets Fluent, Careful. A page's Default (★) is always
-  of this kind.
+  as one that writes exactly the outline. Presets Fluent, Careful; the library's own is "Default".
 - **Hand variants** (`free: true`): every setting, and the model draws the letter: how much longer
   bigger movements take, flow (how early the next movement starts, on smooth joins and at
   corners), σ and μ of the pulses, variation, shakiness, curvature, tilt, slant, …; presets Unsteady and Measured (values from published
@@ -40,8 +39,9 @@ more flow rounds corners, Curvature makes the bends tighter or wider (the stroke
 Variation makes every attempt its own, wandering slowly rather than jerking, Shakiness makes the
 line wobble movement by movement without leaving its course (four attempts are shown side by
 side). **Packages** (`.anulekha`): one zip per font with everything a page needs: the font, its pen paths,
-the project's hands, and as the default hand the one marked ★ (else the library's own; the
-Handwriting panel's settings are the workbench and are never published) (`manifest.json`, `font.ttf`,
+the project's hands (the Handwriting panel's settings are the workbench and are never published). A page offers
+them beside the library's two defaults, **Default** (traced) and **Default freehand**, and writes in the one it names
+(`hand="…"` on `<anulekha-font>` or `<anulekha-controls>`; the site kit's Hand), else Default (`manifest.json`, `font.ttf`,
 `ductus.json`, `hands.json`). The editor's **Export package** (per font) makes one, or
 `anulekha package --project DIR --font ID -o X.anulekha`, or `anulekha package FONT DUCTUS_JSON -o
 X.anulekha [--hands FILE]`. A page loads it with `<anulekha-font package="X.anulekha"
@@ -51,7 +51,8 @@ menu. A page opened from disk cannot fetch: it carries the zip inside, base64 in
 and says `package="#that-id"` (Ikshu's `ikshu-offline.html` does).
 
 **Put on a site…** (the font page's toolbar) makes a **site kit**: one zip with a page that writes the font as it
-is (`index.html`: a line of text in the font's own script, every letter, the controls), the package, the library
+is (`index.html`: a line of text in the font's own script, every letter, the controls; a click on a letter shows it
+large, numbered, in the teach card), the package, the library
 (`anulekha/writer.js`, `anulekha/elements.js`), HarfBuzz (`harfbuzz/`, from a source checkout) and a README. Pick the
 hand it opens in (a hand variant too), its outline and speed; the dialog also shows the snippet to paste into a page of
 your own. Open the page from a web server (`python3 -m http.server` in its folder to try it), not by double-clicking.
@@ -103,10 +104,9 @@ reader picked before wins, remembered), and from script `controls.hand`, `.outli
 for a file; `build_demo.py … --hands FILE` builds one in.
 
 **Saved hands**: Save as… keeps the current settings under a name of your own, beside the presets;
-click one to use it, ✎ to rename, × to delete, ☆ / ★ to make it the Default of pages made from the
-project (one at a time; none: the library's default hand); Export hands / Import… move them between projects as
+click one to use it, ✎ to rename, × to delete; Export hands / Import… move them between projects as
 a file. Each tab has its own hands (a font-form hand keeps only its speed settings; a variant every
-setting and `free: true`); ★ only on traced hands. "When strokes slow" is not part of a hand.
+setting and `free: true`). A project has no Default of its own: a page picks its hand. "When strokes slow" is not part of a hand.
 Saved in `anulekha.json` (`hands`).
 
 **Two kinds of hand: Traced and Freehand** (called font form and hand variants in the code, the notes and older
@@ -167,7 +167,7 @@ anulekha serve [PROJECTS_DIR] [--port 8791]     # default ~/anulekha-projects
 ```
 
 Open http://127.0.0.1:8791/. The start page writes Anulekha's name (click it: the hand draws it) and lists the
-projects, each card with the first letters of its font's own script, written on hover in the project's ★ hand (at 3×).
+projects, each card with the first letters of its font's own script, written on hover in the library's Default hand (at 3×).
 Drop a font on the start page and a project is made for it and opened. A **project** is a folder holding one or more fonts. Drop a `.ttf`,
 an `.otf`, or a `.zip` of a `.ufo` into a project: the glyph grid appears at once (outlines, the
 characters they map to). **Compute pen paths** analyses every glyph in parallel with a progress
@@ -338,7 +338,9 @@ It shows the letter (or syllable) large, with its plan, over ruled lines (ascend
 the letter height measured on the font's letters of the same script). Each stroke is taken in its parts (where the pen
 turns from going down to going up: the up and down strokes of the ductus), and each part has a hollow ring with its number
 on the line where it starts and a chevron on the line after it, pointing the way to go; a dotted line shows each pen lift.
-It waits. **▶ Play** writes it following the numbers: the ring of the part being written fills, and fades once the part
+It waits. **▶ Play** writes it following the numbers, at an even teaching pace (the hand's strokes and shape, but each
+stroke at the hand's average speed, easing only at its ends and a little where a part starts, and a quick glide for each
+pen lift: the hand's own rhythm, slowed down, looked stop-go): the ring of the part being written fills, and fades once the part
 is written (Pause stops at the end of that part, then Write the rest). **Next ▶** (Space or →) writes one part at a time,
 the next one's ring dark; **◀** (←) takes one back; **↺** shows the plan again. Written, it stays with its numbers. A counter
 says where it is ("Next: stroke 2 of 6"), read out by screen readers. Attributes: `size` (any CSS length, default 12rem),

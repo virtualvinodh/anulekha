@@ -746,7 +746,7 @@ async function showProjects() {
   view = { kind: 'projects' };
   crumbs([]);
   app.innerHTML = `<section class="hero">
-      <anulekha-font name="banner" package="/lib/banner.anulekha" register="Anulekha Banner" family="Anulekha Banner" harfbuzz="/lib/harfbuzz/index.mjs"></anulekha-font>
+      <anulekha-font name="banner" package="/lib/banner.anulekha" hand="Quick" register="Anulekha Banner" family="Anulekha Banner" harfbuzz="/lib/harfbuzz/index.mjs"></anulekha-font>
       <div class="words" id="hero-words" title="Write it again" role="button" tabindex="0" aria-label="Anulekha: write it again">
         <anulekha-text id="hero-word" font="banner" still="drawn">Anulekha</anulekha-text>
       </div>
@@ -784,8 +784,8 @@ const HERO_IDS = ['hero-word'];
 const heroBusy = () => HERO_IDS.includes(Anulekha.writing && Anulekha.writing.id) || heroBusy.chain;
 function heroBanner() {
   const lines = HERO_IDS.map(id => $(id)), fonts = lines.map(t => t.fontEl), hint = $('hero-hint'), box = $('hero-words');
-  let hand = 'Default', run = 0;
-  const say = () => { hint.textContent = hand === 'Default' ? 'Traced: the pen follows the font. Click it: written freehand.' : 'Freehand: a model of the hand draws it. Click it: traced.'; };
+  let hand = 'Quick', run = 0;                          // the banner package's two hands (scripts/make_banner.py)
+  const say = () => { hint.textContent = hand === 'Quick' ? 'Traced: the pen follows the font. Click it: written freehand.' : 'Freehand: a model of the hand draws it. Click it: traced.'; };
   // write the lines one after the other (a new run, or leaving the page, ends the chain)
   const writeAll = async () => {
     const me = ++run; heroBusy.chain = true;
@@ -806,7 +806,7 @@ function heroBanner() {
   const again = () => {
     run++;                                               // the chain being written ends here, not after its line
     if (Anulekha.writing) Anulekha.stop();
-    hand = hand === 'Default' ? 'Flowing' : 'Default';
+    hand = hand === 'Quick' ? 'Flowing' : 'Quick';
     fonts.forEach(f => f.setHand(hand)); say();
     setTimeout(writeAll, 0);
   };
@@ -814,7 +814,7 @@ function heroBanner() {
   box.addEventListener('click', e => { e.stopPropagation(); again(); }, true);
   box.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); again(); } });
 }
-// a project's card: the first letters of its font's own script (in its ★ hand), still; written on hover
+// a project's card: the first letters of its font's own script (in the library's Default hand), still; written on hover
 async function teaser(p, card, i) {
   const slot = card && card.querySelector('.teaser');
   if (!slot) return;
@@ -945,7 +945,7 @@ async function showFont(pid, fid) {
   UPD = f.update || null;
   HAB.saved = normProfile(p.profile); HAB.draft = JSON.parse(JSON.stringify(HAB.saved)); HAB.stale = !!f.stale;
   await loadSettings();
-  HAND.draft = Object.assign({}, Anulekha.STYLE, unmultiplied(p.handwriting || {})); HAND.preview = null; HAND.hands = (p.hands || []).map(h => ({ name: h.name, settings: unmultiplied(h.settings || {}) })); HAND.defaultHand = p.defaultHand || null;
+  HAND.draft = Object.assign({}, Anulekha.STYLE, unmultiplied(p.handwriting || {})); HAND.preview = null; HAND.hands = (p.hands || []).map(h => ({ name: h.name, settings: unmultiplied(h.settings || {}) })); HAND.defaultHand = null;   // (a project's ★ Default is gone: a page picks its hand)
   app.innerHTML = `<div class="fontpage"><section id="handbar" aria-label="Handwriting"><div id="hand"></div></section><div class="fmain"><div class="fhead"><div class="toolbar">
       <span class="ws-popwrap"><span class="splitbtn"><button class="btn primary" id="compute"></button><button class="btn primary" id="compute-more" aria-haspopup="true" aria-expanded="false" title="How the pen paths are ranked (writing direction, weights)">▾</button></span>
         <div class="ws-pop rank-pop" id="rank-pop" hidden><div id="rank"></div></div></span>
@@ -1559,9 +1559,8 @@ const miniKey = f => f.mini + '>' + f.base;
 // ---- Put on a site: the site kit (anulekha.sitekit: a page, the package, the library, HarfBuzz) and the snippet
 function openEmbed() {
   const d = $('embed'), base = `/api/projects/${enc(view.pid)}/fonts/${enc(view.fid)}/sitekit`;
-  const star = HAND.defaultHand;
-  $('embed-hand').innerHTML = `<option value="">Default${star ? ` (${esc(star)})` : ''}</option>` +
-    HAND.hands.filter(h => h.name !== star).map(h => `<option value="${esc(h.name)}">${esc(h.name)}${isVariant(h.settings) ? ' (freehand)' : ''}</option>`).join('');
+  $('embed-hand').innerHTML = `<option value="">Default (traced)</option><option value="Default freehand">Default freehand</option>` +
+    HAND.hands.filter(h => h.name !== 'Default' && h.name !== 'Default freehand').map(h => `<option value="${esc(h.name)}">${esc(h.name)}${isVariant(h.settings) ? ' (freehand)' : ''}</option>`).join('');
   const opts = () => ({ hand: $('embed-hand').value, outline: $('embed-outline').value, speed: $('embed-speed').value });
   const update = async () => {
     const o = opts();
@@ -2226,13 +2225,13 @@ function renderHand() {
   const row = param => linkRow(param, d, (p, v, link) => ctlRow(p, v, 'data-h', '', '', link));
   const using = HAND.hands.find(hd => handIs(hd.settings)) || null, preset = presetsFor(free).find(n => handIs(HAND_PRESETS[n]));
   const nLetters = Object.keys(d.letters || {}).length;
-  const sum = `${free ? 'Freehand' : 'Traced'} · ${using ? esc(using.name) + (HAND.defaultHand === using.name ? ' ★' : '') : preset ? preset : 'own settings'}`
+  const sum = `${free ? 'Freehand' : 'Traced'} · ${using ? esc(using.name) : preset ? preset : 'own settings'}`
     + (nLetters ? ` · ${nLetters} letter${nLetters > 1 ? 's' : ''} of its own` : '');
   box.innerHTML = `<div class="hhead"><h2>Handwriting</h2><span class="hsum">${sum}</span><button type="button" class="linkbtn" id="h-fold" title="Fold the handwriting to this line, or open it">${handFolded() ? 'Show' : 'Hide'}</button></div>
     <div class="hcol">
-    <div class="seg htabs" role="tablist" aria-label="Kind of hand"><button type="button" role="tab" data-free="0" aria-selected="${!free}" class="${free ? '' : 'on'}" title="Traced: the pen follows the font's own line; a hand of this kind changes only how fast it goes. A page's Default (★) is one">Traced</button><button type="button" role="tab" data-free="1" aria-selected="${free}" class="${free ? 'on' : ''}" title="Freehand: a model of a moving hand draws the letter itself; every setting applies and the shape follows (the grey in the preview is the font)">Freehand</button></div>
+    <div class="seg htabs" role="tablist" aria-label="Kind of hand"><button type="button" role="tab" data-free="0" aria-selected="${!free}" class="${free ? '' : 'on'}" title="Traced: the pen follows the font's own line; a hand of this kind changes only how fast it goes.">Traced</button><button type="button" role="tab" data-free="1" aria-selected="${free}" class="${free ? 'on' : ''}" title="Freehand: a model of a moving hand draws the letter itself; every setting applies and the shape follows (the grey in the preview is the font)">Freehand</button></div>
     <div class="note">${free ? 'The model draws the letter; its shape follows the settings.' : 'Traces the font; only the speed changes.'}</div>
-    <div class="hpresets">${presetsFor(free).map(n => `<button type="button" data-p="${n}" class="${handIs(HAND_PRESETS[n]) ? 'on' : ''}" title="A preset">${n}</button>`).join('')}${mine.map(([hd, i]) => `<button type="button" data-u="${i}" class="mine${handIs(hd.settings) ? ' on' : ''}" title="Your hand: click to use it${HAND.defaultHand === hd.name ? '. ★: the Default of pages made from this project' : ''}">${free ? '' : `<span class="cx star" data-act="star" title="${HAND.defaultHand === hd.name ? 'The Default of pages made from this project (click: the library\'s own again)' : 'Make this the Default of pages made from this project'}">${HAND.defaultHand === hd.name ? '★' : '☆'}</span>`}${esc(hd.name)}<span class="cx" data-act="rename" title="Rename">✎</span><span class="cx" data-act="delete" title="Delete">×</span></button>`).join('')}<button type="button" class="add" id="h-saveas" title="Keep these settings as a hand of your own (${free ? 'freehand' : 'traced'})">＋ Save as…</button></div>
+    <div class="hpresets">${presetsFor(free).map(n => `<button type="button" data-p="${n}" class="${handIs(HAND_PRESETS[n]) ? 'on' : ''}" title="A preset">${n}</button>`).join('')}${mine.map(([hd, i]) => `<button type="button" data-u="${i}" class="mine${handIs(hd.settings) ? ' on' : ''}" title="Your hand: click to use it">${esc(hd.name)}<span class="cx" data-act="rename" title="Rename">✎</span><span class="cx" data-act="delete" title="Delete">×</span></button>`).join('')}<button type="button" class="add" id="h-saveas" title="Keep these settings as a hand of your own (${free ? 'freehand' : 'traced'})">＋ Save as…</button></div>
     <div class="hands-io"><button class="linkbtn" id="h-export" title="Download this project's hands as a file" ${HAND.hands.length ? '' : 'disabled'}>Export hands</button><button class="linkbtn" id="h-import" title="Add hands from a file exported from Anulekha">Import…</button><input type="file" id="h-import-file" accept=".json,application/json" hidden><a class="linkbtn" href="/playground" target="_blank" rel="noopener" title="Simple shapes (a line, a circle, corners, retraces) written with any settings: see what each one does">Playground ↗</a><a class="linkbtn" href="/motion" target="_blank" rel="noopener" title="How the pen moves: the model, the six numbers of each movement, and what every setting does, with live examples">How it works ↗</a></div>
     <div class="note" id="hand-msg"></div>${HAND.undo ? `<div class="note hundo">Now ${esc(HAND.undo.what)}; your settings before${HAND.undo.n ? `, with ${HAND.undo.n} letter${HAND.undo.n > 1 ? 's' : ''} of their own,` : ''} were replaced. <button type="button" class="linkbtn" id="h-undo">Undo</button></div>` : ''}</div>
     <div class="hcol">${handGroupsHTML(free, row, k => k === 'flat' && free ? choiceRow('Nib', 'h-flat', [['0', 'Round', 'An even line'], ['1', 'Broad', 'A broad, flat nib: thin along the nib, thick across it']], d.flat ? '1' : '0')
@@ -2261,11 +2260,6 @@ function renderHand() {
     const i = +b.dataset.u, act = e.target.dataset && e.target.dataset.act;
     if (act === 'rename') return handRename(i);
     if (act === 'delete') return handDelete(i);
-    if (act === 'star') {
-      const n = HAND.hands[i].name;
-      HAND.defaultHand = HAND.defaultHand === n ? null : n;
-      return handsSave(HAND.defaultHand ? `${n} is now the Default of pages made from this project.` : 'Pages made from this project write in the library\'s default hand.');
-    }
     handReplace(handApply(HAND.hands[i].settings), HAND.hands[i].name, HAND.hands[i].name);
   });
   if ($('h-undo')) $('h-undo').onclick = () => { const u = HAND.undo; HAND.undo = null; HAND.draft = u.draft; setFrom(u.from); renderHand(); handSave(); };
@@ -2727,7 +2721,7 @@ const presetName = v => Object.keys(HAND_PRESETS).some(n => n.toLowerCase() === 
 async function handSaveAs() {
   const name = await ask({ title: HAND.draft.free ? 'Save as a freehand hand' : 'Save as a traced hand', text: HAND.draft.free
       ? 'Every setting, under a name of your own, beside the presets ("When strokes slow" is not part of a hand).'
-      : 'Its tempo, cuts, pen lifts and pauses, under a name of your own, beside the presets. It traces the font, so it can be the Default of pages (★).',
+      : 'Its tempo, cuts, pen lifts and pauses, under a name of your own, beside the presets. It traces the font. A page writes in it when it names it (Put on a site: Hand).',
     value: '', ok: 'Save', check: v => presetName(v) ? `${v} is a preset.` : null });
   if (!name) return;
   const i = HAND.hands.findIndex(h => h.name.toLowerCase() === name.toLowerCase());
