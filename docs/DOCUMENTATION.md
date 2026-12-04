@@ -167,13 +167,15 @@ anulekha serve [PROJECTS_DIR] [--port 8791]     # default ~/anulekha-projects
 ```
 
 Open http://127.0.0.1:8791/. The start page writes Anulekha's name (click it: the hand draws it) and lists the
-projects, each card with the first letters of its font's own script, written on hover in the library's Default hand (at 3×).
-Drop a font on the start page and a project is made for it and opened. A **project** is a folder holding one or more fonts. Drop a `.ttf`,
-an `.otf`, or a `.zip` of a `.ufo` into a project: the glyph grid appears at once (outlines, the
-characters they map to). **Compute pen paths** analyses every glyph in parallel with a progress
-bar (Ikshu's 1,500 glyphs: about 15 s; again after a change: only what changed). A project of one font opens straight
-into it from its card. **Update font…** (on the font page, or dropping a font of the same name on the project and
-choosing Update) takes a new version of the font: its file replaces the old one (kept in the project's history), the
+fonts, each card with the first letters of the font's own script, written on hover in the library's Default hand (at 3×).
+**New**: choose or drop a `.ttf`, an `.otf`, or a `.zip` of a `.ufo` on the start page: it is opened, its glyph grid at once
+(outlines, the characters they map to). Each font is a **project** of its own (a folder in the projects folder holding the
+font, its pen paths, your fixes, hands, writing habits and texts), named by the font's own name (family and style from its
+name table; a second of the same name gets a number). A card's **Rename** changes the name shown (the folder and links stay);
+**Remove** moves the folder aside to `.removed/` in the projects folder (move it back to have it again). **Compute pen
+paths** analyses every glyph in parallel with a progress bar (Ikshu's 1,500 glyphs: about 15 s; again after a change: only
+what changed). **Update font…** (on the font page, or dropping a font of the same file name on the start page and choosing
+Update) takes a new version of the font: its file replaces the old one (kept in the project's history), the
 letters are compared by outline, and Compute redoes only the changed and new ones. Your fixes on changed letters are
 carried over by where their lines run, so a letter moved, resized or slightly redrawn keeps its path; where a path no
 longer fits, the letter goes back to its guess, its old fix is kept aside, and it is listed under the filter "Update: to

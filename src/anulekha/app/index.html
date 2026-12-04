@@ -70,6 +70,10 @@
   .hero a { color: inherit; text-decoration: underline; text-underline-offset: 2px; }
   .hero a:hover { text-decoration-thickness: 2px; }
   #drop.hdrop { margin-top: 14px; padding: 18px; }
+  .card-foot { display: flex; gap: 8px; align-items: baseline; justify-content: space-between; }
+  .card-foot .note { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+  .card-acts { display: flex; gap: 10px; flex: none; opacity: 0.55; }
+  .item:hover .card-acts, .card-acts:focus-within { opacity: 1; }
   /* the font view */
   .toolbar { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-bottom: 14px; }
   .chips { display: flex; gap: 6px; flex-wrap: wrap; }
@@ -649,8 +653,9 @@ matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => them
 theme();
 // ask({title, text, value, ok, check}): the page's own dialog. With value (a string): a text box,
 // resolves to what was typed (check(v) returns an error to show, or nothing); without: a
-// yes / no, resolves to true. Cancel or Esc: null.
-function ask({ title, text = '', value, ok = 'OK', cancel = 'Cancel', check }) {
+// yes / no, resolves to true. Cancel or Esc: null (the Cancel button: `alt` instead, if given, for a
+// second choice such as Update / Add as new, so Esc still only closes).
+function ask({ title, text = '', value, ok = 'OK', cancel = 'Cancel', check, alt = null }) {
   const d = $('dlg'), inp = $('dlg-input'), err = $('dlg-err');
   $('dlg-title').textContent = title;
   $('dlg-text').textContent = text; $('dlg-text').hidden = !text;
@@ -659,7 +664,7 @@ function ask({ title, text = '', value, ok = 'OK', cancel = 'Cancel', check }) {
   $('dlg-ok').textContent = ok; $('dlg-cancel').textContent = cancel;
   return new Promise(resolve => {
     const done = v => { d.onclose = null; $('dlg-form').onsubmit = null; inp.oninput = null; if (d.open) d.close(); resolve(v); };
-    $('dlg-cancel').onclick = () => done(null);
+    $('dlg-cancel').onclick = () => done(alt);
     inp.oninput = () => { err.textContent = ''; };
     $('dlg-form').onsubmit = e => {
       e.preventDefault();
@@ -735,9 +740,9 @@ async function route() {
   if (glyph) openWin(glyph, 'route');
 }
 window.addEventListener('hashchange', route);
-function crumbs(items) {
-  $('crumbs').innerHTML = [['#/', 'Projects'], ...items].map(([href, t], i, a) =>
-    i < a.length - 1 ? `<a href="${href}">${esc(t)}</a> <span>›</span>` : `<span style="color:var(--ink)">${esc(t)}</span>`).join(' ');
+function crumbs(items, extra = '') {
+  $('crumbs').innerHTML = [['#/', 'Fonts'], ...items].map(([href, t], i, a) =>
+    i < a.length - 1 ? `<a href="${href}">${esc(t)}</a> <span>›</span>` : `<span style="color:var(--ink)">${esc(t)}</span>`).join(' ') + extra;
 }
 
 // ---------------------------------------------------------------- projects
@@ -754,29 +759,38 @@ async function showProjects() {
       <div class="hero-hint" id="hero-hint"></div>
       <p class="note" style="margin-top:10px"><a href="/playground" target="_blank" rel="noopener">The playground ↗</a>: simple shapes, a line, a circle, corners, retraces, written by the pen; try every setting of the hand on them. <a href="/motion" target="_blank" rel="noopener">How the pen moves ↗</a>: the model behind it, explained with live examples.</p>
     </section>
-    <h2>Projects</h2><div class="list" id="plist"><div class="note">Loading…</div></div>
-    <h2>New project</h2><div class="row"><input type="text" id="pname" placeholder="Name, e.g. Ikshu or My family" size="30">
-    <button class="btn primary" id="pcreate">Create</button><span class="note" id="pmsg"></span></div>
-    <div id="drop" class="hdrop" tabindex="0">Or drop a <b>.ttf</b>, an <b>.otf</b> or a zipped <b>.ufo</b> here:
-      a project is made for it. <input type="file" id="fpick" accept=".ttf,.otf,.zip" hidden></div>
-    <p class="note" style="margin-top:22px">A project is a folder holding one or more fonts, each with its pen paths and your fixes.</p>`;
+    <h2>Fonts</h2><div class="list" id="plist"><div class="note">Loading…</div></div>
+    <div id="drop" class="hdrop" tabindex="0"><b>New:</b> choose or drop a <b>.ttf</b>, an <b>.otf</b> or a zipped <b>.ufo</b>
+      <input type="file" id="fpick" accept=".ttf,.otf,.zip" hidden></div><div class="note" id="pmsg" style="margin-top:6px"></div>
+    <p class="note" style="margin-top:22px">Each font keeps its own pen paths, your fixes, hands, writing habits and texts.</p>`;
   heroBanner();
   homeDrop();
   const list = await api('');
   if (view.kind !== 'projects') return;
-  // a project of one font opens that font (its project page, to add or remove fonts, is a click up from it)
+  HOME.list = list;
+  // a card per font (a project is one font: its pen paths, fixes, hands, texts); a click opens the font
   const openOf = p => p.font ? `#/p/${enc(p.id)}/f/${enc(p.font)}` : `#/p/${enc(p.id)}`;
   $('plist').innerHTML = list.length ? list.map((p, i) => `<div class="item" data-i="${i}"><a class="open" href="${openOf(p)}"><h3>${esc(p.name)}</h3></a>
       <a class="teaser" href="${openOf(p)}" tabindex="-1" aria-hidden="true"></a>
-      <div class="note">${p.fonts} font${p.fonts === 1 ? '' : 's'}</div></div>`).join('') : '<div class="note">No projects yet: drop a font below, or name one and Create.</div>';
+      <div class="card-foot"><span class="note">${p.file ? esc(p.file) : 'no font'}${p.fonts > 1 ? ` + ${p.fonts - 1} more` : ''}</span>
+        <span class="card-acts"><button class="linkbtn" data-ren="${i}" type="button">Rename</button><button class="linkbtn" data-rm="${i}" type="button">Remove</button></span></div></div>`).join('')
+    : '<div class="note">No fonts yet: drop one below.</div>';
   list.forEach((p, i) => teaser(p, $('plist').querySelector(`[data-i="${i}"]`), i));
-  const create = async () => {
-    try { const r = await api('', { method: 'POST', body: JSON.stringify({ name: $('pname').value }) }); location.hash = `#/p/${enc(r.id)}`; }
+  $('plist').querySelectorAll('[data-ren]').forEach(b => b.onclick = async () => {
+    const p = list[+b.dataset.ren];
+    const name = await ask({ title: `Rename ${p.name}`, text: 'The name shown here; its folder and links stay as they are.', value: p.name, ok: 'Rename' });
+    if (!name || name === p.name) return;
+    try { await api(`/${enc(p.id)}/name`, { method: 'POST', body: JSON.stringify({ name }) }); showProjects(); }
     catch (e) { $('pmsg').textContent = e.message; $('pmsg').className = 'note bad'; }
-  };
-  $('pcreate').onclick = create;
-  $('pname').onkeydown = e => { if (e.key === 'Enter') create(); };
+  });
+  $('plist').querySelectorAll('[data-rm]').forEach(b => b.onclick = async () => {
+    const p = list[+b.dataset.rm];
+    if (!await ask({ title: `Remove ${p.name}?`, text: `It is moved aside, with its fixes, hands and texts, to .removed/${p.id} in the projects folder (move it back to have it again).`, ok: 'Remove' })) return;
+    try { await api(`/${enc(p.id)}`, { method: 'DELETE' }); showProjects(); }
+    catch (e) { $('pmsg').textContent = e.message; $('pmsg').className = 'note bad'; }
+  });
 }
+const HOME = { list: [] };
 // the banner: "Anulekha", written once on opening in font form; a click writes it again, in turn in the
 // hand variant (the model drawing it) and in font form. Still (written) when motion is reduced.
 // (scripts/make_banner.py makes its package; the lines are written one after the other, so more can be added.)
@@ -846,22 +860,41 @@ async function teaser(p, card, i) {
     if (!Anulekha.writing) el.write();
   });
 }
-// drop a font on the start page: a project named after it, the font in it, opened
+// drop a font on the start page: its project made (named by the font's own name) and opened; a font of the
+// same file name as one here: a new version of it (Update, its fixes carried over) or a new one
 function homeDrop() {
   const drop = $('drop'), pick = $('fpick');
+  const stemOf = n => String(n || '').replace(/\.(ttf|otf|zip|ufo)$/i, '').toLowerCase();
   const go = async file => {
     if (!file) return;
     const msg = $('pmsg'); msg.className = 'note'; msg.textContent = `Reading ${file.name}…`;
     try {
-      const name = file.name.replace(/\.(ttf|otf|zip)$/i, '').replace(/[-_]+/g, ' ').trim() || 'New project';
-      const r = await api('', { method: 'POST', body: JSON.stringify({ name }) });
-      const f = await api(`/${enc(r.id)}/fonts`, { method: 'POST', headers: { 'X-Filename': enc(file.name) }, body: file });
-      location.hash = `#/p/${enc(r.id)}/f/${enc(f.id)}`;
+      const same = HOME.list.filter(p => p.font && p.fonts === 1 && stemOf(p.file) === stemOf(file.name));
+      if (same.length) {
+        msg.textContent = '';
+        const names = same.map(p => p.name).join(', ');
+        if (same.length > 1) {                // which one is new: the reader says so on its page
+          if (!await ask({ title: `${file.name} is already here`, text: `As ${names}. To give one of them this new version, open it and use Update font…; or add it as a new font, with no fixes.`, ok: 'Add as new' })) return;
+        } else {
+          const a = await ask({ title: `${file.name}: a new version of ${names}?`, text: `Update replaces ${names}'s font file and keeps its fixes: letters that are the same keep their pen paths, changed ones are analysed again and their fixes carried over where they still fit. Or add it as a new font, with no fixes.`, ok: 'Update', cancel: 'Add as new', alt: 'new' });
+          if (!a) return;
+          if (a === 'new') same.length = 0;
+        }
+        if (same.length === 1) {
+          msg.textContent = `Reading ${file.name}…`;
+          await api(`/${enc(same[0].id)}/fonts/${enc(same[0].font)}/update`, { method: 'POST', headers: { 'X-Filename': enc(file.name) }, body: file });
+          location.hash = `#/p/${enc(same[0].id)}/f/${enc(same[0].font)}`;      // its page computes what changed
+          return;
+        }
+        msg.textContent = `Reading ${file.name}…`;
+      }
+      const r = await api('', { method: 'POST', headers: { 'X-Filename': enc(file.name) }, body: file });
+      location.hash = `#/p/${enc(r.id)}/f/${enc(r.font)}`;
     } catch (e) { msg.textContent = `${file.name}: ${e.message}`; msg.className = 'note bad'; }
   };
   drop.onclick = () => pick.click();
   drop.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') pick.click(); };
-  pick.onchange = () => go(pick.files[0]);
+  pick.onchange = () => { const f = pick.files[0]; pick.value = ''; go(f); };
   drop.ondragover = e => { e.preventDefault(); drop.classList.add('over'); };
   drop.ondragleave = () => drop.classList.remove('over');
   drop.ondrop = e => {
@@ -872,52 +905,29 @@ function homeDrop() {
   };
 }
 
-// ---------------------------------------------------------------- one project: its fonts, the drop zone
+// ---------------------------------------------------------------- #/p/ID: a project is one font, so its font
+// (an empty project, e.g. one made before fonts were dropped: a drop zone for its font)
 async function showProject(pid) {
   view = { kind: 'project', pid };
   const p = await api('/' + enc(pid));
+  if (p.fonts.length) { location.replace(`#/p/${enc(pid)}/f/${enc(p.fonts[0].id)}`); return; }
   crumbs([[`#/p/${enc(pid)}`, p.name]]);
-  const fontCard = f => `<div class="item">
-      <a class="open" href="#/p/${enc(pid)}/f/${enc(f.id)}"><h3>${esc(f.id)}</h3></a>
-      <div class="note">${esc(f.name || f.file)} · ${f.glyphs ?? '?'} glyphs</div>
-      <div class="note">${f.computed ? (f.stale ? '<span class="bad">computed with other settings</span>' : '<span class="good">pen paths computed</span>') : 'not computed yet'}${f.fixes ? ` · ${f.fixes} hand fix${f.fixes === 1 ? '' : 'es'}` : ''}</div>
-      <div class="row"><a class="btn" href="#/p/${enc(pid)}/f/${enc(f.id)}" style="text-decoration:none">Open</a>
-        <button class="btn danger" data-rm="${esc(f.id)}">Remove</button></div></div>`;
-  app.innerHTML = `<h2>Fonts</h2><div class="list" id="flist">${p.fonts.length ? p.fonts.map(fontCard).join('') : '<div class="note">No fonts yet.</div>'}</div>
-    <h2>Add a font</h2>
-    <div id="drop" tabindex="0">Drop a <b>.ttf</b>, an <b>.otf</b>, or a <b>.zip</b> holding a <b>.ufo</b> folder here, or click to choose.
-      <input type="file" id="fpick" accept=".ttf,.otf,.zip" multiple hidden></div>
+  app.innerHTML = `<h2>${esc(p.name)}</h2>
+    <div id="drop" tabindex="0">It has no font yet: drop a <b>.ttf</b>, an <b>.otf</b>, or a <b>.zip</b> holding a <b>.ufo</b> folder here, or click to choose.
+      <input type="file" id="fpick" accept=".ttf,.otf,.zip" hidden></div>
     <div class="note" id="dmsg" style="margin-top:8px"></div>`;
-  app.querySelectorAll('[data-rm]').forEach(b => b.onclick = async () => {
-    if (!await ask({ title: `Remove ${b.dataset.rm}?`, text: `Its font file and pen paths are deleted; its hand fixes and categories are kept aside (fixes/${b.dataset.rm}.json.removed).`, ok: 'Remove' })) return;
-    await api(`/${enc(pid)}/fonts/${enc(b.dataset.rm)}`, { method: 'DELETE' });
-    showProject(pid);
-  });
   const drop = $('drop'), pick = $('fpick');
-  // a font of the same name as one here: a new version of it (Update) or another font (Add)
-  const stemOf = n => String(n || '').replace(/\.(ttf|otf|zip|ufo)$/i, '').toLowerCase();
-  const sameAs = file => p.fonts.find(f => stemOf(f.name) === stemOf(file.name) || f.id.toLowerCase() === stemOf(file.name).replace(/[^a-z0-9_-]+/g, '-'));
-  const upload = async files => {
-    for (const file of files) {
-      const same = sameAs(file);
-      if (same && await ask({ title: `${file.name}: a new version of ${same.id}?`, text: `Update replaces ${same.id}'s file and keeps its fixes: letters that are the same keep their pen paths, changed ones are analysed again and their fixes carried over where they still fit. Or add it as another font, with no fixes.`, ok: 'Update', cancel: 'Add as another font' })) {
-        $('dmsg').textContent = `Reading ${file.name}…`; $('dmsg').className = 'note';
-        try { await api(`/${enc(pid)}/fonts/${enc(same.id)}/update`, { method: 'POST', headers: { 'X-Filename': enc(file.name) }, body: file }); }
-        catch (e) { $('dmsg').textContent = `${file.name}: ${e.message}`; $('dmsg').className = 'note bad'; return; }
-        location.hash = `#/p/${enc(pid)}/f/${enc(same.id)}`;      // its page computes what changed
-        return;
-      }
-      $('dmsg').textContent = `Reading ${file.name}…`; $('dmsg').className = 'note';
-      try {
-        const f = await api(`/${enc(pid)}/fonts`, { method: 'POST', headers: { 'X-Filename': enc(file.name) }, body: file });
-        $('dmsg').innerHTML = `<span class="good">Added ${esc(f.id)}: ${f.glyphs} glyphs.</span>`;
-      } catch (e) { $('dmsg').textContent = `${file.name}: ${e.message}`; $('dmsg').className = 'note bad'; return; }
-    }
-    showProject(pid);
+  const upload = async file => {
+    if (!file) return;
+    $('dmsg').textContent = `Reading ${file.name}…`; $('dmsg').className = 'note';
+    try {
+      const f = await api(`/${enc(pid)}/fonts`, { method: 'POST', headers: { 'X-Filename': enc(file.name) }, body: file });
+      location.hash = `#/p/${enc(pid)}/f/${enc(f.id)}`;
+    } catch (e) { $('dmsg').textContent = `${file.name}: ${e.message}`; $('dmsg').className = 'note bad'; }
   };
   drop.onclick = () => pick.click();
   drop.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') pick.click(); };
-  pick.onchange = () => upload([...pick.files]);
+  pick.onchange = () => upload(pick.files[0]);
   drop.ondragover = e => { e.preventDefault(); drop.classList.add('over'); };
   drop.ondragleave = () => drop.classList.remove('over');
   drop.ondrop = e => {
@@ -926,7 +936,7 @@ async function showProject(pid) {
     if (items.some(it => it.webkitGetAsEntry && it.webkitGetAsEntry() && it.webkitGetAsEntry().isDirectory)) {
       $('dmsg').textContent = 'A .ufo is a folder: zip it first (right-click › Compress), then drop the .zip.'; $('dmsg').className = 'note bad'; return;
     }
-    upload([...e.dataTransfer.files]);
+    upload(e.dataTransfer.files[0]);
   };
 }
 
@@ -941,7 +951,10 @@ function stopPolling() { clearTimeout(pollT); pollT = 0; }
 async function showFont(pid, fid) {
   view = { kind: 'font', pid, fid };
   const [p, f] = await Promise.all([api('/' + enc(pid)), api(`/${enc(pid)}/fonts/${enc(fid)}`)]);
-  crumbs([[`#/p/${enc(pid)}`, p.name], [`#/p/${enc(pid)}/f/${enc(fid)}`, fid]]);
+  // (a folder from before one font = one project, holding more: this one named, the others a click away)
+  const others = p.fonts.filter(x => x.id !== fid);
+  crumbs(others.length ? [[`#/p/${enc(pid)}/f/${enc(fid)}`, p.name], [`#/p/${enc(pid)}/f/${enc(fid)}`, fid]] : [[`#/p/${enc(pid)}/f/${enc(fid)}`, p.name]],
+    others.length ? ` <span class="note">· also in this project: ${others.map(x => `<a href="#/p/${enc(pid)}/f/${enc(x.id)}">${esc(x.id)}</a>`).join(', ')}</span>` : '');
   UPD = f.update || null;
   HAB.saved = normProfile(p.profile); HAB.draft = JSON.parse(JSON.stringify(HAB.saved)); HAB.stale = !!f.stale;
   await loadSettings();

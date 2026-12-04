@@ -4,6 +4,19 @@ Changes to how Anulekha behaves: what changed, why, how, and what was measured. 
 Pages carry their own copy of the library (`writer.js`, `elements.js`), so a page gets a change only
 when it is rebuilt or its copy replaced.
 
+## 2026-12-04 · A font is a project
+
+**Before.** The start page listed projects, folders meant to hold one or more fonts; a new one was named first, then a
+font added, or a dropped font made one named after its file. Every project held one font anyway, and a project could
+not be removed or renamed from the editor.
+
+**Now.** The start page lists fonts. **New** asks only for a font (choose or drop it): its project is made, named by the
+font's own name (family and style from its name table), and opened. There is no project page; the breadcrumb is Fonts ›
+name. A card has **Rename** (the name shown; folder and links stay) and **Remove** (the folder moved aside to `.removed/`,
+nothing deleted). A second font can't be added to a project: a new version goes through Update font…, which a dropped font
+of the same file name offers too. Nothing on disk changed; a folder from before holding several fonts opens its first,
+the others linked beside the name.
+
 ## 2026-12-04 · A page picks its hand; two library defaults
 
 **Before.** A project could mark one saved hand ★ as the Default of its pages, only a traced one; the star showed only

@@ -325,7 +325,16 @@ Written up in docs/CHANGES.md.
 ## The editor (anulekha serve)
 
 Projects (folders with `anulekha.json`, `fonts/`, `fixes/<font>.json`, `texts/`, `categories/`,
-`build/<font>/`). Drop TTF / OTF / zipped UFO; Compute (parallel, cached);
+`build/<font>/`). **A project is one font** (2026-12-04; the owner: "a font = project … creating a new project should just
+ask for a font"): the start page lists fonts (cards: name, teaser, file, Rename / Remove), **New** = choose or drop a font
+(POST `/api/projects` with X-Filename: `Store.create_from_font`, named by `font_display_name`: name IDs 16/17 else 1/2,
+style left out when Regular, a UFO's fontinfo; a taken name gets " 2", the folder "-2"); no project page (`#/p/ID` goes
+to its first font; an empty project shows a drop zone for its font); `add_font` refuses a second font (Update font… is
+the way to a new version); Rename = `POST …/P/name` (anulekha.json's name only); Remove = `DELETE …/P` (`Store.remove`:
+the folder to `.removed/`, a time added if taken; refused while computing). Breadcrumb Fonts › name (a legacy folder
+with more fonts: "also in this project: …"). `ask()` got `alt` (the Cancel button's value, so Esc only closes). Layout
+on disk unchanged (every project had one font already). Try it's picker lists the fonts by name. Drop TTF / OTF /
+zipped UFO; Compute (parallel, cached);
 **Update font** (2026-12-03; the owner: "the glyphs that match don't get updated and the new get recomputed?"):
 `Store.update_font` (POST `…/fonts/F/update`, X-Filename): the new file replaces the font's (the old file, glyphs.json and
 ductus.json moved / copied to `fonts/history/<font>/<time>/`, the fixes file kept as a version), glyphs compared by outline
@@ -337,7 +346,8 @@ if it draws as the old one did, else the glyph's own guess that draws so), else 
 `updateKept` (a new SECTION), partial fix (ops, timing) kept, the glyph listed in `check`; removed glyphs' fixes to
 `updateKept` too; changed glyphs drop out of `reviewed`; then refinalize. `carry(small, big, fix, profile, scale, shift)` is
 `follow`'s core. Editor: Update font… (`updateFont`, `UPD`, `updDone`), filters "New or changed in the update" and "Update:
-to check"; the project page asks Update / Add as another font when a dropped font's name matches one. Checked on a copy of
+to check"; the start page asks Update / Add as new when a dropped font's file name matches one font's (several: it names
+them and points to Update font… on their pages). Checked on a copy of
 the banner project with a font version that moved A.alt2 12 units, squashed A.alt3 to 85 %, dropped k.alt1 and added u.alt3:
 3 of 33 analysed, both A fixes carried (Node ops moved / scaled; A.alt3's lines renumbered, carried by drawing), A.alt2's
 Looks right cleared; in the browser both ways in. Not done: renamed glyphs (seen as removed + new). grid with one shared
@@ -556,10 +566,8 @@ letters of the font's own script, `sitekit.main_script`, characters named LETTER
 in the library's Default (since 2026-12-04; was the project's ★ hand), cached in build/<font>/teaser.anulekha (key: ductus.json, anulekha.json, the font file); GET
 `…/projects/P/teaser` -> {font, text} (the first font with paths), `…/fonts/F/teaser.anulekha`. Still on opening (the owner),
 written on hover at 3× (`player.speed`; at the hand's own speed ~15 s), a hover on another card takes over, the banner is not
-interrupted; leaving the page stops the writing. Dropping a font on the start page makes a project named after it and opens
-the font. A project of one font opens that font from its card (`Store.projects` gives `font`; 2026-12-03, the owner:
-"shouldn't each font be its own project?" -> keep families, skip the level when there is one font); its project page is
-one click up (the breadcrumb). The editor now loads elements.js too. Fixed with it: elements.js's own `const CSS` (its stylesheet) shadowed the
+interrupted; leaving the page stops the writing. Dropping a font on the start page makes its project and opens
+the font (a project is one font since 2026-12-04, above). The editor now loads elements.js too. Fixed with it: elements.js's own `const CSS` (its stylesheet) shadowed the
 browser's, so `font="name"` on an anulekha-text threw (`CSS.escape`) and the pen's syllable highlight never turned on (now
 `global.CSS`; pages need no ::highlight rule unless they want it shown).
 **The path as text** (2026-12-02; the owner: "the trajectory as plain text … when I select from the list it should update,

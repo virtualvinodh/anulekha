@@ -55,6 +55,34 @@ HARFBUZZ = Path(str(resources.files(__package__))) / "vendor" / "harfbuzzjs"
 FONT_EXT = (".ttf", ".otf")
 
 
+def font_display_name(filename, body):
+    """The font's own name: family, plus its style unless Regular (name table IDs 16/17, else 1/2; a zipped
+    UFO's fontinfo.plist). The file's name if none is found."""
+    stem = os.path.splitext(os.path.basename(filename or "font"))[0]
+    fallback = re.sub(r"[-_]+", " ", stem).strip() or "New font"
+    fam = sty = None
+    try:
+        if (filename or "").lower().endswith(".zip"):
+            import plistlib
+            z = zipfile.ZipFile(io.BytesIO(body))
+            info = [n for n in z.namelist() if n.endswith("fontinfo.plist") and not n.startswith("__MACOSX/")]
+            if info:
+                d = plistlib.loads(z.read(min(info, key=len)))
+                fam = d.get("openTypeNamePreferredFamilyName") or d.get("familyName")
+                sty = d.get("openTypeNamePreferredSubfamilyName") or d.get("styleName")
+        else:
+            from fontTools.ttLib import TTFont
+            nm = TTFont(io.BytesIO(body), lazy=True)["name"]
+            fam = nm.getDebugName(16) or nm.getDebugName(1)
+            sty = nm.getDebugName(17) or nm.getDebugName(2)
+    except Exception:
+        pass
+    fam = (fam or "").strip()
+    if not fam: return fallback
+    sty = (sty or "").strip()
+    return fam if sty.lower() in ("", "regular", "book", "normal", "roman") else f"{fam} {sty}"
+
+
 def slug(s):
     s = re.sub(r"[^A-Za-z0-9._-]+", "-", s.strip()).strip("-.")
     return s or "untitled"
@@ -86,6 +114,8 @@ class Store:
             json.dump(m, f, indent=2, ensure_ascii=False)
 
     def projects(self):
+        """A project is one font (its pen paths, fixes, hands, texts); a folder from before that holds more opens
+        its first, the others listed on its page."""
         out = []
         for d in sorted(os.listdir(self.root)):
             p = os.path.join(self.root, d, "anulekha.json")
@@ -93,13 +123,17 @@ class Store:
                 with open(p, encoding="utf-8") as f:
                     m = json.load(f)
                 fonts = m.get("fonts", [])
-                # (one font: the start page opens it directly, the project page only when there are more)
-                out.append(dict(id=d, name=m.get("name", d), fonts=len(fonts), font=fonts[0]["id"] if len(fonts) == 1 else None))
+                out.append(dict(id=d, name=m.get("name", d), fonts=len(fonts), font=fonts[0]["id"] if fonts else None,
+                                file=fonts[0].get("name") if fonts else None))
         return out
 
-    def create(self, name):
+    def create(self, name, unique=False):
         pid = slug(name)
         d = os.path.join(self.root, pid)
+        if unique:                           # (made for a dropped font: Ikshu-Regular, Ikshu-Regular-2, …)
+            k = 2
+            while os.path.exists(d):
+                pid = f"{slug(name)}-{k}"; d = os.path.join(self.root, pid); k += 1
         if os.path.exists(d):
             raise ValueError(f"a project {pid!r} already exists")
         os.makedirs(os.path.join(d, "fonts"))
@@ -107,6 +141,44 @@ class Store:
             json.dump(dict(name=name.strip() or pid, fonts=[], profile=dict(horizontal="ltr", vertical="ttb",
                                                                            weights=[0.4, 0.4, 0.2])), f, indent=2)
         return pid
+
+    def create_from_font(self, filename, body):
+        """A new project for a font: named by the font's own name (its name table, a UFO's fontinfo), else the
+        file's; a second project of the same name gets a number. Returns (project id, font id)."""
+        name = font_display_name(filename, body)
+        others = {p["name"].lower() for p in self.projects()}
+        base, k = name, 2
+        while name.lower() in others:
+            name = f"{base} {k}"; k += 1
+        pid = self.create(name, unique=True)
+        try:
+            fid = self.add_font(pid, filename, body)
+        except Exception:
+            shutil.rmtree(os.path.join(self.root, pid), ignore_errors=True)
+            raise
+        return pid, fid
+
+    def rename(self, pid, name):
+        """The name shown; the folder keeps its own, so addresses (#/p/…, Try it, the site kit) stay."""
+        name = (name or "").strip()
+        if not name or len(name) > 120: raise ValueError("a name of 1–120 characters")
+        m = self.meta(pid); m["name"] = name; self.save_meta(pid, m)
+        return name
+
+    def remove(self, pid):
+        """Moved aside to .removed/ (as it was, fixes and all), never deleted."""
+        d = self.pdir(pid)
+        if any(k[0] == pid and j.get("running") for k, j in self.jobs.items()):
+            raise ValueError("it is computing: cancel that first")
+        aside = os.path.join(self.root, ".removed")
+        os.makedirs(aside, exist_ok=True)
+        to = os.path.join(aside, os.path.basename(d))
+        if os.path.exists(to): to += time.strftime("-%Y%m%d-%H%M%S")
+        shutil.move(d, to)
+        for k in [k for k in self.jobs if k[0] == pid]: self.jobs.pop(k, None)
+        for c in (self._minis, self._ductus):
+            for k in [k for k in c if k[0] == pid]: c.pop(k, None)
+        return os.path.relpath(to, self.root)
 
     @staticmethod
     def to_profile(p):
@@ -562,6 +634,8 @@ class Store:
 
     def add_font(self, pid, filename, body):
         m, pd = self.meta(pid), self.pdir(pid)
+        if m.get("fonts"):                   # a project is one font: a new version goes through update_font
+            raise ValueError(f"this project has its font ({m['fonts'][0]['id']}): Update font… takes a new version of it; another font is a new project")
         name = os.path.basename(filename or "font")
         stem, ext = os.path.splitext(name)
         ext = ext.lower()
@@ -833,10 +907,17 @@ def make_handler(store):
             try:
                 if not parts:
                     if method == "GET": return self.send_json(store.projects())
+                    if method == "POST" and self.headers.get("X-Filename"):     # a font: its project made for it
+                        pid, fid = store.create_from_font(unquote(self.headers.get("X-Filename", "")), self.body())
+                        return self.send_json({"id": pid, "font": fid, "name": store.meta(pid).get("name", pid)})
                     if method == "POST":
                         name = json.loads(self.body() or b"{}").get("name", "")
                         return self.send_json({"id": store.create(name)})
                 pid = parts[0]
+                if len(parts) == 1 and method == "DELETE":
+                    return self.send_json({"ok": True, "to": store.remove(pid)})
+                if parts[1:] == ["name"] and method == "POST":
+                    return self.send_json({"name": store.rename(pid, json.loads(self.body() or b"{}").get("name"))})
                 if len(parts) == 1 and method == "GET":
                     m = store.meta(pid)
                     return self.send_json(dict(id=pid, name=m.get("name", pid), profile=m.get("profile"), handwriting=m.get("handwriting", {}), hands=m.get("hands", []), defaultHand=m.get("defaultHand"),

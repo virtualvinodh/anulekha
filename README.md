@@ -52,8 +52,8 @@ anulekha serve
 Open http://127.0.0.1:8791/ in your browser. Your projects are kept in `~/anulekha-projects`; give another
 folder as `anulekha serve FOLDER`.
 
-1. **Drop a font** on the start page (`.ttf`, `.otf`, or a zipped `.ufo`): a project is made for it and the glyph grid
-   appears. (Or name a project first and add fonts to it.)
+1. **Drop a font** on the start page (`.ttf`, `.otf`, or a zipped `.ufo`): it gets its own place, named by the font's
+   own name, and the glyph grid appears.
 2. **Compute pen paths.** Every glyph is analysed, in parallel (a font of 1,500 glyphs takes about 15 s).
 3. **Check the letters.** Hover a card to see which way the pen goes; click it to see it written. The filter
    **To check** lists the ones the analysis is unsure about. Double-click a letter to open it and correct it.

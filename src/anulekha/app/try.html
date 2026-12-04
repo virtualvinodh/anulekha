@@ -88,24 +88,22 @@
     const status = (t, bad) => { $('status').textContent = t; $('status').className = 'note' + (bad ? ' bad' : ''); };
     const api = async p => { const r = await fetch('/api/projects' + p); const j = await r.json(); if (!r.ok) throw new Error(j.error || r.status); return j; };
 
-    // ---- no font chosen: every project's fonts to pick from
+    // ---- no font chosen: the fonts to pick from (a project is one font)
     if (!pid || !fid) {
       $('picker').hidden = false;
       try {
-        const opts = [];
-        for (const p of await api('')) {
-          const pj = await api('/' + enc(p.id));
-          (pj.fonts || []).forEach(f => opts.push(`<option value="${enc(p.id)}|${enc(f.id)}">${p.name} › ${f.id}</option>`));
-        }
-        $('pick-font').innerHTML = opts.join('') || '<option>No fonts yet</option>';
-        $('pick-go').onclick = () => { const [a, b] = $('pick-font').value.split('|'); location.search = `?project=${a}&font=${b}`; };
-        status(opts.length ? '' : 'No fonts in any project yet: add one in the editor.');
-      } catch (e) { status('Could not list the projects: ' + e.message, true); }
+        const sel = $('pick-font'); sel.textContent = '';
+        for (const p of await api('')) if (p.font) sel.add(new Option(p.name, `${enc(p.id)}|${enc(p.font)}`));
+        if (!sel.options.length) sel.add(new Option('No fonts yet'));
+        $('pick-go').onclick = () => { const [a, b] = sel.value.split('|'); location.search = `?project=${a}&font=${b}`; };
+        status(sel.value.includes('|') ? '' : 'No fonts yet: add one in the editor.');
+      } catch (e) { status('Could not list the fonts: ' + e.message, true); }
       return;
     }
 
     // ---- the font: its package from the server, the page's family registered from it
-    $('what').textContent = `${pid} › ${fid}`;
+    $('what').textContent = pid;
+    api('/' + enc(pid)).then(p => { $('what').textContent = p.fonts.length > 1 ? `${p.name} › ${fid}` : p.name; }, () => {});
     $('back').href = `/#/p/${enc(pid)}/f/${enc(fid)}`;
     document.title = `${fid} · Try a font · Anulekha`;
     const FAMILY = 'AnulekhaTry';
