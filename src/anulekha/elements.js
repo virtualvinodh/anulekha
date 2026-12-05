@@ -73,6 +73,10 @@
          (check="end": every mistake at the end; strict: closer lines). Then up to three stars, the checks,
          and the learner's letter beside the font's. Event anulekha-practice; Anulekha.practiceMarks(font)
          gives the best stars per letter (kept in the browser).
+         ✍ Copy: an empty space beside the letter, on the same ruled lines; the learner writes the letter
+         there, Done shows the two side by side, each line numbered, and replays both together. Nothing is
+         marked (a learner's own form can be right and differ from the font's). Event anulekha-copy
+         (detail: text, lines: [[x, y, ms], ...] each).
 
      <anulekha-sheet font="f" letters="அ ஆ இ ஈ" size="9rem" speed="0.5" lines="off"></anulekha-sheet>
          a copybook sheet: each letter of the list (apart by spaces; without spaces, one per character) in its
@@ -157,7 +161,15 @@ anulekha-teach[compact] .anulekha-practice-bar .lbl { display: none; }
 .anulekha-compare circle { fill: currentColor; }
 .anulekha-compare figcaption { font-size: 0.85em; opacity: 0.65; }
 anulekha-teach[compact] .anulekha-compare svg { height: 4.5em; }
-anulekha-teach[compact] .anulekha-lesson-bar [data-t="practice"] .lbl { display: none; }
+anulekha-teach[compact] .anulekha-lesson-bar :is([data-t="practice"], [data-t="copy"]) .lbl { display: none; }
+anulekha-teach:not([copying]) .anulekha-practice-bar [data-copy] { display: none !important; }
+.anulekha-teach-result .anulekha-compare { align-items: flex-end; }
+.anulekha-copy-area { position: relative; flex: none; margin-left: 0.25em; border-left: 1px dashed color-mix(in srgb, currentColor 30%, transparent); }
+.anulekha-copy-area .anulekha-pad { cursor: crosshair; }
+.anulekha-compare .num { font: 600 1px/1 system-ui, sans-serif; fill: currentColor; text-anchor: middle; dominant-baseline: central; }
+.anulekha-compare circle.ring { fill: Canvas; stroke: currentColor; }
+.anulekha-compare-play { all: unset; cursor: pointer; padding: 3px 10px; border-radius: 6px; border: 1px solid color-mix(in srgb, currentColor 30%, transparent); margin-top: 6px; }
+.anulekha-compare-play:hover, .anulekha-compare-play:focus-visible { background: color-mix(in srgb, currentColor 10%, transparent); }
 .anulekha-teach-result { text-align: center; font: 0.85rem/1.5 system-ui, -apple-system, sans-serif; }
 .anulekha-teach-result .stars { font-size: 1.5em; letter-spacing: 0.12em; line-height: 1.2; }
 .anulekha-teach-result .checks { display: flex; flex-wrap: wrap; justify-content: center; gap: 2px 12px; }
@@ -865,29 +877,7 @@ body.anulekha-pen-mode anulekha-text[pen] :is(input[type="text"], textarea) { cu
       const e = this.exp[x.stroke], k = this.marks.filter(y => y.stroke === x.stroke).indexOf(x);
       return this.progress[x.stroke] >= (k < e.bounds.length ? e.bounds[k] : e.total) - this.tol * 0.5;
     }
-    wire() {
-      const pad = this.pad;
-      let cur = null;
-      const pt = e => { const r = pad.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top, e.timeStamp || performance.now()]; };
-      pad.addEventListener('pointerdown', e => {
-        if (this.over || !this.exp || e.button > 0) return;
-        e.preventDefault();
-        pad.setPointerCapture(e.pointerId);
-        cur = { pts: [pt(e)], el: svgEl('path', { class: 'line' }) };
-        cur.el.setAttribute('stroke-width', (0.85 * this.w).toFixed(1));
-        this.ink.appendChild(cur.el);
-        this.draw(cur);
-      });
-      pad.addEventListener('pointermove', e => {
-        if (!cur) return;
-        const evs = e.getCoalescedEvents ? e.getCoalescedEvents() : [e];
-        (evs.length ? evs : [e]).forEach(x => { const q = pt(x), l = cur.pts[cur.pts.length - 1]; if (Math.hypot(q[0] - l[0], q[1] - l[1]) >= 1) cur.pts.push(q); });
-        this.draw(cur);
-      });
-      pad.addEventListener('pointerup', () => { if (!cur) return; const c = cur; cur = null; this.lineDone(c); });
-      pad.addEventListener('pointercancel', () => { if (cur) { cur.el.remove(); cur = null; } });
-    }
-    draw(c) { c.el.setAttribute('d', pathD(c.pts)); }
+    wire() { penInput(this.pad, this.ink, () => 0.85 * this.w, () => !this.over && !!this.exp, c => this.lineDone(c)); }
     // one line written: which stroke it is, and how it was written
     lineDone(c) {
       this.measure();
@@ -1036,6 +1026,139 @@ body.anulekha-pen-mode anulekha-text[pen] :is(input[type="text"], textarea) { cu
       this.pad.remove();
     }
   }
+  // ✍ Copy: the letter with its plan, an empty space beside it on the same lines; the learner writes there, then sees
+  // the two side by side, numbered, and both written again: the letter, then the learner's. Nothing is marked.
+  class Copy {
+    constructor(t) {
+      this.t = t; this.lines = []; this.over = false;
+      const letter = t.letterEl, r = letter.getBoundingClientRect();
+      this.area = document.createElement('div');
+      this.area.className = 'anulekha-copy-area';
+      this.area.style.width = Math.max(r.width * 1.25, r.height * 0.7).toFixed(0) + 'px';
+      this.area.style.alignSelf = 'stretch';
+      letter.after(this.area);
+      this.pad = svgEl('svg', { class: 'anulekha-pad', 'aria-label': 'Write the letter here' });
+      this.ink = svgEl('g', { class: 'ink' });
+      this.pad.appendChild(this.ink);
+      this.area.appendChild(this.pad);
+      t.drawLines();
+      this.buttons(false);
+      penInput(this.pad, this.ink, () => 0.85 * (this.w || 3), () => !this.over && !!this.w, c => { this.lines.push(c); this.say(); });
+    }
+    async begin() {
+      const t = this.t;
+      this.plan = t.W.plan(t.letterEl, {});
+      await this.plan.ready();
+      if (this.gone) return;
+      const st = this.plan.strokes();
+      this.font = st;
+      this.w = Math.max(2, ...st.map(e => e.w));
+      this.say('Write it in the space beside it, following the numbers');
+    }
+    say(text) {
+      const m = this.t.querySelector('.anulekha-practice-msg');
+      if (m) m.textContent = text || (this.lines.length ? `${this.lines.length} line${this.lines.length === 1 ? '' : 's'}: Done when it is written` : ' ');
+    }
+    buttons(off) { this.t.querySelectorAll('.anulekha-practice-bar [data-copy]').forEach(b => { b.disabled = off; }); }
+    undo() { if (this.over) return; const c = this.lines.pop(); if (c) c.el.remove(); this.say(); }
+    done() {
+      if (this.over || !this.lines.length) return;
+      this.over = true;
+      this.buttons(true);
+      const t = this.t, el = t.querySelector('.anulekha-teach-result');
+      const k = t.hasAttribute('compact') ? 72 : 130;
+      const pr = this.pad.getBoundingClientRect();
+      const mine = this.lines.map(l => ({ pts: l.pts.map(p => [p[0], p[1], p[2]]) }));
+      const fontS = this.font.map((e, j) => ({ pts: e.pts.map(p => [p[0] - pr.left, p[1] - pr.top]), dot: e.dot, R: e.R, num: j + 1 }));   // by stroke, as the learner's lines
+      const box = P => { const xs = P.map(p => p[0]), ys = P.map(p => p[1]); return [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)]; };
+      const bm = box(mine.flatMap(l => l.pts)), bf = box(fontS.flatMap(e => e.pts));
+      const H = Math.max(bm[3] - bm[1], bf[3] - bf[1], 4 * this.w), f = k / H, r = Math.max(0.9 * this.w, (k < 100 ? 0.09 : 0.065) * H), pad = Math.max(1.4 * this.w, 1.2 * r);
+      const fig = (cap, b, body) => {
+        const vb = [b[0] - pad, b[1] - pad, b[2] - b[0] + 2 * pad, b[3] - b[1] + 2 * pad];
+        return `<figure><svg viewBox="${vb.map(v => v.toFixed(1)).join(' ')}" style="height:${(vb[3] * f).toFixed(0)}px;width:${(vb[2] * f).toFixed(0)}px;max-width:none" aria-hidden="true">${body}</svg><figcaption>${cap}</figcaption></figure>`;
+      };
+      const num = (p, n) => `<g class="mark"><circle class="ring" cx="${p[0].toFixed(1)}" cy="${p[1].toFixed(1)}" r="${r.toFixed(1)}" stroke-width="${(0.12 * r).toFixed(2)}"/><text class="num" x="${p[0].toFixed(1)}" y="${p[1].toFixed(1)}" style="font-size:${(1.2 * r).toFixed(1)}px">${n}</text></g>`;
+      const yours = mine.map((l, i) => `<path d="${pathD(l.pts)}" stroke-width="${(0.85 * this.w).toFixed(1)}"/>`).join('') + mine.map((l, i) => num(l.pts[0], i + 1)).join('');
+      const theirs = fontS.map(e => e.dot ? `<circle cx="${e.pts[0][0].toFixed(1)}" cy="${e.pts[0][1].toFixed(1)}" r="${Math.max(e.R || 0, 0.5 * this.w).toFixed(1)}"/>`
+        : `<path d="${pathD(e.pts)}" stroke-width="${this.w.toFixed(1)}"/>`).join('') + fontS.filter(e => !e.dot).map(e => num(e.pts[0], e.num)).join('');
+      el.innerHTML = `<div class="anulekha-compare">${fig('The letter', bf, theirs)}${fig('Yours', bm, yours)}</div>` +
+        '<button type="button" class="anulekha-compare-play">▶ Watch both</button>';
+      el.hidden = false;
+      const play = el.querySelector('.anulekha-compare-play');
+      play.addEventListener('click', () => this.replay(el, mine, fontS));
+      if (t.contains(document.activeElement) || document.activeElement === document.body) play.focus({ preventScroll: true });   // Done is disabled now: keys (Esc) stay with the card
+      this.say('Compare them: the order, the way each line goes, the form');
+      this.replay(el, mine, fontS);
+      t.dispatchEvent(new CustomEvent('anulekha-copy', { bubbles: true, detail: { text: t.text, lines: mine.map(l => l.pts) } }));
+    }
+    // both written again, one after the other: first the letter (left), its strokes in order at an even pace, then the
+    // learner's (right), at their own pace (pauses between lines at most 0.4 s)
+    replay(el, mine, fontS) {
+      cancelAnimationFrame(this._raf);
+      const [svB, svA] = el.querySelectorAll('.anulekha-compare svg');
+      const pA = [...svA.querySelectorAll('path')], pB = [...svB.querySelectorAll('path, circle:not(.ring)')];
+      const mkA = [...svA.querySelectorAll('.mark')], mkB = [...svB.querySelectorAll('.mark')];
+      // the letter's: a stroke as long as the letter is tall in 0.8 s (at least 0.3 s), 250 ms between strokes, a dot a tap
+      const fp = fontS.flatMap(e => e.pts), ext = Math.max(4 * this.w, ...[0, 1].map(d => Math.max(...fp.map(p => p[d])) - Math.min(...fp.map(p => p[d]))));
+      const lens = fontS.map(e => e.dot ? 0 : PR.len(e.pts)), v = ext / 800;
+      let u = 0;
+      const B = fontS.map((e, i) => { if (i) u += 250; const it = { start: u, dur: e.dot ? 150 : Math.max(300, lens[i] / v), L: lens[i] || 0.01 }; u += it.dur; return it; });
+      // then the learner's: each line's points by time, the gaps shortened
+      let T = u + 600;
+      const A = mine.map((l, i) => {
+        const t0 = l.pts[0][2], c = [0];
+        for (let q = 1; q < l.pts.length; q++) c.push(c[q - 1] + Math.hypot(l.pts[q][0] - l.pts[q - 1][0], l.pts[q][1] - l.pts[q - 1][1]));
+        if (i) T += Math.min(400, Math.max(120, t0 - (mine[i - 1].pts[mine[i - 1].pts.length - 1][2])));
+        const it = { start: T, times: l.pts.map(p => T + (p[2] - t0)), c, L: c[c.length - 1] || 0.01 };
+        T = it.times[it.times.length - 1];
+        return it;
+      });
+      const show = (path, frac, L) => { if (path.tagName === 'circle') { path.style.opacity = frac > 0 ? 1 : 0; return; } path.style.opacity = frac > 0 ? '' : 0; path.style.strokeDasharray = `${L} ${L}`; path.style.strokeDashoffset = (L * (1 - frac)).toFixed(2); };
+      const t0 = performance.now();
+      const tick = now => {
+        const t = now - t0;
+        A.forEach((it, i) => {
+          let s = 0;
+          if (t >= it.times[it.times.length - 1]) s = it.L;
+          else if (t > it.start) { let q = 1; while (q < it.times.length - 1 && it.times[q] < t) q++; const d = it.times[q] - it.times[q - 1]; s = it.c[q - 1] + (it.c[q] - it.c[q - 1]) * (d > 0 ? (t - it.times[q - 1]) / d : 1); }
+          show(pA[i], s / it.L, it.L); if (mkA[i]) mkA[i].style.opacity = t >= it.start ? 1 : 0;
+        });
+        let k = 0;
+        B.forEach((it, i) => { show(pB[i], Math.max(0, Math.min(1, (t - it.start) / it.dur)), it.L); if (!fontS[i].dot && mkB[k]) mkB[k++].style.opacity = t >= it.start ? 1 : 0; });
+        if (t < T + 50 && el.isConnected) this._raf = requestAnimationFrame(tick);
+      };
+      this._raf = requestAnimationFrame(tick);
+    }
+    stop() {
+      this.gone = true; this.over = true;
+      cancelAnimationFrame(this._raf);
+      if (this.plan) this.plan.remove();
+      this.area.remove();
+      this.t.drawLines();
+    }
+  }
+  // a pen on an svg: each line drawn as it is written (coalesced points, ms times), onLine(line) when lifted
+  function penInput(pad, ink, width, can, onLine) {
+    let cur = null;
+    const pt = e => { const r = pad.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top, e.timeStamp || performance.now()]; };
+    pad.addEventListener('pointerdown', e => {
+      if (!can() || e.button > 0) return;
+      e.preventDefault();
+      pad.setPointerCapture(e.pointerId);
+      cur = { pts: [pt(e)], el: svgEl('path', { class: 'line' }) };
+      cur.el.setAttribute('stroke-width', width().toFixed(1));
+      ink.appendChild(cur.el);
+      cur.el.setAttribute('d', pathD(cur.pts));
+    });
+    pad.addEventListener('pointermove', e => {
+      if (!cur) return;
+      const evs = e.getCoalescedEvents ? e.getCoalescedEvents() : [e];
+      (evs.length ? evs : [e]).forEach(x => { const q = pt(x), l = cur.pts[cur.pts.length - 1]; if (Math.hypot(q[0] - l[0], q[1] - l[1]) >= 1) cur.pts.push(q); });
+      cur.el.setAttribute('d', pathD(cur.pts));
+    });
+    pad.addEventListener('pointerup', () => { if (!cur) return; const c = cur; cur = null; onLine(c); });
+    pad.addEventListener('pointercancel', () => { if (cur) { cur.el.remove(); cur = null; } });
+  }
   const pathD = P => P.length === 1 ? `M${P[0][0].toFixed(1)},${P[0][1].toFixed(1)}l0.01,0` : 'M' + P.map(p => p[0].toFixed(1) + ',' + p[1].toFixed(1)).join('L');
   const SVGNS = 'http://www.w3.org/2000/svg';
   function svgEl(tag, attrs = {}) { const e = document.createElementNS(SVGNS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); return e; }
@@ -1059,8 +1182,11 @@ body.anulekha-pen-mode anulekha-text[pen] :is(input[type="text"], textarea) { cu
         '<button type="button" data-t="next" title="One stroke at a time (Space or →)">Next ▶</button>' +
         '<button type="button" data-t="again" title="From the start: the plan" aria-label="From the start">↺</button>' +
         '<button type="button" data-t="practice" title="Trace it yourself, over the letter, and see how it went"><span class="ico">✎</span> <span class="lbl">Trace</span></button>' +
+        '<button type="button" data-t="copy" title="Write it yourself beside the letter, then see the two side by side"><span class="ico">✍</span> <span class="lbl">Copy</span></button>' +
         '<span class="anulekha-lcount" aria-live="polite"></span></div>' +
         '<div class="anulekha-group anulekha-teach-bar anulekha-practice-bar" role="group" aria-label="Practice">' +
+        '<button type="button" data-p="undo" data-copy title="Take back the last line"><span class="ico">↶</span> <span class="lbl">Undo</span></button>' +
+        '<button type="button" data-p="done" data-copy title="Show yours beside the letter"><span class="ico">✓</span> <span class="lbl">Done</span></button>' +
         '<button type="button" data-p="again" title="Start again"><span class="ico">↺</span> <span class="lbl">Again</span></button>' +
         '<button type="button" data-p="close" title="Back to the lesson (Esc)"><span class="ico">✕</span> <span class="lbl">Close</span></button></div>' +
         '<div class="anulekha-practice-msg" aria-live="polite"></div>' +
@@ -1174,8 +1300,9 @@ body.anulekha-pen-mode anulekha-text[pen] :is(input[type="text"], textarea) { cu
       return ' · ' + STARS(Math.max(0, ...Object.values(m)));
     }
     // ✎ Trace: the learner writes over it, each line checked; the marks and the two letters side by side after
-    async practise() {
+    async practise(mode) {
       if (!this.W) return;
+      this._mode = mode = mode || this._mode || 'trace';
       clearTimeout(this._auto);
       if (this.p) { this.p.stop(); this.p = null; }
       if (this._plan) { this._plan.remove(); this._plan = null; }
@@ -1183,17 +1310,19 @@ body.anulekha-pen-mode anulekha-text[pen] :is(input[type="text"], textarea) { cu
       if (!this.hasAttribute('practising')) this.style.minWidth = this.getBoundingClientRect().width + 'px';   // as wide as the lesson: the letter stays put
       this.setAttribute('practising', '');
       const r = this.querySelector('.anulekha-teach-result'); r.hidden = true; r.textContent = '';
-      const pr = this.pr = new Practice(this);
+      this.toggleAttribute('copying', mode === 'copy');
+      const pr = this.pr = mode === 'copy' ? new Copy(this) : new Practice(this);
       await pr.begin();
     }
     practiceAct(what) {
       if (what === 'close') {
         if (this.pr) { this.pr.stop(); this.pr = null; }
-        this.removeAttribute('practising'); this.style.minWidth = '';
+        this.removeAttribute('practising'); this.removeAttribute('copying'); this.style.minWidth = '';
         this.querySelector('.anulekha-teach-result').hidden = true;
         this.reset(false);
         return;
       }
+      if (what === 'undo' || what === 'done') { if (this.pr && this.pr[what]) this.pr[what](); return; }
       this.practise();
     }
     showResult(r, compare) {
@@ -1212,7 +1341,7 @@ body.anulekha-pen-mode anulekha-text[pen] :is(input[type="text"], textarea) { cu
       if (this.pr) this.pr.say(r.stars === 3 ? 'Well written' : r.stars === 2 ? 'Good' : 'Written: try again?');
     }
     act(what, auto) {
-      if (what === 'practice') { this.practise(); return; }
+      if (what === 'practice' || what === 'copy') { this.practise(what === 'copy' ? 'copy' : 'trace'); return; }
       if (!auto) clearTimeout(this._auto);             // a press of the reader's own cancels a pending autoplay
       const p = this.playing;
       if (what === 'again') { if (p) { this._again = true; p.stop(); } else this.reset(false); return; }

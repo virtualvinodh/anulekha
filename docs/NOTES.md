@@ -791,6 +791,20 @@ renamed Step.
   refused with the right message; end mode with two faults → 1 star; அ lifted at
   30 % → a lift fault, at 42 % (12 px from a part boundary) none; a sheet card; no console errors. Fluency from synthetic
   mouse input means nothing (even speed): try on a tablet.
+- **✍ Copy, unmarked** (2026-12-05; I had proposed a checked Copy (fit the whole letter, then order / direction / structure:
+  loops, closure, crossings); the owner: "is it really worth it … indic letters can differ only slightly even in handwriting";
+  agreed: tolerant checks miss ப / வ-like differences, strict ones flag real handwriting, and a beginner can't tell a false
+  alarm; recognition would need handwriting data Tulu-Tigalari doesn't have). elements.js `Copy` (same interface as
+  `Practice`: begin, stop; plus undo, done): `.anulekha-copy-area` after the letter inside `.anulekha-teach-box` (width
+  max(1.25 × the letter's, 0.7 × its height), dashed left border; the ruled lines span both), the plan on the letter as
+  usual; the teach element's `copying` attribute shows the practice bar's Undo / Done (`data-copy`, disabled after Done,
+  focus moved to Watch both so Esc still closes). Done: two figures at one scale (130 px, compact 72), the letter left, the
+  learner's right (the owner), rings numbered at each line's start (the font's by stroke, `j + 1`, not the plan's part
+  numbers); `replay` one after the other (the owner: "first play the correct one … then the drawn one"): the letter's strokes
+  at a stroke as long as the letter is tall per 0.8 s (≥ 0.3 s each, 250 ms gaps, dots 150 ms), 0.6 s, then the learner's
+  points by their own times (gaps 120–400 ms) (dash offset; unwritten paths hidden: a zero dash drew both round caps). Event `anulekha-copy` {text, lines}. No stars, nothing stored. `penInput(pad,
+  ink, width, can, onLine)` is shared with Trace (its `wire`). Checked (scratch Banner A written bar first, Tamil அ, a sheet
+  card): order visible in the replay, Undo, Done, Esc, Again; Trace unchanged; no console errors.
 **Setting ranges** (2026-11-30; before: picked by eye, two lists that disagreed): `settings.json` (package data)
 is the one table: hard (server's `HANDWRITING`, derived), span (the slider), step, log, scale / unit / prefix /
 words, why. Measured with a sweep (scratch `sweep.js`: 80 Ikshu strokes, a variant, each setting alone; the

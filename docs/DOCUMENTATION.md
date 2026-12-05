@@ -369,8 +369,16 @@ written do not count; 100 % within about 2 % of the letter's size, nothing from 
 not counted in the stars), how smooth the writing was (how often the pen slowed and sped up again, against the parts of the
 letter), and the learner's letter beside the font's, at one scale. Again (↺) starts over, Close (✕, Esc) goes back to the
 lesson. The best stars per letter are kept in the browser (`Anulekha.practiceMarks(font)`) and shown beside the count at
-rest; the event `anulekha-practice` carries the marks. Theme: `--anulekha-wrong`. (Writing beside the letter or from memory was tried and left out: a learner's own
-form of a letter can be right and still differ from the font's, and shape alone can't tell a beginner right from wrong.)
+rest; the event `anulekha-practice` carries the marks. Theme: `--anulekha-wrong`.
+
+**✍ Copy** (beside ✎ Trace): an empty space opens beside the letter, on the same ruled lines, and the learner writes the
+letter there, following the numbers. ↶ Undo takes back the last line, ✓ Done shows the two side by side, the letter on the
+left and the learner's on the right, each line numbered where it starts (the font's by stroke, the learner's in the
+order written), and writes both again, one after the other (▶ Watch both): first the letter, its strokes in order at an
+even pace, then the learner's lines at their own pace. **Nothing is
+marked**: a learner's own form of a letter can be right and still differ from the font's, and in many scripts letters
+differ in details a shape comparison can't judge, so the comparison is left to the learner or a teacher. The event
+`anulekha-copy` carries the text and the lines (`[[x, y, ms], ...]` each, in the space's pixels).
 
 **A sheet of letters**: `<anulekha-sheet font="f" letters="அ ஆ இ ஈ"></anulekha-sheet>` lays out each letter of the list
 (apart by spaces, so syllables too: `letters="கா கி கீ"`; without spaces, one per character) in its own `<anulekha-teach>`,

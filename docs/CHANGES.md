@@ -14,7 +14,11 @@ where the pen lifts. A wrong stroke is shown and the right one drawn along (or, 
 end). At the end: up to three stars, each check, the shape in per cent (the forms compared, wherever and however
 large the learner wrote), whether it kept on the line, how smooth the writing was, and the learner's
 letter beside the font's. The best per letter is kept in the browser and shown on the Teach page's grid. Writing beside the letter or
-from memory was tried and left out: a learner's own form can be right and still differ from the font's.
+from memory with marks was tried and left out: a learner's own form can be right and still differ from the font's.
+
+**✍ Copy**, beside it, unmarked: the learner writes the letter in an empty space beside it, on the same ruled lines;
+Done shows the two side by side, numbered, and writes both again: first the letter, then the learner's. Nothing is marked: in Indic scripts letters
+can differ only slightly, in handwriting more so, and a wrong mark costs a beginner more than none.
 
 ## 2026-12-04 · A Teach page: a copybook for the font
 
