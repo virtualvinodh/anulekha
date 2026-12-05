@@ -27,8 +27,15 @@ Grantha and Latin fonts.
   font's own shapes (*font form*), or let the model draw the letters itself (*hand variants*): rounder,
   quicker, shakier, slanted, with a flat nib. Hands are saved per project; letters can have their own settings.
 - **Finds what belongs together**: signs written in one go with the letter they touch (from the font's
-  GPOS), and *miniatures* (a smaller form of another glyph, such as a subjoined consonant), which then follow
-  the bigger glyph's corrections.
+  GPOS); *miniatures* (a smaller form of another glyph, such as a subjoined consonant), which then follow
+  the bigger glyph's corrections; and *composites* (one piece of ink that is really several of the font's
+  glyphs, such as a consonant and its vowel sign drawn touching), written part by part with the pen lifted
+  between, each part as that glyph is written. You confirm each suggestion; fix a part and everything made
+  of it follows.
+- **Keeps your work when the font changes.** Give it a new version of the font: letters that are the same
+  keep their pen paths, changed ones are analysed again and your corrections carried over where they fit.
+- **Teaches.** Each letter large with its strokes numbered, played slowly or a stroke at a time; the learner
+  can trace over it or write it beside it, then watch their letter and the font's played side by side.
 - **Puts it on a site.** One file per font (`.anulekha`: the font, its pen paths and hands) and a few lines of
   HTML. The editor can also make a ready-to-upload *site kit* for a font.
 
@@ -53,15 +60,17 @@ Open http://127.0.0.1:8791/ in your browser. Your projects are kept in `~/anulek
 folder as `anulekha serve FOLDER`.
 
 1. **Drop a font** on the start page (`.ttf`, `.otf`, or a zipped `.ufo`): it gets its own place, named by the font's
-   own name, and the glyph grid appears.
-2. **Compute pen paths.** Every glyph is analysed, in parallel (a font of 1,500 glyphs takes about 15 s).
+   own name, and its pen paths are computed at once, in parallel (a font of 1,500 glyphs takes about 15 s).
+   **Compute** runs it again after a change of the writing habits; **Update font…** takes a new version.
+2. **Confirm what belongs together.** The **Miniatures** and **Composites** tabs list what was found from the
+   shapes; ✓ what is right.
 3. **Check the letters.** Hover a card to see which way the pen goes; click it to see it written. The filter
    **To check** lists the ones the analysis is unsure about. Double-click a letter to open it and correct it.
 4. **Set the hand** in the Handwriting panel: speed, pauses, and with a hand variant how the hand shapes
    the letters. Save it; a page names the hand it writes in (or uses the library's Default). **The playground** (`/playground`) writes simple
    shapes (lines, curves, corners, retraces, one you draw) with any settings, to see what each one does.
 5. **Try it ↗** writes any text you type; **Teach ↗** is a copybook, each letter large with its strokes numbered,
-   written slowly or one stroke at a time. **Put on a site…** makes a folder to upload; **Export package**
+   written slowly or one stroke at a time, with **Trace** (write over the letter) and **Copy** (write it beside). **Put on a site…** makes a folder to upload; **Export package**
    makes the `.anulekha` file alone.
 
 ## On a web page
@@ -125,7 +134,7 @@ joining between letters is not handled yet.
 - [docs/CORRECTIONS.md](docs/CORRECTIONS.md): every correction the analysis makes to a centreline, with
   measurements.
 - [docs/CHANGES.md](docs/CHANGES.md): changes to how it behaves: what, why, how, and what was measured.
-- **How the pen moves**: in the editor at `/motion` (or `src/anulekha/app/motion.html` opened beside the library): the
+- **How it works**: in the editor at `/motion` (or `src/anulekha/app/motion.html` opened beside the library): the
   motion model explained with live examples.
 - [demo/](demo/): a demo page (`python3 demo/build_demo.py FONT DUCTUS_JSON`, then
   `python3 -m http.server` in the repository and open `/demo/`).
