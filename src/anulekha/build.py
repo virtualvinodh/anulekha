@@ -6,6 +6,7 @@ Computing a font's pen paths (the editor's Compute button) and applying hand fix
         a second run only redoes what changed), the fixes applied, then the joined units ("written as
         one", anulekha.units) found in the texts; out_dir/ductus.json written. doc = the fixes file
         ({ductus, joins, together, apart, paths}).
+    composers(doc, names) -> [(glyph, parts)]: the confirmed composites that take their parts' pen paths
     refinalize(out_dir, doc, names, profile) -> {name: glyph or unit entry}
         the fixes for these glyphs / units applied again to the stored analysis (instant; no recompute).
     edited(base, fix, profile) -> the analysis with the fix's centreline edits ("graph") applied
@@ -158,6 +159,9 @@ def compute(font_path, glyphs, out_dir, doc, profile=INDIC, progress=None, cance
     for small, big in followers(doc):               # miniatures take their big glyph's fix
         if small in out and big in out:
             _apply_follow(out[small], out[big], fixes.get(big), profile)
+    for g, parts in composers(doc):                 # composites are written part by part, as their parts are
+        if g in out and all(p == "*" or p in out for p in parts):
+            _apply_compose(out[g], [(p, out.get(p)) for p in parts], profile)
     # written as one: only when there is text to look in, or syllables listed by hand
     units, report, skipped, problems, note = {}, {}, {}, [], None
     if texts or doc.get("together") or doc.get("paths"):
@@ -207,7 +211,7 @@ def refinalize_in(d, doc, names, profile=INDIC):
             fix = doc.get("ductus", {}).get(n)
             # the centreline edits, applied to the analysis as found (never to an edited one)
             base = dict(e, **e["base"]) if "base" in e else e
-            for k in ("base", "graphEdits", "graphProblems", "follows", "followFix", "followNote"): e.pop(k, None)
+            for k in ("base", "graphEdits", "graphProblems", "follows", "followFix", "followNote", "composedOf"): e.pop(k, None)
             e.update({k: base[k] for k in BASE})
             res = edited(dict(e), fix, profile)
             e.update({k: res[k] for k in BASE})
@@ -226,10 +230,16 @@ def refinalize_in(d, doc, names, profile=INDIC):
         e, b = d["glyphs"].get(small), d["glyphs"].get(big)
         if not e or not b: continue
         base = dict(e, **e["base"]) if "base" in e else e
-        for k in ("base", "graphEdits", "graphProblems", "follows", "followFix", "followNote"): e.pop(k, None)
+        for k in ("base", "graphEdits", "graphProblems", "follows", "followFix", "followNote", "composedOf"): e.pop(k, None)
         e.update({k: base[k] for k in BASE})
         _apply_follow(e, b, doc.get("ductus", {}).get(big), profile)
         changed[small] = e
+    # the composites made of these glyphs (or of the miniatures just followed), or these glyphs themselves
+    for g, parts in composers(doc, set(names) | set(changed)):
+        e = d["glyphs"].get(g)
+        if not e or not all(p == "*" or p in d["glyphs"] for p in parts): continue
+        _apply_compose(e, [(p, d["glyphs"].get(p)) for p in parts], profile)
+        changed[g] = e
     # the units changed, and those with one of these glyphs in them: their glyphs' timing
     from .units import apply_parts_timing
     for n, u in d.get("units", {}).items():
@@ -372,6 +382,50 @@ def followers(doc, names=None):
     return out
 
 
+# ---------------------------------------------------------------- composites: written part by part
+# A glyph confirmed as made of others (the fixes file's "composites": {glyph: [part, ...]}, "*" for the
+# rest; anulekha.composites) with no fix of its own and not a followed miniature: its lines parted where
+# one part meets another, each part's lines written as that part's own pen path, in the order given. The
+# entry says so as a miniature's does (follows: "a + b", followFix, followNote) and composedOf: the parts.
+def _apply_compose(e, parts, profile):
+    from .composites import compose
+    base = dict(e, **e["base"]) if "base" in e else e
+    for k in ("base", "graphEdits", "graphProblems", "follows", "followFix", "followNote", "composedOf"): e.pop(k, None)
+    e.update({k: base[k] for k in BASE})
+    try:
+        fix, note = compose(e, parts, profile)
+    except Exception as ex:                      # (one glyph that can't be composed must not stop the rest)
+        fix, note = None, f"{type(ex).__name__}: {ex}"
+    names = [p for p, _ in parts]
+    if fix is None:
+        note = f"not composed: {note}"
+    res = edited(dict(e), fix, profile) if fix else e
+    e.update({k: res[k] for k in BASE})
+    if "base" in res:
+        e.update(base=res["base"], graphEdits=res["graphEdits"], graphProblems=res["graphProblems"])
+    chosen, strokes, flags = finalize(e, fix, profile=profile)
+    e.update(chosen=chosen, strokes=strokes, flags=flags, follows=" + ".join(names), composedOf=names)
+    if fix: e["followFix"] = fix
+    if note: e["followNote"] = note
+
+
+def composers(doc, names=None):
+    """The confirmed composites with no fix of their own (and not followed miniatures), those made of
+    composites after them, as [(glyph, parts)]; names: only those made of these glyphs or these glyphs."""
+    own, minis = doc.get("ductus") or {}, doc.get("miniatures") or {}
+    links = {g: list(p) for g, p in (doc.get("composites") or {}).items() if g not in own and g not in minis}
+    def depth(g, k=0):
+        return max([depth(p, k + 1) for p in links.get(g, []) if p in links and k < 10] or [k])
+    order = sorted(links, key=lambda g: (depth(g), g))
+    if names is None:
+        return [(g, links[g]) for g in order]
+    touch, out = set(names), []
+    for g in order:
+        if g in touch or any(p in touch for p in links[g]):
+            out.append((g, links[g])); touch.add(g)
+    return out
+
+
 # ---------------------------------------------------------------- a font updated (a new version of its file)
 # The glyphs whose outline is the same keep their analysis (Compute's cache) and so their fixes; a changed
 # glyph's fix names lines of its old centreline, so it is carried to the new one by where they run (follow: the
@@ -390,7 +444,7 @@ def update_fixes(old_d, new_d, doc, changed, removed, profile=INDIC):
         if not old or not new or not old.get("chosen") or not old["chosen"].get("path"):
             kept[n] = fix; fixes.pop(n); report["check"].append(n); continue
         found = dict(new, **new["base"]) if "base" in new else dict(new)
-        for k in ("base", "graphEdits", "graphProblems", "follows", "followFix", "followNote"): found.pop(k, None)
+        for k in ("base", "graphEdits", "graphProblems", "follows", "followFix", "followNote", "composedOf"): found.pop(k, None)
         try:                                     # (by its centreline's scale and shift: a letter moved or resized carries too)
             carried, note = follow(found, old, fix, profile)
         except Exception as e:                   # (a glyph that can't be carried must not stop the update)

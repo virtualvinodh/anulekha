@@ -53,6 +53,7 @@ src/anulekha/
   geometry.py   outline -> raster -> Zhang-Suen skeleton -> centreline graph; dots
   paths.py      search (branch and bound over Euler walks + retraces), rank, analyse, finalize
   minis.py      miniatures: glyphs whose centreline is another's, smaller (structure only)
+  composites.py composites: one piece of ink written as several of the font's glyphs (a consonant + its sign touching)
   graph.py      split points, join (a mark's centreline onto its base), rewrite, edit (skeleton edits)
   profile.py    writing habits (Profile: weights, direction, top_n, close, step_budget)
   compact.py    ductus.json -> the compact page format; page_data(font, d)
@@ -330,7 +331,7 @@ ask for a font"): the start page lists fonts (cards: name, teaser, file, Rename 
 (POST `/api/projects` with X-Filename: `Store.create_from_font`, named by `font_display_name`: name IDs 16/17 else 1/2,
 style left out when Regular, a UFO's fontinfo; a taken name gets " 2", the folder "-2"); no project page (`#/p/ID` goes
 to its first font; an empty project shows a drop zone for its font); `add_font` refuses a second font (Update font… is
-the way to a new version); Rename = `POST …/P/name` (anulekha.json's name only); Remove = `DELETE …/P` (`Store.remove`:
+the way to a new version); a font added here computes at once on opening (`AUTO_COMPUTE`, 2026-12-05, the owner); Rename = `POST …/P/name` (anulekha.json's name only); Remove = `DELETE …/P` (`Store.remove`:
 the folder to `.removed/`, a time added if taken; refused while computing). Breadcrumb Fonts › name (a legacy folder
 with more fonts: "also in this project: …"). `ask()` got `alt` (the Cancel button's value, so Esc only closes). Layout
 on disk unchanged (every project had one font already). Try it's picker lists the fonts by name. Drop TTF / OTF /
@@ -385,6 +386,55 @@ when a changed big glyph has miniatures with own fixes not changed now (`ask` go
 the follow at once; big #3 unsaved -> the miniature's path changes; own fix -> line + no question when both changed;
 Keep / Apply; Follow; × unlinks at once; Confirm all 564 -> all following in 2.6 s; no console errors. No links: output
 byte-identical. Possible later: a Python port of the editor's trace snapper for the 57 that differ.
+**Composites** (2026-12-05; the owner: Grantha ki / mi are drawn as one glyph whose skeleton joins where the sign touches
+the consonant, "but has two pen strokes … the auto ductus gives a very weird pen-lift-less ductus"; I reported, the owner:
+"do it"). Measured first (the owner's Grantha project: a PUA font, Telugu block + U+E000…, no GSUB, every syllable
+precomposed): 332 glyphs held a consonant + more, 193 touching; 188 of those written in one stroke (habits: never lift),
+59 consonant → sign → consonant; lifts allowed (0.16 / 0.12 / 0.08) parted none as consonant | sign (interleaved 64 /
+76 / 96). `composites.py`: `find(glyphs, ligatures)`: parts from GSUB ligatures (`ligatures(font)`; kept if each is drawn
+in it, share >= SIGN 0.6; a ligature whose parts are not all drawn, a subjoined form made from virama + consonant, is
+skipped: not looked into by geometry), else (glyphs without a cp or with a private one; in a font with ligature rules
+only private ones: its other unencoded glyphs are alternates) the largest letter of the font's own scripts (not Latin
+unless only Latin; not decomposable: no ã) with COVER 0.9 of its points within TOL 0.75 w after `place` (starts at box
+corners / centres, refined by the mean offset of near points 4 times), REST >= 12 % of the glyph beyond it (NEAR 1.2 w),
+then marks of the script (or Zinh / Zyyy) laid the same way, scored min(on the rest, rest covered) >= SIGN, up to
+MAX_PARTS 4; at least one mark (Latin h holds n: the banner had 6 such, now 0); left-over >= 2 w: "*". Order: marks
+lying before the letter's left quarter first. `compose(e, parts, profile)`: each point of each line to the nearest
+placed part (beyond 1.5 w: the rest), runs < RUN 1.5 w given to a neighbour, a `lift` op where a line passes to another
+part (not within 0.75 w of its ends), `edited`, each edited line to its majority part, each part's lines ranked alone
+(top_n >= 12; ids are kept) and the guess whose geometry is closest to the part's own chosen path moved into place
+(DTW over points every w, so order and direction count; > 1.5 w: a note "drawn only roughly"), the parts' paths one
+after the other: fix = {graph, path}. build: `composers(doc, names)` (no own fix, not a followed miniature; composites of
+composites after), `_apply_compose` (entry: follows "a + b", followFix, followNote, composedOf; compact `co`) in compute
+after followers and in refinalize_in after followers (names ∪ changed: a part changed, or a big glyph of a part). Server:
+SECTIONS composites {glyph: [parts]}, notComposites; check_doc; apply_doc refinalizes changed links; GET …/composites
+(a thread; build/F/composites.json keyed by cache.json's mtime and size: saves rewrite ductus.json, the centrelines as
+found change only at Compute; {busy} meanwhile); follow_preview takes `composites`. Editor: `COMP`, `loadComps` (polls
+while busy), tab Composites (`renderComps`: glyph with its path, strokes numbered (`pathSVG`) = parts; ✓ / ✗ / ⇄ (the last
+part first; before confirming kept in `COMP.order`), Confirm all), `miniSig` covers composites (parts and their chains),
+`miniSync` skips batches over 30 (the save's reply brings them), the workspace's line `compLine` / `compWire` (made of …
+×, Change… (2026-12-05: the same picker on a linked one; Cancel at once keeps it), Follow its parts, Made of… picking parts in order), card ⊕, chips "written as …", Save status "n composites written
+part by part". Checked: scratch copy of the Grantha project (API: preview, save, a part's fix carried, unlink; browser:
+the tab, confirm, ⇄, the workspace; Compute keeps them), Noto Sans Grantha (162 from GSUB, Confirm all: all composed,
+~25 s save), the banner (none); no console errors. Speed: find ~45 s on 1,063 glyphs (the editor shows "Looking…").
+Not done: composites in Ikshu (its marks are separate glyphs, positioned by GPOS: the opposite case, Written as one).
+Then (the owner, gi: "the vowel mark stroke should be one stroke downwards coming from the junction point"; it was ga,
+then the i-sign in two strokes, its first bit apart): **`place_all`** places the parts biggest first, each on the ink
+the ones before leave (> NEAR from them), in find (named) and compose (d_dhi, na_virama had a sign placed on the
+consonant's curve); a part may come twice (j_ja: the server no longer refuses repeats); in `_runs`, after the short runs,
+a run of the rest is given to its longer named neighbour on that line if that one is longer (a part redrawn longer in
+the composite: gi's i-sign starts at the junction, further left than iMatra alone), so gi = [["e2-","e3+"],["e1+"]]
+with or without "*"; a ligature of which only its first part, a letter, is drawn (share >= ONE 0.8) = that letter + "*"
+(na_virama.liga; without "first, a letter" every .below form matched virama). Noto 158 found / 153 composed, PUA 307 /
+287. `Store.base_entry` drops follows / followFix / followNote / composedOf (Revert's /graph returned a composite still
+marked as following). **Changing one's mind** (the owner: "is there a way to revert the composite"): Revert to Auto
+unlinks a linked composite or miniature too (`COMP.rejected` / "small>big" in `MINI.rejected`, so not offered again),
+enabled for them; `duState(n, link)` / `duRecord(n, link)` keep the glyph's links only for steps that change them (Revert
+when linked, the workspace's ×, Made of…, Change…, Miniature of…), `duRestore` puts them back, undo / redo carry `link` over, so
+undoing an older step leaves a link made since alone. The tab: **Unconfirm all n** (Composites ✓: back to To confirm)
+and Confirm all keep `COMP.undo` (an Undo button until the next ✓ / ✗ / ⇄ or reload). Checked (scratch Noto, browser):
+Revert on gi -> unlinked, Not, saved; Undo / Redo; × + Undo; Unconfirm all 3 -> saved {} -> Undo -> saved back; no
+console errors. The owner's own confirmed gi (ga + i + "*") recomposes at the next Compute (or when a part changes).
 **How the pen moves** (2026-12-02; the owner: "a real page with live samples in the app", not a .md): `app/motion.html` at
 `/motion` (server route; links: start page, Handwriting panel "How it works ↗", playground header). Shares `app/pen-demo.js`
 with the playground (served at `/lib/pen-demo.js`; static: beside the page): the shapes (`ROWS`, `shape(id)`), `ownGraph`,
@@ -534,7 +584,7 @@ Editor: Split adds / removes it (◆ at `op.at`, `duSkelApply`); old fixes' `spl
 units (written as one) keep split points.
 **The start page** (2026-12-02; the owner: "the front page is bland"): the banner, "Anulekha" written on opening in font form
 (~4.8 s); a click (or Enter) writes it in the hand variant Flowing (free, slant 8), again: font form; a click during writing
-restarts (kept from the library, which would move the pen there). Reduced motion: shown still. The word shows faint first
+restarts (kept from the library, which would move the pen there). Reduced motion: shown still. Under it (2026-12-05, the owner): "From font to handwriting." (the hint "Traced: … Click it: written freehand." removed; a click still switches) in larger type, and two small boxes (`heroCards`, the owner: smaller, two shapes, only the speed curve): Playground ↗ (a circle and an angle) and How it works ↗ (/motion: the speed of one stroke, a lognormal pulse σ 0.3 μ −1.2). The word shows faint first
 and is written over (outline auto: the font's letters in font form, the hand's in the variant; 2026-12-03, the owner).
 It and the project cards have `still="drawn"` (elements.js `keepDrawn`: the writer's keepHand in font form too, so the
 writing ends in `showHand`'s still view, the font's outlines drawn: no swap back to the page's text, which some browsers

@@ -4,6 +4,42 @@ Changes to how Anulekha behaves: what changed, why, how, and what was measured. 
 Pages carry their own copy of the library (`writer.js`, `elements.js`), so a page gets a change only
 when it is rebuilt or its copy replaced.
 
+## 2026-12-05 · Composites: a consonant and its sign, touching, written as two
+
+**Before.** A glyph drawn as one piece of ink, a consonant and its vowel sign touching (Grantha ki, mi, the owner's
+PUA Grantha font: every syllable precomposed), has one centreline, so the analysis wrote it in one stroke: in the
+owner's Grantha font 188 of 193 such glyphs in one stroke, 59 going consonant → sign → back into the consonant, many
+starting with the sign. Allowing pen lifts didn't help: at "readily" 125 lifted, none parted as consonant | sign, and
+more interleaved (96): the cost can't know which lines belong together.
+
+**Now.** The Composites tab finds them and, once confirmed, writes them part by part: each part's lines (parted with a
+Split point where they meet) as that glyph's own pen path, the parts one after the other, the pen lifted between.
+They follow their parts (fix ka: every ka + sign follows), like miniatures their big glyph.
+
+**How.** `anulekha.composites`: find (the font's ligature rules name the parts where it has them; else a letter of the
+font's script whose centreline lies in the glyph, moved not scaled, at least 90 % of its points within 0.75 stroke
+widths, and at least 12 % more ink, matched to the font's marks) and compose (each line to the part it lies along,
+cut where it passes to another; of each part's guesses, the one that draws most like the part's own path, compared
+as a sequence so order and direction count). The parts are placed one after the other, biggest first, each on the
+ink the ones before don't cover (else a small sign could land on the consonant's own curve). Ink of "the rest" between
+or after a part's stretch along a line, shorter than that stretch, is the part's: Grantha gi's i-sign starts at the
+junction with ga, further left than the sign alone, and was written as two strokes, the extra bit apart; now one
+stroke down from the junction. A ligature of which only the first part, a letter, is drawn as itself (na + virama
+joined on) is that letter, then the rest. Fixes file: `composites`, `notComposites`; entries: `composedOf` (compact
+`co`), with the miniatures' `follows` / `followFix` / `followNote`.
+
+**Measured.** The owner's Grantha font (1,063 glyphs with paths, no GSUB): 307 found (177 touching), in about 45 s
+(kept until the next Compute); all 187 touching ones of an earlier run composed, in 12 s. Noto Sans Grantha (GSUB):
+162 found from its ligature rules, all 162 composed; a few say "drawn only roughly as its own" (the part redrawn in
+the ligature). A Latin font (Shantell, the banner): none (h holds n's shape: a letter with ink no mark explains is
+not suggested). No composites confirmed: output unchanged. After the rules for gi (above): Noto Sans Grantha 158
+found, 153 composed (5: "virama_gran not found in it"), 136 of them in two strokes; the owner's font 307 found, 287
+composed.
+
+Undoing: Revert to Auto unlinks a composite or a miniature as well (marked Not), × on the workspace's line and Made
+of… / Miniature of… are undo steps too (a step that changes a link keeps it; undoing an older step leaves a link made
+since alone), and Unconfirm all (Composites ✓) / Confirm all have an Undo button.
+
 ## 2026-12-05 · Trace: write over the letter and get marked
 
 **Before.** Teach showed how a letter is written; the learner could only watch.

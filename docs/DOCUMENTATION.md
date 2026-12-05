@@ -76,6 +76,30 @@ workspace says "but has its own path", with **Follow ‹glyph›** to drop it (R
 save a change to a bigger glyph whose miniatures have paths of their own, Save asks: **Apply to them too** (their own
 paths go, they follow) or **Keep their own**. The Save message counts the miniatures that followed.
 
+**Composites** (a tab beside Miniatures): glyphs drawn as one piece of ink but written as two or more of the font's
+own glyphs, the pen lifted in between: a consonant and its vowel sign touching (Grantha ki, mi), a consonant with a
+sign before it. Their centrelines join where the parts touch, so on its own the analysis writes them in one stroke,
+from the sign into the consonant and back (with pen lifts allowed it still doesn't part them: it can't know which
+lines belong together). Found (`anulekha.composites`, in the background, once per Compute; a large font takes a
+minute): where the font's ligature rules (GSUB) name a glyph's parts, those, if each is drawn in it; else, in glyphs
+without a character or with a private-use one (precomposed syllables), a letter of the font's script whose
+centreline lies in it, moved but not scaled, with the rest matched to the font's marks (what no mark explains is
+"the rest", written last with its own guess). Each: the glyph with its pen path now = its parts with theirs, each
+stroke numbered where it starts; ✓ Composite / ✗ Not, Confirm all, **⇄** another order (a sign that lies before
+the consonant comes first: change it if it is written after). A confirmed composite with no fix of its own is
+**written part by part**: its lines parted where one part meets another (a Split point, ◆), each part's lines
+written as that glyph's own pen path draws (of their guesses, the one most like it, in order and direction), the
+parts one after the other. It follows its parts like a miniature: change ka and every composite made of ka changes,
+on screen at once and on Save (for a batch, like Confirm all, on Save: some seconds per hundred). The workspace says
+"written as ka + i" and "made of ka + i ×"; **Made of…** there links one by hand (pick the parts in writing order; **Change…** on a linked one picks them again);
+the card shows ⊕. Editing it gives it its own fix ("but has its own path", **Follow its parts** drops it). A part
+drawn longer in the composite than on its own (Grantha gi: the i-sign starts at the junction with ga) is written as
+one stroke, the extra length taken with it. **Changing your mind**: × on the workspace's line, ✗ Not in the tab, or
+**Revert to Auto** (it also unlinks a composite or a miniature, marked Not so it isn't offered again) — Undo (⌘Z)
+brings each back; **Unconfirm all** in the Composites ✓ list puts them all back to To confirm, with an Undo button
+beside it (Confirm all has one too). Saved with the fixes (`composites`: {glyph: [parts in order, "*" for the
+rest]}, `notComposites`).
+
 The grid's **Scripts** chips show one script's glyphs (a glyph without a character of its own counts under the scripts
 whose characters the font's substitutions turn into it; Common: digits and punctuation; Internal: glyphs no character
 reaches); with All the grid is in sections by script, each one folding. **Search** takes a glyph name, a character, a code
