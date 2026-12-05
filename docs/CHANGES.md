@@ -4,6 +4,18 @@ Changes to how Anulekha behaves: what changed, why, how, and what was measured. 
 Pages carry their own copy of the library (`writer.js`, `elements.js`), so a page gets a change only
 when it is rebuilt or its copy replaced.
 
+## 2026-12-05 · Trace: write over the letter and get marked
+
+**Before.** Teach showed how a letter is written; the learner could only watch.
+
+**Now.** ✎ Trace, under every Teach card and sheet letter: the learner writes over the letter with a finger, pen or
+mouse. Each stroke is checked as it is written: which stroke (order), which way, where it starts, how close it keeps,
+where the pen lifts. A wrong stroke is shown and the right one drawn along (or, with `check="end"`, every mistake at the
+end). At the end: up to three stars, each check, the shape in per cent (the forms compared, wherever and however
+large the learner wrote), whether it kept on the line, how smooth the writing was, and the learner's
+letter beside the font's. The best per letter is kept in the browser and shown on the Teach page's grid. Writing beside the letter or
+from memory was tried and left out: a learner's own form can be right and still differ from the font's.
+
 ## 2026-12-04 · A Teach page: a copybook for the font
 
 **Before.** A letter could be taught large only in a card: the ✎ pen's, or a click on Try it's letter grid; the editor's

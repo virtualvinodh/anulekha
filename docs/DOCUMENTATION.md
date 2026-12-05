@@ -97,6 +97,7 @@ alphabet runs in order), or any letter, syllable or short word typed in Write. H
 Size and Ruled lines are remembered per font in the browser, and the letter is in the address, so it can be linked.
 **Sheet** (beside One letter) shows a list of letters as an `<anulekha-sheet>`: every letter of the script at first,
 the list edited in Letters or by clicking letters below (in / out), with the snippet for a page of your own.
+**Check** (each stroke / at the end) and **Strict** set how Trace checks; the letters' best stars show on the grid.
 
 **On a page** (the elements): `<anulekha-font … hands="hands.json" presets>` offers hands (the
 editor's Export hands file; `presets`: the library's Fluent, Careful, Unsteady, Measured too), and
@@ -356,6 +357,21 @@ is written (Pause stops at the end of that part, then Write the rest). **Next �
 the next one's ring dark; **◀** (←) takes one back; **↺** shows the plan again. Written, it stays with its numbers. A counter
 says where it is ("Next: stroke 2 of 6"), read out by screen readers. Attributes: `size` (any CSS length, default 12rem),
 `speed` (default 0.5), `lines="off"` (no ruled lines), `autoplay` (plays once when ready), `font`. Events `anulekha-step`, `anulekha-end`. It writes in the font's current hand, Traced or Freehand.
+**✎ Trace** (under every `<anulekha-teach>`, so in sheets, the pen's card and the Teach page): the learner writes over
+the faint letter with a finger, pen or mouse. Each line is matched against the strokes still to write: which stroke it
+is (order), which way it goes (direction), where it starts, how close it keeps, and whether the pen lifted where
+it should (a lift where a stroke's parts meet, at a turn, is fine). With `check` unset (each stroke) a wrong line is
+shown in red, the right stroke is drawn along, and the learner writes it again; `check="end"` lets the learner finish
+and shows every mistake at the end. `strict` keeps lines closer (about 0.8 stroke widths instead of 1.5, or 3.5 % of the letter's size instead of 7 %). At the end:
+up to three stars (three: order, direction, starts and lifts right and shape at least 75 %), each check with ✓ or ✗,
+the shape in per cent (the learner's letter against the font's as forms: where, how large and a little tilted it was
+written do not count; 100 % within about 2 % of the letter's size, nothing from 15 %), on the line or beside it (shown,
+not counted in the stars), how smooth the writing was (how often the pen slowed and sped up again, against the parts of the
+letter), and the learner's letter beside the font's, at one scale. Again (↺) starts over, Close (✕, Esc) goes back to the
+lesson. The best stars per letter are kept in the browser (`Anulekha.practiceMarks(font)`) and shown beside the count at
+rest; the event `anulekha-practice` carries the marks. Theme: `--anulekha-wrong`. (Writing beside the letter or from memory was tried and left out: a learner's own
+form of a letter can be right and still differ from the font's, and shape alone can't tell a beginner right from wrong.)
+
 **A sheet of letters**: `<anulekha-sheet font="f" letters="அ ஆ இ ஈ"></anulekha-sheet>` lays out each letter of the list
 (apart by spaces, so syllables too: `letters="கா கி கீ"`; without spaces, one per character) in its own `<anulekha-teach>`,
 side by side and wrapping: each shows its plan and has its own small bar (▶, ◀, Next ▶, ↺, the count under it); one

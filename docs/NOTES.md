@@ -755,6 +755,42 @@ renamed Step.
   Letters box (`mem.sheet`), All of the script (its LETTERs), grid clicks toggle, size = slider × 0.7 rem, the snippet +
   Copy. Checked (8791, Tamil): 35 cards, all plans in 0.3 s; a card's Next stops another's Play (back to its plan);
   list edits, toggles, reload keeps view and list; no console errors.
+- **✎ Trace: practice with marks** (2026-12-04/05; the owner: "a learn mode where one traces on top and you mark them",
+  then "do everything"; built with Copy (the letter beside an empty box) and Memory, then (the owner) **removed**: "shape
+  variants are possible and we cannot penalise them for that, and for a beginner it's hard to say what is correct based on
+  shape comparison alone": Trace only, the learner's letter shown beside the font's at the end). elements.js `PR`
+  (resample, `sub`, open-end sum-DTW `dtw(A, B, step)` -> {cost: mean distance along the path, end: px along B}, `peaks`
+  (speed maxima, 10 ms, smoothed ±3, prominence 15 %), the store `anulekha-practice` {fontKey: {text: {trace: stars}}}) and
+  `Practice` (one session; `pad` svg over `.anulekha-teach-box`, pointer events with coalesced points,
+  `touch-action: none`). writer.js `plan()` now `{hidden, strokes(), marks(), layer, ready()}`: strokes in client px (via
+  the group's getScreenCTM) with `c`, `total`, `w`, `dot`, `R`, `bounds` (where parts meet), `nums`, `name` (items carry
+  the glyph / unit name now), `letter`; marks() fresh each time (the plan redraws once on its ResizeObserver's first call:
+  keep no references). A line: candidates = every stroke not yet written, from its progress, forwards and backwards (dots:
+  a tap < 1.5 w, its centre); the due stroke the right way wins if within 15 % of the best (retraces fit both ways); also
+  "ran on into the next stroke" (a `join` fault). tol = max(1.5 w, 0.07 S, 12 px), strict max(0.8 w, 0.035 S, 7)
+  (S: the letter's larger side; a thin font's letter was otherwise to be traced to a hair). Refused (each mode):
+  cost > 1.25 tol (`shape`), another stroke (`order`), backwards (`direction`): red, then fades; the due stroke drawn along
+  (`hint`, dash animation). Soft faults: `start` (> 1.5 tol from the stroke's start), `lift` (a line ending short, not
+  within 1.5 tol of a part boundary), `join`. Marks: stars 3 = no order / direction / start / lift faults, shape ≥ 75 %;
+  2 = ≤ 1 order + direction, shape ≥ 55 %; else 1; shape (2026-12-05; the owner: ஐ traced well but a little off the line
+  scored 35 %, when shape was 1 − (cost − 0.15 tol) / (1.1 tol) of the DTW cost): the forms compared, not the distance.
+  Each kept line records what it wrote (`line.font`: its stroke from the progress before to where it ended, plus the
+  next when it ran on; `line.mine`: the learner's points, reversed if written backwards; a dot: centre ↔ centroid); the
+  learner's line smoothed (resampled at 0.01 S, ±4 samples: a shaky line is longer, and pairing by the way along it
+  drifted, 85–100 % for the same right trace), both cut into points every 0.02 S, the pairs laid on each other by
+  `PR.similar` (shift, scale 0.6–1.6, rotation within ±20°), shape = 1 − (mean distance / S − 0.02) / 0.13, clamped.
+  "On the line" (mean DTW cost ≤ 0.6 tol) is shown apart (✓ / ✗), not in the stars. Measured (synthetic, S 300):
+  offsets, 0.8×, 10° cost nothing, 30° 61 %; a wobble of 3 % of S 91 %, 5 % 78 %, 8 % 55 %; in the browser (ஐ, 178 px)
+  right 100 % (4 runs), 20 px off and 0.9× 88 %, a wobble of 20 px 54 %; A (134 px) off 25 px
+  100 %, off + a wobble of 8 px 84 %, a wobble of 20 px 0 %; the earlier checks (order, direction, lifts, end mode) unchanged. fluency = mean min(1, parts / peaks). `compare()`: the kept lines (red where faulted) and the font's strokes
+  (width w, dots as discs) in two svgs with one viewBox. (A note "not checked by the font's maker" for letters
+  neither reviewed nor fixed, from a manifest `checked` list, was added and removed again, 2026-12-05: the owner.) Teach element: `practising` attribute, `.anulekha-practice-bar`
+  (Again, Close / Esc), `.anulekha-practice-msg`, `.anulekha-teach-result`; `check`, `strict` (the sheet passes them on);
+  count at rest + best stars. Teach page: Check, Strict, stars on the grid (`data-stars`). Checked with drawn lines
+  (Playwright mouse; banner A / k, two strokes each; Tamil அ க ஈ): right → 3 stars; wrong order, backwards, 2.2 tol away
+  refused with the right message; end mode with two faults → 1 star; அ lifted at
+  30 % → a lift fault, at 42 % (12 px from a part boundary) none; a sheet card; no console errors. Fluency from synthetic
+  mouse input means nothing (even speed): try on a tablet.
 **Setting ranges** (2026-11-30; before: picked by eye, two lists that disagreed): `settings.json` (package data)
 is the one table: hard (server's `HANDWRITING`, derived), span (the slider), step, log, scale / unit / prefix /
 words, why. Measured with a sweep (scratch `sweep.js`: 80 Ikshu strokes, a variant, each setting alone; the

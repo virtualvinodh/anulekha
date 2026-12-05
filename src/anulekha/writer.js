@@ -1435,7 +1435,7 @@
             const disc = free ? el('circle', { cx: D[0], cy: D[1], r: 0, fill: 'currentColor', class: 'ikd-hand', visibility: 'hidden' }, grp)
                               : el('circle', { cx: D[0], cy: D[1], r: 0, fill: '#fff', visibility: 'hidden' }, mask);
             const item = { dot: disc, R: free ? R : 1.3 * R + 0.2 * w, P: [D, D], c: [0, 0], total: 1, parts: [{ s0: 0, L: 1, down: false }],
-                           m: { at: u => progress(u / T), T }, t0: t, t1: t + T, gx: pl.gx, gy: pl.gy, w, shown: 0, free: false, fontTotal: 1 };
+                           m: { at: u => progress(u / T), T }, t0: t, t1: t + T, gx: pl.gx, gy: pl.gy, w, shown: 0, free: false, fontTotal: 1, name };
             strokes.push(item);
             prims.push({ item, k: 0, down: false });
             t += T;
@@ -1548,7 +1548,7 @@
             if (!caps.length) caps = null;
           }
           const item = { line, wide, nib, caps, P: Q, c, total, parts, m, t0: t, t1: end, gx: pl.gx, gy: pl.gy, w, shown: 0,
-                         free: !!F, own: F ? m.at(m.T) : 0, fontTotal: s0, byTime: x && x.hooked && x.raw !== null && lh.hooks > 0 ? mFree.free.dt : 0 };
+                         free: !!F, own: F ? m.at(m.T) : 0, fontTotal: s0, byTime: x && x.hooked && x.raw !== null && lh.hooks > 0 ? mFree.free.dt : 0, name };
           strokes.push(item);
           parts.forEach((pa, k) => prims.push({ item, k, down: pa.down }));
           t = end;
@@ -2185,8 +2185,14 @@
     // ---- a letter's plan, still (<anulekha-teach> before and after it is written): the letter faint (drawn: written), its parts
     // numbered with arrows and the dotted pen lifts (planOf), all shown; the text underneath invisible. Redrawn when its size
     // changes. -> { remove() }
+    // opts: drawn (as written, after Play), hidden (nothing shown: the geometry only, for practice from memory),
+    // onDraw(parts). -> { remove, refresh, strokes(), marks(), layer }: strokes() = the pen strokes in page (client)
+    // coordinates, in writing order: [{ pts, c (lengths along), total, w (stroke width), dot, R, bounds (where its parts
+    // meet, along it), nums (its parts' numbers), name, letter }]; marks() = each part's mark { mk, air, stroke, num } in order
     function plan(root, opts = {}) {
       const layer = html('div', 'ikd-layer ikd-planview');
+      if (opts.hidden) layer.style.visibility = 'hidden';
+      const segs = [];
       const prevPos = root.style.position;
       if (getComputedStyle(root).position === 'static') root.style.position = 'relative';
       root.appendChild(layer);
@@ -2199,7 +2205,7 @@
         const my = ++gen;
         await ready();
         if (done || my !== gen) return;
-        layer.textContent = ''; if (hl) hl.clear();
+        layer.textContent = ''; if (hl) hl.clear(); segs.length = 0;
         const o = layer.getBoundingClientRect();
         let parts = 0;
         textRuns(root, opts).filter(r => !r.plain).forEach(run => segmentsOf(run).forEach(sg => {
@@ -2221,6 +2227,7 @@
           parts += P.steps.length;
           P.marks.classList.add('all');
           P.els.forEach(x => { x.mk.setAttribute('visibility', 'visible'); if (x.air) x.air.setAttribute('visibility', 'visible'); });
+          segs.push({ g, P });
           if (hl) sg.ranges.forEach(x => hl.add(x));
         }));
         if (opts.onDraw) opts.onDraw(parts);       // how many parts the plan numbers
@@ -2234,8 +2241,35 @@
         if (hl) HLR.delete(name);
         style.remove(); layer.remove(); root.style.position = prevPos;
       }
+      function strokes() {
+        const out = [];
+        segs.forEach(({ g, P }, si) => {
+          const m = g.getScreenCTM();
+          if (!m) return;
+          const sc = Math.hypot(m.a, m.b), map = (it, p) => { const x = it.gx + p[0], y = it.gy - p[1]; return [m.a * x + m.c * y + m.e, m.b * x + m.d * y + m.f]; };
+          const items = [];
+          P.steps.forEach(st => {
+            let o = items.find(x => x.it === st.it);
+            if (!o) items.push(o = { it: st.it, bounds: [], nums: [], li: st.li });
+            if (!st.first) o.bounds.push(st.s0 * sc);
+            o.nums.push(st.num);
+          });
+          items.forEach(({ it, bounds, nums, li }) => out.push({ pts: it.P.map(p => map(it, p)), c: it.c.map(x => x * sc), total: it.total * sc,
+            w: it.w * sc, dot: !!it.dot, R: (it.R || 0) * sc, bounds, nums, name: it.name, letter: si + ':' + li }));
+        });
+        return out;
+      }
+      function marks() {
+        const out = [];
+        let n = -1, prev = null;                 // the stroke each mark belongs to: its index in strokes()
+        segs.forEach(({ P }) => P.steps.forEach((st, i) => {
+          if (st.it !== prev) { n++; prev = st.it; }
+          out.push({ mk: P.els[i].mk, air: P.els[i].air, stroke: n, num: st.num, group: P.marks });
+        }));
+        return out;
+      }
       draw();
-      return { remove, refresh: draw };
+      return { remove, refresh: draw, strokes, marks, layer, ready: () => new Promise(res => { const t0 = Date.now(); (function wait() { if (segs.length || done || Date.now() - t0 > 8000) res(); else setTimeout(wait, 30); })(); }) };
     }
     // the font's lines for a ruled guide (<anulekha-teach lines>): ascender, letter height, baseline, descender, in font
     // units. The letter height: the median top of the letters with pen paths in the block of 128 of text's first character

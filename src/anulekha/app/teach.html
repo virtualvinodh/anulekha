@@ -60,6 +60,8 @@
   .grid button { cursor: pointer; border: 1px solid var(--line); border-radius: 8px; background: var(--card); color: var(--ink); text-align: center;
     font-family: var(--font, system-ui), system-ui, sans-serif; font-size: 1.8rem; line-height: 1.9; padding: 0; }
   .grid button:hover { background: var(--hover); }
+  .grid button { position: relative; }
+  .grid button[data-stars]:not([data-stars=""])::after { content: attr(data-stars); position: absolute; right: 3px; top: 1px; font: 9px/1 system-ui, sans-serif; letter-spacing: -1px; color: var(--dim); }
   .grid button[aria-current="true"] { border-color: var(--ink); box-shadow: inset 0 0 0 1px var(--ink); }
 </style>
 </head>
@@ -84,6 +86,8 @@
       <label class="opt">Speed <select id="speed"><option value="0.25">¼×</option><option value="0.5" selected>½×</option><option value="1">1×</option></select></label>
       <label class="opt">Size <input type="range" id="size" min="6" max="22" step="0.5" value="13"></label>
       <label class="opt"><input type="checkbox" id="lines" checked> Ruled lines</label>
+      <label class="opt" title="Trace: a wrong stroke is shown and written again at once, or every mistake shown at the end">Check <select id="check"><option value="each">each stroke</option><option value="end">at the end</option></select></label>
+      <label class="opt" title="Trace: lines must keep closer to the letter"><input type="checkbox" id="strict"> Strict</label>
       <label class="opt" id="o-write">Write <input type="text" id="custom" spellcheck="false" placeholder="a letter or syllable" title="Any letter, syllable or short word, shaped by the font (Enter)"></label>
     </div>
     <div class="stage" id="stage">
@@ -99,8 +103,9 @@
       <p class="note">On a page of your own: <code id="sheet-code"></code> <button type="button" class="btn" id="sheet-copy">Copy</button></p>
     </div>
     <p class="note" id="help">Each stroke is numbered where it starts, its arrow showing the way. <b>Play</b> writes it at the speed set;
-      <b>Next</b> (Space or →) one stroke at a time, <b>◀</b> (←) back; <b>↺</b> the plan again. [ and ] go to the letter before
-      and after. In the font's saved pen paths and fixes and the project's hands (save in the editor, then reload).</p>
+      <b>Next</b> (Space or →) one stroke at a time, <b>◀</b> (←) back; <b>↺</b> the plan again. <b>✎ Trace</b>: write over the letter yourself,
+      with a finger, pen or mouse; each stroke is checked (order, direction, start, shape, pen lifts), and at the end the letter gets up
+      to three stars and your writing is shown beside the font's. [ and ] go to the letter before and after. In the font's saved pen paths and fixes and the project's hands (save in the editor, then reload).</p>
     <div id="letters"></div>
   </div>
   <p class="note" id="status">Loading…</p>
@@ -178,6 +183,17 @@
     $('letters').innerHTML = order.map(k => `<h2>${esc(k.replace(/_/g, ' '))} <small>${groups[k].length}</small></h2>
       <div class="grid">${groups[k].map(ch => `<button type="button" data-ch="${esc(ch)}">${esc(ch)}</button>`).join('')}</div>`).join('');
     if (!ALL.length) { status('This font has no letters with pen paths yet.', true); return; }
+    // the best marks of Trace, on the grid's letters (the library keeps them per font in this browser)
+    const starsOnGrid = () => {
+      const m = Anulekha.practiceMarks ? Anulekha.practiceMarks(fontEl) : {};
+      document.querySelectorAll('.grid button').forEach(b => {
+        const best = m[b.dataset.ch] ? Math.max(0, ...Object.values(m[b.dataset.ch])) : 0;
+        b.dataset.stars = best ? '★'.repeat(best) : '';
+        b.title = best ? `Your best: ${'★'.repeat(best)}${'☆'.repeat(3 - best)}` : '';
+      });
+    };
+    starsOnGrid();
+    document.addEventListener('anulekha-practice', starsOnGrid);
 
     // ---- the hand menu: Traced / Freehand, each with its Default first (the library's own, presets, the project's)
     const KEY = `anulekha-teach.${pid}/${fid}`;
@@ -194,6 +210,8 @@
     if (mem.speed) $('speed').value = mem.speed;
     if (mem.size) $('size').value = mem.size;
     if (mem.lines === false) $('lines').checked = false;
+    if (mem.check) $('check').value = mem.check;
+    if (mem.strict) $('strict').checked = true;
 
     // ---- the stage: one <anulekha-teach>, made again for each letter or setting
     let text = null;
@@ -210,6 +228,8 @@
       el.setAttribute('size', $('size').value + 'rem');
       el.setAttribute('speed', $('speed').value);
       if (!$('lines').checked) el.setAttribute('lines', 'off');
+      if ($('check').value === 'end') el.setAttribute('check', 'end');
+      if ($('strict').checked) el.setAttribute('strict', '');
       $('slot').replaceChildren(el);
       const i = ALL.indexOf(t);
       const nm = [...t].length === 1 && NAME[t] ? ' · ' + esc(NAME[t].toLowerCase()) : '';
@@ -245,6 +265,8 @@
       sh.setAttribute('size', (+$('size').value * 0.7).toFixed(1) + 'rem');
       sh.setAttribute('speed', $('speed').value);
       if ($('lines').checked) sh.removeAttribute('lines'); else sh.setAttribute('lines', 'off');
+      if ($('check').value === 'end') sh.setAttribute('check', 'end'); else sh.removeAttribute('check');
+      if ($('strict').checked) sh.setAttribute('strict', ''); else sh.removeAttribute('strict');
     };
     const setSheet = (L, { build = true } = {}) => {
       $('sheet-letters').value = L.join(' ');
@@ -260,7 +282,7 @@
       $('v-one').setAttribute('aria-pressed', String(v === 'one')); $('v-sheet').setAttribute('aria-pressed', String(v === 'sheet'));
       $('stage').hidden = v === 'sheet'; $('o-write').hidden = v === 'sheet'; $('sheetview').hidden = v !== 'sheet';
       $('help').innerHTML = v === 'sheet'
-        ? 'Each letter with its own buttons: <b>▶</b> writes it, <b>◀</b> / <b>Next ▶</b> one stroke at a time (Space, → and ← on the letter in focus), <b>↺</b> its plan again. A click on a letter below adds or removes it.'
+        ? 'Each letter with its own buttons: <b>▶</b> writes it, <b>◀</b> / <b>Next ▶</b> one stroke at a time (Space, → and ← on the letter in focus), <b>↺</b> its plan again, <b>✎</b> trace it yourself. A click on a letter below adds or removes it.'
         : HELP;
       if (v === 'sheet') { if (!$('sheet').children.length) setSheet(mem.sheet && mem.sheet.length ? mem.sheet : scriptLetters(text)); else setSheet(sheetList(), { build: false }); }
       else if (text) show(text, { keep: true });
@@ -273,10 +295,10 @@
     $('sheet-copy').onclick = () => { navigator.clipboard && navigator.clipboard.writeText($('sheet-code').textContent); $('sheet-copy').textContent = 'Copied'; setTimeout(() => { $('sheet-copy').textContent = 'Copy'; }, 1200); };
     $('custom').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); show($('custom').value); } });
     // a setting changed: the same letter again
-    const again = () => { mem.hand = fontEl.hand; mem.speed = $('speed').value; mem.size = $('size').value; mem.lines = $('lines').checked; remember();
+    const again = () => { mem.hand = fontEl.hand; mem.speed = $('speed').value; mem.size = $('size').value; mem.lines = $('lines').checked; mem.check = $('check').value; mem.strict = $('strict').checked; remember();
       if (view === 'sheet') setSheet(sheetList()); else if (text) show(text, { keep: true }); };
     sel.onchange = () => { fontEl.setHand(sel.value); again(); };
-    $('speed').onchange = again; $('lines').onchange = again;
+    $('speed').onchange = again; $('lines').onchange = again; $('check').onchange = again; $('strict').onchange = again;
     let sizeT = 0; $('size').oninput = () => { clearTimeout(sizeT); sizeT = setTimeout(again, 150); };
     // keys anywhere on the page (not while typing): [ ] the letter before / after; Space, ←, → to the card
     document.addEventListener('keydown', e => {

@@ -68,6 +68,11 @@
          plan again. Events anulekha-step, anulekha-end. The pen's card is one (Anulekha.teach(text,
          {at, font}) opens it from a script); theme: --anulekha-card-bg, --anulekha-card-fg.
          compact: a small bar (▶ ◀ Next ▶ ↺, the count under it), as in a sheet.
+         ✎ Trace: the learner writes over the letter (finger, pen, mouse); each line is checked (order,
+         direction, start, shape, pen lifts), a wrong one shown and the right stroke drawn along
+         (check="end": every mistake at the end; strict: closer lines). Then up to three stars, the checks,
+         and the learner's letter beside the font's. Event anulekha-practice; Anulekha.practiceMarks(font)
+         gives the best stars per letter (kept in the browser).
 
      <anulekha-sheet font="f" letters="அ ஆ இ ஈ" size="9rem" speed="0.5" lines="off"></anulekha-sheet>
          a copybook sheet: each letter of the list (apart by spaces; without spaces, one per character) in its
@@ -133,6 +138,31 @@ anulekha-teach[compact] .anulekha-teach-count { font-size: 0.75rem; opacity: 0.6
 anulekha-sheet { display: flex; flex-wrap: wrap; gap: var(--anulekha-sheet-gap, 14px); }
 anulekha-sheet > anulekha-teach { padding: 12px 14px 10px; border-radius: var(--anulekha-radius, 10px); background: var(--anulekha-sheet-bg, Canvas);
   border: 1px solid var(--anulekha-sheet-line, color-mix(in srgb, currentColor 14%, transparent)); }
+.anulekha-pad { position: absolute; left: 0; top: 0; width: 100%; height: 100%; z-index: 3; touch-action: none; cursor: crosshair; overflow: visible; }
+.anulekha-pad .line { fill: none; stroke: currentColor; stroke-linecap: round; stroke-linejoin: round; opacity: 0.85; transition: opacity 0.4s; }
+.anulekha-pad .line.bad { stroke: var(--anulekha-wrong, #d23f31); }
+.anulekha-pad .line.gone { opacity: 0; }
+.anulekha-pad .hint path { fill: none; stroke: currentColor; stroke-linecap: round; stroke-linejoin: round; opacity: 0.45; }
+anulekha-teach[practising] .anulekha-lesson-bar, anulekha-teach:not([practising]) .anulekha-practice-bar, anulekha-teach:not([practising]) .anulekha-practice-msg,
+anulekha-teach[practising] .anulekha-teach-count { display: none; }
+.anulekha-practice-msg { font: 0.85rem/1.4 system-ui, -apple-system, sans-serif; min-height: 1.4em; text-align: center; margin-top: -4px; }
+/* the message and the marks take the card's width and never set it: a wider card would move the letter under the ink */
+.anulekha-practice-msg, .anulekha-teach-result { align-self: stretch; width: 0; min-width: 100%; box-sizing: border-box; }
+anulekha-teach[compact] .anulekha-practice-bar .lbl { display: none; }
+.anulekha-compare { display: flex; justify-content: center; gap: 18px; margin-top: 8px; }
+.anulekha-compare figure { margin: 0; display: flex; flex-direction: column; align-items: center; gap: 2px; }
+.anulekha-compare svg { height: 7.5em; width: auto; max-width: 14em; overflow: visible; }
+.anulekha-compare path { fill: none; stroke: currentColor; stroke-linecap: round; stroke-linejoin: round; }
+.anulekha-compare path.bad { stroke: var(--anulekha-wrong, #d23f31); }
+.anulekha-compare circle { fill: currentColor; }
+.anulekha-compare figcaption { font-size: 0.85em; opacity: 0.65; }
+anulekha-teach[compact] .anulekha-compare svg { height: 4.5em; }
+anulekha-teach[compact] .anulekha-lesson-bar [data-t="practice"] .lbl { display: none; }
+.anulekha-teach-result { text-align: center; font: 0.85rem/1.5 system-ui, -apple-system, sans-serif; }
+.anulekha-teach-result .stars { font-size: 1.5em; letter-spacing: 0.12em; line-height: 1.2; }
+.anulekha-teach-result .checks { display: flex; flex-wrap: wrap; justify-content: center; gap: 2px 12px; }
+.anulekha-teach-result .no { color: var(--anulekha-wrong, #d23f31); }
+anulekha-teach[compact] .anulekha-teach-result { font-size: 0.75rem; }
 .anulekha-card { width: max-content; position: fixed; z-index: 2147482000; box-sizing: border-box; max-width: calc(100vw - 16px); padding: 16px 20px 14px;
   background: var(--anulekha-card-bg, Canvas); color: var(--anulekha-card-fg, CanvasText); border-radius: 12px; box-shadow: 0 10px 36px rgba(0, 0, 0, 0.3); }
 .anulekha-card-x { all: unset; position: absolute; right: 8px; top: 6px; padding: 2px 6px; cursor: pointer; font: 22px/1 system-ui, sans-serif; opacity: 0.55; }
@@ -657,6 +687,359 @@ body.anulekha-pen-mode anulekha-text[pen] :is(input[type="text"], textarea) { cu
     }
   }
 
+  // ---- practice (✎ Trace): the learner writes over the letter, each line checked against its plan ----
+  // Each line is matched against the strokes still to write (dynamic time warping of the line against the stroke,
+  // forwards and backwards, open at the end so a stroke may be written in pieces): which stroke it is (order), which way
+  // (direction), where it starts (start), how close (shape), where the pen lifted (lifts) and how many times it sped up
+  // and slowed (fluency). The learner's letter is shown beside the font's at the end. (Copy and write-from-memory were
+  // tried and dropped: a learner's own form of a letter may be right and still differ from the font's, and a beginner
+  // can't be told right from wrong by comparing shapes alone.)
+  const PR = {
+    // px: how far a line may stray: by the stroke's width, but at least a share of the letter's size (S: its larger side),
+    // so a thin font's letter is not traced to a hair
+    tol: (w, strict, S = 0) => strict ? Math.max(0.8 * w, 0.035 * S, 7) : Math.max(1.5 * w, 0.07 * S, 12),
+    len(P) { let L = 0; for (let i = 1; i < P.length; i++) L += Math.hypot(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1]); return L; },
+    // points every `step` along a polyline (the last kept)
+    resample(P, step) {
+      if (P.length < 2) return P.map(p => [p[0], p[1]]);
+      const out = [[P[0][0], P[0][1]]];
+      let need = step;
+      for (let i = 1; i < P.length; i++) {
+        let a = P[i - 1], b = P[i], d = Math.hypot(b[0] - a[0], b[1] - a[1]);
+        while (d >= need && d > 0) {
+          const u = need / d, q = [a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u];
+          out.push(q); a = q; d -= need; need = step;
+        }
+        need -= d;
+      }
+      const z = P[P.length - 1], y = out[out.length - 1];
+      if (Math.hypot(z[0] - y[0], z[1] - y[1]) > 0.3 * step) out.push([z[0], z[1]]);
+      return out;
+    },
+    // n points evenly along
+    even(P, n) {
+      const c = [0];
+      for (let i = 1; i < P.length; i++) c.push(c[i - 1] + Math.hypot(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1]));
+      const L = c[c.length - 1], out = [];
+      for (let s = 0, i = 1; s < n; s++) {
+        const t = L * s / (n - 1);
+        while (i < P.length - 1 && c[i] < t) i++;
+        const a = P[Math.max(0, i - 1)], b = P[Math.min(i, P.length - 1)], d = c[Math.min(i, P.length - 1)] - c[Math.max(0, i - 1)];
+        const u = d > 0 ? Math.max(0, Math.min(1, (t - c[i - 1]) / d)) : 0;
+        out.push([a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u]);
+      }
+      return out;
+    },
+    // the learner's letter against the font's, as forms: the rotation (within ±20°), scale (0.6–1.6) and shift that best
+    // lay the learner's points (pairs [[learner, font], ...]) on the font's, then the mean distance left
+    similar(pairs) {
+      const n = pairs.length;
+      if (n < 2) return { res: 0 };
+      let ax = 0, ay = 0, bx = 0, by = 0;
+      pairs.forEach(([a, b]) => { ax += a[0]; ay += a[1]; bx += b[0]; by += b[1]; });
+      ax /= n; ay /= n; bx /= n; by /= n;
+      let sxx = 0, sxy = 0, aa = 0;
+      pairs.forEach(([a, b]) => { const u = a[0] - ax, v = a[1] - ay, p = b[0] - bx, q = b[1] - by; sxx += u * p + v * q; sxy += u * q - v * p; aa += u * u + v * v; });
+      const lim = 20 * Math.PI / 180, th = Math.max(-lim, Math.min(lim, Math.atan2(sxy, sxx)));
+      const c = Math.cos(th), si = Math.sin(th);
+      let num = 0; pairs.forEach(([a, b]) => { const u = a[0] - ax, v = a[1] - ay; num += (c * u - si * v) * (b[0] - bx) + (si * u + c * v) * (b[1] - by); });
+      const k = Math.max(0.6, Math.min(1.6, aa > 1e-9 ? num / aa : 1));
+      let res = 0;
+      pairs.forEach(([a, b]) => { const u = a[0] - ax, v = a[1] - ay; res += Math.hypot(bx + k * (c * u - si * v) - b[0], by + k * (si * u + c * v) - b[1]); });
+      return { res: res / n, k, th };
+    },
+    // the part of a stroke from arc length a to b
+    sub(st, a, b) {
+      const out = [], c = st.c, P = st.pts, at = s => { let i = 1; while (i < c.length - 1 && c[i] < s) i++; const u = c[i] > c[i - 1] ? (s - c[i - 1]) / (c[i] - c[i - 1]) : 0;
+        return [P[i - 1][0] + (P[i][0] - P[i - 1][0]) * u, P[i - 1][1] + (P[i][1] - P[i - 1][1]) * u]; };
+      out.push(at(a));
+      for (let i = 0; i < c.length; i++) if (c[i] > a && c[i] < b) out.push([P[i][0], P[i][1]]);
+      out.push(at(b));
+      return out;
+    },
+    // A (the learner's line) against B (the stroke from where the learner is due): A's start with B's start, A's end
+    // anywhere along B. -> { cost: mean distance along the warping path, end: how far along B (px) }
+    dtw(A, B, step) {
+      const n = A.length, m = B.length, INF = 1e18;
+      if (!n || !m) return { cost: INF, end: 0 };
+      const D = new Float64Array(n * m).fill(INF), C = new Float64Array(n * m);
+      const d = (i, j) => Math.hypot(A[i][0] - B[j][0], A[i][1] - B[j][1]);
+      for (let i = 0; i < n; i++) for (let j = 0; j < m; j++) {
+        const here = d(i, j), at = i * m + j;
+        if (!i && !j) { D[0] = here; C[0] = 1; continue; }
+        let p = -1;                                    // the cheapest way here: from above, the left or the diagonal
+        if (i && (p < 0 || D[at - m] < D[p])) p = at - m;
+        if (j && (p < 0 || D[at - 1] < D[p])) p = at - 1;
+        if (i && j && D[at - m - 1] <= D[p]) p = at - m - 1;
+        D[at] = D[p] + here; C[at] = C[p] + 1;
+      }
+      let bj = 0, bm = INF;
+      for (let j = 0; j < m; j++) { const v = D[(n - 1) * m + j] / C[(n - 1) * m + j]; if (v < bm) { bm = v; bj = j; } }
+      return { cost: bm, end: Math.min(bj * step, PR.len(B)) };
+    },
+    // how many times the pen sped up and slowed again in a line (points [x, y, t ms]): peaks of its speed, smoothed
+    peaks(P) {
+      if (P.length < 4) return 1;
+      const T0 = P[0][2], T1 = P[P.length - 1][2];
+      if (!(T1 - T0 > 30)) return 1;
+      const v = [];
+      for (let t = T0, i = 1; t <= T1; t += 10) {
+        while (i < P.length - 1 && P[i][2] < t) i++;
+        const a = P[Math.max(0, i - 1)], b = P[i], dt = Math.max(1, b[2] - a[2]);
+        v.push(Math.hypot(b[0] - a[0], b[1] - a[1]) / dt);
+      }
+      const sm = v.map((_, i) => { let s = 0, n = 0; for (let j = i - 3; j <= i + 3; j++) if (j >= 0 && j < v.length) { s += v[j]; n++; } return s / n; });
+      const top = Math.max(...sm, 1e-9);
+      let peaks = 0, low = Infinity, up = false, hi = 0;
+      sm.forEach(x => {
+        if (!up && x > low + 0.15 * top && x > 0.2 * top) { up = true; hi = x; }
+        if (up) { hi = Math.max(hi, x); if (x < hi - 0.15 * top) { peaks++; up = false; low = x; } }
+        else low = Math.min(low, x);
+      });
+      return Math.max(1, peaks + (up ? 1 : 0));
+    },
+    key(fontEl) {
+      const m = fontEl && fontEl.manifest;
+      return m && m.name ? (m.project || '') + '/' + m.name : (fontEl && (fontEl.getAttribute('package') || fontEl.family)) || 'page';
+    },
+    store() { try { return JSON.parse(localStorage.getItem('anulekha-practice') || '{}'); } catch (e) { return {}; } },
+    // the best marks so far for the letters of a font: { text: { trace: stars, copy: stars, memory: stars } }
+    marksOf(fontEl) { return PR.store()[PR.key(fontEl)] || {}; },
+    save(fontEl, text, level, stars) {
+      const all = PR.store(), k = PR.key(fontEl), mine = all[k] = all[k] || {}, m = mine[text] = mine[text] || {};
+      m[level] = Math.max(m[level] || 0, stars);
+      try { localStorage.setItem('anulekha-practice', JSON.stringify(all)); } catch (e) { }
+    },
+  };
+  A.practiceMarks = fontEl => PR.marksOf(fontEl || fontFor(document.body));
+  const STARS = n => '★'.repeat(n) + '☆'.repeat(3 - n);
+
+  // one practice session on an <anulekha-teach>: the learner traces the letter, each line checked
+  class Practice {
+    constructor(t) {
+      this.t = t; this.each = t.getAttribute('check') !== 'end'; this.strict = t.hasAttribute('strict');
+      this.lines = []; this.faults = []; this.over = false;
+      const box = t.querySelector('.anulekha-teach-box');
+      this.pad = svgEl('svg', { class: 'anulekha-pad', 'aria-label': 'Write here' });
+      this.ink = svgEl('g', { class: 'ink' }); this.hintG = svgEl('g', { class: 'hint' });
+      this.pad.append(this.hintG, this.ink);
+      box.appendChild(this.pad);
+      this.wire();
+    }
+    async begin() {
+      const t = this.t;
+      this.plan = t.W.plan(t.letterEl, {});
+      await this.plan.ready();
+      if (this.gone) return;
+      this.measure();
+      this.progress = this.exp.map(() => 0);
+      this.showMarks();
+      this.say('Write over the letter, starting at 1');
+    }
+    // the strokes in the pad's own coordinates (the page may scroll or the box move between strokes)
+    measure() {
+      const r = this.pad.getBoundingClientRect();
+      this.exp = this.plan.strokes().map(e => Object.assign({}, e, { pts: e.pts.map(p => [p[0] - r.left, p[1] - r.top]) }));
+      this.w = Math.max(2, ...this.exp.map(e => e.w));
+      const xs = this.exp.flatMap(e => e.pts.map(p => p[0])), ys = this.exp.flatMap(e => e.pts.map(p => p[1]));
+      this.S = Math.max(Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys), 4 * this.w);
+      this.tol = PR.tol(this.w, this.strict, this.S);
+      this.step = Math.max(2.5, this.w / 3);
+    }
+    say(text) { const m = this.t.querySelector('.anulekha-practice-msg'); if (m) m.textContent = text || ' '; }
+    get next() { return this.progress.findIndex((p, j) => p < this.exp[j].total - 1e-6); }
+    done(j) { return this.progress[j] >= this.exp[j].total - 1e-6; }
+    showMarks() {
+      if (!this.plan) return;
+      this.marks = this.plan.marks();                  // (the plan redraws when its box changes size: its marks are new then)
+      const e = this.next;
+      // written strokes' marks fade, the part due is dark
+      const due = e < 0 ? null : this.marks.find(y => y.stroke === e && !this.partDone(y));
+      this.marks.forEach(x => {
+        x.mk.classList.toggle('done', e < 0 || x.stroke < e || (x.stroke === e && this.partDone(x)));
+        x.mk.classList.toggle('now', x === due);
+        if (x.air) x.air.style.opacity = e >= 0 && x.stroke <= e ? '' : '0.3';
+      });
+    }
+    partDone(x) {                                     // a part is written when the stroke's progress passed its end
+      const e = this.exp[x.stroke], k = this.marks.filter(y => y.stroke === x.stroke).indexOf(x);
+      return this.progress[x.stroke] >= (k < e.bounds.length ? e.bounds[k] : e.total) - this.tol * 0.5;
+    }
+    wire() {
+      const pad = this.pad;
+      let cur = null;
+      const pt = e => { const r = pad.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top, e.timeStamp || performance.now()]; };
+      pad.addEventListener('pointerdown', e => {
+        if (this.over || !this.exp || e.button > 0) return;
+        e.preventDefault();
+        pad.setPointerCapture(e.pointerId);
+        cur = { pts: [pt(e)], el: svgEl('path', { class: 'line' }) };
+        cur.el.setAttribute('stroke-width', (0.85 * this.w).toFixed(1));
+        this.ink.appendChild(cur.el);
+        this.draw(cur);
+      });
+      pad.addEventListener('pointermove', e => {
+        if (!cur) return;
+        const evs = e.getCoalescedEvents ? e.getCoalescedEvents() : [e];
+        (evs.length ? evs : [e]).forEach(x => { const q = pt(x), l = cur.pts[cur.pts.length - 1]; if (Math.hypot(q[0] - l[0], q[1] - l[1]) >= 1) cur.pts.push(q); });
+        this.draw(cur);
+      });
+      pad.addEventListener('pointerup', () => { if (!cur) return; const c = cur; cur = null; this.lineDone(c); });
+      pad.addEventListener('pointercancel', () => { if (cur) { cur.el.remove(); cur = null; } });
+    }
+    draw(c) { c.el.setAttribute('d', pathD(c.pts)); }
+    // one line written: which stroke it is, and how it was written
+    lineDone(c) {
+      this.measure();
+      const raw = c.pts, L0 = raw.map(p => [p[0], p[1]]), len = PR.len(L0);
+      const e = this.next;
+      if (e < 0) { c.el.remove(); return; }
+      const cand = [], tap = len < Math.max(1.5 * this.w, 14);        // a tap: for a dot
+      for (const j of this.exp.map((x, j) => j).filter(j => !this.done(j))) {
+        const st = this.exp[j];
+        if (st.dot) {
+          if (!tap && len > 3 * this.w) continue;
+          const ctr = st.pts[0], cx = L0.reduce((a, p) => a + p[0], 0) / L0.length, cy = L0.reduce((a, p) => a + p[1], 0) / L0.length;
+          cand.push({ j, rev: false, cost: Math.hypot(cx - ctr[0], cy - ctr[1]), end: st.total, startErr: 0, dot: true });
+          continue;
+        }
+        if (tap) continue;
+        const from = this.progress[j], B = PR.resample(PR.sub(st, from, st.total), this.step);
+        for (const rev of [false, true]) {
+          const A = PR.resample(rev ? L0.slice().reverse() : L0, this.step), r = PR.dtw(A, B, this.step);
+          cand.push({ j, rev, cost: r.cost, end: from + r.end, startErr: Math.hypot(A[0][0] - B[0][0], A[0][1] - B[0][1]) });
+        }
+        // the line runs on into the next stroke (the pen not lifted where it should be)
+        const k = j + 1;
+        if (j === e && k < this.exp.length && !this.exp[k].dot && !this.done(k)) {
+          const B2 = PR.resample(PR.sub(st, from, st.total).concat(PR.sub(this.exp[k], 0, this.exp[k].total)), this.step);
+          const A = PR.resample(L0, this.step), r = PR.dtw(A, B2, this.step), first = st.total - from;
+          if (r.end > first + this.tol) cand.push({ j, rev: false, cost: r.cost, end: st.total, joined: { k, end: Math.min(this.exp[k].total, r.end - first - PR.len([st.pts[st.pts.length - 1], this.exp[k].pts[0]])) }, startErr: Math.hypot(A[0][0] - B2[0][0], A[0][1] - B2[0][1]) });
+        }
+      }
+      cand.sort((a, b) => a.cost - b.cost);
+      let best = cand[0];
+      // the due stroke, the right way, nearly as good as the best: taken (a retrace fits both ways)
+      const due = cand.filter(x => x.j === e && !x.rev).sort((a, b) => a.cost - b.cost)[0];
+      if (best && due && best !== due && due.cost <= Math.max(best.cost * 1.15, best.cost + 0.15 * this.tol) && due.cost <= this.tol) best = due;
+      const line = { pts: raw, el: c.el };
+      this.lines.push(line);
+      const num = j => (this.exp[j].nums || [j + 1])[0];
+      const fault = (kind, j) => { this.faults.push({ kind, stroke: j }); line.bad = true; c.el.classList.add('bad'); };
+      const refuse = (kind, msg, j) => {               // each stroke: shown, the right one drawn along, written again
+        this.faults.push({ kind, stroke: j });
+        c.el.classList.add('bad');
+        this.say(msg);
+        this.hint(e);
+        setTimeout(() => { c.el.classList.add('gone'); setTimeout(() => c.el.remove(), 400); }, 650);
+        this.lines.pop();
+      };
+      if (!best || best.cost > 1.25 * this.tol || (best.dot && best.cost > 2 * this.tol)) {
+        if (this.each) return refuse('shape', best && best.j === e ? `Stay closer to the line: stroke ${num(e)} again` : `Not quite: write stroke ${num(e)}, starting at its number`, e);
+        fault('shape', e); return this.after();
+      }
+      if (best.j !== e) { if (this.each) return refuse('order', `That is stroke ${num(best.j)}: stroke ${num(e)} comes first`, best.j); fault('order', best.j); }
+      if (best.rev) { if (this.each) return refuse('direction', `Stroke ${num(best.j)} goes the other way: start at its number`, best.j); fault('direction', best.j); }
+      // taken: how far along the stroke, where it started, how close
+      const j = best.j, st = this.exp[j];
+      line.stroke = j; line.cost = best.cost; line.dot = !!best.dot;
+      // what of the letter this line wrote (for comparing the forms at the end): its stroke from where the learner was
+      // to where the line ended (and on into the next one, when it ran on)
+      const L1 = best.rev ? L0.slice().reverse() : L0;
+      line.font = best.dot ? [st.pts[0]] : PR.sub(st, this.progress[j], Math.min(st.total, best.end));
+      if (best.joined) line.font = line.font.concat(PR.sub(this.exp[best.joined.k], 0, Math.max(1e-6, best.joined.end)));
+      line.mine = best.dot ? [[L0.reduce((a, p) => a + p[0], 0) / L0.length, L0.reduce((a, p) => a + p[1], 0) / L0.length]] : L1;
+      if (!best.dot && best.startErr > 1.5 * this.tol && this.progress[j] === 0) this.faults.push({ kind: 'start', stroke: j });
+      // a line stopping short of a stroke's end, away from a turn where its parts meet, is a lift in the wrong place
+      const end = best.end;
+      if (!best.dot && end < st.total - this.tol && !st.bounds.some(s => Math.abs(end - s) < 1.5 * this.tol)) this.faults.push({ kind: 'lift', stroke: j });
+      this.progress[j] = end >= st.total - this.tol ? st.total : Math.max(this.progress[j], end);
+      if (best.joined) {
+        this.faults.push({ kind: 'join', stroke: j });
+        const k = best.joined.k; this.progress[k] = Math.max(this.progress[k], best.joined.end >= this.exp[k].total - this.tol ? this.exp[k].total : best.joined.end);
+      }
+      line.peaks = PR.peaks(raw); line.parts = Math.max(1, (st.bounds || []).length + 1);
+      if (this.each) this.say(this.next < 0 ? '' : `Good: now stroke ${num(this.next)}`);
+      this.after();
+    }
+    after() {
+      this.showMarks();
+      if (this.next < 0) this.finish();
+    }
+    // show the stroke due: drawn along, from where the learner is
+    hint(j) {
+      if (j < 0) return;
+      this.hintG.textContent = '';
+      const st = this.exp[j], P = PR.sub(st, this.progress[j], st.total);
+      const path = svgEl('path', { d: pathD(P) });
+      path.setAttribute('stroke-width', (0.6 * this.w).toFixed(1));
+      this.hintG.appendChild(path);
+      const L = PR.len(P) || 1;
+      path.style.strokeDasharray = L; path.style.strokeDashoffset = L;
+      path.getBoundingClientRect();
+      path.style.transition = `stroke-dashoffset ${Math.min(1.4, 0.4 + L / 600)}s ease-in-out`;
+      path.style.strokeDashoffset = 0;
+      clearTimeout(this._hint); this._hint = setTimeout(() => { path.style.transition = 'opacity 0.6s'; path.style.opacity = 0; }, 2200);
+    }
+    // the marks (kept: the best stars per letter), and the learner's letter beside the font's
+    finish() {
+      if (this.over) return;
+      this.over = true;
+      const exp = this.exp, n = exp.length;
+      const count = k => this.faults.filter(f => f.kind === k);
+      const strokesBy = k => new Set(count(k).map(f => f.stroke)).size;
+      const good = this.lines.filter(l => l.stroke !== undefined && !l.dot);
+      // shape: the forms compared, the learner's letter laid on the font's first (where, how large, how tilted don't count);
+      // what is left, as a share of the letter's size: 2 % or less is full marks, 15 % or more none
+      const pairs = [];
+      this.lines.filter(l => l.font && l.mine).forEach(l => {
+        if (l.font.length === 1) { pairs.push([l.mine[0], l.font[0]]); return; }
+        const m = Math.max(4, Math.round(PR.len(l.font) / (0.02 * this.S)));
+        // the learner's line smoothed over ±4 % of the letter first: a shaky line is longer, and points paired by the way
+        // along it would drift out of step with the font's
+        const R = PR.resample(l.mine, 0.01 * this.S), k = 4;
+        const sm = R.map((p, i) => { let x = 0, y = 0, c = 0; for (let q = Math.max(0, i - k); q <= Math.min(R.length - 1, i + k); q++) { x += R[q][0]; y += R[q][1]; c++; } return [x / c, y / c]; });
+        if (sm.length > 1) { sm[0] = R[0]; sm[sm.length - 1] = R[R.length - 1]; }
+        const a = PR.even(sm, m), b = PR.even(l.font, m);
+        a.forEach((p, i) => pairs.push([p, b[i]]));
+      });
+      const fit = PR.similar(pairs), shape = pairs.length ? Math.max(0, Math.min(1, 1 - (fit.res / this.S - 0.02) / 0.13)) : 0;
+      // on the line: how far the lines kept from the letter where it is (tracing), apart from their form
+      const off = good.length ? good.reduce((a, l) => a + l.cost, 0) / good.length : 0, onLine = off <= 0.6 * this.tol;
+      const flu = good.length ? good.reduce((a, l) => a + Math.min(1, l.parts / l.peaks), 0) / good.length : 0;
+      const order = strokesBy('order'), dir = strokesBy('direction'), start = strokesBy('start'), lifts = count('lift').length + count('join').length;
+      const stars = (order + dir + start + lifts === 0 && shape >= 0.75) ? 3 : (order + dir <= 1 && shape >= 0.55) ? 2 : 1;
+      const res = { text: this.t.text, stars, order, direction: dir, start, shape, onLine, off: off / this.S, fluency: flu, lifts, strokes: n,
+                    tries: this.each ? this.faults.length : 0 };
+      this.result = res;
+      PR.save(this.t.f, this.t.text, 'trace', stars);
+      this.t.showResult(res, this.compare());
+      this.t.dispatchEvent(new CustomEvent('anulekha-practice', { bubbles: true, detail: res }));
+    }
+    // the learner's lines and the font's strokes, side by side at one scale
+    compare() {
+      const lt = this.exp, all = this.lines.flatMap(l => l.pts).concat(lt.flatMap(e => e.pts));
+      if (!all.length) return null;
+      const pad = 1.2 * this.w, x0 = Math.min(...all.map(p => p[0])) - pad, x1 = Math.max(...all.map(p => p[0])) + pad;
+      const y0 = Math.min(...all.map(p => p[1])) - pad, y1 = Math.max(...all.map(p => p[1])) + pad;
+      const vb = `${x0.toFixed(1)} ${y0.toFixed(1)} ${(x1 - x0).toFixed(1)} ${(y1 - y0).toFixed(1)}`;
+      const fig = (cap, paths) => `<figure><svg viewBox="${vb}" aria-hidden="true">${paths}</svg><figcaption>${cap}</figcaption></figure>`;
+      const yours = this.lines.map(l => `<path class="${l.bad ? 'bad' : ''}" d="${pathD(l.pts)}" stroke-width="${(0.85 * this.w).toFixed(1)}"/>`).join('');
+      const font = lt.map(e => e.dot ? `<circle cx="${e.pts[0][0].toFixed(1)}" cy="${e.pts[0][1].toFixed(1)}" r="${Math.max(e.R, 0.5 * e.w).toFixed(1)}"/>`
+        : `<path d="${pathD(e.pts)}" stroke-width="${e.w.toFixed(1)}"/>`).join('');
+      return `<div class="anulekha-compare">${fig('Yours', yours)}${fig('The letter', font)}</div>`;
+    }
+    stop() {
+      this.gone = true; this.over = true;
+      clearTimeout(this._hint);
+      if (this.plan) this.plan.remove();
+      this.pad.remove();
+    }
+  }
+  const pathD = P => P.length === 1 ? `M${P[0][0].toFixed(1)},${P[0][1].toFixed(1)}l0.01,0` : 'M' + P.map(p => p[0].toFixed(1) + ',' + p[1].toFixed(1)).join('L');
+  const SVGNS = 'http://www.w3.org/2000/svg';
+  function svgEl(tag, attrs = {}) { const e = document.createElementNS(SVGNS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); return e; }
+
   // ---- <anulekha-teach>: one letter (or syllable), large, as a copybook teaches it ----
   // <anulekha-teach font="name" size="12rem" speed="0.5" lines="off" autoplay>அ</anulekha-teach> (or text="அ").
   // Shows its plan first: the letter faint, its strokes numbered where they start, with arrows, a dotted line for each
@@ -670,21 +1053,29 @@ body.anulekha-pen-mode anulekha-text[pen] :is(input[type="text"], textarea) { cu
       const text = (this.getAttribute('text') || this.textContent).trim();
       this.text = text;
       this.innerHTML = '<div class="anulekha-teach-box"><svg class="anulekha-teach-lines" aria-hidden="true"></svg><div class="anulekha-teach-letter"></div></div>' +
-        '<div class="anulekha-group anulekha-teach-bar" role="group">' +
+        '<div class="anulekha-group anulekha-teach-bar anulekha-lesson-bar" role="group">' +
         '<button type="button" data-t="play" title="Write it, following the numbers"><span class="ico">▶</span> <span class="lbl">Play</span></button>' +
         '<button type="button" data-t="back" title="Back one stroke (←)" aria-label="Back one stroke">◀</button>' +
         '<button type="button" data-t="next" title="One stroke at a time (Space or →)">Next ▶</button>' +
         '<button type="button" data-t="again" title="From the start: the plan" aria-label="From the start">↺</button>' +
+        '<button type="button" data-t="practice" title="Trace it yourself, over the letter, and see how it went"><span class="ico">✎</span> <span class="lbl">Trace</span></button>' +
         '<span class="anulekha-lcount" aria-live="polite"></span></div>' +
-        (this.hasAttribute('compact') ? '<div class="anulekha-teach-count" aria-hidden="true"></div>' : '');
+        '<div class="anulekha-group anulekha-teach-bar anulekha-practice-bar" role="group" aria-label="Practice">' +
+        '<button type="button" data-p="again" title="Start again"><span class="ico">↺</span> <span class="lbl">Again</span></button>' +
+        '<button type="button" data-p="close" title="Back to the lesson (Esc)"><span class="ico">✕</span> <span class="lbl">Close</span></button></div>' +
+        '<div class="anulekha-practice-msg" aria-live="polite"></div>' +
+        (this.hasAttribute('compact') ? '<div class="anulekha-teach-count" aria-hidden="true"></div>' : '') +
+        '<div class="anulekha-teach-result" aria-live="polite" hidden></div>';
       const box = this.letterEl;
       box.textContent = text;
       box.style.fontSize = this.getAttribute('size') || '12rem';
       this.querySelector('.anulekha-teach-bar').setAttribute('aria-label', 'Learn to write ' + text);
-      this.querySelectorAll('.anulekha-teach-bar button').forEach(b => b.addEventListener('click', () => this.act(b.dataset.t)));
+      this.querySelectorAll('.anulekha-lesson-bar button').forEach(b => b.addEventListener('click', () => this.act(b.dataset.t)));
+      this.querySelectorAll('.anulekha-practice-bar button').forEach(b => b.addEventListener('click', () => this.practiceAct(b.dataset.p)));
       this.addEventListener('keydown', e => {
         if (e.ctrlKey || e.metaKey || e.altKey) return;
         if (e.key === ' ' && e.target !== this) return;          // a button in focus takes its own Space
+        if (this.pr) { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); this.practiceAct('close'); } return; }
         if (e.key === ' ' || e.key === 'ArrowRight') { e.preventDefault(); e.stopPropagation(); this.act('next'); }
         else if (e.key === 'ArrowLeft') { e.preventDefault(); e.stopPropagation(); this.act('back'); }
       });
@@ -706,6 +1097,7 @@ body.anulekha-pen-mode anulekha-text[pen] :is(input[type="text"], textarea) { cu
     }
     disconnectedCallback() {
       clearTimeout(this._auto);
+      if (this.pr) { this.pr.stop(); this.pr = null; }
       if (this.p) this.p.stop();
       if (this._plan) this._plan.remove();
       if (this._ro) this._ro.disconnect();
@@ -732,7 +1124,7 @@ body.anulekha-pen-mode anulekha-text[pen] :is(input[type="text"], textarea) { cu
     reset(drawn) {
       if (!this.W) return;
       if (this._plan) this._plan.remove();
-      this._plan = this.W.plan(this.letterEl, { drawn, onDraw: n => { if (!this.playing && !drawn) this.say(n === 1 ? '1 stroke' : n + ' strokes'); } });
+      this._plan = this.W.plan(this.letterEl, { drawn, onDraw: n => { if (!this.playing && !drawn && !this.pr) this.say((n === 1 ? '1 stroke' : n + ' strokes') + this.bestStars()); } });
       this.drawLines();
       this.say(drawn ? 'Written' : '\u00a0');
     }
@@ -775,7 +1167,52 @@ body.anulekha-pen-mode anulekha-text[pen] :is(input[type="text"], textarea) { cu
       if (p.stopped) { this.p = null; this.reset(false); return; }
       this.say(stops ? 'Next: stroke 1' : 'Stroke 1');
     }
+    // the best marks so far for this letter, for the count at rest
+    bestStars() {
+      const m = this.f ? PR.marksOf(this.f)[this.text] : null;
+      if (!m) return '';
+      return ' · ' + STARS(Math.max(0, ...Object.values(m)));
+    }
+    // ✎ Trace: the learner writes over it, each line checked; the marks and the two letters side by side after
+    async practise() {
+      if (!this.W) return;
+      clearTimeout(this._auto);
+      if (this.p) { this.p.stop(); this.p = null; }
+      if (this._plan) { this._plan.remove(); this._plan = null; }
+      if (this.pr) this.pr.stop();
+      if (!this.hasAttribute('practising')) this.style.minWidth = this.getBoundingClientRect().width + 'px';   // as wide as the lesson: the letter stays put
+      this.setAttribute('practising', '');
+      const r = this.querySelector('.anulekha-teach-result'); r.hidden = true; r.textContent = '';
+      const pr = this.pr = new Practice(this);
+      await pr.begin();
+    }
+    practiceAct(what) {
+      if (what === 'close') {
+        if (this.pr) { this.pr.stop(); this.pr = null; }
+        this.removeAttribute('practising'); this.style.minWidth = '';
+        this.querySelector('.anulekha-teach-result').hidden = true;
+        this.reset(false);
+        return;
+      }
+      this.practise();
+    }
+    showResult(r, compare) {
+      const el = this.querySelector('.anulekha-teach-result'), pc = x => Math.round(100 * x) + ' %';
+      const ok = (bad, text) => `<span class="${bad ? 'no' : 'yes'}">${bad ? '✗' : '✓'} ${text}</span>`;
+      const parts = [
+        ok(r.order, r.order ? `order: ${r.order} out of place` : 'order'),
+        ok(r.direction, r.direction ? `direction: ${r.strokes - r.direction} of ${r.strokes} right` : 'direction'),
+        ok(r.start, r.start ? `${r.start} started away from the number` : 'starts'),
+        `<span>shape ${pc(r.shape)}</span>`,
+        ok(r.lifts, r.lifts ? `${r.lifts} pen lift${r.lifts === 1 ? '' : 's'} off` : 'pen lifts'),
+        ok(!r.onLine, r.onLine ? 'on the line' : 'beside the line'),
+        `<span>${r.fluency >= 0.8 ? 'smooth' : r.fluency >= 0.5 ? 'a little hesitant' : 'hesitant'}</span>`];
+      el.innerHTML = `<div class="stars" aria-label="${r.stars} of 3">${STARS(r.stars)}</div><div class="checks">${parts.join('')}</div>` + (compare || '');
+      el.hidden = false;
+      if (this.pr) this.pr.say(r.stars === 3 ? 'Well written' : r.stars === 2 ? 'Good' : 'Written: try again?');
+    }
     act(what, auto) {
+      if (what === 'practice') { this.practise(); return; }
       if (!auto) clearTimeout(this._auto);             // a press of the reader's own cancels a pending autoplay
       const p = this.playing;
       if (what === 'again') { if (p) { this._again = true; p.stop(); } else this.reset(false); return; }
@@ -803,7 +1240,7 @@ body.anulekha-pen-mode anulekha-text[pen] :is(input[type="text"], textarea) { cu
     return [...raw];
   };
   class AnulekhaSheet extends HTMLElement {
-    static get observedAttributes() { return ['letters', 'size', 'speed', 'lines']; }
+    static get observedAttributes() { return ['letters', 'size', 'speed', 'lines', 'check', 'strict']; }
     connectedCallback() {
       if (this._built) return;
       this._built = true;
@@ -824,7 +1261,7 @@ body.anulekha-pen-mode anulekha-text[pen] :is(input[type="text"], textarea) { cu
         el.setAttribute('compact', '');
         el.setAttribute('role', 'listitem');
         el.setAttribute('size', this.getAttribute('size') || '9rem');
-        ['speed', 'lines'].forEach(a => { if (this.hasAttribute(a)) el.setAttribute(a, this.getAttribute(a)); });
+        ['speed', 'lines', 'check', 'strict'].forEach(a => { if (this.hasAttribute(a)) el.setAttribute(a, this.getAttribute(a)); });
         this.appendChild(el);
       }
     }
