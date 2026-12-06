@@ -52,6 +52,7 @@ def entry(name, g, cut=True):
         if g.get("followFix"): out["ff"] = g["followFix"]
         if g.get("followNote"): out["fn"] = g["followNote"]
         if g.get("composedOf"): out["co"] = g["composedOf"]     # a composite: its parts, in writing order
+        if g.get("derivedFrom"): out["dv"] = g["derivedFrom"]   # derived: the glyph it is written as, then more
     cn = [nid for nid, nd in g["nodes"].items() if nd.get("kind") == "corner" or nd.get("sharp")]
     if cn: out["cn"] = cn
     sn = [nid for nid, nd in g["nodes"].items() if nd.get("stop")]         # nodes made by hand where the pen may turn (graph._node)

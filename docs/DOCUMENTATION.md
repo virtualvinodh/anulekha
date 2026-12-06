@@ -100,6 +100,25 @@ brings each back; **Unconfirm all** in the Composites ✓ list puts them all bac
 beside it (Confirm all has one too). Saved with the fixes (`composites`: {glyph: [parts in order, "*" for the
 rest]}, `notComposites`).
 
+**Derived from…** (in the glyph's workspace): a glyph that is another with more written on (Grantha aa is a with a
+swoosh; Latin h is n with a taller stem). Pick the glyph it is derived from (the picker suggests the glyphs whose shape
+lies in it, best first, after a few seconds; or search by name). It is then written as that glyph is written now, and
+what is added where it joins: the pen runs on into it from a stroke, or writes it into a stroke's start, or goes round it
+where a stroke passes, else writes it as a stroke of its own after the one it touches. It follows its base: fix a and aa
+follows. Its own fix wins ("but has its own path", **Follow** drops it); × or **Revert to Auto** unlinks it, and Undo
+brings it back. A glyph has one link: derived, a miniature or a composite. Where the base was redrawn a lot inside the
+derived glyph, check the result. Saved with the fixes (`derived`: {glyph: base}); the card shows ⊂.
+
+The **Derived** tab lists the glyphs found to be another with more written on, for the whole font (looked for in the
+background after Compute, about a minute on a large font). Each row shows the glyph's path now → the path it would get,
+and the base it comes from (the numbers mark where each stroke starts). **✓ Derived** links it, **✗ Not** turns it
+down (not offered again), **Other…** picks another base. Rows that would change the path come first; **Hide the n
+written as now** leaves out those whose path would stay as it is (linking them still makes them follow their base).
+**Confirm all** / **Unconfirm all** have an Undo button beside them. Glyphs already linked as miniatures or composites
+are left out; a row also offered as a composite says so (a glyph has one link: pick one). The search only suggests
+bases drawn nearly the same size (within 1.2× each way); for a base redrawn more, use **Derived from…** (`notDerived`
+in the fixes file lists the ones turned down).
+
 The grid's **Scripts** chips show one script's glyphs (a glyph without a character of its own counts under the scripts
 whose characters the font's substitutions turn into it; Common: digits and punctuation; Internal: glyphs no character
 reaches); with All the grid is in sections by script, each one folding. **Search** takes a glyph name, a character, a code

@@ -23,8 +23,11 @@ its sign touching; composites.find, run in the background and kept in build/F/co
 the same: {busy} until then), with the links confirmed and turned down; POST …/fonts/F/graph {glyph, graph}: the glyph's centreline with those edits, ranked again (not saved):
 {entry (compact, uncut), problems};
 GET …/fonts/F/history: the fixes file's kept versions; POST …/history/restore {name}: one of them back (as …/fixes);
-POST …/fonts/F/follow {glyphs, fixes, miniatures, composites}: miniatures following their big glyphs and composites
-their parts with the page's unsaved fixes and links (not saved): {glyphs: compact, uncut};
+POST …/fonts/F/follow {glyphs, fixes, miniatures, composites, derived}: miniatures following their big glyphs, composites
+their parts and derived glyphs their base, with the page's unsaved fixes and links (not saved): {glyphs: compact, uncut};
+GET …/fonts/F/derived: glyphs found to be another with more written on, each with what it would be written as (derived.find
+and proposal, in the background, kept in build/F/derived.json until the next Compute; {busy} meanwhile); ?glyph=NAME: the
+glyphs whose shape lies in it, best first (derived.suggest); ?glyph=NAME&base=B: that pair's proposal now;
 POST …/fonts/F/preview; GET …/fonts/F/package (the .anulekha for pages); POST …/handwriting {handwriting}; POST …/hands {hands: [{name, settings}]}; GET / POST …/fonts/F/categories {categories: [...]} (the whole list);
 GET / POST /api/projects/P/texts, DELETE …/texts/NAME. The page is app/index.html.
 """
@@ -43,7 +46,7 @@ from importlib import resources
 from urllib.parse import parse_qs, unquote, urlparse
 from pathlib import Path
 
-from .build import check_fix, composers, compute, edited, followers, refinalize, refinalize_in
+from .build import check_fix, composers, compute, derivers, edited, followers, refinalize, refinalize_in
 from .paths import finalize
 from .compact import compact, compact_units, entry as compact_entry
 from .fontfile import read_glyphs
@@ -98,6 +101,7 @@ class Store:
         self.lock = threading.Lock()
         self._minis = {}                     # (project, font) -> ((ductus.json, mtime), miniatures found)
         self._comps = {}                     # (project, font) -> the composites being looked for (a thread)
+        self._dervs = {}                     # (project, font) -> the derived glyphs being looked for (a thread)
         self._ductus = {}                    # (project, font) -> ((mtime, size), ductus.json parsed): follow previews
 
     # ---- projects
@@ -179,7 +183,7 @@ class Store:
         if os.path.exists(to): to += time.strftime("-%Y%m%d-%H%M%S")
         shutil.move(d, to)
         for k in [k for k in self.jobs if k[0] == pid]: self.jobs.pop(k, None)
-        for c in (self._minis, self._ductus, self._comps):
+        for c in (self._minis, self._ductus, self._comps, self._dervs):
             for k in [k for k in c if k[0] == pid]: c.pop(k, None)
         return os.path.relpath(to, self.root)
 
@@ -395,10 +399,12 @@ class Store:
     # Miniatures tab, from minis.find); notMiniatures: ["small>big", ...], links turned down
     # composites: {glyph: [part, ...]} (in writing order; "*" the rest), confirmed by hand (the Composites tab, from
     # composites.find); notComposites: [glyph, ...], turned down
+    # derived: {glyph: the glyph it is derived from} (confirmed in the Derived tab, from derived.find, or linked by hand:
+    # Derived from…; written as it, then what is added); notDerived: [glyph, ...], turned down
     # updateKept: {glyph: its fix} set aside when the font was updated (build.update_fixes): the glyph changed and
     # its path could not be carried over, or it is no longer in the font
     SECTIONS = {"ductus": dict, "joins": dict, "together": list, "apart": list, "paths": dict, "reviewed": list,
-                "miniatures": dict, "notMiniatures": list, "composites": dict, "notComposites": list, "updateKept": dict}
+                "miniatures": dict, "notMiniatures": list, "composites": dict, "notComposites": list, "derived": dict, "notDerived": list, "updateKept": dict}
 
     def doc(self, pid, fid):
         """The font's fixes file, every section present."""
@@ -417,6 +423,7 @@ class Store:
         # a miniature linked or unlinked: it follows its big glyph, or no longer
         changed += [n for n in set(old["miniatures"]) | set(doc["miniatures"]) if old["miniatures"].get(n) != doc["miniatures"].get(n) and n not in changed]
         changed += [n for n in set(old["composites"]) | set(doc["composites"]) if old["composites"].get(n) != doc["composites"].get(n) and n not in changed]
+        changed += [n for n in set(old["derived"]) | set(doc["derived"]) if old["derived"].get(n) != doc["derived"].get(n) and n not in changed]
         upd = refinalize(self.bdir(pid, fid), doc, changed, self.profile(pid))
         g_upd = {n: e for n, e in upd.items() if "kind" not in e}
         u_upd = {n: e for n, e in upd.items() if "kind" in e}
@@ -501,7 +508,8 @@ class Store:
             e = json.load(f)["glyphs"].get(name)
         if not e: raise KeyError(f"{name}: no pen path")
         e = dict(e, **e["base"]) if "base" in e else dict(e)
-        for k in ("base", "graphEdits", "graphProblems", "follows", "followFix", "followNote", "composedOf"): e.pop(k, None)
+        from .build import LINKED
+        for k in LINKED: e.pop(k, None)
         return e
 
     def fixes(self, pid, fid):
@@ -520,7 +528,7 @@ class Store:
         self._ductus[(pid, fid)] = (key, d)
         return d
 
-    def follow_preview(self, pid, fid, names, fixes, miniatures, composites=None):
+    def follow_preview(self, pid, fid, names, fixes, miniatures, composites=None, derived=None):
         """The miniatures as they would follow their big glyphs with the page's fixes and links, not
         saved: names (the glyphs to give back) and the miniatures that follow them, each entry as
         refinalize makes it. fixes: {glyph: fix or None} of the page, for those that differ from the
@@ -531,7 +539,8 @@ class Store:
         for n, e in fixes.items():
             if e: ductus[n] = e
             else: ductus.pop(n, None)
-        doc = self.check_doc(dict(saved, ductus=ductus, miniatures=miniatures, **({} if composites is None else {"composites": composites})))
+        doc = self.check_doc(dict(saved, ductus=ductus, miniatures=miniatures, **({} if composites is None else {"composites": composites}),
+                                  **({} if derived is None else {"derived": derived})))
         d, links = self.ductus_read(pid, fid), doc["miniatures"]
         want = set(names) | set(fixes)
         need = set(want)
@@ -541,11 +550,15 @@ class Store:
                 k, i = links[k], i + 1; need.add(k)
         follow = followers(doc, want)
         need |= {x for pair in follow for x in pair}
-        comp = composers(doc, want | {s for s, _ in follow})      # composites of these, and their parts (as they are)
+        dv = derivers(doc, want | {s for s, _ in follow})        # derived from these, and their bases
+        need |= {x for pair in dv for x in pair}
+        comp = composers(doc, want | {s for s, _ in follow} | {g for g, _ in dv})      # composites of these, and their parts (as they are)
         need |= {g for g, _ in comp} | {p for _, ps in comp for p in ps}
+        dv2 = derivers(doc, {g for g, _ in comp})               # derived from those composites
+        need |= {x for pair in dv2 for x in pair}
         part = {"glyphs": {n: copy.deepcopy(d["glyphs"][n]) for n in need if n in d["glyphs"]}, "units": {}}
         refinalize_in(part, doc, sorted(want), self.profile(pid))
-        back = set(names) | {s for s, _ in follow} | {g for g, _ in comp}
+        back = set(names) | {s for s, _ in follow} | {g for g, _ in comp} | {g for g, _ in dv} | {g for g, _ in dv2}
         return {n: part["glyphs"][n] for n in back if n in part["glyphs"]}
 
     def save_fixes(self, pid, fid, fixes):
@@ -581,7 +594,11 @@ class Store:
                     and parts.count("*") <= 1):               # (a part may come twice: ja + virama + ja)
                 raise ValueError("composites: {glyph: [its parts in writing order, \"*\" for the rest]}")
         if not all(isinstance(t, str) and t for t in out["notComposites"]): raise ValueError("notComposites: a list of glyph names")
+        if not all(isinstance(k, str) and k and isinstance(v, str) and v and k != v for k, v in out["derived"].items()):
+            raise ValueError("derived: {glyph: the glyph it is derived from}")
+        if not all(isinstance(t, str) and t for t in out["notDerived"]): raise ValueError("notDerived: a list of glyph names")
         out["notComposites"] = sorted(set(out["notComposites"]))
+        out["notDerived"] = sorted(set(out["notDerived"]))
         out["notMiniatures"] = sorted(set(out["notMiniatures"]))
         out["reviewed"] = sorted(set(out["reviewed"]))
         both = set(out["together"]) & set(out["apart"])
@@ -1074,6 +1091,55 @@ def make_handler(store):
                         self.end_headers()
                         self.wfile.write(z)
                         return
+                    if rest == ["derived"] and method == "GET":
+                        # ?glyph=NAME: the glyphs whose shape lies in it (for Derived from…), best first;
+                        # ?glyph=NAME&base=B: what linking them would write (derived.proposal), from the paths as saved;
+                        # neither: every glyph found to be another with more written on, each with its proposal,
+                        # looked for in the background like composites (keyed by Compute's cache: the proposals are
+                        # as the paths were then; the editor asks again for one whose glyph or base has changed)
+                        q = parse_qs(urlparse(self.path).query)
+                        name, base = (q.get("glyph") or [""])[0], (q.get("base") or [""])[0]
+                        doc = store.doc(pid, fid)
+                        links = dict(confirmed=doc["derived"], rejected=doc["notDerived"])
+                        if name and base:
+                            from .derived import proposal
+                            G = store.ductus_read(pid, fid)["glyphs"]
+                            if name not in G or base not in G: raise ValueError("no pen path for one of them")
+                            pr = proposal(G, dict(glyph=name, base=base), store.profile(pid)); pr.pop("now", None)
+                            return self.send_json(dict(pr, nowPath=G[name]["chosen"]["path"], basePath=G[base]["chosen"]["path"]))
+                        if name:
+                            from .derived import suggest
+                            return self.send_json(dict(suggest=suggest(store.ductus_read(pid, fid)["glyphs"], name)))
+                        p = os.path.join(bd, "ductus.json")
+                        if not os.path.exists(p): return self.send_json(dict(found=[], computed=False, **links))
+                        kp = os.path.join(bd, "cache.json") if os.path.exists(os.path.join(bd, "cache.json")) else p
+                        key = [os.path.getmtime(kp), os.path.getsize(kp), 1]          # (the last: what find is; bump when it changes)
+                        cp = os.path.join(bd, "derived.json")
+                        if os.path.exists(cp):
+                            with open(cp, encoding="utf-8") as fh: got = json.load(fh)
+                            if got.get("key") == key: return self.send_json(dict(found=got["found"], computed=True, **links))
+                        job = store._dervs.get((pid, fid))
+                        if not job or job["key"] != key:
+                            prof = store.profile(pid)
+                            def run():
+                                try:
+                                    from .derived import find, proposal
+                                    with open(p, encoding="utf-8") as fh: G = json.load(fh)["glyphs"]
+                                    gi, scripts = os.path.join(bd, "glyphinfo.json"), None
+                                    if os.path.exists(gi):
+                                        with open(gi, encoding="utf-8") as fh: scripts = json.load(fh).get("scripts")
+                                    found = []
+                                    for f in find(G, scripts=scripts):
+                                        found.append(dict({k: v for k, v in proposal(G, f, prof).items() if k != "now"}, nowPath=G[f["glyph"]]["chosen"]["path"],
+                                                          basePath=G[f["base"]]["chosen"]["path"]))
+                                    with open(cp + ".tmp", "w", encoding="utf-8") as fh: json.dump(dict(key=key, found=found), fh, separators=(",", ":"))
+                                    os.replace(cp + ".tmp", cp)
+                                except Exception as e:
+                                    store._dervs[(pid, fid)]["error"] = f"{type(e).__name__}: {e}"
+                            job = store._dervs[(pid, fid)] = dict(key=key, thread=threading.Thread(target=run, daemon=True))
+                            job["thread"].start()
+                        if job.get("error"): raise ValueError(job["error"])
+                        return self.send_json(dict(found=[], computed=True, busy=True, **links))
                     if rest == ["miniatures"] and method == "GET":
                         # found from the computed centrelines (kept while ductus.json is the same);
                         # ?glyph=NAME: the glyphs most like it and bigger; ?pair=SMALL>BIG: that pair measured
@@ -1139,10 +1205,11 @@ def make_handler(store):
                         # miniatures following their big glyphs as the page has them (unsaved fixes, links)
                         req = json.loads(self.body() or b"{}")
                         names, fixes, links = req.get("glyphs") or [], req.get("fixes") or {}, req.get("miniatures") or {}
-                        comps = req.get("composites")
+                        comps, dvs = req.get("composites"), req.get("derived")
                         if not (isinstance(names, list) and all(isinstance(n, str) for n in names) and isinstance(fixes, dict) and isinstance(links, dict)):
                             raise ValueError("glyphs: [names], fixes: {glyph: fix or null}, miniatures: {small: big}")
-                        out = store.follow_preview(pid, fid, names, fixes, links, comps if isinstance(comps, dict) else None)
+                        out = store.follow_preview(pid, fid, names, fixes, links, comps if isinstance(comps, dict) else None,
+                                                   dvs if isinstance(dvs, dict) else None)
                         return self.send_json(dict(glyphs=compact(dict(glyphs=out), lambda name, g: name, cut=False)))
                     if rest == ["graph"] and method == "POST":
                         # a glyph's centreline edited (not saved): from the analysis as found

@@ -4,6 +4,40 @@ Changes to how Anulekha behaves: what changed, why, how, and what was measured. 
 Pages carry their own copy of the library (`writer.js`, `elements.js`), so a page gets a change only
 when it is rebuilt or its copy replaced.
 
+## 2026-12-06 · Derived: a glyph written as another, then what is added
+
+**Before.** A glyph that is another with more written on (Grantha aa from a; a ligature whose last stroke runs on round)
+was ranked on its own, and its cheapest walk often started at the free tip of what was added, the place where the pen
+should finish (Noto Sans Grantha's aa: started at the swoosh's tip and went round backwards).
+
+**Now.** **Derived from…** in the glyph's workspace links it to its base (suggestions: the glyphs whose shape lies in it).
+It is then written as its base is written now, and what is added where it joins: running on from a stroke, into a
+stroke's start, as a loop where a stroke passes, or as a stroke of its own after the one it touches. It follows its base
+like a miniature its big glyph; its own fix wins; Revert to Auto or × unlinks it (Undo brings it back).
+
+**How.** `anulekha.derived`: the base laid on the glyph (shifted and scaled each way, from several starts), the base's
+strokes followed along the glyph's lines, the lines left over attached where they join; checked to be a walk over every
+line, else the guess that, without the added ink, draws most like the base. Fixes file: `derived` {glyph: base}; entries:
+`derivedFrom` (compact `dv`), with the miniatures' `follows` / `followFix` / `followNote`.
+
+**Measured.** Noto Sans Grantha aa ← a: a's path, then the swoosh from the joint; a's guess changed → aa followed.
+The owner's PUA Grantha U+0C06 ← U+0C05: one stroke, the added loop written where the stroke passes. Suggestions: the base
+1st or 2nd for these and Latin h ← n, in 3–6 s. Not good: ma_virama.liga ← ma (ma redrawn: its top loop is laid on the
+ligature's spiral, so the result starts there): a base redrawn that much needs checking, and fixing by hand.
+No links: output unchanged.
+
+**Then, found for the whole font** (the same day). The **Derived** tab lists every glyph found to be another with more
+written on, each with its path now, the path it would get and its base: ✓ Derived, ✗ Not, Other… (another base),
+Confirm all / Unconfirm all with Undo, and Hide the ones whose path would stay the same. How: `derived.find` compares
+every pair, first only shifted (the glyph's distance from its centreline on a grid, every candidate in one pass), then
+fits the best eight per glyph and the best three finely; kept when at least 90 % of the base lies on the glyph, scaled
+at most 1.2× either way. `derived.proposal` works out each pair's path. The server runs both in the background after
+Compute and keeps them in build/F/derived.json; the editor asks again for a row whose glyph or base has changed since.
+Turned down: `notDerived` in the fixes file. **Measured**: Noto Sans Grantha, 443 glyphs: 268 found in 16 s (`fit`
+made about 3× faster: closed-form least squares), proposals 12 s, 92 of them the same path as now; the owner's PUA
+Grantha, 1,063 glyphs: 565 in 34 s + 16 s. Right at the top (Ï ← I, ḍha ← ḍa, khii ← kha, aa ← a); the low-score
+end has doubtful ones (marked "written only roughly as its base").
+
 ## 2026-12-05 · Composites: a consonant and its sign, touching, written as two
 
 **Before.** A glyph drawn as one piece of ink, a consonant and its vowel sign touching (Grantha ki, mi, the owner's

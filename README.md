@@ -31,7 +31,8 @@ Grantha and Latin fonts.
   the bigger glyph's corrections; and *composites* (one piece of ink that is really several of the font's
   glyphs, such as a consonant and its vowel sign drawn touching), written part by part with the pen lifted
   between, each part as that glyph is written. You confirm each suggestion; fix a part and everything made
-  of it follows.
+  of it follows. A glyph that is another with more written on (aa from a) is suggested too (or linked by hand):
+  it is then written as that one is, and what is added where it joins.
 - **Keeps your work when the font changes.** Give it a new version of the font: letters that are the same
   keep their pen paths, changed ones are analysed again and your corrections carried over where they fit.
 - **Teaches.** Each letter large with its strokes numbered, played slowly or a stroke at a time; the learner

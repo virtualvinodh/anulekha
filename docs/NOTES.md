@@ -54,6 +54,7 @@ src/anulekha/
   paths.py      search (branch and bound over Euler walks + retraces), rank, analyse, finalize
   minis.py      miniatures: glyphs whose centreline is another's, smaller (structure only)
   composites.py composites: one piece of ink written as several of the font's glyphs (a consonant + its sign touching)
+  derived.py    derived glyphs: another glyph with more written on (aa from a), written as it, then what is added
   graph.py      split points, join (a mark's centreline onto its base), rewrite, edit (skeleton edits)
   profile.py    writing habits (Profile: weights, direction, top_n, close, step_budget)
   compact.py    ductus.json -> the compact page format; page_data(font, d)
@@ -435,6 +436,79 @@ undoing an older step leaves a link made since alone. The tab: **Unconfirm all n
 and Confirm all keep `COMP.undo` (an Undo button until the next ✓ / ✗ / ⇄ or reload). Checked (scratch Noto, browser):
 Revert on gi -> unlinked, Not, saved; Undo / Redo; × + Undo; Unconfirm all 3 -> saved {} -> Undo -> saved back; no
 console errors. The owner's own confirmed gi (ga + i + "*") recomposes at the next Compute (or when a part changes).
+**Derived** (2026-12-06; the owner: Noto Sans Grantha's aa "clearly derived from a", ma_virama.liga from ma, "the final
+stroke goes around", and their guesses wrong; I reported, the owner: "do it"). Why: each glyph is ranked alone, so aa's
+cheapest walk starts at the free tip of its swoosh, where the pen should finish. Linked by hand first (the owner chose: no
+found list; then, the same day: "do it automatically like composite and give me a suggestion list", see **The Derived tab**
+below): the workspace's **Derived from…** / derived from X × / Change… / "but has its own path" + Follow X (`dervLine`,
+`dervWire`, `DERV` {links, saved}); `pickGlyph`'s `suggestDerived`: GET `…/fonts/F/derived?glyph=` (`derived.suggest`: every
+glyph with a centreline, the same script where both have a character, compared coarsely (points w apart, ~3–6 s on 1,000
+glyphs; finely 110 s) then the best 36 finely; `fit` (several starts: the boxes' corners / centres lined up and
+composites.place's shift, each refined: nearest points, least squares per axis, scale within SCALE 0.6–1.5), share >= MATCH
+0.55, added >= EXTRA 0.02 (max of the points beyond NEAR and the centreline beyond the base's: the PUA aa's loop lies within
+NEAR); score share × (1 − added) × e^(−2 Σ|ln s|)). Ranks: Noto aa ← a 1st, PUA U+0C06 ← U+0C05 2nd (after U+0C34), Latin h
+← n 1st; ma in ma_virama.liga ~37th (redrawn: 83 % at 0.66 × 0.91): searched by name. `derive(e, b, profile)`: the base's
+path as written now, laid on by `fit`; a base stroke's end inside one of the glyph's lines that runs on through more of the
+base -> a `lift` there; running on into added ink: left whole (the stroke runs on); each stroke followed along the lines
+(`follow`: at each node the line whose points best explain the next stretch of the stroke, mean distance; going over a
+line again +0.5 w; stops past 1.5 w); the lines left over (`_attach`, per piece, ranked alone): run on from a stroke's end
+(the last first), into a stroke's start, a loop where a stroke passes, else own strokes after the stroke they touch;
+checked by path_geometry (a walk covering every line), else the guess (top 40) that with the added ink left out draws most
+like the base (DTW), note "written only roughly as its base". Measured: Noto aa ← a: a's path then the swoosh from where it
+joins (a stroke of its own: a's last stroke ends elsewhere), and it follows a's guess #2; PUA U+0C06 ← U+0C05: one stroke,
+the added loop where the stroke passes; ma_virama.liga ← ma: the fit lays ma's top loop on the ligature's spiral, so it is
+written from the spiral's centre: **a base redrawn this much can come out wrong** (check it; the own fix wins); its .alt:
+"roughly". build: `LINKED` (the link fields an entry loses before it is worked out again), `_apply_derive` (follows /
+derivedFrom = base, followFix, followNote; compact `dv`), `derivers(doc, names)` (no own fix, no miniature or composite
+link), compute and refinalize_in: derived, composites, then derived from composites again; server SECTIONS `derived`
+{glyph: base}, check_doc, apply_doc's changed links, follow_preview's `derived`. Editor: one link per glyph (Derived from…
+takes a miniature / composite link away, Miniature of… / Made of… a derived one), `linked(n)` in place of the miniature-or-
+composite tests, `miniChain` walks derived bases too (so the live follow, the save's `same`), undo / Revert carry it, card
+⊂, chip "written as a + more", Save status "n derived letters written as their base". Checked (scratch Noto + PUA, browser):
+suggestions, link, live follow of a's #2, Revert -> unlinked -> Undo, saved file, ⊂, Compute keeps it; no console errors.
+**The Derived tab** (2026-12-06, the owner, above): `derived.find(glyphs, skip, progress, scripts)`: each glyph against
+every other at once (points w apart): the candidates (0.35–0.97 × its points, scripts compatible: `scripts.glyph_info`'s
+lists from build/F/glyphinfo.json, a glyph without a character counting under the scripts it is reached from; Common /
+Inherited / Internal / none go with any; boxes that fit) shifted only, the two boxes' corners and centres lined up, the
+share of the base on the glyph read from a distance grid of the glyph (`distance_transform_edt`, r = w/2, every candidate
+in one numpy pass); the best KEEP 8 with QUICK >= 0.5 fitted (`fit(start=)`: from that shift and place's only), then the
+best 3 finely (w/3, all starts); kept with share >= ON 0.9, scaled within SIZE 1.2 each way, base >= COVERS 0.5 of the
+glyph, added >= EXTRA, score >= FOUND 0.45 (suggest by hand keeps its looser limits: ma in ma_virama.liga is 0.66 wide).
+`fit` itself: closed-form least squares each way and the 60th percentile by partition (was lstsq + percentile, ~70 % of
+the time), a start stops when it settles. Measured: Noto Sans Grantha (443 glyphs) 268 found in 16 s, the owner's PUA
+Grantha (1,063) 565 in 34 s (it took > 10 min before the grid); then `proposal(glyphs, f, profile)` per pair (derive +
+edited + finalize: the strokes as points w/4 apart, `same` = drawn alike: as many strokes, starts within w, DTW < w/2)
+12–16 s; Noto 92 written as now, most of the rest 1 stroke -> 2 (the base, then what is added: aa) or a lift moved.
+Seen: Latin accented letters (Ï ← I, Ņ ← N), Telugu ḍha ← ḍa (its third stroke the added mark), consonant + vowel sign
+glyphs (khii ← kha; also offered as composites: one link per glyph, the tab says so), chains (ghii ← pii). Doubtful: the
+tail (score < ~0.55, "written only roughly"), ì ← danda (Common). Server: GET `…/fonts/F/derived` (no query) a thread
+like composites (`_dervs`), build/F/derived.json keyed by cache.json's mtime and size + 1 (bump when find changes), each
+entry {glyph, base, share, extra, scale, score, others, strokes, same, note?, nowPath, basePath}; `?glyph=&base=` one
+proposal from the saved paths; fixes section `notDerived` [glyph]. Editor: tab Derived (`loadDervs` polling while busy,
+`dervAll`: found minus glyphs linked as miniatures / composites, plus hand links; `renderDervs`: rows now → proposal
+(`strokesSVG`, numbered as `pathSVG`, both via `numStroke`) from base, or for a confirmed one its path as written (live
+follow) from base; ✓ Derived / ✗ Not / Other… (the picker with suggestions); Confirm all / Unconfirm all + Undo; Hide /
+Show the n written as now; 60 rows at a time, Show more; the ones changing the path first). A proposal is the search's
+while `dervSig` (DU's p of the glyph and base) matches its nowPath / basePath, else asked again (`dervAsk`, 12 at a time,
+`DERV.fresh` / `asked` by sig, so unsaved paths are not asked for over and over). × in the workspace and Revert to Auto
+mark it Not (`DERV.rejected`, kept by duState / duRestore as `notDerv`). **Links beside the grid too** (2026-12-06; the owner: the change buttons were "only available in the workspace"):
+one line for every link (`linkLineHTML(n)` + `linkWire(box, n, ctx)`, ctx {here, open, done}; replaced duMiniLine's own
+buttons, compLine / compWire, dervLine / dervWire): miniature of / made of / derived from, ×, Follow, Change…, and on an
+unlinked glyph Miniature of… / Made of… / Derived from…; in the workspace's head and in the letter panel's Ductus tab
+(`#lp-links`; a name there picks that letter; after a change the panel's message has Undo: `letterUndoMsg`, the glyph's
+own undo step). Checked (scratch Noto, browser): × / Undo, Change…, Cancel keeps, Derived from… on a free glyph, the
+workspace's line as before; no console errors. **The parts editor** (the owner: picking every part again "is confusing";
+"a pop up and I click on the parts that I want to change"): `editParts(n, start)` -> parts | null, dialog `#parts`: the
+glyph as it would be written (POST …/follow with `composites[n]` = the parts and `fixes[n]` = null, drawn by `pathSVG`
+with DU[n] / its own fix set aside for the moment; the entry's `fn`, e.g. "not composed: X not found in it", shown), =,
+the parts as cards (click: `pickGlyph` for that one only, suggestions `suggest` [[name, note]]: found in it, its parts
+now, the font's signs (\p{M})), ‹ › × each, the rest (always last) ×, + Part / + The rest; Done only with 2+ parts or 1 +
+the rest. Change… / Made of… (workspace, letter panel) and the Composites tab's new **Parts…** open it (a To confirm row
+is confirmed by Done). Checked (scratch Noto, browser): Cancel keeps, swap a part (the note when it isn't in the glyph),
+move, take out, the rest out / in, Done -> saved, Undo, Parts… on a To confirm row; no console errors.
+Checked (scratch Noto, browser): 268 rows, ✓ aa
+(saved, followed: dv), ✗, Hide 92 / Show, Other… (suggestions, picked), Confirm all 174 -> Undo -> saved 2, Revert -> Not
+-> Undo; no console errors.
 **How the pen moves** (2026-12-02; the owner: "a real page with live samples in the app", not a .md): `app/motion.html` at
 `/motion` (server route; links: start page, Handwriting panel "How it works ↗", playground header). Shares `app/pen-demo.js`
 with the playground (served at `/lib/pen-demo.js`; static: beside the page): the shapes (`ROWS`, `shape(id)`), `ownGraph`,
