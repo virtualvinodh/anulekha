@@ -715,7 +715,7 @@ x, joined where within HEAD_JOIN 1.5 w, overlaps trimmed; one placement with `he
 into every letter's mask it runs over, translated, plus their free ends' caps; no junction narrowing), then the above
 parts (2), or the head first (3). Parts carry `host`; `reveal` makes each letter's group and mask once (`groupOf`, lazy,
 so a part may come before its letter). Editor: `HLM` {marks, saved, on}, `headLines(n)` (the server's auto set with the
-page's marks), tool Headline (key L, `hlmToggle`, a mark only where it differs from the automatic), shading (`--hl`, 40 px
+page's marks), tool Headline (key L, `hlmToggle`, a mark only where it differs from the automatic; stays on until Esc, 2026-12-07: a headline is often several lines), shading (`--hl`, 40 px
 band), `duState` keeps `hl` (undo), save payload `headline`, FILTERS `hlcheck` (`hlDoubt`: a letter of HL_SCRIPTS with
 head lines under 60 % of its width or none) and `hlmarked`, the hand's choice `HEAD_CHOICES` (Speed tab; `choiceRow`
 gets `wide` for four), the letter preview's `timeline` takes the parts when the path is the computed one. Measured

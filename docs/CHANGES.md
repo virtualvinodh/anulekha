@@ -4,6 +4,15 @@ Changes to how Anulekha behaves: what changed, why, how, and what was measured. 
 Pages carry their own copy of the library (`writer.js`, `elements.js`), so a page gets a change only
 when it is rebuilt or its copy replaced.
 
+## 2026-12-07 · The Headline tool stays on
+
+- **What**: in the workspace, the Headline tool (L) stays on after a click, so several lines (a headline cut by the
+  stems' junctions into pieces) can be marked one after the other; Esc or the tool ends it. Why: the owner could not
+  mark a second line: the tool went back to Trace after one click, as the one-shot skeleton tools do. A mark changes
+  no path, so a tool left on does no harm. Checked (scratch copy, क): both halves off and on again in one go, Esc.
+- While the tool is on, the headline's lines are drawn as a thick dark line over the thin one (light in the dark theme),
+  so a line just marked or unmarked shows at once; the shading under them is darker too (the owner: hard to see).
+
 ## 2026-12-07 · Pieces of ink side by side are written in the writing direction (ALGO 12)
 
 - **What**: a letter made of separate pieces of ink side by side is written left to right (in a right-to-left habit,

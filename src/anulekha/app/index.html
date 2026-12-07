@@ -648,7 +648,7 @@
             <dt>Move <kbd>V</kbd></dt><dd>Drag a node; its edges bend near it. Drop it on another node to merge the two there.</dd>
             <dt>Merge <kbd>M</kbd></dt><dd>Click two nodes: a crossing found as two junctions (halfway), an end with its junction (the corner goes to the end), a gap between two ends.</dd>
             <dt>Delete <kbd>X</kbd></dt><dd>Click a node: an end takes its spur, a junction all its edges, a dot the dot.</dd>
-            <dt class="hl-only">Headline <kbd>L</kbd></dt><dd class="hl-only">Fonts with a headline (Devanagari, Bengali, Gurmukhi…): the lines found as the headline are shaded. Click a line to make it headline, or not. Where the headline ends partway along a line, put a Node there first. A hand can write the headline with each letter, after it, after the whole word or before it (Handwriting › Speed).</dd>
+            <dt class="hl-only">Headline <kbd>L</kbd></dt><dd class="hl-only">Fonts with a headline (Devanagari, Bengali, Gurmukhi…): the lines found as the headline are shaded. Click lines to make them headline, or not (the tool stays on until Esc). Where the headline ends partway along a line, put a Node there first. A hand can write the headline with each letter, after it, after the whole word or before it (Handwriting › Speed).</dd>
             <dt>Node <kbd>O</kbd></dt><dd>Click the line: a node (◎) there, where the pen may start, end or turn back and go over the line again (a retrace), with no pen lift. The guesses start strokes at the ends, so to use it, trace the letter through it. A corner: it becomes such a place too. Click a node again to take it away.</dd>
             <dt>Line <kbd>B</kbd></dt><dd>The centreline as B-splines: every line's control points show (stored where the line is one, by Writing habits › Lines or an edit here; else fitted to it). Drag a control point: the line changes only along the stretch that point governs. <b>Spline all</b> (nothing picked) makes every line its spline. Drag a node to move it. Click a line to pick it: drag it to bend it (its ends stay), − / + for fewer or more points (2: a straight line; the line becomes that spline). <b>Straighten</b> and <b>Smooth</b> act on the whole line, or, after a Shift-click at a second place, on the part between. Click a node, Shift-click another (and nodes between, to choose the way): <b>Straighten</b> makes the lines from the first to the last one straight line; nodes between go, or, where other lines meet them, move onto it. The line's ids stay, so a traced path is kept. The tool stays on until Esc. A line that strays outside the ink is pointed out: a traced hand uncovers the outline only near its line.</dd>
             <dt>Corner <kbd>C</kbd></dt><dd>Click the line, or a node between two edges, where it should turn sharply: a corner (□) is made there and the line runs straight into it; a movement of the hand ends there and the free hand keeps it sharp. A junction: every line runs straight into it (also curved ones, which the analysis leaves alone) and it is marked sharp. A corner (also one the analysis found): undone, the turn rounded again; a sharp junction: no longer sharp.</dd>
@@ -678,7 +678,7 @@
       <button type="button" data-tool="corner" title="Corner: make a turn sharp, or click a corner to undo it (C)" aria-pressed="false"><span class="ic">∠</span><kbd>C</kbd></button>
       <button type="button" data-tool="node" title="Node: a place on the line where the pen may start, end or turn back (a retrace); click it again to take it away (O)" aria-pressed="false"><span class="ic">◎</span><kbd>O</kbd></button>
       <button type="button" data-tool="line" title="Line: click a line to straighten, smooth, bend or reshape it (B)" aria-pressed="false"><span class="ic">⌇</span><kbd>B</kbd></button>
-      <button type="button" data-tool="headline" class="hl-only" title="Headline: click a line to mark it as part of the headline, or not (L). A hand may write the headline after the letter or the word" aria-pressed="false"><span class="ic">▔</span><kbd>L</kbd></button>
+      <button type="button" data-tool="headline" class="hl-only" title="Headline: click lines to mark them as part of the headline, or not; stays on until Esc (L). A hand may write the headline after the letter or the word" aria-pressed="false"><span class="ic">▔</span><kbd>L</kbd></button>
     </div>
     <div id="du-canvas-wrap" tabindex="-1">
       <button type="button" id="du-skel-banner" hidden title="Back to Trace (Esc)"></button>
@@ -4725,8 +4725,7 @@ function duSkelDown(ev) {
   if (SK.mode === 'headline') {                 // a line made headline, or not (anulekha.headline: the fixes file's "headline")
     const g = DU[duName], q = duNearestEdge(g, p);
     if (!q || q.d > g.w) { duMsg('Click one of the thin lines: it becomes part of the headline, or no longer.', 'bad'); return; }
-    hlmToggle(duName, q);
-    duToolDone();
+    hlmToggle(duName, q);                      // the tool stays on: a headline is often several lines (Esc, or the tool, ends it)
     return;
   }
   if (SK.mode === 'line') { lnDown(ev, p); return; }
@@ -5173,14 +5172,14 @@ function lnDraw(g, flip) {
   });
 }
 // ---- tools: Trace (the default) · Split · Move · Merge · Delete · Corner · Node. The others act once and then it is Trace
-// again, unless kept (Shift-click the tool, or Shift with its key); while one is on, the canvas is framed
+// again, unless kept (Shift-click the tool, or Shift with its key; Headline and Line stay on); while one is on, the canvas is framed
 // and a pill names it (click it, or Esc, for Trace)
 let TOOL = 'trace', TOOL_KEEP = false;
 const TOOL_HINT = { split: 'Split: click where the pen lifts (on a line, a dot, or a line by a junction)', move: 'Move: drag a node (drop it on another to merge)',
                     merge: 'Merge: click a node, then the other', delete: 'Delete: click a node',
                     corner: 'Corner: click where the line turns sharply (a corner again: undo)',
                     node: 'Node: click the line where the pen may turn back (a node again: take it away)',
-                    headline: 'Headline: click a line to make it headline, or not',
+                    headline: 'Headline: click lines to make them headline, or not',
                     line: 'Line: drag a control point to reshape there · drag a line to bend it · drag a node to move it · click nodes: straighten between them' };
 function setTool(t, keep) {
   t = t || 'trace';
@@ -5258,11 +5257,16 @@ function duDraw() {
   }
   if (HLM.on) {                                // the headline's lines, shaded (anulekha.headline; the Headline tool)
     const hl = headLines(duName, g);
-    Object.entries(E).forEach(([id, e]) => { if (hl.has(id)) duEl('polyline', { points: duPts(e.points), fill: 'none', stroke: 'var(--hl)', 'stroke-opacity': 0.4, 'stroke-width': 40,
+    Object.entries(E).forEach(([id, e]) => { if (hl.has(id)) duEl('polyline', { points: duPts(e.points), fill: 'none', stroke: 'var(--ink)', 'stroke-opacity': 0.16, 'stroke-width': 40,
       'vector-effect': 'non-scaling-stroke', 'stroke-linecap': 'round', 'stroke-linejoin': 'round', class: 'du-hl' }, flip); });
   }
   Object.values(E).forEach(e => duEl('polyline', { points: duPts(e.points), fill: 'none', stroke: 'var(--ink)', 'stroke-opacity': 0.6, 'stroke-width': 1.2,
                                                    'vector-effect': 'non-scaling-stroke', 'stroke-linejoin': 'round' }, flip));
+  if (HLM.on && SK.mode === 'headline') {      // while marking: the headline's lines drawn dark over the thin line, so a pick shows
+    const hl = headLines(duName, g);
+    Object.entries(E).forEach(([id, e]) => { if (hl.has(id)) duEl('polyline', { points: duPts(e.points), fill: 'none', stroke: 'var(--ink)', 'stroke-width': 8,
+      'vector-effect': 'non-scaling-stroke', 'stroke-linecap': 'round', 'stroke-linejoin': 'round', class: 'du-hl-on' }, flip); });
+  }
   Object.entries(E).forEach(([id, e]) => {
     const miss = duMissing.includes(id);
     if (miss) duEl('polyline', { points: duPts(e.points), fill: 'none', stroke: 'var(--warn)', 'stroke-width': 5, 'stroke-opacity': 0.8, 'stroke-dasharray': '6 5', 'vector-effect': 'non-scaling-stroke', 'stroke-linecap': 'round' }, flip);
