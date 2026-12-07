@@ -288,6 +288,9 @@ def analyse(glyphset, gname, chain, hint, profile=INDIC):
     g = build_graph(glyphset, gname, chain)
     if g is None:
         return None
+    if profile.lines:                                  # Writing habits' Lines: spline
+        from .spline import fit_lines
+        g = fit_lines(g, profile.lines)
     return rank(g, hint, profile=profile)
 
 

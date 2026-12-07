@@ -508,6 +508,8 @@
   #du-canvas-wrap.tool-on::after { content: ""; position: absolute; inset: 6px; border: 2px dashed var(--ink); border-radius: 10px; pointer-events: none; opacity: 0.55; }
   #du-skel-banner { position: absolute; top: 14px; left: 50%; transform: translateX(-50%); z-index: 2; padding: 5px 12px; border-radius: 999px; border: none; background: var(--accent); color: var(--accent-ink); font: inherit; font-size: 0.78rem; white-space: nowrap; cursor: pointer; }
   #du-skel-banner[hidden] { display: none; }
+  #du-line-bar { position: absolute; top: 48px; left: 50%; transform: translateX(-50%); z-index: 2; display: flex; gap: 4px; align-items: center; padding: 4px 6px; border-radius: 10px; background: var(--card); border: 1px solid var(--line); font-size: 0.78rem; white-space: nowrap; }
+  #du-line-bar[hidden] { display: none; } #du-line-bar .btn { padding: 2px 8px; font-size: 0.78rem; } #du-line-bar .n { font-variant-numeric: tabular-nums; min-width: 4.5em; text-align: center; color: var(--dim); }
   #du-svg { flex: 1 1 auto; min-height: 0; width: 100%; height: 100%; touch-action: none; cursor: crosshair; user-select: none; }
   #du-svg.skel { cursor: pointer; }
   #du-status { min-height: 1.4em; text-align: center; }
@@ -674,9 +676,10 @@
             <dt>Delete <kbd>X</kbd></dt><dd>Click a node: an end takes its spur, a junction all its edges, a dot the dot.</dd>
             <dt class="hl-only">Headline <kbd>L</kbd></dt><dd class="hl-only">Fonts with a headline (Devanagari, Bengali, Gurmukhi…): the lines found as the headline are shaded. Click a line to make it headline, or not. Where the headline ends partway along a line, put a Node there first. A hand can write the headline with each letter, after it, after the whole word or before it (Handwriting › Speed).</dd>
             <dt>Node <kbd>O</kbd></dt><dd>Click the line: a node (◎) there, where the pen may start, end or turn back and go over the line again (a retrace), with no pen lift. The guesses start strokes at the ends, so to use it, trace the letter through it. A corner: it becomes such a place too. Click a node again to take it away.</dd>
+            <dt>Line <kbd>B</kbd></dt><dd>Click a line: its spline's control points show. Drag the line to bend it (its ends stay), drag a control point to reshape it, − / + for fewer or more points (2: a straight line). <b>Straighten</b> and <b>Smooth</b> act on the whole line, or, after a Shift-click at a second place, on the part between. The line's ids stay, so a traced path is kept. The tool stays on until Esc. A line that strays outside the ink is pointed out: a traced hand uncovers the outline only near its line.</dd>
             <dt>Corner <kbd>C</kbd></dt><dd>Click the line, or a node between two edges, where it should turn sharply: a corner (□) is made there and the line runs straight into it; a movement of the hand ends there and the free hand keeps it sharp. A junction: every line runs straight into it (also curved ones, which the analysis leaves alone) and it is marked sharp. A corner (also one the analysis found): undone, the turn rounded again; a sharp junction: no longer sharp.</dd>
           </dl>
-          <p>Move, Merge, Delete, Corner, Node and Split act once, then it is Trace again; Shift-click a tool (or Shift with its key) to keep it. Where an edit leaves two edges meeting at a turn, the node stays, a corner. A centreline edit takes a traced or picked path back to guess #1 (it named the old edges); split points stay.</p>
+          <p>Move, Merge, Delete, Corner, Node and Split act once, then it is Trace again (Line stays on); Shift-click a tool (or Shift with its key) to keep it. Where an edit leaves two edges meeting at a turn, the node stays, a corner. A centreline edit takes a traced or picked path back to guess #1 (it named the old edges); split points stay.</p>
           <h4>Guesses</h4>
           <p>Every way to walk the centreline, ranked by cost = w₁·extra travel + w₂·turning + w₃·direction (the weights: Writing habits, beside Compute). Click one, or press 1–5.</p>
           <h4>Path as text</h4>
@@ -700,10 +703,12 @@
       <button type="button" data-tool="delete" title="Delete a node (X)" aria-pressed="false"><span class="ic">✕</span><kbd>X</kbd></button>
       <button type="button" data-tool="corner" title="Corner: make a turn sharp, or click a corner to undo it (C)" aria-pressed="false"><span class="ic">∠</span><kbd>C</kbd></button>
       <button type="button" data-tool="node" title="Node: a place on the line where the pen may start, end or turn back (a retrace); click it again to take it away (O)" aria-pressed="false"><span class="ic">◎</span><kbd>O</kbd></button>
+      <button type="button" data-tool="line" title="Line: click a line to straighten, smooth, bend or reshape it (B)" aria-pressed="false"><span class="ic">⌇</span><kbd>B</kbd></button>
       <button type="button" data-tool="headline" class="hl-only" title="Headline: click a line to mark it as part of the headline, or not (L). A hand may write the headline after the letter or the word" aria-pressed="false"><span class="ic">▔</span><kbd>L</kbd></button>
     </div>
     <div id="du-canvas-wrap" tabindex="-1">
       <button type="button" id="du-skel-banner" hidden title="Back to Trace (Esc)"></button>
+      <div id="du-line-bar" hidden role="toolbar" aria-label="The line picked"></div>
       <svg id="du-svg" role="img" aria-label="The glyph and its pen path"></svg>
       <div id="du-compare" hidden></div>
       <div id="du-status" class="du-note" aria-live="polite"></div>
@@ -3074,7 +3079,11 @@ function renderWao() {
 function waoMsg(t, cls) { const el = $('wao-msg'); if (el) { el.textContent = t; el.className = 'note' + (cls ? ' ' + cls : ''); } }
 
 // ---------------------------------------------------------------- the writing-habits panel (anulekha.profile)
-const PRESET = { horizontal: 'ltr', vertical: 'ttb', weights: [0.4, 0.4, 0.2], top_n: 5, close: 0.03, step_budget: 120000, lift: null, model: null };
+const PRESET = { horizontal: 'ltr', vertical: 'ttb', weights: [0.4, 0.4, 0.2], top_n: 5, close: 0.03, step_budget: 120000, lift: null, model: null, lines: null };
+// the centreline's lines (anulekha.profile lines: refitted as B-splines within this many stroke widths; null: as found)
+const LINES = [[null, 'As found', 'The centreline as thinning finds it (smoothed a little)'],
+               [0.15, 'Spline', 'Every line refitted as a B-spline with as few control points as stay within 0.15 stroke widths of it; a line that close to straight is made straight. Small wobbles go, real curves and small hooks stay'],
+               [0.3, 'Spline, loose', 'The same within 0.3 stroke widths: smoother lines, more lines straight; small hooks may flatten']];
 // Latin letters as children are taught to write them (anulekha.taught): the order of strokes put first where the font's letter allows it
 const MODELS = [[null, 'Off', 'Only the cost: the cheapest way to walk the centreline'],
                 ['ball', 'Ball-and-stick', 'As in ball-and-stick print (Zaner-Bloser manuscript): the pen lifts between a letter\'s ball and its stick, a stem and its bowls or bars (a = ball, then stick; B = stem, then bowls; E = stem, then three bars)'],
@@ -3093,6 +3102,7 @@ function describe(p) {
   const w = shares(p.weights).map(pct).join(' / ');
   const lf = LIFTS.find(x => x[0] === (p.lift == null ? null : p.lift));
   return `${p.horizontal === 'ltr' ? 'left → right' : 'right → left'}, ${p.vertical === 'ttb' ? 'top → bottom' : 'bottom → top'}, weights ${w}, pen lifts: ${lf ? lf[1].toLowerCase() : 'cost ' + p.lift}` +
+    (p.lines != null ? `, lines: ${(LINES.find(x => x[0] === p.lines) || [0, 'spline ' + p.lines])[1].toLowerCase()}` : '') +
     (p.model ? (isFontModel(p.model) ? `, letters written ${modelName(p.model)}` : `, Latin letters as taught (${modelName(p.model)})`) : '');
 }
 const sameProfile = (a, b) => JSON.stringify(Object.assign({}, a, { weights: shares(a.weights).map(v => +v.toFixed(4)) })) ===
@@ -3114,6 +3124,8 @@ function renderHabits() {
     ${wrow(2, 'Direction', 'w₃: starting far from the preferred corner, and moving against the writing direction, cost')}
     <div class="lab" title="Where the centreline branches, the pen either goes back over a line or lifts">Lift the pen</div>
     <div class="seg" id="h-lift">${LIFTS.map(([v, t, tip]) => `<button type="button" data-lift="${v}" class="${(d.lift == null ? null : d.lift) === v ? 'on' : ''}" title="${tip}">${t}</button>`).join('')}</div>
+    <div class="lab" title="The shape of the centreline's lines (the pen follows them; the order of strokes is ranked on them)">Lines</div>
+    <div class="seg" id="h-lines">${LINES.map(([v, t, tip]) => `<button type="button" data-lines="${v}" class="${(d.lines == null ? null : d.lines) === v ? 'on' : ''}" title="${tip}">${t}</button>`).join('')}</div>
     <div class="lab" title="A model for the order of strokes: Latin letters (A–Z, a–z, 0–9 and their accented forms) written as children are taught, or another font's letters as they are written there (any script). That order becomes guess #1 wherever the font's letter allows it; letters it can't be matched to are marked Worth a look.">Letters as taught</div>
     <div class="seg" id="h-model">${MODELS.map(([v, t, tip]) => `<button type="button" data-model="${v}" class="${(d.model || null) === v ? 'on' : ''}" title="${tip}">${t}</button>`).join('')}<button type="button" data-model="font" class="${isFontModel(d.model) ? 'on' : ''}" title="Another font's letters as the model: each letter here with the same character (else glyph name) is written as that font writes it, as far as its lines allow. A font you have checked, or an earlier version of this one">Another font</button></div>
     ${isFontModel(d.model) ? (() => {
@@ -3141,6 +3153,7 @@ function renderHabits() {
         <b>cost = ${pct(w[0])}% × extra travel + ${pct(w[1])}% × turning + ${pct(w[2])}% × direction</b></p>
       <p><b>Extra travel</b>: how much more the pen walks than there is ink (retraces count twice), 0 to 1.</p>
       <p><b>Turning</b>: the turns at the junctions passed through, summed and divided by π × the number of edges: carrying straight on is cheap, doubling back costly.</p>
+      <p><b>Lines</b>: ${d.lines == null ? 'as thinning finds them' : `each line (between two nodes) refitted as a B-spline with as few control points as keep it within ${d.lines} stroke widths, straight where a straight line does; the ranking then sees the turns of the fitted lines, not the wobbles of thinning`}. One line at a time: the Line tool in the workspace.</p>
       <p><b>Pen lifts</b>: ${d.lift == null ? 'never by choice: where the centreline branches the walk goes back over a line' : `each costs ${d.lift}, and the pen's way through the air counts a quarter of its length as extra travel; a lift is made where that is cheaper than going back over a line`}.</p>
       <p><b>Letters as taught</b>: ${isFontModel(d.model) ? `${modelName(d.model)}: each letter with a letter of the same character there (else of the same glyph name; an accented one: its base letter's) gets that letter's pen strokes laid on it and followed along its centreline (cut where a stroke ends inside a line); that walk, or the guess that draws most like it, is #1, marked "as model". A letter none of its ways comes close to keeps the cost's order and is marked Worth a look` : d.model ? `on (${modelName(d.model)}): for A–Z, a–z, 0–9 and their accented forms, the strokes of that school model are laid on the letter and followed along its centreline (cut where a taught stroke ends inside a line); that walk, or the guess that draws most like it, is #1, marked "as taught". A letter none of its ways comes close to keeps the cost's order and is marked Worth a look` : 'off'}.</p>
       <p><b>Direction</b>: half for where the path starts (the ${d.vertical === 'ttb' ? 'top' : 'bottom'}-${d.horizontal === 'ltr' ? 'left' : 'right'} corner is best),
@@ -3163,6 +3176,7 @@ function renderHabits() {
   $('h-preset').onclick = () => { HAB.draft = normProfile(Object.assign({}, PRESET, PRESETS_RANK.Indic)); renderHabits(); };
   $('h-preset-latin').onclick = () => { HAB.draft = normProfile(Object.assign({}, PRESET, PRESETS_RANK.Latin)); renderHabits(); };
   box.querySelectorAll('#h-lift button').forEach(b => b.onclick = () => { HAB.draft.lift = b.dataset.lift === 'null' ? null : +b.dataset.lift; renderHabits(); });
+  box.querySelectorAll('#h-lines button').forEach(b => b.onclick = () => { HAB.draft.lines = b.dataset.lines === 'null' ? null : +b.dataset.lines; renderHabits(); });
   box.querySelectorAll('#h-model button').forEach(b => b.onclick = () => {
     const v = b.dataset.model;
     if (v === 'font') {
@@ -4732,6 +4746,7 @@ function duSkelDown(ev) {
     duToolDone();
     return;
   }
+  if (SK.mode === 'line') { lnDown(ev, p); return; }
   if (SK.mode === 'node') {                     // a place on the line where the pen may turn back (anulekha.graph: the node edit)
     const g = DU[duName], sn = g.sn || [];
     let at = hit && hit.xy.slice();
@@ -4778,6 +4793,7 @@ function duDropTarget(nid, p) {
 }
 function duSkelDrag(ev) {
   SK.drag.to = duToFont(ev);
+  if (SK.drag.line) { cancelAnimationFrame(SK.raf); SK.raf = requestAnimationFrame(() => { if (SK.drag) { SK.live = lnLive(); duDraw(); } }); return; }
   cancelAnimationFrame(SK.raf);
   SK.raf = requestAnimationFrame(() => {
     if (!SK.drag) return;
@@ -4787,6 +4803,7 @@ function duSkelDrag(ev) {
   });
 }
 function duSkelDrop() {
+  if (SK.drag.line) { lnDrop(); return; }
   const { nid, at, to } = SK.drag, w = DU[duName].w, t = duDropTarget(nid, to);
   SK.drag = null; SK.live = null; SK.dropOn = null; cancelAnimationFrame(SK.raf);
   if (t) { duSkelApply(duOps().concat([{ op: 'merge', at, with: t.xy.slice(), to: t.xy.slice() }]), `Merged ${nid} into ${t.nid}.`); return; }
@@ -4795,8 +4812,9 @@ function duSkelDrop() {
 }
 // the edits so far (ops) applied by the server to the centreline as found; the fix keeps its split
 // points, its path or guess goes (it named the old edges)
-async function duSkelApply(ops, note) {
+async function duSkelApply(ops, note, opt = {}) {
   const name = duName, prevFix = duFixes[name], prevEntry = DU[name];
+  let ok = false;
   SK.busy = true; duSkelStatus('Ranking the edited centreline…');
   try {
     const r = await api(`/${enc(view.pid)}/fonts/${enc(view.fid)}/graph`, { method: 'POST', body: JSON.stringify({ glyph: name, graph: ops }) });
@@ -4809,17 +4827,201 @@ async function duSkelApply(ops, note) {
     if (old.splits && old.splits.length) fx.splits = old.splits;
     if (ops.length) fx.graph = ops;
     if (old.timing) fx.timing = old.timing;
+    // a line's shape changed (the Line tool): the lines keep their ids, so the path stays (a guess picked: as its path)
+    if (opt.keepPath && old.path) fx.path = old.path;
+    else if (opt.keepPath && old.candidate) fx.path = (prevEntry.k[old.candidate - 1] || prevEntry.k[0])[1];
     if (Object.keys(fx).length) duFixes[name] = fx; else delete duFixes[name];
-    const dropped = !!(old.path || old.candidate);
+    const dropped = !opt.keepPath && !!(old.path || old.candidate);
     if (duName === name) {
       duTrace = []; duMissing = []; duJump = null; SK.first = null;
       duSkelStatus(note + (dropped ? ' The path you had traced or picked named the old edges, so it is guess #1 again (the split points stay).' : '')
         + (r.problems.length ? ' ' + r.problems.join('; ') + '.' : '') + '', r.problems.length || dropped ? 'bad' : 'good');
-      duToolDone(); duDraw(); duInfo(); duPlay();
+      if (!opt.stay) duToolDone();
+      duDraw(); duInfo(); duPlay();
     }
     refreshCard(name); updateSaveAll();
+    ok = !r.problems.length;
   } catch (e) { if (duName === name) { duSkelStatus('Not applied: ' + e.message, 'bad'); duDraw(); } }
   finally { SK.busy = false; }
+  return ok;
+}
+// ---- the Line tool: a line's shape (anulekha.graph's line edits; spline.py). Click a line to pick it: its spline's
+// control points show (POST …/fit). Drag the line: bend (its ends stay). Drag a control point: the line becomes that
+// spline (one edit, replaced while the same line is reshaped again). − / +: fewer or more control points. Straighten /
+// Smooth: the whole line, or (Shift-click a second place first) the part between. Stays on until Esc.
+const LN = { eid: null, pick: null, to: null, ctrl: null, n: 0, max: 16, op: null, seq: 0 };
+function lnReset() { Object.assign(LN, { eid: null, pick: null, to: null, ctrl: null, n: 0, op: null }); LN.seq++; lnBar(); }
+// a point of the clamped uniform B-spline through C at t (de Boor; spline.py's basis: keep the two alike)
+function splPoint(C, t) {
+  const n = C.length, k = Math.min(3, n - 1), U = [];
+  for (let i = 0; i <= k; i++) U.push(0);
+  for (let i = 1; i < n - k; i++) U.push(i / (n - k));
+  for (let i = 0; i <= k; i++) U.push(1);
+  t = Math.min(Math.max(t, 0), 1);
+  let s = k; while (s < n - 1 && !(t < U[s + 1])) s++;
+  const d = []; for (let j = 0; j <= k; j++) d.push(C[j + s - k].slice());
+  for (let r = 1; r <= k; r++) for (let j = k; j >= r; j--) {
+    const i = j + s - k, den = U[i + k + 1 - r] - U[i], a = den > 0 ? (t - U[i]) / den : 0;
+    d[j] = [(1 - a) * d[j - 1][0] + a * d[j][0], (1 - a) * d[j - 1][1] + a * d[j][1]];
+  }
+  return d[k];
+}
+function splCurve(C, w) {
+  if (C.length === 2) return duResample(C, 0.25 * w);
+  const m = 40 * (C.length - 1), P = [];
+  for (let i = 0; i <= m; i++) P.push(splPoint(C, i / m));
+  return duResample(P, 0.25 * w);
+}
+// the arc length along P of the place nearest q
+function lnS(P, q) {
+  const c = duCum(P); let best = [Infinity, 0];
+  for (let i = 1; i < P.length; i++) {
+    const a = P[i - 1], b = P[i], vx = b[0] - a[0], vy = b[1] - a[1], L2 = vx * vx + vy * vy;
+    const u = L2 ? Math.max(0, Math.min(1, ((q[0] - a[0]) * vx + (q[1] - a[1]) * vy) / L2)) : 0, d = Math.hypot(q[0] - a[0] - u * vx, q[1] - a[1] - u * vy);
+    if (d < best[0]) best = [d, c[i - 1] + u * (c[i] - c[i - 1])];
+  }
+  return best[1];
+}
+// P pulled by `by` at arc length s, easing off to its ends (spline.py bend)
+function lnBend(P, s, by, w) {
+  const Q = duResample(P, 0.25 * w), c = duCum(Q), L = c[c.length - 1];
+  if (L <= 0) return Q;
+  s = Math.min(Math.max(s, 1e-6), L - 1e-6);
+  return Q.map((p, i) => { const u = c[i] <= s ? c[i] / s : (L - c[i]) / (L - s), f = 3 * u * u - 2 * u * u * u; return [p[0] + f * by[0], p[1] + f * by[1]]; });
+}
+const lnLine = () => { const E = duEdges(duG()); return LN.eid && E[LN.eid] ? E[LN.eid] : null; };
+const lnMid = e => { const P = e.points; return P[Math.floor(P.length / 2)].map(duRnd); };
+async function lnFit(n) {
+  const e = lnLine(), seq = ++LN.seq, name = duName;
+  if (!e) return null;
+  try {
+    const r = await api(`/${enc(view.pid)}/fonts/${enc(view.fid)}/fit`, { method: 'POST', body: JSON.stringify({ points: e.points, w: DU[name].w, ...(n ? { n } : {}) }) });
+    if (seq !== LN.seq || name !== duName) return null;
+    LN.ctrl = r.ctrl; LN.n = r.ctrl.length; LN.max = r.max;
+    lnBar(); duDraw();
+    return r.ctrl;
+  } catch (err) { duMsg('Could not fit the line: ' + err.message, 'bad'); return null; }
+}
+function lnPick(eid, q) {
+  Object.assign(LN, { eid, pick: [duRnd(q[0]), duRnd(q[1])], to: null, ctrl: null, n: 0, op: null });
+  lnBar(); lnFit();
+}
+function lnDown(ev, p) {
+  const g = duG(), w = g.w;
+  if (LN.ctrl && LN.eid) {                      // a control point (not the ends: they are the line's nodes)
+    const i = LN.ctrl.findIndex((c, k) => k > 0 && k < LN.ctrl.length - 1 && Math.hypot(c[0] - p[0], c[1] - p[1]) < 0.6 * w);
+    if (i >= 0) { duSvg.setPointerCapture(ev.pointerId); SK.drag = { line: 'ctrl', i, from: p, to: p, ctrl: LN.ctrl.map(c => c.slice()) }; return; }
+  }
+  const q = duNearestEdge(g, p);
+  if (!q || q.d > w) {
+    if (LN.eid) { lnReset(); duDraw(); duMsg(''); } else duMsg('Click one of the thin lines.', 'bad');
+    return;
+  }
+  if (ev.shiftKey && LN.eid === q.id) {
+    LN.to = [duRnd(q.q[0]), duRnd(q.q[1])]; lnBar(); duDraw();
+    duMsg('Part of the line chosen: Straighten or Smooth act on it only.');
+    return;
+  }
+  if (LN.eid !== q.id) lnPick(q.id, q.q); else LN.pick = [duRnd(q.q[0]), duRnd(q.q[1])];
+  duSvg.setPointerCapture(ev.pointerId);
+  SK.drag = { line: 'bend', at: LN.pick.slice(), from: p, to: p };
+}
+// the glyph as it would be with the drag so far
+function lnLive() {
+  const g = duG(), E = duEdges(g), e = E[LN.eid], D = SK.drag;
+  if (!e) return null;
+  const mv = [D.to[0] - D.from[0], D.to[1] - D.from[1]];
+  let pts;
+  if (D.line === 'bend') pts = lnBend(e.points, lnS(e.points, D.at), mv, g.w);
+  else { D.cur = D.ctrl.map((c, k) => k === D.i ? [c[0] + mv[0], c[1] + mv[1]] : c); pts = splCurve(D.cur, g.w); }
+  return Object.assign({}, g, { _edges: Object.assign({}, E, { [LN.eid]: Object.assign({}, e, { points: pts }) }) });
+}
+function lnDrop() {
+  const D = SK.drag, w = DU[duName].w, mv = [D.to[0] - D.from[0], D.to[1] - D.from[1]];
+  lnLive();                                     // (D.cur, if no frame drew it yet)
+  SK.drag = null; SK.live = null; cancelAnimationFrame(SK.raf);
+  if (Math.hypot(mv[0], mv[1]) < 0.1 * w) { duDraw(); return; }
+  if (D.line === 'bend') lnApply({ op: 'bend', at: D.at, by: [duRnd(mv[0]), duRnd(mv[1])] }, 'Bent the line.');
+  else lnSpline(D.cur.map(c => [duRnd(c[0]), duRnd(c[1])]), 'Reshaped the line.');
+}
+function lnSpline(ctrl, note) {
+  const e = lnLine();
+  if (e) lnApply({ op: 'spline', at: lnMid(e), ctrl }, note);
+}
+async function lnApply(op, note) {
+  let ops = duOps();
+  // the same line reshaped again: its spline edit replaced (it was made on the line as it was before it)
+  if (op.op === 'spline' && LN.op && ops.length && JSON.stringify(ops[ops.length - 1]) === JSON.stringify(LN.op)) { op.at = LN.op.at; ops = ops.slice(0, -1); }
+  const where = op.op === 'bend' ? [op.at[0] + op.by[0], op.at[1] + op.by[1]] : LN.pick;
+  const ok = await duSkelApply(ops.concat([op]), note, { keepPath: true, stay: true });
+  if (!ok) return;
+  LN.op = op.op === 'spline' ? op : null; LN.to = null;
+  if (!lnLine()) { const q = duNearestEdge(duG(), where || op.at); LN.eid = q && q.d < DU[duName].w ? q.id : null; }
+  if (LN.eid) LN.pick = lnMid(lnLine());
+  if (op.op === 'spline') { LN.ctrl = op.ctrl; LN.n = op.ctrl.length; lnBar(); duDraw(); } else { LN.ctrl = null; await lnFit(); }
+  lnInk();
+}
+// the line picked, outside the letter's ink by more than half a stroke width somewhere? (said in the status)
+function lnInk() {
+  const e = lnLine(), gl = GLYPH[duName];
+  if (!e || !gl) return;
+  let path = document.getElementById('ln-ink');
+  if (!path) {
+    const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    svg.setAttribute('width', '0'); svg.setAttribute('height', '0'); svg.style.position = 'absolute';
+    path = document.createElementNS('http://www.w3.org/2000/svg', 'path'); path.id = 'ln-ink';
+    svg.appendChild(path); document.body.appendChild(svg);
+  }
+  path.setAttribute('d', gl.d);
+  const w = DU[duName].w, pt = duSvg.createSVGPoint(), inside = (x, y) => { pt.x = x; pt.y = y; return path.isPointInFill(pt); };
+  const out = e.points.filter(([x, y]) => !inside(x, y) && ![0, 1, 2, 3, 4, 5, 6, 7].some(k => inside(x + 0.5 * w * Math.cos(k * Math.PI / 4), y + 0.5 * w * Math.sin(k * Math.PI / 4))));
+  if (out.length) duMsg(($('du-status').textContent.replace(/^⚠ /, '') + ' The line leaves the ink here and there: a traced hand shows the letter only near its line, so that part of the outline will show late.').trim(), 'bad');
+}
+function lnBar() {
+  const bar = $('du-line-bar');
+  if (!bar) return;
+  bar.hidden = !(TOOL === 'line' && LN.eid);
+  if (bar.hidden) { bar.innerHTML = ''; return; }
+  bar.innerHTML = `<span>${esc(LN.eid)}${LN.to ? ' · a part' : ''}</span>
+    <button type="button" class="btn" data-ln="straight" title="${LN.to ? 'The part between the two places' : 'The whole line'} made straight">Straighten</button>
+    <button type="button" class="btn" data-ln="smooth" title="${LN.to ? 'The part between the two places' : 'The whole line'} smoothed (a spline within 0.3 stroke widths)">Smooth</button>
+    ${LN.to ? '<button type="button" class="btn" data-ln="whole" title="Act on the whole line again">Whole line</button>' : ''}
+    <span class="sep"></span>
+    <button type="button" class="btn" data-ln="minus" title="Fewer control points (2: a straight line)" ${LN.n > 2 ? '' : 'disabled'}>−</button>
+    <span class="n" title="The spline's control points: drag them">${LN.ctrl ? LN.n + ' points' : '…'}</span>
+    <button type="button" class="btn" data-ln="plus" title="More control points" ${LN.ctrl && LN.n < LN.max ? '' : 'disabled'}>+</button>`;
+  bar.querySelectorAll('[data-ln]').forEach(b => b.onclick = async () => {
+    const a = b.dataset.ln, e = lnLine();
+    if (!e || SK.busy) return;
+    if (a === 'whole') { LN.to = null; lnBar(); duDraw(); return; }
+    if (a === 'straight' || a === 'smooth') {
+      const op = LN.to ? { op: a === 'straight' ? 'straighten' : 'smooth', at: LN.pick, to: LN.to } : { op: a === 'straight' ? 'straighten' : 'smooth', at: lnMid(e) };
+      lnApply(op, a === 'straight' ? (LN.to ? 'Straightened that part.' : 'Straightened the line.') : (LN.to ? 'Smoothed that part.' : 'Smoothed the line.'));
+      return;
+    }
+    const C = await lnFit(Math.max(2, Math.min(LN.max, LN.n + (a === 'plus' ? 1 : -1))));
+    if (C) lnSpline(C.map(c => [duRnd(c[0]), duRnd(c[1])]), `${C.length} control points.`);
+  });
+}
+// the line picked: shaded, its part (if one), its spline's control points (the ends square: they are its nodes)
+function lnDraw(g, flip) {
+  const E = duEdges(g), e = LN.eid && E[LN.eid], w = g.w;
+  if (!e) return;
+  duEl('polyline', { points: duPts(e.points), fill: 'none', stroke: 'var(--accent)', 'stroke-opacity': 0.3, 'stroke-width': 0.9 * w, 'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'pointer-events': 'none' }, flip);
+  if (LN.to && LN.pick) {
+    const P = e.points, c = duCum(P), a = Math.min(lnS(P, LN.pick), lnS(P, LN.to)), b = Math.max(lnS(P, LN.pick), lnS(P, LN.to));
+    const part = P.filter((_, i) => c[i] >= a && c[i] <= b);
+    [LN.pick, LN.to].forEach(q => duEl('circle', { cx: q[0], cy: q[1], r: 0.3 * w, fill: 'var(--accent)', 'pointer-events': 'none' }, flip));
+    if (part.length > 1) duEl('polyline', { points: duPts(part), fill: 'none', stroke: 'var(--accent)', 'stroke-opacity': 0.6, 'stroke-width': 0.9 * w, 'stroke-linecap': 'round', 'pointer-events': 'none' }, flip);
+  }
+  const C = (SK.drag && SK.drag.cur) || (!SK.drag || SK.drag.line !== 'bend' ? LN.ctrl : null);
+  if (!C) return;
+  duEl('polyline', { points: duPts(C), fill: 'none', stroke: 'var(--accent)', 'stroke-width': 1, 'stroke-dasharray': '4 3', 'vector-effect': 'non-scaling-stroke', 'pointer-events': 'none' }, flip);
+  C.forEach((c, k) => {
+    const end = k === 0 || k === C.length - 1, r = (end ? 0.22 : 0.3) * w;
+    duEl(end ? 'rect' : 'circle', end ? { x: c[0] - r, y: c[1] - r, width: 2 * r, height: 2 * r, fill: 'var(--accent)', 'pointer-events': 'none' }
+      : { cx: c[0], cy: c[1], r, fill: 'var(--paper)', stroke: 'var(--accent)', 'stroke-width': 2, 'vector-effect': 'non-scaling-stroke', 'pointer-events': 'none' }, flip);
+  });
 }
 // ---- tools: Trace (the default) · Split · Move · Merge · Delete · Corner · Node. The others act once and then it is Trace
 // again, unless kept (Shift-click the tool, or Shift with its key); while one is on, the canvas is framed
@@ -4829,12 +5031,14 @@ const TOOL_HINT = { split: 'Split: click where the pen lifts (on a line, a dot, 
                     merge: 'Merge: click a node, then the other', delete: 'Delete: click a node',
                     corner: 'Corner: click where the line turns sharply (a corner again: undo)',
                     node: 'Node: click the line where the pen may turn back (a node again: take it away)',
-                    headline: 'Headline: click a line to make it headline, or not' };
+                    headline: 'Headline: click a line to make it headline, or not',
+                    line: 'Line: click a line · drag it to bend · drag a point to reshape · Shift-click: part of it' };
 function setTool(t, keep) {
   t = t || 'trace';
   if (t !== 'trace' && duName && DU[duName] && DU[duName].pt) t = 'trace';     // a unit's centreline is its glyphs'
   TOOL = t; TOOL_KEEP = t !== 'trace' && !!keep;
-  SK.mode = ['move', 'merge', 'delete', 'corner', 'node', 'headline'].includes(t) ? t : null;
+  SK.mode = ['move', 'merge', 'delete', 'corner', 'node', 'headline', 'line'].includes(t) ? t : null;
+  if (t !== 'line') lnReset();
   SK.first = null; SK.drag = null; SK.live = null; SK.dropOn = null;
   document.querySelectorAll('#ws-tools [data-tool]').forEach(b => { const on = b.dataset.tool === t; b.setAttribute('aria-pressed', String(on)); b.classList.toggle('locked', on && TOOL_KEEP); });
   const ban = $('du-skel-banner');
@@ -4979,7 +5183,8 @@ function duDraw() {
     }));
   }
   duTrace.forEach(tr => duEl('polyline', { points: duPts(tr), fill: 'none', stroke: 'var(--trace)', 'stroke-opacity': 0.45, 'stroke-width': 0.55 * w, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }, flip));
-  if (SK.mode) {                                 // the nodes as targets (those of the centreline, not split points)
+  if (TOOL === 'line') lnDraw(g, flip);
+  if (SK.mode && SK.mode !== 'line') {           // the nodes as targets (those of the centreline, not split points)
     const nd = SK.live ? SK.live.nd : DU[duName].nd;
     Object.entries(DU[duName].nd).forEach(([nid]) => {
       const [x, y] = nd[nid] || DU[duName].nd[nid], first = (SK.first && SK.first.nid === nid) || SK.dropOn === nid;
@@ -6336,7 +6541,7 @@ document.addEventListener('keydown', e => {
   if (k === '?') { e.preventDefault(); togglePop($('du-help'), $('du-help-pop')); return; }
   if (k.toLowerCase() === 'h') { e.preventDefault(); wsSetTab(wsKind() === 'hand' ? 'font' : 'hand'); return; }
   if (k === 'Enter' && !(e.target.closest && e.target.closest('button, a, input, select, textarea'))) { e.preventDefault(); duLooksRight(false); return; }
-  const tool = { t: 'trace', s: 'split', v: 'move', m: 'merge', x: 'delete', c: 'corner', o: 'node', l: HLM.on ? 'headline' : null }[k.toLowerCase()];
+  const tool = { t: 'trace', s: 'split', v: 'move', m: 'merge', x: 'delete', c: 'corner', o: 'node', b: 'line', l: HLM.on ? 'headline' : null }[k.toLowerCase()];
   if (tool) { e.preventDefault(); setTool(tool === TOOL && !e.shiftKey ? 'trace' : tool, e.shiftKey); return; }
   if (/^[1-9]$/.test(k)) { e.preventDefault(); duPickGuess(+k - 1); return; }
   const v = { e: 'du-edges', n: 'du-nodes', p: 'du-speed-on' }[k.toLowerCase()];

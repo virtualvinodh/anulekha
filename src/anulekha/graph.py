@@ -195,7 +195,9 @@ CORNER_MOVE = 1.0       # (the first CORNER_ARM[0]) runs straight to it; it move
 LIFT_HIT = 0.6          # stroke widths: a lift this near a node is at that node;
 LIFT_NEAR = 1.5         # a lift on a line this near a junction takes that line off the junction
 LIFT_STRAIGHT = 60      # degrees: at a junction, two lines carrying on through it within this stay one stroke
-OPS = ("delete", "merge", "move", "corner", "lift", "node")
+LINE_HIT = 1.0          # stroke widths: a line edit's "at" (and "to") this near a line is on it
+LINE_OPS = ("straighten", "smooth", "bend", "spline")
+OPS = ("delete", "merge", "move", "corner", "lift", "node") + LINE_OPS
 
 
 def _cum(P):
@@ -469,6 +471,56 @@ def _deg(nodes, edges):
     return d
 
 
+def _s_on(P, q):
+    """The arc length along P of the place on it nearest q."""
+    c, best = _cum(P), (math.inf, 0.0)
+    for i in range(1, len(P)):
+        ax, ay = P[i - 1]; bx, by = P[i]
+        vx, vy = bx - ax, by - ay; L2 = vx * vx + vy * vy
+        u = max(0.0, min(1.0, ((q[0] - ax) * vx + (q[1] - ay) * vy) / L2)) if L2 else 0.0
+        d = math.hypot(q[0] - ax - u * vx, q[1] - ay - u * vy)
+        if d < best[0]: best = (d, c[i - 1] + u * (c[i] - c[i - 1]))
+    return best[1]
+
+
+def _line_edit(nodes, edges, op, w):
+    """The line edits (spline.py shapes the line; its ends, on its nodes, stay): straighten / smooth the line nearest
+    "at", or only its stretch from "at" to "to" (on the same line); bend: the line pulled by "by" where "at" is, easing
+    off to its ends; spline: the line replaced by the B-spline through "ctrl" (its first and last points put on the
+    line's nodes, the list turned round if it was given the other way). Returns a problem, or None."""
+    from . import spline as S
+    at = op["at"]
+    d, eid, q = _closest(at, {k: e for k, e in edges.items() if not e.get("dot")})
+    if eid is None or d > LINE_HIT * w: return "no line there (skipped)"
+    e = edges[eid]
+    P = [list(p) for p in e["points"]]
+    if len(P) < 2: return "the line is a point (skipped)"
+    c = _cum(P)
+    kind = op["op"]
+    if kind in ("straighten", "smooth"):
+        s0, s1 = 0.0, c[-1]
+        if op.get("to"):
+            d2, e2, q2 = _closest(op["to"], {eid: e})
+            if d2 > LINE_HIT * w: return "the second point is not on the same line (skipped)"
+            s0, s1 = sorted((_s_on(P, q), _s_on(P, q2)))
+            if s1 - s0 < 0.5 * w: return "the part chosen is too short (skipped)"
+        Q = S.straighten(P, s0, s1, w) if kind == "straighten" else S.smooth(P, s0, s1, w)
+    elif kind == "bend":
+        Q = S.bend(P, _s_on(P, q), op["by"], w)
+    else:
+        C = [list(p) for p in op["ctrl"]]
+        a, b = [nodes[e["a"]]["x"], nodes[e["a"]]["y"]], [nodes[e["b"]]["x"], nodes[e["b"]]["y"]]
+        if e["a"] != e["b"] and math.dist(C[0], b) + math.dist(C[-1], a) < math.dist(C[0], a) + math.dist(C[-1], b): C = C[::-1]
+        C[0], C[-1] = a, b
+        Q = S.curve(C, w)
+    Q = [[_rnd(x), _rnd(y)] for x, y in Q]
+    Q[0], Q[-1] = list(P[0]), list(P[-1])
+    Q = [p for i, p in enumerate(Q) if i == 0 or p != Q[i - 1]]
+    if len(Q) < 2: Q = [list(P[0]), list(P[-1])]
+    edges[eid] = dict(e, points=Q, length=_plen(Q))
+    return None
+
+
 def _nearest(nodes, at, w, skip=None):
     best = None
     for nid, n in nodes.items():
@@ -587,7 +639,8 @@ def edit(nodes, edges, ops, w):
     marked; on a corner or a sharp node it undoes that (a corner's two
     edges join again, the turn rounded): also how a corner the analysis found is taken away. lift:
     the pen lifts there, the centreline taken apart (see _lift; the Split tool). node: a place where the
-    pen may start, end or turn back (a retrace), kept by the search (see _node; the Node tool). Afterwards nodes left with no edge go, nodes left with two are dissolved where the line runs
+    pen may start, end or turn back (a retrace), kept by the search (see _node; the Node tool). straighten, smooth,
+    bend, spline: a line's shape (see _line_edit; the Line tool): nodes and ids stay. Afterwards nodes left with no edge go, nodes left with two are dissolved where the line runs
     on through them (turning less than SMOOTH_DEG) and kept as corners where it turns, and the kinds
     are set again (end, corner, junction; dots and a loop's own node keep theirs). New edges get new
     ids (e<largest + 1>). Returns (nodes, edges, problems): an operation that finds no node where
@@ -614,6 +667,10 @@ def edit(nodes, edges, ops, w):
             continue
         if kind == "lift" and at:
             problem = _lift(nodes, edges, at, w, new_edge)
+            if problem: problems.append(f"{where}: {problem}")
+            continue
+        if kind in LINE_OPS and at:
+            problem = _line_edit(nodes, edges, op, w)
             if problem: problems.append(f"{where}: {problem}")
             continue
         nid = _nearest(nodes, at, w) if at else None

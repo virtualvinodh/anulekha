@@ -4,6 +4,28 @@ Changes to how Anulekha behaves: what changed, why, how, and what was measured. 
 Pages carry their own copy of the library (`writer.js`, `elements.js`), so a page gets a change only
 when it is rebuilt or its copy replaced.
 
+## 2026-12-07 · Lines you can shape: the Line tool and Lines: spline
+
+- **What**: the centreline's lines can be shaped, as in the thesis, which laid a B-spline over the skeleton. In the
+  workspace, the **Line** tool (B): click a line to see its spline's control points; drag the line to bend it (its ends
+  stay); drag a control point to reshape it; − / + for fewer or more points (2: straight); **Straighten** and
+  **Smooth**, on the whole line or, after a Shift-click, on a part of it. In Writing habits, **Lines**: As found (as
+  before), **Spline** (every line refitted with as few control points as stay within 0.15 stroke widths; a line that
+  close to straight made straight) or **Spline, loose** (0.3). Why: the owner: thinning leaves lines wobbly or bent where
+  the letter is plainly straight (ka's top bar), and the skeleton could not be shaped.
+- **How**: `spline.py` fits clamped B-splines (least squares, the ends fixed, the parameters refined by projection). The
+  edits are skeleton edits found by position (`straighten`, `smooth`, `bend`, `spline`); a line keeps its id, so a traced
+  or picked path is kept. The habit refits every line before the ranking, so the guesses are ranked on the fitted lines.
+  The editor warns when a line is drawn outside the ink (a traced hand uncovers the outline only near its line).
+- **Measured**: the fit: median 4 control points, 99 % of Ikshu's 8,378 lines within 0.15 w, 4 ms a line. Lines: Spline on
+  ITF Devanagari moves lines a median 0.05 stroke widths, makes 2,623 lines straight (1,202 before), and changes 113 of
+  1,039 guesses #1, all near-ties (#1 and #2 within 0.005); on Ikshu 35 of 1,500. Off by default: Ikshu and the banner
+  recompute byte-identical.
+- **Fixed with it**: a font's "computed with other settings" check misread a settings key holding more than one list.
+
+Checked (scratch ITF Devanagari, browser): every edit, undo, a picked guess kept as its path, the off-ink note, Lines:
+Spline applied and computed; no console errors.
+
 ## 2026-12-07 · Strokes: small pieces joined into the strokes a script repeats
 
 - **What**: the Strokes tab's **Join** slider. Pieces cut fine (up / down) are joined bottom-up into longer strokes:

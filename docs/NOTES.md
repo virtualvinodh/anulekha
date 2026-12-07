@@ -57,6 +57,7 @@ src/anulekha/
   derived.py    derived glyphs: another glyph with more written on (aa from a), written as it, then what is added
   taught.py     Latin letters as taught (ball-and-stick, continuous print): the school order made guess #1
   headline.py   the headline (shirorekha): its band, lines cut where they leave it, each letter's body / head / above
+  spline.py     B-splines over the centreline: fit (fewest control points within a tolerance), curve; the Line tool, Lines
   strokes.py    the stroke inventory: pieces of every letter's path, grouped by shape (the Strokes tab)
   graph.py      split points, join (a mark's centreline onto its base), rewrite, edit (skeleton edits)
   profile.py    writing habits (Profile: weights, direction, top_n, close, step_budget)
@@ -326,6 +327,32 @@ start at a node: the retrace comes from Trace (checked: a traced A.alt2 in Shant
 then the bar, is recorded as [["e1-","e5-","e5+","e1+","e7+","e6-"],["e4+","e2+","e3-"]] and finalizes with no error). Costs of
 the same walk change a little with the node in place (Shantell A.alt2 #1 0.206 -> 0.234). Glyphs without a node op: unchanged.
 Written up in docs/CHANGES.md.
+
+**Lines: splines** (2026-12-07; the owner: "the skeleton … is not editable"; the thesis laid a B-spline over the skeleton
+to shape the centreline by taste; ka's top bar "basically a straight line"; I reported a full spline tool, then a lighter
+one, the owner: both, the spline "as an option", and "an overall setting as well"). `spline.py`: clamped uniform
+B-splines (degree min(3, n − 1); `basis` Cox–de Boor, `evaluate`, `curve(ctrl, w)` resampled every STEP 0.25 w), `fit(P,
+w, tol, n=None)`: points resampled evenly, 2 control points (straight) if within tol, else 4…MAX_CTRL 16 by least squares
+with the ends fixed, parameters refined ITER 3 times by projection; n: exactly that many (the editor's − / +).
+`straighten / smooth (SMOOTH_TOL 0.3) / bend` shape a stretch s0..s1 (`_splice`); bend: smoothstep from the place to
+both ends (ends stay). **The Line tool** (B, ⌇): graph ops `straighten {at, to?}`, `smooth {at, to?}`, `bend {at, by}`,
+`spline {at, ctrl}` (`graph._line_edit`, LINE_OPS, LINE_HIT 1 w; a spline's ctrl turned round if given the other way,
+its ends put on the line's nodes); nodes and ids unchanged, so the editor keeps the fix's path (`duSkelApply(ops, note,
+{keepPath, stay})`: a picked guess kept as its path); `build.carry` scales `by` and `ctrl`; check_fix. Editor: `LN`,
+`lnDown` / `lnLive` / `lnDrop` (SK.drag.line 'bend' | 'ctrl'), `lnApply` (a spline edit of the same line replaces the
+last op: LN.op), `lnFit` (POST …/fonts/F/fit {points, w, n?} -> {ctrl, max}), `splPoint` / `splCurve` (de Boor, the
+live drag; the server's curve is what is kept), `lnBend`, `lnDraw` (the line shaded, its part, the control polygon,
+ends square), `lnBar` (#du-line-bar), `lnInk` (points outside the outline with no ink within 0.5 w: a note).
+**Writing habits › Lines** (`Profile.lines`: None | tolerance; key(search=True) + ["lines", tol] only when set, so other
+fonts' caches hold): `paths.analyse` refits build_graph's lines (`fit_lines`, not dots, not < MIN_LEN 1 w) before
+ranking. Measured (2026-12-07): fit 4 ms a line, median 4 control points, 99 % within 0.15 w (worst 0.34 w at 16 points);
+ITF Devanagari (1,039 glyphs, no fixes) 0.15: lines moved median 0.05 w (90 % 0.12), straight lines 1,202 -> 2,623, #1
+drawn differently 113 (all with #1 and #2 within 0.005 in cost: near-ties; 81 became the old #2); 0.3: 0.10 w, 4,945
+straight, 124 differ. Ikshu (1,500) 0.15: 0.09 w, 1,038 -> 2,289 straight, 35 differ; 0.3: 31. Compute 17–27 s with the
+pool. Off: Ikshu and the banner byte-identical. Fixed with it: the project info read ductus.json's profile key with a
+regex that allowed one nested list (`_json_list_at`). Checked in the browser (scratch ITF): pick, drag a point (path
+kept, one spline op replaced on a second drag), −, Straighten, Shift-click part + Smooth, bend, off-ink note, undo, Esc,
+saved; Lines: Spline applied and computed; no console errors.
 
 ## The editor (anulekha serve)
 

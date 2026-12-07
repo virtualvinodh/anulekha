@@ -13,6 +13,9 @@ direction heuristics are per script).
   choice, the walk goes back over a line instead (as before). With a cost, a piece may be written in
   up to max_lifts + 1 strokes where that is cheaper than going back over a line: a crossbar of t, the
   stem of a Tamil a. The pen's way through the air counts AIR of its length as extra travel.
+- lines: None (the centreline as thinning finds it, smoothed a little) or a tolerance in stroke widths: every line
+  refitted as a B-spline with as few control points as stay that close (spline.py; a line that close to straight is
+  made straight), before the ranking.
 - top_n: guesses kept per glyph; close: a runner-up this close in cost is flagged "close call";
   step_budget: search steps per connected piece (very complex glyphs stop there).
 
@@ -35,6 +38,8 @@ class Profile:
     step_budget: int = 120000
     lift: float = None
     max_lifts: int = 3
+    lines: float = None        # the centreline's lines refitted as B-splines within this many stroke widths (spline.fit_lines),
+                               # nearly straight ones made straight; None: as found
     model: str = None          # Latin letters as taught: "ball" (ball-and-stick) or "continuous" (taught.py); another font's
                                # letters: "font:PROJECT/FONT" (its checked letters) or "…:all"; None: the cost alone
     head: dict = field(default=None, compare=False, hash=False)   # the font's headline band (headline.band: {y, tol, w}),
@@ -45,6 +50,7 @@ class Profile:
         if self.vertical not in ("ttb", "btt"): raise ValueError("vertical is 'ttb' or 'btt'")
         if len(self.weights) != 3: raise ValueError("weights are (length, turning, direction)")
         if self.lift is not None and not 0 <= self.lift <= 1: raise ValueError("lift is a cost from 0 to 1, or None")
+        if self.lines is not None and not 0.02 <= self.lines <= 1: raise ValueError("lines: a tolerance from 0.02 to 1 stroke widths, or None")
         if self.model not in (None, "ball", "continuous") and not (isinstance(self.model, str) and self.model.startswith("font:")):
             raise ValueError("model is 'ball', 'continuous', 'font:PROJECT/FONT[:all]' or None")
 
@@ -53,6 +59,7 @@ class Profile:
         (the taught model is applied after it, so the search's cache holds either way)."""
         k = [list(self.weights), self.horizontal, self.vertical, self.top_n, self.close, self.step_budget]
         k = k + [self.lift, self.max_lifts] if self.lift is not None else k     # (never lifting: the key as before)
+        if self.lines is not None: k = k + [["lines", self.lines]]              # (as found: the key as before)
         return k + [self.model] if self.model and not search else k
 
 

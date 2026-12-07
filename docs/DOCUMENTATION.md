@@ -325,7 +325,11 @@ letter is planned again around the lift, so the guesses change; at a junction th
 stroke and the others come off, a tap on a line just by a junction takes that line off it; a ◆ again takes it away),
 **Move**, **Merge**, **Delete**, **Corner** (make a turn sharp, mark a junction sharp, or undo a corner), **Node** (O: a
 place on the line where the pen may start, end or turn back over the line, a retrace, without lifting; trace the letter
-through it; click it again to take it away); one status line under the canvas; on the right the character's name (GHA; the glyph's name, u11395, small beside it) and
+through it; click it again to take it away), **Line** (B: a line's shape; click a line and its spline's control points
+show; drag the line to bend it, its ends staying on their nodes; drag a control point to reshape it; − / + for fewer or
+more points, 2 being a straight line; **Straighten** and **Smooth** act on the whole line, or, after a Shift-click at a
+second place, on the part between; the lines keep their ids, so a traced or picked path stays; it stays on until Esc,
+and says so when a line strays outside the ink, where a traced hand would uncover the outline late); one status line under the canvas; on the right the character's name (GHA; the glyph's name, u11395, small beside it) and
 character, chips for its state (Auto, Guess #2, Traced, splits, centreline edited, and the analysis's flags in words:
 "two ways almost equally good", "two lines joined where they cross", "a closed loop: where it starts is a guess"), **Ductus** at the top
 (always shown, below), and under it three tabs, **Font form**, **Hand** and **Movements** (its movements, above; the first two: the handwriting's settings of that kind:
@@ -399,7 +403,11 @@ Latin lifts the pen readily, other scripts never by choice, and the message afte
 right or right → left, top → bottom or bottom → top), the three weights of the cost, how many
 guesses to keep, **Lift the pen** (Never, the thesis's walk, which goes back over a line where the centreline
 branches; Rarely, Sometimes, Readily: a lift costs 0.16, 0.12, 0.08, and the pen's way through the air a quarter of
-its length, so the pen lifts where that is cheaper than going back), **Latin letters as taught** (Off,
+its length, so the pen lifts where that is cheaper than going back), **Lines** (As found; **Spline**: every line of the
+centreline refitted as a B-spline with as few control points as stay within 0.15 stroke widths of it, a line that close
+to straight made straight, as the thesis lays a spline over the skeleton: thinning's small wobbles go, curves stay;
+**Spline, loose**: within 0.3; the guesses are ranked on the fitted lines, so near-ties can change; one line at a time:
+the Line tool), **Latin letters as taught** (Off,
 Ball-and-stick, Continuous: A–Z, a–z, 0–9 and their accented forms written as children are taught, that order of
 strokes made guess #1 and marked "as taught" wherever the font's letter allows it; a letter it can't be matched to keeps
 the cost's order and is marked Worth a look, "not as taught", with its taught order drawn dashed in the workspace to

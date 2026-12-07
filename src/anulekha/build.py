@@ -14,8 +14,10 @@ Computing a font's pen paths (the editor's Compute button) and applying hand fix
                          and ranked again, or base when there are none
     check_fix(entry)  -> raises ValueError if a fix entry is not {"candidate": n} or
                          {"path": [["e1+", ...], ...]}, either optionally with "splits": [[x, y], ...]
-                         and "graph": [{"op": "delete" | "merge" | "move" | "corner" | "lift" | "node", "at": [x, y], ...}]
-                         (merge: "with", optionally "to"; move: "to")
+                         and "graph": [{"op": "delete" | "merge" | "move" | "corner" | "lift" | "node" | "straighten" |
+                         "smooth" | "bend" | "spline", "at": [x, y], ...}]
+                         (merge: "with", optionally "to"; move: "to"; straighten / smooth: optionally "to", a
+                         part of the line; bend: "by" [dx, dy]; spline: "ctrl" [[x, y], ...])
                          (the centreline edited by hand: graph.edit); splits or graph alone: guess #1;
                          and "timing": [{"at": [x, y], "dir": degrees, "nth": k, "flow": f}], how the letter
                          times some of its joins in every hand (writer.js timedJoins; alone: the
@@ -42,7 +44,8 @@ import time
 
 from .fontfile import is_ufo, open_glyphset
 from .geometry import IDENT
-from .graph import edit, lift_breaks, rewrite, split
+from .graph import OPS, edit, lift_breaks, rewrite, split
+from .spline import MAX_CTRL
 from .paths import analyse, as_graph, finalize, path_geometry, rank
 from .profile import INDIC
 from .taught import teach, FIELDS
@@ -403,7 +406,10 @@ def carry(small, big, big_fix, profile=INDIC, scale=(1, 1), shift=(0, 0)):
     T = lambda p: [p[0] * sx + tx, p[1] * sy + ty]
     R = lambda p: [round(v) for v in T(p)]
     fix, w = {}, small["strokeWidth"]
-    ops = [dict(op, **{k: R(op[k]) for k in ("at", "with", "to") if k in op}) for op in (big_fix or {}).get("graph", [])]
+    ops = [dict(op, **{k: R(op[k]) for k in ("at", "with", "to") if k in op},
+                **({"by": [round(op["by"][0] * sx), round(op["by"][1] * sy)]} if "by" in op else {}),
+                **({"ctrl": [R(q) for q in op["ctrl"]]} if "ctrl" in op else {}))
+           for op in (big_fix or {}).get("graph", [])]
     if ops: fix["graph"] = ops
     if big["chosen"].get("timing"):              # where it times its joins; the direction through the scale too
         turned = lambda a: round(math.degrees(math.atan2(math.sin(math.radians(a)) * sy, math.cos(math.radians(a)) * sx)))
@@ -634,10 +640,16 @@ def check_fix(e):
         if not isinstance(g, list) or not g:
             raise ValueError("graph is a list of edits")
         for op in g:
-            if not (isinstance(op, dict) and op.get("op") in ("delete", "merge", "move", "corner", "lift", "node") and pt(op.get("at"))):
-                raise ValueError('a graph edit is {"op": "delete" | "merge" | "move" | "corner" | "lift" | "node", "at": [x, y], ...}')
-            need = {"delete": set(), "merge": {"with"}, "move": {"to"}, "corner": set(), "lift": set(), "node": set()}[op["op"]]
-            may = {"to"} if op["op"] == "merge" else set()          # a merge's place (a node dropped on another)
+            if not (isinstance(op, dict) and op.get("op") in OPS and pt(op.get("at"))):
+                raise ValueError('a graph edit is {"op": "' + '" | "'.join(OPS) + '", "at": [x, y], ...}')
+            need = {"delete": set(), "merge": {"with"}, "move": {"to"}, "corner": set(), "lift": set(), "node": set(),
+                    "straighten": set(), "smooth": set(), "bend": {"by"}, "spline": {"ctrl"}}[op["op"]]
+            may = {"to"} if op["op"] in ("merge", "straighten", "smooth") else set()   # a merge's place; the end of a part of a line
+            if op["op"] == "spline":
+                C = op.get("ctrl")
+                if not (isinstance(C, list) and 2 <= len(C) <= MAX_CTRL and all(map(pt, C)) and set(op) == {"op", "at", "ctrl"}):
+                    raise ValueError(f'spline: {{"op", "at", "ctrl": [[x, y], ...] (2 to {MAX_CTRL} points)}}')
+                continue
             if not need <= set(op) <= {"op", "at"} | need | may or not all(pt(op[k]) for k in set(op) - {"op"}):
                 raise ValueError(f'{op["op"]}: {{"op", "at"' + "".join(f', "{k}"' for k in need) + "}, points as [x, y]")
     return e

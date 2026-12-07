@@ -54,6 +54,21 @@ from .profile import INDIC, LATIN, Profile
 from .strokes import inventory as stroke_inventory   # (imported here: scipy imported by two request threads at once fails)
 
 # the handwriting settings' limits (hard, the slider's span, step, why): one table for this check and the editor
+def _json_list_at(text, after):
+    """The JSON list right after `after` in text (brackets balanced), or None."""
+    i = text.find(after)
+    if i < 0: return None
+    i += len(after)
+    if text[i:i + 1] != "[": return None
+    depth = 0
+    for j in range(i, len(text)):
+        depth += {"[": 1, "]": -1}.get(text[j], 0)
+        if depth == 0:
+            try: return json.loads(text[i:j + 1])
+            except ValueError: return None
+    return None
+
+
 SETTINGS = json.loads(resources.files(__package__).joinpath("settings.json").read_text(encoding="utf-8"))
 # HarfBuzz for the sample page (/try) and the site kit: harfbuzzjs, shipped with the package (vendor/)
 HARFBUZZ = Path(str(resources.files(__package__))) / "vendor" / "harfbuzzjs"
@@ -203,18 +218,21 @@ class Store:
         lift = p.get("lift")
         if lift is not None and not (isinstance(lift, (int, float)) and not isinstance(lift, bool) and 0 <= lift <= 1):
             raise ValueError("pen lift: a cost from 0 to 1, or none (never by choice)")
+        lines = p.get("lines")
+        if lines is not None and not (isinstance(lines, (int, float)) and not isinstance(lines, bool) and 0.02 <= lines <= 1):
+            raise ValueError("lines: a tolerance from 0.02 to 1 stroke widths, or none (as found)")
         model = p.get("model")
         if model not in (None, "ball", "continuous") and not (isinstance(model, str) and re.fullmatch(r"font:[^/:]+/[^/:]+(:all)?", model)):
             raise ValueError("letters as taught: ball (ball-and-stick), continuous (continuous print), font:PROJECT/FONT[:all] or none")
         return Profile(weights=w, horizontal=p.get("horizontal", "ltr"), vertical=p.get("vertical", "ttb"),
                        top_n=top_n, close=float(close), step_budget=budget, lift=None if lift is None else float(lift),
-                       model=model)
+                       model=model, lines=None if lines is None else float(lines))
 
     @staticmethod
     def profile_json(pr):
         return dict(horizontal=pr.horizontal, vertical=pr.vertical, weights=list(pr.weights), top_n=pr.top_n,
                     close=pr.close, step_budget=pr.step_budget, **({"lift": pr.lift} if pr.lift is not None else {}),
-                    **({"model": pr.model} if pr.model else {}))
+                    **({"model": pr.model} if pr.model else {}), **({"lines": pr.lines} if pr.lines is not None else {}))
 
     def profile(self, pid):
         try:
@@ -948,8 +966,8 @@ class Store:
         if info["computed"]:
             with open(dp, encoding="utf-8") as fh:
                 head = fh.read(400)          # {"version":1,"profile":[...],...: no need to load it all
-            m = re.search(r'"profile":(\[[^\]]*\][^\]]*\])', head)
-            info["stale"] = bool(m) and json.loads(m.group(1)) != self.profile(pid).key()
+            key = _json_list_at(head, '"profile":')
+            info["stale"] = key is not None and key != self.profile(pid).key()
         gp = os.path.join(bd, "glyphs.json")
         if os.path.exists(gp):
             with open(gp, encoding="utf-8") as fh:
@@ -1370,6 +1388,21 @@ def make_handler(store):
                             from .headline import apply as head_apply
                             head_apply(e, pr.head, marks, pr, None, bool(hd) and name in hd.get("glyphs", ()))
                         return self.send_json(dict(entry=compact_entry(name, e, cut=False), problems=res.get("graphProblems", [])))
+                    if rest == ["fit"] and method == "POST":
+                        # a line's spline (the Line tool): {points, w, tol?, n?} -> {ctrl}: the fewest control points within
+                        # tol stroke widths, or exactly n (spline.fit)
+                        from .spline import MAX_CTRL, fit
+                        req = json.loads(self.body() or b"{}")
+                        P, w, n = req.get("points"), req.get("w"), req.get("n")
+                        num = lambda v: isinstance(v, (int, float)) and not isinstance(v, bool) and math.isfinite(v)
+                        if not (isinstance(P, list) and 2 <= len(P) <= 20000 and all(isinstance(q, list) and len(q) == 2 and all(map(num, q)) for q in P)):
+                            raise ValueError("points: a list of [x, y]")
+                        if not (num(w) and w > 0): raise ValueError("w: the stroke width")
+                        if n is not None and not (isinstance(n, int) and 2 <= n <= MAX_CTRL): raise ValueError(f"n: 2 to {MAX_CTRL}")
+                        tol = req.get("tol", 0.15)
+                        if not (num(tol) and 0.02 <= tol <= 2): raise ValueError("tol: 0.02 to 2 stroke widths")
+                        C = fit(P, w, tol, n=n)
+                        return self.send_json(dict(ctrl=[[round(x, 1), round(y, 1)] for x, y in C], max=MAX_CTRL))
                     if rest == ["preview"] and method == "POST":
                         req = json.loads(self.body() or b"{}")
                         pr = store.font_profile(pid, fid, store.to_profile(req.get("profile")))[0]
