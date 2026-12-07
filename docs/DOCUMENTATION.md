@@ -292,7 +292,14 @@ check" ("New or changed in the update" lists them all). Fixes of glyphs no longe
 show each glyph's path and start, `?` on the ones worth a look. The toolbar has **↶ Undo / ↷ Redo** for the whole page
 (⌘Z / ⇧⌘Z outside the workspace: paths, links, Looks right marks, the last change first, named in the tooltip) and
 **Settled n / total** (letters marked Looks right, fixed, or linked without a problem; a click lists the others, also the
-filter **Not settled**). After a letter's path changes (or on opening a font whose fixed letters have them), its
+filter **Not settled**). **Leave out**: glyphs you don't want traced (unused alternates, internal pieces, a glyph the
+analysis can't make sense of): **Leave out of the tracing** in the letter panel (one letter, or Leave out (n) for a
+selection), or **Leave out all n** beside the Scripts chips with one script picked (Internal: the glyphs no character
+reaches). They are not analysed at Compute, not in the package (a page shows such a letter when the pen gets there,
+without writing it), not offered or followed as miniatures, composites or derived bases; their fixes and links stay in
+the fixes file for when they are back. The grid hides them; the filter **Left out** shows them, dimmed, with **Bring
+back** (one, a selection, or the script's all); undo covers both. A glyph brought back that was analysed before is back
+at once; one never analysed needs Compute. After a letter's path changes (or on opening a font whose fixed letters have them), its
 accented forms not linked yet are offered in a bar: **Apply** writes them as the letter, then the accent (derived links),
 Not now, Never. Cards `?` on the ones worth a look (**Worth a look**: the guess may be wrong; **Still to look
 at**: those not yet marked Looks right or fixed); filter by those, by hand-fixed,

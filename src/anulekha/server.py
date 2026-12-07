@@ -465,12 +465,13 @@ class Store:
     # its path could not be carried over, or it is no longer in the font
     SECTIONS = {"ductus": dict, "joins": dict, "together": list, "apart": list, "paths": dict, "reviewed": list,
                 "miniatures": dict, "notMiniatures": list, "composites": dict, "notComposites": list, "derived": dict, "notDerived": list, "updateKept": dict,
-                "strokes": dict, "headline": dict}
+                "strokes": dict, "headline": dict, "leftOut": list}
     # strokes: the stroke inventory's settings (strokes.py): {level, threshold, size (keep size), join (letters, 0 off),
     # joinAcross, levels: {"0".."3": {names: {piece key: name}, merges: [[key, key]], splits: {key: threshold}}}}; a piece
     # key is "glyph:stroke:piece" (1-based)
     # headline: {glyph: [{"at": [x, y], "on": true | false}]}, lines marked as the headline or not (headline.py; kept
     # apart from the glyph's fix, so a mark never takes a letter off its link or its automatic path)
+    # leftOut: [glyph], not traced (build.active: not analysed, not published, not linked; their fixes and links kept)
 
     def doc(self, pid, fid):
         """The font's fixes file, every section present."""
@@ -491,14 +492,21 @@ class Store:
         changed += [n for n in set(old["composites"]) | set(doc["composites"]) if old["composites"].get(n) != doc["composites"].get(n) and n not in changed]
         changed += [n for n in set(old["derived"]) | set(doc["derived"]) if old["derived"].get(n) != doc["derived"].get(n) and n not in changed]
         changed += [n for n in set(old["headline"]) | set(doc["headline"]) if old["headline"].get(n) != doc["headline"].get(n) and n not in changed]
-        upd = refinalize(self.bdir(pid, fid), doc, changed, self.profile(pid))
+        # glyphs left out or back: set aside or back, and the glyphs linked to them written again (unlinked, or linked)
+        lo_out, lo_back = sorted(set(doc["leftOut"]) - set(old["leftOut"])), sorted(set(old["leftOut"]) - set(doc["leftOut"]))
+        if lo_out or lo_back:
+            from .build import linked_to
+            near = linked_to(old, lo_out + lo_back) | linked_to(doc, lo_out + lo_back)
+            changed += [n for n in sorted(near) if n not in changed and n not in doc["leftOut"]]
+        upd = refinalize(self.bdir(pid, fid), doc, changed, self.profile(pid), leave=(lo_out, lo_back) if lo_out or lo_back else None)
+        missing = [n for n in lo_back if n not in upd]       # back, but never analysed: Compute
         g_upd = {n: e for n, e in upd.items() if "kind" not in e}
         u_upd = {n: e for n, e in upd.items() if "kind" in e}
         joins_changed = any(old[k] != doc[k] for k in ("joins", "together", "apart")) or set(old["paths"]) != set(doc["paths"])
         return dict(saved=len(doc["ductus"]) + len(doc["paths"]), changed=len(changed),
                     glyphs=compact(dict(glyphs=g_upd), lambda name, g: name, cut=False),
                     units=compact_units(dict(units=u_upd), lambda part: part["name"], cut=False),
-                    needsCompute=joins_changed)
+                    needsCompute=joins_changed, missing=missing)
 
     def history_dir(self, pid, fid):
         return os.path.join(self.pdir(pid), "fixes", "history", fid)
@@ -528,6 +536,7 @@ class Store:
                             differ=sorted({k for k in set(fx) | set(fn) if fx.get(k) != fn.get(k)}
                                           | {k for k in set(d["headline"]) | set(now["headline"]) if d["headline"].get(k) != now["headline"].get(k)}),
                             reviewed=len(d["reviewed"]), reviewedDiffer=len(set(d["reviewed"]) ^ set(now["reviewed"])),
+                            leftOut=len(d["leftOut"]), leftOutDiffer=len(set(d["leftOut"]) ^ set(now["leftOut"])),
                             miniatures=len(d["miniatures"]), miniaturesDiffer=sum(1 for k in set(d["miniatures"]) | set(now["miniatures"]) if d["miniatures"].get(k) != now["miniatures"].get(k)),
                             composites=len(d["composites"]), derived=len(d["derived"]),
                             links={kind: self._links_differ(d, now, kind, nk) for kind, nk in
@@ -693,6 +702,7 @@ class Store:
         for k in ("together", "apart"):
             if not all(isinstance(t, str) and t.strip() for t in out[k]): raise ValueError(f"{k}: a list of syllables")
         if not all(isinstance(t, str) and t for t in out["reviewed"]): raise ValueError("reviewed: a list of glyph names")
+        if not all(isinstance(t, str) and t for t in out["leftOut"]): raise ValueError("leftOut: a list of glyph names")
         if not all(isinstance(k, str) and k and isinstance(v, str) and v and k != v for k, v in out["miniatures"].items()):
             raise ValueError("miniatures: {smaller glyph: bigger glyph}")
         if not all(isinstance(t, str) and t.count(">") == 1 for t in out["notMiniatures"]): raise ValueError('notMiniatures: a list of "small>big"')
@@ -728,6 +738,7 @@ class Store:
         out["notDerived"] = sorted(set(out["notDerived"]))
         out["notMiniatures"] = sorted(set(out["notMiniatures"]))
         out["reviewed"] = sorted(set(out["reviewed"]))
+        out["leftOut"] = sorted(set(out["leftOut"]))
         both = set(out["together"]) & set(out["apart"])
         if both: raise ValueError(f"{', '.join(sorted(both))}: both written as one and kept separate")
         return out
@@ -1264,7 +1275,8 @@ def make_handler(store):
                                 # (kin: named as its base with more, aa from a: Confirm all takes only those)
                                 from .derived import kin
                                 G = store.ductus_read(pid, fid)["glyphs"]
-                                found = [dict(f, kin=kin(G, f["glyph"], f["base"])) for f in got["found"]]
+                                lo = set(doc["leftOut"])
+                                found = [dict(f, kin=kin(G, f["glyph"], f["base"])) for f in got["found"] if f["glyph"] not in lo and f["base"] not in lo]
                                 return self.send_json(dict(found=found, computed=True, **links))
                         job = store._dervs.get((pid, fid))
                         if not job or job["key"] != key:
@@ -1309,7 +1321,8 @@ def make_handler(store):
                             small, _, big = q["pair"][0].partition(">")
                             if small not in C or big not in C: raise ValueError("no centreline to compare for one of them")
                             return self.send_json(dict(mini=small, base=big, **measure(C[big], C[small])))
-                        doc = store.doc(pid, fid)
+                        doc = store.doc(pid, fid)                # (left out since: not offered)
+                        found = [f for f in found if f["mini"] not in doc["leftOut"] and f["base"] not in doc["leftOut"]]
                         return self.send_json(dict(found=found, computed=True, confirmed=doc["miniatures"], rejected=doc["notMiniatures"]))
                     if rest == ["strokes"] and method == "GET":
                         # the stroke inventory at a level (strokes.py): under a second on a large font, kept per ductus.json
@@ -1337,7 +1350,9 @@ def make_handler(store):
                         cp = os.path.join(bd, "composites.json")
                         if os.path.exists(cp):
                             with open(cp, encoding="utf-8") as fh: got = json.load(fh)
-                            if got.get("key") == key: return self.send_json(dict(found=got["found"], computed=True, **links))
+                            if got.get("key") == key:
+                                lo = set(doc["leftOut"])
+                                return self.send_json(dict(found=[f for f in got["found"] if f["glyph"] not in lo and not lo & set(f["parts"])], computed=True, **links))
                         job = store._comps.get((pid, fid))
                         if not job or job["key"] != key:
                             fpath = store.fpath(pid, fid)
@@ -1358,6 +1373,7 @@ def make_handler(store):
                         p = os.path.join(bd, "ductus.json")
                         d = json.load(open(p, encoding="utf-8")) if os.path.exists(p) else {"glyphs": {}}
                         return self.send_json(dict(glyphs=compact(d, lambda name, g: name, cut=False),
+                                                   aside=compact(dict(glyphs=d.get("setAside") or {}), lambda name, g: name, cut=False),
                                                    units=compact_units(d, lambda part: part["name"], cut=False),
                                                    joinReport=d.get("joinReport", {}), unitsSkipped=d.get("unitsSkipped", {}),
                                                    unitsProblems=d.get("unitsProblems", []), unitsNote=d.get("unitsNote"),

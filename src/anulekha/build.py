@@ -144,13 +144,43 @@ def _entry(g, res, fix, profile):
     return out
 
 
+# ---------------------------------------------------------------- glyphs left out
+# The fixes file's "leftOut": glyphs not traced: not analysed (an analysis already cached is kept), not in
+# ductus.json's glyphs (so not in packages, the link finders, the stroke inventory), not linked. Their entries,
+# where there is one, wait in ductus.json's "setAside", so bringing one back needs no Compute.
+
+def active(doc):
+    """doc with its links that involve a glyph left out taken away (they are kept in the file for when it is back)."""
+    out = set(doc.get("leftOut") or ())
+    if not out: return doc
+    return dict(doc, miniatures={s: b for s, b in (doc.get("miniatures") or {}).items() if s not in out and b not in out},
+                composites={g: p for g, p in (doc.get("composites") or {}).items() if g not in out and not out & set(p)},
+                derived={g: b for g, b in (doc.get("derived") or {}).items() if g not in out and b not in out})
+
+
+def linked_to(doc, names):
+    """The glyphs whose links (miniature, composite, derived) involve one of names, and names."""
+    names, out = set(names), set(names)
+    out |= {s for s, b in (doc.get("miniatures") or {}).items() if s in names or b in names}
+    out |= {g for g, p in (doc.get("composites") or {}).items() if g in names or names & set(p)}
+    out |= {g for g, b in (doc.get("derived") or {}).items() if g in names or b in names}
+    return out
+
+
 def compute(font_path, glyphs, out_dir, doc, profile=INDIC, progress=None, cancelled=None, workers=None, texts=None):
     os.makedirs(out_dir, exist_ok=True)
+    left = set(doc.get("leftOut") or ())
+    doc = active(doc)
     fixes = doc.get("ductus", {})
     cache_p = os.path.join(out_dir, "cache.json")
     cache = _read(cache_p, {})
     todo, results, errors = [], {}, {}
-    work = [g for g in glyphs if not g["empty"]]
+    aside = {}
+    for g in glyphs:                                 # left out: its analysis only if one is cached (set aside)
+        hit = g["name"] in left and not g["empty"] and cache.get(g["name"])
+        if hit and hit["key"] == _key(g, profile) and hit["result"]:
+            aside[g["name"]] = _entry(g, hit["result"], fixes.get(g["name"]), profile)
+    work = [g for g in glyphs if not g["empty"] and g["name"] not in left]
     for g in work:
         hit = cache.get(g["name"])
         if hit and hit["key"] == _key(g, profile):
@@ -244,18 +274,29 @@ def compute(font_path, glyphs, out_dir, doc, profile=INDIC, progress=None, cance
     _write(os.path.join(out_dir, "ductus.json"), dict(version=1, profile=profile.key(), glyphs=out, units=units,
                                                       joinReport=report, apart=sorted(doc.get("apart", [])),
                                                       unitsSkipped=skipped, unitsProblems=problems, unitsNote=note,
-                                                      **({"headline": dict(head, glyphs=auto)} if head else {})))
-    return dict(glyphs=len(out), analysed=len(todo), errors=errors,
+                                                      **({"headline": dict(head, glyphs=auto)} if head else {}),
+                                                      **({"setAside": aside} if aside else {})))
+    return dict(glyphs=len(out), analysed=len(todo), errors=errors, leftOut=len(left),
                 noPath=[g["name"] for g in work if not results.get(g["name"]) and g["name"] not in errors],
                 fixed=sum(1 for e in out.values() if e["chosen"]["source"] == "fix"),
                 units=len(units), signs=len(report), unitsNote=note, unitsProblems=problems[:20])
 
 
-def refinalize(out_dir, doc, names, profile=INDIC):
+def refinalize(out_dir, doc, names, profile=INDIC, leave=None):
+    """refinalize the glyphs named in ductus.json and write it. leave: (glyphs now left out, glyphs back): their
+    entries moved to setAside or back first (one back with no entry there stays out of glyphs: it needs Compute)."""
     p = os.path.join(out_dir, "ductus.json")
     d = _read(p, None)
     if not d:
         return {}
+    if leave:
+        out, back = leave
+        aside = d.setdefault("setAside", {})
+        for n in out:
+            if n in d["glyphs"]: aside[n] = d["glyphs"].pop(n)
+        for n in back:
+            if n in aside: d["glyphs"][n] = aside.pop(n)
+        if not aside: d.pop("setAside")
     changed = refinalize_in(d, doc, names, profile)
     _write(p, d)
     return changed
@@ -265,6 +306,7 @@ def refinalize_in(d, doc, names, profile=INDIC):
     """refinalize on a ductus.json already read (d, changed in place; nothing written): the entries
     changed, by name. d may hold only some glyphs (the follow preview: those it needs)."""
     changed = {}
+    doc = active(doc)
     head = d.get("headline")
     if head:
         import dataclasses

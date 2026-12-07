@@ -147,6 +147,9 @@
     border-radius: 10px; background: var(--card); box-shadow: var(--shadow); font-size: 0.85rem; }
   #selbar .btn { padding: 4px 10px; }
   .gcard.cur { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent); }
+  .gcard.left > svg { opacity: 0.4; }
+  .gcard.left::after { content: 'left out'; position: absolute; left: 6px; bottom: 22px; font-size: 0.62rem; color: var(--dim); }
+  #scripts .lo { margin-left: 6px; }
   .gcard.sel { border-color: var(--ink); box-shadow: inset 0 0 0 1.5px var(--ink); background: var(--hover); }
   #dragimg { position: fixed; top: -200px; left: -200px; padding: 4px 11px; border-radius: 999px; background: var(--ink); color: var(--paper); font-size: 0.8rem; }
   /* a small menu (Add to…) and the dialog that replaces the browser's prompt / confirm */
@@ -870,7 +873,7 @@ async function route() {
     AS.err = null;
     const ok = await saveNow();
     if (!ok && duUnsavedCount() && !await ask({ title: 'Leave without saving?', text: `Your latest fixes could not be saved: ${AS.err || 'no answer from the server'}.`, ok: 'Leave' })) return;
-    duFixes = JSON.parse(JSON.stringify(duSaved)); REVIEWED = new Set(REVIEWED_SAVED);
+    duFixes = JSON.parse(JSON.stringify(duSaved)); REVIEWED = new Set(REVIEWED_SAVED); LEFT = new Set(LEFT_SAVED);
     MINI.confirmed = JSON.parse(MINI.savedC || '{}'); MINI.rejected = new Set(MINI.savedR); MINI.undo = null;
     COMP.confirmed = JSON.parse(COMP.savedC || '{}'); COMP.rejected = new Set(COMP.savedR); COMP.undo = null;
     DERV.links = JSON.parse(DERV.saved || '{}'); DERV.rejected = new Set(DERV.savedR); DERV.undo = null;
@@ -1108,6 +1111,9 @@ let GLYPHS = [], GLYPH = {}, DU = {}, duFixes = {}, duSaved = {}, FILTER = 'all'
 let UPD = null;
 // the glyphs looked at and found right as they are ("Looks right"; saved with the fixes)
 let REVIEWED = new Set(), REVIEWED_SAVED = new Set();
+// glyphs left out (the fixes file's leftOut): not traced, not analysed, not published, not linked; hidden from the grid
+// but under the Left out filter; their fixes and links kept for when they are back (build.active)
+let LEFT = new Set(), LEFT_SAVED = new Set();
 let pollT = 0;
 function stopPolling() { clearTimeout(pollT); pollT = 0; }
 async function showFont(pid, fid) {
@@ -1205,7 +1211,8 @@ const AUTO_COMPUTE = new Set();                    // "project/font" just added 
 let UNITS = [], JR = {}, WAO = { joins: {}, together: [], apart: [] }, WAO_SAVED = null, WAO_INFO = {}, FTAB = 'glyphs', TEXTS = [];
 async function loadDuctus() {
   const d = await api(`/${enc(view.pid)}/fonts/${enc(view.fid)}/ductus`);
-  DU = Object.assign({}, d.glyphs, d.units); UNITS = Object.keys(d.units || {});
+  DU = Object.assign({}, d.aside, d.glyphs, d.units); UNITS = Object.keys(d.units || {});      // (aside: left out, analysed before)
+  LEFT = new Set(d.doc.leftOut || []); LEFT_SAVED = new Set(LEFT);
   duFixes = Object.assign({}, d.doc.ductus, d.doc.paths); duSaved = JSON.parse(JSON.stringify(duFixes));
   REVIEWED = new Set(d.doc.reviewed || []); REVIEWED_SAVED = new Set(REVIEWED);
   MINI.confirmed = Object.assign({}, d.doc.miniatures || {}); MINI.rejected = new Set(d.doc.notMiniatures || []);
@@ -1257,14 +1264,17 @@ const FILTERS = [
   ['hlcheck', 'Headline to check', g => hlDoubt(g.name), 'Letters of a headline script (Devanagari, Bengali, Gurmukhi…) whose headline was found only in part, or not at all, until marked Looks right: mark its lines with the Headline tool (L) in the workspace'],
   ['hlmarked', 'Headline marked ▔', g => !!HLM.marks[g.name], 'Letters whose headline lines were marked by hand'],
   ['selected', 'Selected', g => SEL.has(g.name), 'The letters selected (⌘ / Shift-click, or a group\'s Select letters in the Strokes tab)'],
+  ['leftout', 'Left out', g => LEFT.has(g.name), 'Glyphs left out: not traced, not analysed, not in the package (a page shows them when the pen gets there, unwritten). Pick one to bring it back'],
 ];
+// the Left out filter shows only those; every other filter (and count) leaves them out
+const inView = (id, g) => id === 'leftout' || !LEFT.has(g.name);
 function renderChips() {
   $('chips').innerHTML = FILTERS.map(([id, label, fn, tip]) => {
-    const n = catGlyphs().filter(g => (SCRIPT === 'all' || !INFO || (INFO.scripts[g.name] || []).includes(SCRIPT)) && fn(g)).length;
+    const n = catGlyphs().filter(g => (SCRIPT === 'all' || !INFO || (INFO.scripts[g.name] || []).includes(SCRIPT)) && inView(id, g) && fn(g)).length;
     if (!n && id !== 'all' && id !== FILTER) return '';
     return `<button class="chip${FILTER === id ? ' on' : ''}" data-f="${id}"${tip ? ` title="${esc(tip)}"` : ''}>${label}<span class="n">${n}</span></button>`;
   }).join('');
-  $('chips').querySelectorAll('.chip').forEach(b => b.onclick = () => { FILTER = b.dataset.f; renderChips(); renderGrid(); });
+  $('chips').querySelectorAll('.chip').forEach(b => b.onclick = () => { const lo = (FILTER === 'leftout') !== (b.dataset.f === 'leftout'); FILTER = b.dataset.f; if (lo) renderScripts(); renderChips(); renderGrid(); });
 }
 const chars = g => g.unicodes.map(cp => String.fromCodePoint(cp)).join(' ');
 // a glyph's character by its Unicode name, short (its script's name left out): TULU-TIGALARI LETTER GHA -> GHA,
@@ -1356,9 +1366,17 @@ function renderScripts() {
   const groups = INFO ? INFO.groups : [];
   box.hidden = groups.length < 2;
   if (box.hidden) return;
-  const inCat = new Set(catGlyphs().map(g => g.name)), count = k => GLYPHS.filter(g => inCat.has(g.name) && (INFO.scripts[g.name] || []).includes(k)).length;
-  box.innerHTML = '<span class="lab">Scripts</span>' + [['all', 'All', catGlyphs().length]].concat(groups.map(([k]) => [k, k, count(k)])).map(([k, label, n]) =>
-    `<button class="chip${SCRIPT === k ? ' on' : ''}" data-s="${esc(k)}"${SCRIPT_TIP[k] ? ` title="${esc(SCRIPT_TIP[k])}"` : ''}>${esc(label)}<span class="n">${n}</span></button>`).join('');
+  const lo = FILTER === 'leftout', inCat = new Set(catGlyphs().filter(g => lo === LEFT.has(g.name)).map(g => g.name));
+  const of = k => GLYPHS.filter(g => inCat.has(g.name) && (INFO.scripts[g.name] || []).includes(k)), count = k => of(k).length;
+  const these = SCRIPT !== 'all' ? of(SCRIPT).filter(g => lo || !g.empty).map(g => g.name) : [];
+  box.innerHTML = '<span class="lab">Scripts</span>' + [['all', 'All', inCat.size]].concat(groups.map(([k]) => [k, k, count(k)])).map(([k, label, n]) =>
+    `<button class="chip${SCRIPT === k ? ' on' : ''}" data-s="${esc(k)}"${SCRIPT_TIP[k] ? ` title="${esc(SCRIPT_TIP[k])}"` : ''}>${esc(label)}<span class="n">${n}</span></button>`).join('')
+    + (these.length ? `<button type="button" class="linkbtn lo" data-lo title="${lo ? 'Bring them back: traced, analysed and published again' : 'Not traced, not analysed, not in the package (undo, or bring them back from the Left out filter)'}">${lo ? 'Bring back' : 'Leave out'} all ${these.length}</button>` : '');
+  const lob = box.querySelector('[data-lo]');
+  if (lob) lob.onclick = async () => {
+    if (!lo && !await ask({ title: `Leave out ${plural(these.length, 'glyph')} of ${SCRIPT}?`, text: 'They will not be traced, analysed or published; their fixes and links are kept. Bring them back from the Left out filter, or undo.', ok: 'Leave out' })) return;
+    leaveOut(these, !lo);
+  };
   box.querySelectorAll('.chip').forEach(b => b.onclick = () => {
     SCRIPT = b.dataset.s;
     try { localStorage.setItem(`anulekha.script.${view.pid}/${view.fid}`, SCRIPT); } catch (e) { }
@@ -1413,7 +1431,7 @@ function cardSVG(g) {
 function cardHTML(g) {
   const fixed = isFixed(g.name), unsaved = JSON.stringify(duFixes[g.name] || null) !== JSON.stringify(duSaved[g.name] || null);
   const ops = ((duFixes[g.name] || {}).graph || []).length, sk = ops ? ` (${editsWord(ops)})` : '';
-  const badge = unsaved ? `<span class="badge unsaved" title="Fix not saved${sk}">✎${ops ? '⋔' : ''}•</span>` : fixed ? `<span class="badge fix" title="Hand-fixed${sk}">✎${ops ? '⋔' : ''}</span>`
+  const badge = LEFT.has(g.name) ? '' : unsaved ? `<span class="badge unsaved" title="Fix not saved${sk}">✎${ops ? '⋔' : ''}•</span>` : fixed ? `<span class="badge fix" title="Hand-fixed${sk}">✎${ops ? '⋔' : ''}</span>`
     : isReviewed(g.name) ? '<span class="badge rev" title="Reviewed: looks right">✓</span>'
     : duFollows(g.name) ? (DU[g.name].dv ? `<span class="badge rev" title="Derived: written as ${esc(DU[g.name].dv)}, then what is added${DU[g.name].fn ? ' (' + esc(DU[g.name].fn) + ')' : ''}">⊂${DU[g.name].fn ? '?' : ''}</span>`
       : DU[g.name].co ? `<span class="badge rev" title="A composite: written as ${esc(DU[g.name].fo)}, part by part${DU[g.name].fn ? ' (' + esc(DU[g.name].fn) + ')' : ''}">⊕${DU[g.name].fn ? '?' : ''}</span>`
@@ -1433,7 +1451,7 @@ function renderGrid() {
   $('gtools').hidden = false; $('catbar').hidden = false;
   const fn = FILTERS.find(f => f[0] === FILTER)[2];
   const inScript = g => SCRIPT === 'all' || !INFO || (INFO.scripts[g.name] || []).includes(SCRIPT);
-  let list = gridOrder(catGlyphs().filter(g => inScript(g) && fn(g) && matches(g)).map(g => g.name));
+  let list = gridOrder(catGlyphs().filter(g => inScript(g) && inView(FILTER, g) && fn(g) && matches(g)).map(g => g.name));
   // All scripts: in sections by each glyph's first script (in the order of the chips), each folding
   const sections = SCRIPT === 'all' && INFO && INFO.groups.length > 1, fold = sections ? folded() : new Set();
   const secs = [];
@@ -1459,7 +1477,7 @@ function renderGrid() {
   cards.forEach(n => {
     if (n && n.head) { head(n.head, n.n); return; }
     const g = GLYPH[n], c = document.createElement('div');
-    c.className = 'gcard' + (SEL.has(n) ? ' sel' : '') + (n === LETTER ? ' cur' : ''); c.tabIndex = 0; c.dataset.name = n; c.draggable = true;
+    c.className = 'gcard' + (SEL.has(n) ? ' sel' : '') + (n === LETTER ? ' cur' : '') + (LEFT.has(n) ? ' left' : ''); c.tabIndex = 0; c.dataset.name = n; c.draggable = true;
     c.title = `${n}${g.unicodes.length ? ' · ' + chars(g) + ' ' + uplus(g) : ''}${DU[n] ? '' : g.empty ? ' · empty' : view.computed ? ' · no pen path found' : ''}\nClick: this letter, at the side · double-click: the workspace`;
     c.innerHTML = cardHTML(g);
     c.onclick = e => cardClick(e, n);
@@ -1486,7 +1504,7 @@ function refreshCard(n) {
 function settledShow() {
   const b = $('settled');
   if (!b) return;
-  const all = GLYPHS.filter(g => DU[g.name] && !DU[g.name].pt), n = all.filter(g => isSettled(g.name)).length;
+  const all = GLYPHS.filter(g => DU[g.name] && !DU[g.name].pt && !LEFT.has(g.name)), n = all.filter(g => isSettled(g.name)).length;
   b.hidden = !all.length;
   if (!all.length) return;
   b.querySelector('.lab').textContent = `Settled ${n.toLocaleString()} / ${all.length.toLocaleString()}`;
@@ -3594,7 +3612,9 @@ function handKeep() {
 function renderLetter() {
   const body = $('lp-body');
   if (!body) return;
-  const many = SEL.size > 1 ? [...SEL].filter(x => DU[x] && GLYPH[x]) : [];
+  const sel = SEL.size > 1 ? [...SEL].filter(x => GLYPH[x] && (DU[x] || LEFT.has(x))) : [];
+  if (sel.length > 1 && sel.every(x => LEFT.has(x))) return renderLetterLeft(sel, body);
+  const many = sel.filter(x => DU[x] && !LEFT.has(x));
   if (many.length > 1) return renderLetterMany(many, body);
   const n = LETTER, tab = lpTab(), g = n && DU[n], gl = n && GLYPH[n];
   document.querySelectorAll('.lp-tabs button').forEach(b => { const on = b.dataset.t === tab; b.classList.toggle('on', on); b.setAttribute('aria-selected', String(on)); });
@@ -3610,7 +3630,12 @@ function renderLetter() {
   $('lp-name').innerHTML = g && g.pt ? unitLabelHTML(n) : lcn ? `${esc(lcn)} <small class="gname">${esc(n)}</small>` : esc(n);
   $('lp-chars').innerHTML = gl ? (gl.unicodes.length ? `<span class="ch">${esc(chars(gl))}</span>${esc(uplus(gl))}` : 'Not mapped to a character')
     : g && g.kd === 'syllable' ? 'A syllable written as one' : 'Written as one';
-  if (!g) { body.innerHTML = `<div class="note">${gl && gl.empty ? 'It is empty: nothing to write.' : view.computed ? 'No pen path was found for it.' : 'Compute the pen paths first.'}</div>`; return; }
+  if (gl && LEFT.has(n)) return renderLetterLeft([n], body);
+  if (!g) {
+    body.innerHTML = `<div class="note">${gl && gl.empty ? 'It is empty: nothing to write.' : view.computed ? 'No pen path was found for it.' : 'Compute the pen paths first.'}</div>${gl && !gl.empty ? leaveOutHTML() : ''}`;
+    leaveOutWire(body, [n]);
+    return;
+  }
   if (tab === 'path') return renderLetterPath(n, body);
   renderLetterHand(n, body, () => handPreview());
 }
@@ -3723,6 +3748,30 @@ function letterUnpaste() {
   if (Object.keys(L).length) HAND.draft.letters = L; else delete HAND.draft.letters;
   LCLIP.undo = null;
 }
+// ---- Leave out: glyphs not traced (LEFT; the server sets their entries aside and unlinks what is linked to them)
+const leaveOutHTML = () => `<div class="row" style="margin-top:10px"><button type="button" class="linkbtn" data-lo="out" title="Not traced, not analysed, not in the package (a page shows it when the pen gets there, unwritten); its fix and links kept. Bring it back from the Left out filter">Leave out of the tracing</button></div>`;
+function leaveOutWire(body, names) {
+  body.querySelectorAll('[data-lo]').forEach(b => b.onclick = () => leaveOut(names, b.dataset.lo === 'out'));
+}
+function leaveOut(names, out) {
+  const ch = names.filter(n => LEFT.has(n) !== out);
+  if (!ch.length) return;
+  ch.forEach(n => out ? LEFT.add(n) : LEFT.delete(n));
+  if (out) ch.forEach(n => SEL.delete(n));
+  const who = ch.length === 1 ? (charName(ch[0]) || ch[0]) : plural(ch.length, 'glyph');
+  updateSaveAll(); renderScripts(); renderChips(); renderGrid(); renderLetter();
+  lhMsg(null, out ? `${who} left out: not traced, not published. Undo (⌘Z), or bring ${ch.length === 1 ? 'it' : 'them'} back from the Left out filter.`
+    : `${who} back: traced and published again.`);
+}
+// the letters picked are left out: what that means, and Bring back
+function renderLetterLeft(names, body) {
+  document.querySelector('.lp-tabs').hidden = true; $('lp-open').disabled = !names.every(n => DU[n]);
+  if (names.length > 1) { $('lp-name').textContent = `${names.length} letters`; $('lp-chars').textContent = 'Selected on the grid'; }
+  const never = names.filter(n => !DU[n]).length;
+  body.innerHTML = `<div class="note">${names.length > 1 ? 'They are' : 'It is'} left out: not traced, not analysed, not in the package; a page shows ${names.length > 1 ? 'them' : 'it'} when the pen gets there, unwritten. ${names.length > 1 ? 'Their' : 'Its'} fixes and links are kept.${never ? ` ${never === names.length ? (names.length > 1 ? 'They were' : 'It was') : never + ' of them were'} never analysed: Compute after bringing ${never > 1 ? 'them' : 'it'} back.` : ''}</div>
+    <div class="row" style="margin-top:8px"><button type="button" class="btn" data-lo="back">Bring back${names.length > 1 ? ` (${names.length})` : ''}</button></div>`;
+  leaveOutWire(body, names);
+}
 // several letters selected on the grid (⌘ / Shift-click): one panel for all of them. Hand: their own
 // settings together (renderLetterHand with the list); Ductus: their drawings (a click plays one) and what
 // can be done to all at once (each guess list is a letter's own)
@@ -3741,7 +3790,9 @@ function renderLetterMany(names, body) {
       <button class="btn" data-a="revert" ${fixed.length ? '' : 'disabled'} title="Their fixes away: traced paths, guesses picked, split points, centreline edits, timed joins">Revert to Auto${fixed.length ? ` (${fixed.length})` : ''}</button>
       ${notRev.length ? `<button class="btn" data-a="rev" title="They look right: mark them reviewed">✓ Mark reviewed (${notRev.length})</button>` : '<button class="btn" data-a="unrev" title="No longer marked reviewed">Unmark reviewed</button>'}
       ${own.length ? `<button class="btn" data-a="follow" title="Miniatures or composites with a path of their own: drop it, so they follow their bigger glyph or their parts">Follow (${own.length})</button>` : ''}
+      <button class="btn" data-lo="out" title="Not traced, not analysed, not in the package; their fixes and links kept (bring them back from the Left out filter)">Leave out (${names.length})</button>
 </div>`;
+  leaveOutWire(body, names);
   body.querySelectorAll('.lp-many [data-n]').forEach(b => b.onclick = () => { HAND.preview = b.dataset.n; handPreview(true); renderLetterMany(names, body); });
   const act = a => body.querySelector(`[data-a="${a}"]`), done = msg => { updateSaveAll(); names.forEach(refreshCard); renderLetter(); handPreview(); lhMsg(null, msg); };
   if (act('rev')) act('rev').onclick = () => { notRev.forEach(x => REVIEWED.add(x)); duReviewTouched = true; done(`${plural(notRev.length, 'letter')} marked reviewed.`); };
@@ -3783,7 +3834,9 @@ function renderLetterPath(n, body) {
     <div id="lp-links">${DU[n].pt ? '' : linkLineHTML(n)}</div>
     <div class="gsize-row" id="lp-gsize">${gsizeHTML()}</div>
     <div id="lp-guesses" role="listbox" aria-label="Guesses" data-size="${GSIZE}"></div>
-    <div class="note">The ways to walk its centreline, cheapest first: the dot is where the pen starts, the arrow the way it goes, a dashed line an edge walked twice. To trace it yourself, split it or edit its centreline: the workspace.</div>`;
+    <div class="note">The ways to walk its centreline, cheapest first: the dot is where the pen starts, the arrow the way it goes, a dashed line an edge walked twice. To trace it yourself, split it or edit its centreline: the workspace.</div>
+    ${DU[n].pt ? '' : leaveOutHTML()}`;
+  leaveOutWire(body, [n]);
   linkWire($('lp-links'), n, {
     here: () => LETTER === n,
     open: x => setLetter(x),
@@ -5672,6 +5725,7 @@ function duUnsavedCount() {
   if (WAO_SAVED) ['joins', 'together', 'apart'].forEach(k => { if (JSON.stringify(WAO[k]) !== JSON.stringify(WAO_SAVED[k])) n++; });
   n += miniUnsaved() + compUnsaved() + dervUnsaved() + strkUnsaved() + hlmUnsaved();
   new Set([...REVIEWED, ...REVIEWED_SAVED]).forEach(k => { if (REVIEWED.has(k) !== REVIEWED_SAVED.has(k)) n++; });
+  new Set([...LEFT, ...LEFT_SAVED]).forEach(k => { if (LEFT.has(k) !== LEFT_SAVED.has(k)) n++; });
   return n;
 }
 // one undo / redo per glyph, for every change of its fix (a trace, a guess, a split, a skeleton edit,
@@ -5723,22 +5777,23 @@ function linkKeys(S) {                         // glyph -> its links as a string
   m.forEach((a, n) => m.set(n, a.sort().join('|')));
   return m;
 }
-function undoRebase() { UNDO.base = linksCopy(); UNDO.baseKeys = linkKeys(UNDO.base); UNDO.rev = new Set(REVIEWED); UNDO.pending = []; undoButtons(); }
+function undoRebase() { UNDO.base = linksCopy(); UNDO.baseKeys = linkKeys(UNDO.base); UNDO.rev = new Set(REVIEWED); UNDO.left = new Set(LEFT); UNDO.pending = []; undoButtons(); }
 function undoReset() { UNDO.u = []; UNDO.r = []; UNDO.busy = false; undoRebase(); }
 function undoTake() {
   if (UNDO.busy || !UNDO.base) return;
   const cur = linksCopy(), keys = linkKeys(cur), before = UNDO.baseKeys;
   const ln = [...new Set([...keys.keys(), ...before.keys()])].filter(n => keys.get(n) !== before.get(n));
   const on = [...REVIEWED].filter(n => !UNDO.rev.has(n)), off = [...UNDO.rev].filter(n => !REVIEWED.has(n));
+  const lin = [...LEFT].filter(n => !UNDO.left.has(n)), lout = [...UNDO.left].filter(n => !LEFT.has(n));
   // a glyph step that changed nothing yet (recorded, its change still on its way from the server, or left as it was)
   // waits for the next step
   const moved = ({ n, st }) => st.entry !== DU[n] || JSON.stringify(st.fix) !== JSON.stringify(duFixes[n] || null) || (st.link && ln.includes(n))
     || JSON.stringify(st.hl || null) !== JSON.stringify(HLM.marks[n] || null);
   const glyphs = UNDO.pending.filter(moved), wait = UNDO.pending.filter(x => !moved(x)).slice(-50);
-  if (!glyphs.length && !ln.length && !on.length && !off.length) return;
+  if (!glyphs.length && !ln.length && !on.length && !off.length && !lin.length && !lout.length) return;
   const fixedNow = [...new Set(glyphs.map(x => x.n))].filter(n => duFixes[n] && kinOf(n).length);
   if (fixedNow.length) setTimeout(() => kinOffer(fixedNow, fixedNow.length === 1 ? `${charName(fixedNow[0]) || fixedNow[0]} has a new path.` : `${fixedNow.length} letters have new paths.`), 0);
-  UNDO.u.push({ glyphs, links: ln.map(n => ({ n, before: linkStateIn(UNDO.base, n), after: linkStateIn(cur, n) })), on, off });
+  UNDO.u.push({ glyphs, links: ln.map(n => ({ n, before: linkStateIn(UNDO.base, n), after: linkStateIn(cur, n) })), on, off, lin, lout });
   if (UNDO.u.length > 200) UNDO.u.shift();
   UNDO.r = [];
   undoRebase(); UNDO.pending = wait;
@@ -5747,7 +5802,8 @@ function undoWhat(s) {                         // "path of GHA", "links of 158 l
   const kinds = [], names = new Set();
   const linkNames = new Set(s.links.map(x => x.n));
   if (s.glyphs.some(x => !linkNames.has(x.n))) kinds.push('path'); if (s.links.length) kinds.push(s.links.length > 1 ? 'links' : 'link'); if (s.on.length || s.off.length) kinds.push('Looks right');
-  s.glyphs.forEach(x => names.add(x.n)); s.links.forEach(x => names.add(x.n)); s.on.concat(s.off).forEach(n => names.add(n));
+  if ((s.lin || []).length) kinds.push('leaving out'); if ((s.lout || []).length) kinds.push('bringing back');
+  s.glyphs.forEach(x => names.add(x.n)); s.links.forEach(x => names.add(x.n)); s.on.concat(s.off, s.lin || [], s.lout || []).forEach(n => names.add(n));
   const ns = [...names], nm = n => charName(n) || n;
   return `${kinds.join(', ')} of ${ns.length > 3 ? ns.length + ' letters' : ns.map(nm).join(', ')}`;
 }
@@ -5761,7 +5817,7 @@ function undoButtons() {
 function undoShow(msg) {
   undoRebase(); UNDO.busy = false;
   duReviewTouched = true;
-  renderChips(); renderGrid(); if (LETTER) renderLetter(); handPreview(true);
+  renderScripts(); renderChips(); renderGrid(); if (LETTER) renderLetter(); handPreview(true);
   if (FTAB === 'comp') renderComps(); else if (FTAB === 'mini') renderMinis(); else if (FTAB === 'derv') renderDervs();
   if (duName && DU[duName]) { duDraw(); duInfo(); duUndoState(); }
   updateSaveAll();
@@ -5772,7 +5828,7 @@ function pageUndo() {
   const s = UNDO.u.pop();
   if (!s) { $('cmsg').textContent = 'Nothing to undo.'; $('cmsg').className = 'note'; return; }
   UNDO.busy = true;
-  const back = { glyphs: [], links: s.links, on: s.on, off: s.off };
+  const back = { glyphs: [], links: s.links, on: s.on, off: s.off, lin: s.lin, lout: s.lout };
   s.glyphs.slice().reverse().forEach(({ n, st }) => {
     const h = hist(n);
     if (h.u[h.u.length - 1] !== st) return;      // undone in the workspace since
@@ -5781,6 +5837,7 @@ function pageUndo() {
   });
   s.links.forEach(x => setLinkState(x.n, x.before));
   s.on.forEach(n => REVIEWED.delete(n)); s.off.forEach(n => REVIEWED.add(n));
+  (s.lin || []).forEach(n => LEFT.delete(n)); (s.lout || []).forEach(n => LEFT.add(n));
   UNDO.r.push(back);
   undoShow(`Undone: ${undoWhat(s)}.`);
 }
@@ -5789,7 +5846,7 @@ function pageRedo() {
   const s = UNDO.r.pop();
   if (!s) return;
   UNDO.busy = true;
-  const again = { glyphs: [], links: s.links, on: s.on, off: s.off };
+  const again = { glyphs: [], links: s.links, on: s.on, off: s.off, lin: s.lin, lout: s.lout };
   s.glyphs.forEach(({ n, st }) => {
     const h = hist(n);
     if (h.r[h.r.length - 1] !== st) return;
@@ -5798,6 +5855,7 @@ function pageRedo() {
   });
   s.links.forEach(x => setLinkState(x.n, x.after));
   s.on.forEach(n => REVIEWED.add(n)); s.off.forEach(n => REVIEWED.delete(n));
+  (s.lin || []).forEach(n => LEFT.add(n)); (s.lout || []).forEach(n => LEFT.delete(n));
   UNDO.u.push(again);
   undoShow(`Redone: ${undoWhat(s)}.`);
 }
@@ -6725,7 +6783,7 @@ const AS = { t: 0, busy: null, err: null, own: [], kept: new Set(), followed: 0 
 function savePayload() {
   const ductus = {}, paths = {};
   Object.entries(duFixes).forEach(([k, v]) => { ((DU[k] && DU[k].kd === 'syllable') || (!GLYPH[k] && !DU[k]) ? paths : ductus)[k] = v; });
-  return { ductus, paths, joins: WAO.joins, together: WAO.together, apart: WAO.apart, reviewed: [...REVIEWED],
+  return { ductus, paths, joins: WAO.joins, together: WAO.together, apart: WAO.apart, reviewed: [...REVIEWED], leftOut: [...LEFT],
            miniatures: MINI.confirmed, notMiniatures: [...MINI.rejected], composites: COMP.confirmed, notComposites: [...COMP.rejected], derived: DERV.links, notDerived: [...DERV.rejected], strokes: STRK.doc, headline: HLM.marks };
 }
 function autoSave() {
@@ -6752,7 +6810,7 @@ async function duSave(status) {
       if (view !== v) return false;
       duSaved = JSON.parse(JSON.stringify(sentFixes));
       WAO_SAVED = JSON.parse(JSON.stringify({ joins: sent.joins, together: sent.together, apart: sent.apart }));
-      REVIEWED_SAVED = new Set(sent.reviewed); MINI.savedC = JSON.stringify(sent.miniatures); MINI.savedR = new Set(sent.notMiniatures);
+      REVIEWED_SAVED = new Set(sent.reviewed); LEFT_SAVED = new Set(sent.leftOut); MINI.savedC = JSON.stringify(sent.miniatures); MINI.savedR = new Set(sent.notMiniatures);
       COMP.savedC = JSON.stringify(sent.composites); COMP.savedR = new Set(sent.notComposites); DERV.saved = JSON.stringify(sent.derived); DERV.savedR = new Set(sent.notDerived);
       STRK.saved = JSON.stringify(sent.strokes); HLM.saved = JSON.stringify(sent.headline);
       if (changed.length && (Object.keys(STRK.data).length || STRK.oddLv != null)) { STRK.stale = true; loadStrokeOdd(true); if (FTAB === 'strk') renderStrokes(); }
@@ -6773,6 +6831,7 @@ async function duSave(status) {
       if (FTAB === 'comp') renderComps();
       if (FTAB === 'derv') renderDervs();
       renderChips();
+      if ((r.missing || []).length) { $('cmsg').textContent = `${r.missing.length === 1 ? r.missing[0] + ' is' : r.missing.length + ' glyphs are'} back but never analysed: Compute to find ${r.missing.length === 1 ? 'its pen path' : 'their pen paths'}.`; $('cmsg').className = 'note'; }
       if (r.needsCompute) { $('cmsg').textContent = 'What is written as one changed: Compute to rebuild it.'; $('cmsg').className = 'note'; waoMsg('Saved. Compute to rebuild what is written as one.'); }
       if (status) { status.textContent = 'Saved.'; status.className = (status.className.includes('du-note') ? 'du-note' : 'note') + ' good'; }
       return true;

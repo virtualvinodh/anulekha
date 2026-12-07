@@ -675,6 +675,20 @@ font's ductus.json and fixes); `set_profile` refuses its own project and a font 
 reaches this one at its next Compute or refinalize (not live). Editor: `isFontModel`, `modelParts`, `modelName`, the
 Another font button with a project select and "checked letters only" (`HAB.projects` from GET /api/projects), "as
 model" on guesses.
+**Left out** (2026-12-07; the owner: "is there a way to remove glyphs from the tracing and analysis", then "do it"):
+fixes SECTION `leftOut` [glyph] (check_doc, sorted; History's versions count `leftOutDiffer`). build: `active(doc)` (links
+involving a glyph left out dropped, used by compute and refinalize_in), `linked_to(doc, names)`; compute: left-out glyphs
+not analysed, a cached analysis made into an entry in ductus.json's `setAside` (not `glyphs`, so packages, finders,
+strokes, units, headline band never see them); `refinalize(..., leave=(out, back))` moves entries first (one back with
+none stays missing). Server apply_doc: out / back from old vs new, refinalizes `linked_to` both docs, reply `missing`
+(back, never analysed); GET ductus sends `aside` (the editor's DU holds them); the derived / miniatures / composites
+replies drop found entries involving them (their caches, keyed by Compute's cache, are not redone: a glyph brought back
+is looked for at the next Compute that analyses something). Editor: `LEFT` / `LEFT_SAVED`, FILTER `leftout`, `inView`
+(every other filter and count without them), `.gcard.left` (dimmed, no badge), renderScripts' counts per view and
+**Leave out all n / Bring back all n** (`[data-lo]`, ask first), the letter panel (`leaveOutHTML`, `leaveOutWire`,
+`leaveOut(names, out)`, `renderLetterLeft`; Leave out (n) in renderLetterMany), page undo steps `lin` / `lout`,
+duUnsavedCount, savePayload `leftOut`, settledShow skips them. A page: no pen path, the letter fades in (writer reveal's
+`!pl.strokes`).
 **The headline** (2026-12-07; the owner: Devanagari's headstroke "written at a word level?", then "a mark as headline for the
 tricky bits", then "do it", with "before the word" too). `headline.py`: `band(entries, scripts)` from the letters of a
 headline script (HEAD: Devanagari, Bengali, Gurmukhi, Tirhuta, Syloti Nagri, Takri, Dogra, Sharada, Nandinagari, Siddham;

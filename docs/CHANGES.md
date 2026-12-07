@@ -4,6 +4,23 @@ Changes to how Anulekha behaves: what changed, why, how, and what was measured. 
 Pages carry their own copy of the library (`writer.js`, `elements.js`), so a page gets a change only
 when it is rebuilt or its copy replaced.
 
+## 2026-12-07 · Glyphs left out of the tracing
+
+- **What**: a glyph can be left out: not analysed, not traced, not published, not linked. In the letter panel **Leave
+  out of the tracing** (or **Leave out (n)** for a selection); beside the Scripts chips **Leave out all n** of the script
+  picked (Internal, say: glyphs no character reaches). The grid hides them; the filter **Left out** shows them, dimmed,
+  with **Bring back**. Undo covers it. Why: the owner asked for a way to remove glyphs from the tracing and analysis.
+- **How**: the fixes file's `leftOut` list. Compute skips them (an analysis already cached is kept, set aside in
+  ductus.json's `setAside`), so they are not in ductus.json's glyphs, the package, the link finders or the stroke
+  inventory; links involving them are ignored while they are out (`build.active`) and kept in the file. A save moves
+  entries between glyphs and setAside and writes the glyphs linked to them again (a miniature of a glyph left out writes
+  its own guess; back, it follows again). Brought back with no analysis: the editor says to Compute. On a page such a
+  letter fades in, unwritten (as any glyph without a pen path).
+- **Checked**: banner copy (leave out, package without them, Compute with them out, back: the same content as a fresh
+  Compute; a derived link unlinked and linked again), ITF Devanagari in the browser (one letter, undo, Internal's 50 at
+  once, the Left out view, one and all back, the package's count; no console errors). Nothing left out: Ikshu and the
+  banner byte-identical.
+
 ## 2026-12-07 · The grid draws freehand hands again by default
 
 - **What**: with a Freehand hand in the Handwriting panel, the grid's cards show the letters as that hand draws them
