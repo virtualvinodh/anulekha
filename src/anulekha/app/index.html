@@ -364,6 +364,16 @@
   .embed-opts { display: flex; flex-wrap: wrap; gap: 10px 18px; font-size: 0.85rem; }
   .embed-opts label { display: inline-flex; align-items: center; gap: 6px; }
   body:not(.adv) .adv-only { display: none !important; }
+  #kin-bar { position: fixed; left: 50%; bottom: 18px; transform: translateX(-50%); z-index: 50; max-width: min(720px, 94vw); padding: 12px 16px;
+    background: var(--card); color: var(--ink); border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 10px 34px rgba(0,0,0,0.22); font-size: 0.86rem; }
+  #kin-bar[hidden] { display: none; } #kin-bar .kin-list { display: flex; flex-wrap: wrap; gap: 4px 12px; margin: 8px 0; }
+  #kin-bar .kin-list .ch { font-family: var(--projfont, inherit); font-size: 1.2rem; } #kin-bar .kin-btns { display: flex; gap: 8px; }
+  .settled { display: inline-flex; flex-direction: column; gap: 3px; align-items: stretch; padding: 4px 10px; border: 1px solid var(--line); border-radius: 8px;
+    background: transparent; color: var(--ink); font: inherit; font-size: 0.78rem; cursor: pointer; font-variant-numeric: tabular-nums; }
+  .settled.on { border-color: var(--ink); } .settled .bar { height: 3px; border-radius: 2px; background: var(--line); overflow: hidden; }
+  .settled .bar i { display: block; height: 100%; background: var(--ink); }
+  .undo-pair { display: inline-flex; gap: 0; } .undo-pair .btn:first-child { border-top-right-radius: 0; border-bottom-right-radius: 0; }
+  .undo-pair .btn + .btn { border-top-left-radius: 0; border-bottom-left-radius: 0; margin-left: -1px; } .undo-pair .btn:disabled { opacity: 0.45; }
   .embed-pub { font-size: 0.85rem; margin: 10px 0 0; } .embed-pub label { display: inline-flex; align-items: center; gap: 4px; margin: 2px 12px 2px 0; }
   #q { font-family: system-ui, -apple-system, sans-serif, var(--projfont, sans-serif); }
   #embed-snippet { margin: 6px 0; padding: 10px 12px; background: var(--paper); border: 1px solid var(--line); border-radius: 8px; font: 0.74rem/1.45 ui-monospace, Menlo, monospace, var(--projfont, monospace);
@@ -509,6 +519,19 @@
   .ws-foot button { width: 100%; padding: 8px; border-radius: 8px; border: 1px solid var(--accent); background: var(--accent); color: var(--accent-ink); font: inherit; font-weight: 600; cursor: pointer; }
   .ws-foot button:disabled { background: var(--paper); color: var(--dim); border-color: var(--line); cursor: default; font-weight: 500; }
   :is(#du-guesses, #lp-guesses) { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-top: 6px; }
+  :is(#du-guesses, #lp-guesses)[data-size="2"] { grid-template-columns: repeat(2, 1fr); }
+  :is(#du-guesses, #lp-guesses)[data-size="3"] { grid-template-columns: 1fr; }
+  :is(#du-guesses, #lp-guesses, .cmp-grid) .gd { font-size: 0.68rem; line-height: 1.3; color: var(--dim); padding: 1px 3px 1px; }
+  .gsize-row { display: flex; align-items: center; gap: 10px; margin-top: 6px; font-size: 0.75rem; }
+  .gsz { display: inline-flex; } .gsz button { all: unset; cursor: pointer; padding: 1px 7px; border: 1px solid var(--line); font-size: 0.7rem; color: var(--dim); }
+  .gsz button + button { border-left: none; } .gsz button:first-child { border-radius: 6px 0 0 6px; } .gsz button:last-child { border-radius: 0 6px 6px 0; }
+  .gsz button[aria-pressed="true"] { background: var(--ink); color: var(--paper); border-color: var(--ink); }
+  #du-compare { position: absolute; inset: 0; z-index: 5; overflow: auto; background: var(--paper); padding: 14px 18px; }
+  #du-compare[hidden] { display: none; } #du-compare .cmp-head { display: flex; gap: 12px; align-items: center; margin-bottom: 10px; } #du-compare .cmp-head .btn { margin-left: auto; }
+  .cmp-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 10px; }
+  .cmp-grid button { all: unset; box-sizing: border-box; cursor: pointer; border: 1px solid var(--line); border-radius: 10px; padding: 6px; background: var(--card); display: flex; flex-direction: column; }
+  .cmp-grid button:hover, .cmp-grid button:focus-visible { border-color: var(--ink); } .cmp-grid button[aria-pressed="true"] { border: 2px solid var(--ink); padding: 5px; }
+  .cmp-grid svg { width: 100%; aspect-ratio: 1; } .cmp-grid .gl { display: flex; justify-content: space-between; font-size: 0.8rem; padding: 2px 3px 0; color: var(--dim); } .cmp-grid .gl b { color: var(--ink); }
   :is(#du-guesses, #lp-guesses) button { all: unset; box-sizing: border-box; cursor: pointer; border: 1px solid var(--line); border-radius: 8px; padding: 4px 4px 3px; background: var(--paper); display: flex; flex-direction: column; align-items: stretch; }
   :is(#du-guesses, #lp-guesses) button:hover, :is(#du-guesses, #lp-guesses) button:focus-visible { border-color: var(--ink); }
   :is(#du-guesses, #lp-guesses) button[aria-selected="true"] { border: 2px solid var(--ink); padding: 3px 3px 2px; }
@@ -598,11 +621,12 @@
       <span class="ws-sep"></span>
       <button type="button" class="wsb" id="du-play" title="Play (Space)">▶ Play</button><span class="pspeed" title="Playback speed"></span>
       <span class="ws-sep"></span>
-      <button type="button" class="wsb" id="du-undo" title="Undo (⌘Z)" aria-label="Undo">↶</button><button type="button" class="wsb" id="du-redo" title="Redo (⇧⌘Z)" aria-label="Redo">↷</button>
+      <button type="button" class="wsb" id="du-undo" title="Undo this letter's last change (⌘Z)">↶ Undo</button><button type="button" class="wsb" id="du-redo" title="Redo (⇧⌘Z)">↷ Redo</button>
       <span class="ws-sep"></span>
       <span class="ws-popwrap"><button type="button" class="wsb" id="du-view" aria-haspopup="true" aria-expanded="false">View ▾</button>
         <div class="ws-pop" id="du-view-pop" hidden>
           <label><input type="checkbox" id="du-adv"> Advanced: costs, ids, speeds</label>
+          <label title="Freehand: the letter as the hand draws it, under the centreline"><input type="checkbox" id="du-form-on" checked> Hand form at rest</label>
           <label class="adv-only"><input type="checkbox" id="du-edges"> Edge ids <kbd>E</kbd></label>
           <label class="adv-only"><input type="checkbox" id="du-nodes"> Node ids <kbd>N</kbd></label>
           <label><input type="checkbox" id="du-speed-on"> Speed profile, joins' timing <kbd>P</kbd></label>
@@ -648,6 +672,7 @@
     <div id="du-canvas-wrap" tabindex="-1">
       <button type="button" id="du-skel-banner" hidden title="Back to Trace (Esc)"></button>
       <svg id="du-svg" role="img" aria-label="The glyph and its pen path"></svg>
+      <div id="du-compare" hidden></div>
       <div id="du-status" class="du-note" aria-live="polite"></div>
       <div id="du-speed" hidden><div id="du-join" hidden></div><svg id="du-speed-svg" role="img" aria-label="The pen's speed over time"></svg><div class="du-note" id="du-speed-note"></div></div>
     </div>
@@ -655,6 +680,7 @@
       <div class="ws-head"><h3 id="du-name"></h3><div id="du-chars"></div><div id="du-fix-state"></div><div id="du-mini"></div></div>
       <div id="du-tab-ductus"><div class="lab ws-sec">Ductus</div>
       <div>
+        <div class="gsize-row" id="du-gsize"></div>
         <div id="du-guesses" role="listbox" aria-label="Guesses"></div>
         <div class="du-row"><button type="button" id="du-preview" title="Rank this glyph with the Writing habits (beside Compute) as they are now, without applying them">Rank with the panel's settings</button></div>
         <div id="du-preview-box" hidden>
@@ -757,16 +783,28 @@ function closeMenus() {
   document.querySelectorAll('[aria-expanded="true"]').forEach(b => b.setAttribute('aria-expanded', 'false'));
 }
 document.addEventListener('mousedown', e => { if (!e.target.closest('.menu, .menuwrap')) closeMenus(); });
-const REVIEW_FLAGS = ['close call', 'closed loop (start guessed)'];
+const REVIEW_FLAGS = ['close call', 'closed loop (start guessed)', 'not as taught'];
 // the analysis's flags in plain words (the flags themselves stay as they are: filters and the files use them)
 const FLAG_WORDS = { 'close call': 'two ways almost equally good', 'crossing merged': 'two lines joined where they cross',
   'closed loop (start guessed)': 'a closed loop: where it starts is a guess', 'retrace': 'a line written twice',
   'pen lift between parts': 'the pen lifts between its parts', 'build order not kept': 'parts not in their usual order',
-  'not all joined': 'not all joined' };
+  'not all joined': 'not all joined', 'not as taught': 'not written as it is taught: no way of writing it came close' };
 const flagWords = f => FLAG_WORDS[f] || f;
 const editsWord = n => `centreline edited${n > 1 ? ` (${n})` : ''}`;
 // a guess's cost, in words unless Advanced is on: the cheapest is best; within the habits' "close" of it, almost as good
-const costWord = (i, c, c0) => GOPT.advanced ? fmt(c, 3) : i === 0 ? 'best' : c - c0 < ((HAB.saved && HAB.saved.close) || 0.03) ? 'as good' : 'worse';
+// (a guess is [cost, path, extra travel, turning, direction, model]: the letter as taught comes first, with the model's name;
+// one made for it, not found by the search, has no cost)
+const TAUGHT_NAMES = { ball: 'ball-and-stick', continuous: 'continuous print' };
+const costIdx = k => k.findIndex(c => c[0] != null && !c[5]);
+const costWord = (i, c, k) => c[5] ? 'as taught' : GOPT.advanced ? fmt(c[0], 3) : i === costIdx(k) ? 'best'
+  : c[0] - k[costIdx(k)][0] < ((HAB.saved && HAB.saved.close) || 0.03) ? 'as good' : 'worse';
+// a guess's tooltip
+function guessTitle(i, c, k) {
+  const w = costWord(i, c, k);
+  const head = `Guess #${i + 1}${i ? '' : ' (automatic)'}`;
+  if (c[5]) return `${head}: the letter as it is taught (${TAUGHT_NAMES[c[5]] || c[5]}, chosen in Writing habits)` + (c[0] == null ? '' : `; extra travel ${fmt(c[2], 3)} · turning ${Math.round(c[3])}° · direction ${fmt(c[4], 3)}`);
+  return `${head}${GOPT.advanced ? '' : ` (${w === 'best' ? 'the best' : w === 'as good' ? 'almost as good as the best' : 'worse than the best'} by the cost)`}: extra travel ${fmt(c[2], 3)} · turning ${Math.round(c[3])}° · direction ${fmt(c[4], 3)}`;
+}
 
 // ---------------------------------------------------------------- routing: #/  #/p/ID  #/p/ID/f/FONT
 let view = {}, lastHash = location.hash;
@@ -1041,10 +1079,10 @@ async function showFont(pid, fid) {
       <div id="progress" hidden><div class="bar"><i></i></div><span class="note" id="ptext"></span><button class="btn" id="pcancel">Cancel</button></div>
       <span class="note" id="cmsg"></span>
       <span style="flex:1"></span>
-      <span class="note as-note" id="as-note" hidden></span><button class="btn" id="saveall" hidden></button><button class="btn" id="upd-open" title="A new version of this font (more glyphs, improved ones): its file replaces this one; Compute redoes only what changed and carries your fixes over to the changed letters">Update font…</button><input type="file" id="upd-pick" accept=".ttf,.otf,.zip" hidden><button class="btn" id="hist-open" title="Earlier versions of this font's fixes, kept by the project: restore one">History…</button>
+      <span class="note as-note" id="as-note" hidden></span><button class="settled" id="settled" type="button" hidden><span class="lab"></span><span class="bar"><i></i></span></button><span class="undo-pair"><button class="btn" id="g-undo" disabled>↶ Undo</button><button class="btn" id="g-redo" disabled>↷ Redo</button></span><button class="btn" id="saveall" hidden></button><button class="btn" id="upd-open" title="A new version of this font (more glyphs, improved ones): its file replaces this one; Compute redoes only what changed and carries your fixes over to the changed letters">Update font…</button><input type="file" id="upd-pick" accept=".ttf,.otf,.zip" hidden><button class="btn" id="hist-open" title="Earlier versions of this font's fixes, kept by the project: restore one">History…</button>
       <a class="btn" id="try-font" target="_blank" rel="noopener" title="A sample page: type text and watch this font written, as a page would show it (saved fixes and hands)">Try it ↗</a>
       <a class="btn" id="teach-font" target="_blank" rel="noopener" title="A copybook: each letter large, its strokes numbered, written slowly or one stroke at a time (saved fixes and hands)">Teach ↗</a>
-      <a class="btn" id="export-pkg" title="One file for web pages: this font, its pen paths and the project's hands">Export package</a>
+      <button class="btn" id="export-pkg" title="One file for web pages: this font, its pen paths and the project's hands (what is saved; changes are saved first)">Export package</button>
       <button class="btn" id="embed-open" type="button" title="A page that writes this font, ready to upload, and the snippet for a page of your own">Put on a site…</button>
     </div>
     <div class="ftabs" id="ftabs"></div>
@@ -1087,12 +1125,13 @@ async function showFont(pid, fid) {
   $('compute-more').onclick = () => togglePop($('compute-more'), $('rank-pop'));
   $('try-font').href = `/try?project=${enc(pid)}&font=${enc(fid)}`;
   $('teach-font').href = `/teach?project=${enc(pid)}&font=${enc(fid)}`;
-  $('export-pkg').href = `/api/projects/${enc(pid)}/fonts/${enc(fid)}/package`;
-  $('export-pkg').setAttribute('download', `${fid}.anulekha`);
+  $('export-pkg').onclick = () => exportPackage(pid, fid);
   $('embed-open').onclick = openEmbed;
   $('pcancel').onclick = () => api(`/${enc(pid)}/fonts/${enc(fid)}/compute`, { method: 'DELETE' });
   $('saveall').onclick = () => { AS.err = null; duSave(); };
   $('hist-open').onclick = openHistory;
+  $('g-undo').onclick = pageUndo; $('g-redo').onclick = pageRedo;
+  $('settled').onclick = () => { FILTER = FILTER === 'unsettled' ? 'all' : 'unsettled'; if (FTAB !== 'glyphs') { FTAB = 'glyphs'; renderTabs(); } if ($('win').classList.contains('open')) closeWin(); renderChips(); renderGrid(); };
   $('upd-open').onclick = () => $('upd-pick').click();
   $('upd-pick').onchange = () => { const file = $('upd-pick').files[0]; $('upd-pick').value = ''; updateFont(file); };
   let cz = 1.3;
@@ -1132,6 +1171,8 @@ async function loadDuctus() {
   WAO = { joins: d.doc.joins || {}, together: d.doc.together || [], apart: d.doc.apart || [] }; WAO_SAVED = JSON.parse(JSON.stringify(WAO));
   JR = d.joinReport || {}; WAO_INFO = { skipped: d.unitsSkipped || {}, problems: d.unitsProblems || [], note: d.unitsNote };
   view.computed = d.computed;
+  Object.keys(HIST).forEach(k => delete HIST[k]); undoReset(); KIN.of = null; KIN.offered = new Set();
+  setTimeout(() => { if (view.kind === 'font') kinAtOpen(); }, 1200);
   try { TEXTS = await api(`/${enc(view.pid)}/texts`); } catch (e) { TEXTS = []; }
 }
 // the font itself, to show syllables (a UFO: its compiled copy, made when Written as one is computed)
@@ -1147,11 +1188,15 @@ async function loadFontFace() {
 const isCheck = n => DU[n] && (DU[n].f || []).some(f => REVIEW_FLAGS.includes(f));
 const isFixed = n => !!duFixes[n];
 const isReviewed = n => REVIEWED.has(n);
+// settled: someone has looked at it and it is right as it is: marked Looks right, fixed by hand, or linked (miniature,
+// composite, derived) and written so without a problem
+const isSettled = n => !!DU[n] && !DU[n].pt && (isReviewed(n) || isFixed(n) || (!!linked(n) && !!duFollows(n) && !DU[n].fn));
 const FILTERS = [
   ['all', 'All', g => true],
   ['path', 'With a pen path', g => !!DU[g.name]],
   ['check', 'Worth a look ?', g => isCheck(g.name), 'Letters whose guess may be wrong (two ways almost equally good, or a loop whose start is a guess), whether looked at or not'],
   ['todo', 'Still to look at', g => isCheck(g.name) && !isReviewed(g.name) && !isFixed(g.name), 'Worth a look, and not yet marked ✓ Looks right or fixed: what is left to do'],
+  ['unsettled', 'Not settled', g => !!DU[g.name] && !isSettled(g.name), 'Letters with a pen path that nobody has settled yet: not marked Looks right, not fixed, not linked'],
   ['reviewed', 'Reviewed ✓', g => isReviewed(g.name)],
   ['fixed', 'Hand-fixed ✎', g => isFixed(g.name)],
   ['nopath', 'No pen path', g => !g.empty && !DU[g.name]],
@@ -1383,7 +1428,19 @@ function refreshCard(n) {
   if (c) c.innerHTML = GLYPH[n] ? cardHTML(GLYPH[n]) : unitCardHTML(n);
   if (c && HF.mode && HF.seen.has(n)) hfWant(n);   // drawn again, in view
 }
+function settledShow() {
+  const b = $('settled');
+  if (!b) return;
+  const all = GLYPHS.filter(g => DU[g.name] && !DU[g.name].pt), n = all.filter(g => isSettled(g.name)).length;
+  b.hidden = !all.length;
+  if (!all.length) return;
+  b.querySelector('.lab').textContent = `Settled ${n.toLocaleString()} / ${all.length.toLocaleString()}`;
+  b.querySelector('i').style.width = (100 * n / all.length).toFixed(1) + '%';
+  b.title = `${n} of ${all.length} letters are marked Looks right, fixed by hand, or linked without a problem. Click: the ${all.length - n} not settled yet`;
+  b.classList.toggle('on', FILTER === 'unsettled');
+}
 function updateSaveAll() {
+  undoTake(); settledShow();
   miniWatch();
   autoSave();
 }
@@ -2119,6 +2176,65 @@ function dervProp(f) {
   if (b === f.base && f.nowPath && JSON.stringify([f.nowPath, f.basePath]) === sig) return f;
   return fr && fr.sig === sig ? fr : null;
 }
+// ---- accented letters follow their base: after a change to a letter's path (or on opening the font, for letters fixed
+// before), its accented forms (É È Ê Ë from E: the characters that decompose to it, NFD) not linked yet are offered in a
+// bar: written as it, then the accent (a derived link; own paths only when ticked). One undo step; Not now (this session),
+// Never (marked Not derived, as in the Derived tab)
+const KIN = { of: null, font: null, offered: new Set(), bar: null };
+function kinOf(n) {
+  if (KIN.font !== view.pid + '/' + view.fid || !KIN.of) {
+    const byCp = new Map(); GLYPHS.forEach(g => g.unicodes.forEach(cp => { if (!byCp.has(cp)) byCp.set(cp, g.name); }));
+    KIN.of = new Map(); KIN.font = view.pid + '/' + view.fid;
+    GLYPHS.forEach(g => {
+      if (g.unicodes.length !== 1) return;
+      const d = [...String.fromCodePoint(g.unicodes[0]).normalize('NFD')];
+      if (d.length < 2) return;
+      const b = byCp.get(d[0].codePointAt(0));
+      if (!b || b === g.name) return;
+      (KIN.of.get(b) || KIN.of.set(b, []).get(b)).push(g.name);
+    });
+  }
+  return KIN.of.get(n) || [];
+}
+// the accented forms of these letters worth offering: with a pen path, not derived from it already, not turned down
+const kinOpen = bases => bases.flatMap(b => kinOf(b).filter(k => DU[k] && !DU[k].pt && DERV.links[k] !== b && !DERV.rejected.has(k)).map(k => [k, b]));
+function kinOffer(bases, why) {
+  bases = bases.filter(b => !KIN.offered.has(b));
+  const pairs = kinOpen(bases);
+  if (!pairs.length) return;
+  bases.forEach(b => KIN.offered.add(b));
+  let bar = $('kin-bar');
+  if (!bar) { bar = document.createElement('div'); bar.id = 'kin-bar'; bar.setAttribute('role', 'status'); document.body.appendChild(bar); }
+  const nm = n => (GLYPH[n] && GLYPH[n].unicodes.length ? String.fromCodePoint(GLYPH[n].unicodes[0]) : n);
+  const bs = [...new Set(pairs.map(p => p[1]))], own = k => !!duFixes[k] || !!MINI.confirmed[k] || !!COMP.confirmed[k];
+  bar.innerHTML = `<div class="kin-text">${esc(why)} ${bs.length === 1 ? `Write its accented forms as ${esc(nm(bs[0]))}, then the accent?` : 'Write their accented forms as them, then the accent?'}</div>
+    <div class="kin-list">${pairs.map(([k, b]) => `<label title="${esc(k)} ← ${esc(b)}${own(k) ? (duFixes[k] ? ': it has a path of its own, which this replaces' : ': linked otherwise now, which this replaces') : ''}"><input type="checkbox" data-k="${esc(k)}" data-b="${esc(b)}"${own(k) ? '' : ' checked'}> <span class="ch">${esc(nm(k))}</span>${own(k) ? '<small> (own)</small>' : ''}</label>`).join('')}</div>
+    <div class="kin-btns"><button type="button" class="btn primary" data-a="yes">Apply</button><button type="button" class="btn" data-a="later">Not now</button><button type="button" class="btn" data-a="never" title="Mark them Not derived (the Derived tab), so they are not offered again">Never</button></div>`;
+  bar.hidden = false;
+  const close = () => { bar.hidden = true; };
+  bar.querySelector('[data-a="later"]').onclick = close;
+  bar.querySelector('[data-a="never"]').onclick = () => { pairs.forEach(([k]) => { if (!DERV.links[k]) DERV.rejected.add(k); }); close(); updateSaveAll(); if (FTAB === 'derv') renderDervs(); };
+  bar.querySelector('[data-a="yes"]').onclick = () => {
+    const picked = [...bar.querySelectorAll('input:checked')].map(i => [i.dataset.k, i.dataset.b]);
+    close();
+    if (!picked.length) return;
+    picked.forEach(([k, b]) => { duRecord(k, true); delete duFixes[k]; delete DERV.links[k]; dervSet({ glyph: k, base: b }, 'yes'); refreshCard(k); });
+    updateSaveAll();
+    if (FTAB === 'derv') renderDervs();
+    if (LETTER) renderLetter();
+    $('cmsg').className = 'note good';
+    $('cmsg').textContent = `${plural(picked.length, 'letter')} now written as ${picked.length === 1 ? picked[0][1] : 'their base'}, then the accent (Undo takes ${picked.length === 1 ? 'it' : 'them all'} back).`;
+  };
+}
+// on opening a font: letters fixed before whose accented forms are not linked (once per font in this browser tab)
+function kinAtOpen() {
+  const key = 'anulekha.kinAsked.' + view.pid + '/' + view.fid;
+  try { if (sessionStorage.getItem(key)) return; } catch (e) { }
+  const bases = Object.keys(duFixes).filter(n => kinOf(n).length);
+  if (!kinOpen(bases).length) return;
+  try { sessionStorage.setItem(key, '1'); } catch (e) { }
+  kinOffer(bases, bases.length === 1 ? `${charName(bases[0]) || bases[0]} has a path of its own.` : `${bases.length} letters have paths of their own.`);
+}
 function dervSet(f, st) {
   const g = f.glyph, b = dervBase(f);
   delete DERV.links[g]; DERV.rejected.delete(g);
@@ -2194,7 +2310,7 @@ function renderDervs() {
   const keep = what => { DERV.undo = linksNow(what); };
   if ($('derv-all')) $('derv-all').onclick = () => { keep(`Confirm ${take.length}`); take.forEach(f => dervSet(f, 'yes')); renderDervs(); updateSaveAll(); };
   if ($('derv-none')) $('derv-none').onclick = () => { keep(`Unconfirm all ${cnt.yes}`); list.filter(f => dervState(f.glyph) === 'yes').forEach(f => dervSet(f, 'todo')); renderDervs(); updateSaveAll(); };
-  if ($('derv-undo')) $('derv-undo').onclick = () => { linksBack(DERV.undo); DERV.undo = null; renderDervs(); updateSaveAll(); };
+  if ($('derv-undo')) $('derv-undo').onclick = () => { DERV.undo = null; pageUndo(); };
   if ($('derv-same')) $('derv-same').onclick = () => { DERV.hideSame = !DERV.hideSame; renderDervs(); };
   if ($('derv-more')) $('derv-more').onclick = () => { DERV.limit = (DERV.limit || 60) + 60; renderDervs(); };
   box.querySelectorAll('.mrow').forEach(row => {
@@ -2250,7 +2366,7 @@ function renderComps() {
   const keep = what => { COMP.undo = linksNow(what); };
   if ($('comp-all')) $('comp-all').onclick = () => { keep(`Confirm ${take.length}`); take.forEach(f => compSet(f, 'yes')); renderComps(); updateSaveAll(); };
   if ($('comp-none')) $('comp-none').onclick = () => { keep(`Unconfirm all ${cnt.yes}`); list.forEach(f => compSet(f, 'todo')); renderComps(); updateSaveAll(); };
-  if ($('comp-undo')) $('comp-undo').onclick = () => { linksBack(COMP.undo); COMP.undo = null; renderComps(); updateSaveAll(); };
+  if ($('comp-undo')) $('comp-undo').onclick = () => { COMP.undo = null; pageUndo(); };
   box.querySelectorAll('.mrow').forEach(row => {
     const f = all.find(x => x.glyph === row.dataset.g);
     row.querySelectorAll('[data-a]').forEach(b => b.onclick = () => {
@@ -2316,7 +2432,7 @@ function renderMinis() {
   const keep = what => { MINI.undo = linksNow(what); };
   if ($('mini-all')) $('mini-all').onclick = () => { keep(`Confirm ${take.length}`); take.forEach(f => miniSet(f, 'yes')); renderMinis(); updateSaveAll(); };
   if ($('mini-none')) $('mini-none').onclick = () => { keep(`Unconfirm all ${cnt.yes}`); list.forEach(f => { if (miniState(f) === 'yes') miniSet(f, 'todo'); }); renderMinis(); updateSaveAll(); };
-  if ($('mini-undo')) $('mini-undo').onclick = () => { linksBack(MINI.undo); MINI.undo = null; renderMinis(); updateSaveAll(); };
+  if ($('mini-undo')) $('mini-undo').onclick = () => { MINI.undo = null; pageUndo(); };
   $('mini-add').onclick = async () => {
     const small = await pickGlyph({ title: 'Add a pair: the smaller glyph', text: 'The miniature: a smaller form of another glyph.' });
     if (!small) return;
@@ -2479,12 +2595,16 @@ function renderWao() {
 function waoMsg(t, cls) { const el = $('wao-msg'); if (el) { el.textContent = t; el.className = 'note' + (cls ? ' ' + cls : ''); } }
 
 // ---------------------------------------------------------------- the writing-habits panel (anulekha.profile)
-const PRESET = { horizontal: 'ltr', vertical: 'ttb', weights: [0.4, 0.4, 0.2], top_n: 5, close: 0.03, step_budget: 120000, lift: null };
+const PRESET = { horizontal: 'ltr', vertical: 'ttb', weights: [0.4, 0.4, 0.2], top_n: 5, close: 0.03, step_budget: 120000, lift: null, model: null };
+// Latin letters as children are taught to write them (anulekha.taught): the order of strokes put first where the font's letter allows it
+const MODELS = [[null, 'Off', 'Only the cost: the cheapest way to walk the centreline'],
+                ['ball', 'Ball-and-stick', 'As in ball-and-stick print (Zaner-Bloser manuscript): the pen lifts between a letter\'s ball and its stick, a stem and its bowls or bars (a = ball, then stick; B = stem, then bowls; E = stem, then three bars)'],
+                ['continuous', 'Continuous', 'As in continuous print (D\'Nealian, the UK\'s): the pen goes back up a stem rather than lifting (b, d, p, B, D, P, R in one stroke; E from the top bar round to the bottom)']];
 // pen lifts (anulekha.profile: what a lift costs; null: never by choice). Measured: Latin t, f, x, A, E, F, H, k, R, 4, 7, 1
 // lift from 0.12 on, Tamil அ, ஆ, ஞ only from 0.08 (where y also lifts, both strokes from the top); round letters never
 const LIFTS = [[null, 'Never', 'The walk goes back over a line where the centreline branches (the thesis)'], [0.16, 'Rarely', 'Only where going back would be long'],
                [0.12, 'Sometimes', 'Latin crossbars and arms (t, f, x, E, F, H, k, R)'], [0.08, 'Readily', 'Also a stem written after the bowl it meets (Tamil அ, ஆ)']];
-const PRESETS_RANK = { Indic: {}, Latin: { lift: 0.08 } };
+const PRESETS_RANK = { Indic: {}, Latin: { lift: 0.08, model: 'ball' } };
 const HAB = { saved: null, draft: null, stale: false };
 const normProfile = p => Object.assign({}, PRESET, p || {}, { weights: ((p && p.weights) || PRESET.weights).slice() });
 const shares = w => { const t = w.reduce((a, b) => a + b, 0) || 1; return w.map(v => v / t); };
@@ -2493,7 +2613,8 @@ const habName = p => sameProfile(p, normProfile({})) ? 'Indic' : sameProfile(p, 
 function describe(p) {
   const w = shares(p.weights).map(pct).join(' / ');
   const lf = LIFTS.find(x => x[0] === (p.lift == null ? null : p.lift));
-  return `${p.horizontal === 'ltr' ? 'left → right' : 'right → left'}, ${p.vertical === 'ttb' ? 'top → bottom' : 'bottom → top'}, weights ${w}, pen lifts: ${lf ? lf[1].toLowerCase() : 'cost ' + p.lift}`;
+  return `${p.horizontal === 'ltr' ? 'left → right' : 'right → left'}, ${p.vertical === 'ttb' ? 'top → bottom' : 'bottom → top'}, weights ${w}, pen lifts: ${lf ? lf[1].toLowerCase() : 'cost ' + p.lift}` +
+    (p.model ? `, Latin letters as taught (${TAUGHT_NAMES[p.model]})` : '');
 }
 const sameProfile = (a, b) => JSON.stringify(Object.assign({}, a, { weights: shares(a.weights).map(v => +v.toFixed(4)) })) ===
                               JSON.stringify(Object.assign({}, b, { weights: shares(b.weights).map(v => +v.toFixed(4)) }));
@@ -2514,6 +2635,8 @@ function renderHabits() {
     ${wrow(2, 'Direction', 'w₃: starting far from the preferred corner, and moving against the writing direction, cost')}
     <div class="lab" title="Where the centreline branches, the pen either goes back over a line or lifts">Lift the pen</div>
     <div class="seg" id="h-lift">${LIFTS.map(([v, t, tip]) => `<button type="button" data-lift="${v}" class="${(d.lift == null ? null : d.lift) === v ? 'on' : ''}" title="${tip}">${t}</button>`).join('')}</div>
+    <div class="lab" title="Latin letters (A–Z, a–z, 0–9 and their accented forms) written as children are taught: that order of strokes becomes guess #1 wherever the font's letter allows it. Letters it can't be matched to are marked Worth a look.">Latin letters as taught</div>
+    <div class="seg" id="h-model">${MODELS.map(([v, t, tip]) => `<button type="button" data-model="${v}" class="${(d.model || null) === v ? 'on' : ''}" title="${tip}">${t}</button>`).join('')}</div>
     <div class="row"><span>Guesses kept</span><input type="number" min="1" max="10" value="${d.top_n}" id="h-topn"></div>
     <details><summary>Advanced</summary>
       <div class="row" title="A runner-up this close in cost to #1, starting elsewhere, marks the glyph worth checking"><span>Close call under</span><input type="number" min="0" max="1" step="0.005" value="${d.close}" id="h-close"></div>
@@ -2524,7 +2647,7 @@ function renderHabits() {
       <button class="btn primary" id="h-apply" ${changed || HAB.stale ? '' : 'disabled'}>Apply & compute</button>
       <button class="btn" id="h-undo" ${changed ? '' : 'disabled'}>Undo changes</button>
       <button class="btn" id="h-preset" title="The thesis's settings for Indic scripts">Indic preset</button>
-      <button class="btn" id="h-preset-latin" title="The same, with the pen lifting readily (crossbars, arms, a stem after its bowl)">Latin preset</button>
+      <button class="btn" id="h-preset-latin" title="The same, with the pen lifting readily (crossbars, arms, a stem after its bowl), and Latin letters as taught (ball-and-stick)">Latin preset</button>
     </div>
     <div class="note" id="hmsg"></div>
     <details class="explain"><summary>How it's calculated</summary>
@@ -2535,6 +2658,7 @@ function renderHabits() {
       <p><b>Extra travel</b>: how much more the pen walks than there is ink (retraces count twice), 0 to 1.</p>
       <p><b>Turning</b>: the turns at the junctions passed through, summed and divided by π × the number of edges: carrying straight on is cheap, doubling back costly.</p>
       <p><b>Pen lifts</b>: ${d.lift == null ? 'never by choice: where the centreline branches the walk goes back over a line' : `each costs ${d.lift}, and the pen's way through the air counts a quarter of its length as extra travel; a lift is made where that is cheaper than going back over a line`}.</p>
+      <p><b>Latin letters as taught</b>: ${d.model ? `on (${TAUGHT_NAMES[d.model]}): for A–Z, a–z, 0–9 and their accented forms, the strokes of that school model are laid on the letter and followed along its centreline (cut where a taught stroke ends inside a line); that walk, or the guess that draws most like it, is #1, marked "as taught". A letter none of its ways comes close to keeps the cost's order and is marked Worth a look` : 'off'}.</p>
       <p><b>Direction</b>: half for where the path starts (the ${d.vertical === 'ttb' ? 'top' : 'bottom'}-${d.horizontal === 'ltr' ? 'left' : 'right'} corner is best),
         half for the share of movement ${d.horizontal === 'ltr' ? 'leftward' : 'rightward'} or ${d.vertical === 'ttb' ? 'upward' : 'downward'}, against the writing direction.</p>
       <p>The cheapest walks are the <b>guesses</b>, #1 the automatic choice. These settings are the project's, for every font; applying recomputes this one
@@ -2555,6 +2679,7 @@ function renderHabits() {
   $('h-preset').onclick = () => { HAB.draft = normProfile(Object.assign({}, PRESET, PRESETS_RANK.Indic)); renderHabits(); };
   $('h-preset-latin').onclick = () => { HAB.draft = normProfile(Object.assign({}, PRESET, PRESETS_RANK.Latin)); renderHabits(); };
   box.querySelectorAll('#h-lift button').forEach(b => b.onclick = () => { HAB.draft.lift = b.dataset.lift === 'null' ? null : +b.dataset.lift; renderHabits(); });
+  box.querySelectorAll('#h-model button').forEach(b => b.onclick = () => { HAB.draft.model = b.dataset.model === 'null' ? null : b.dataset.model; renderHabits(); });
   $('h-apply').onclick = applyHabits;
   computeLabel();
 }
@@ -3135,13 +3260,15 @@ function renderLetterPath(n, body) {
   if (g.x) chips.push(['⚠ saved fix not applied', 'dash', g.x]);
   body.innerHTML = `<div id="lp-chips">${chips.map(([t, c, tip]) => `<span class="chip ${c}"${tip ? ` title="${esc(tip)}"` : ''}>${esc(t)}</span>`).join('')}</div>
     <div id="lp-links">${DU[n].pt ? '' : linkLineHTML(n)}</div>
-    <div id="lp-guesses" role="listbox" aria-label="Guesses"></div>
+    <div class="gsize-row" id="lp-gsize">${gsizeHTML()}</div>
+    <div id="lp-guesses" role="listbox" aria-label="Guesses" data-size="${GSIZE}"></div>
     <div class="note">The ways to walk its centreline, cheapest first: the dot is where the pen starts, the arrow the way it goes, a dashed line an edge walked twice. To trace it yourself, split it or edit its centreline: the workspace.</div>`;
   linkWire($('lp-links'), n, {
     here: () => LETTER === n,
     open: x => setLetter(x),
     done: (msg, cls, only) => { if (!only) { refreshCard(n); renderLetter(); handPreview(true); } letterUndoMsg(only ? null : n, msg, cls); },
   });
+  gsizeWire($('lp-gsize'), () => renderLetter());
   const box = $('lp-guesses'), own = ownCard(n, g);
   if (own) {
     const b = ownButton(own, g, n);
@@ -3161,8 +3288,9 @@ function renderLetterPath(n, body) {
   g.k.forEach((c, i) => {
     const b = document.createElement('button');
     b.type = 'button'; b.setAttribute('role', 'option'); b.setAttribute('aria-selected', String(JSON.stringify(c[1]) === cur));
-    b.title = `Guess #${i + 1}${i ? '' : ' (automatic)'}${GOPT.advanced ? '' : ` (${i ? costWord(i, c[0], g.k[0][0]) === 'as good' ? 'almost as good as the best' : 'worse than the best' : 'the best'} by the cost)`}: extra travel ${fmt(c[2], 3)} · turning ${Math.round(c[3])}° · direction ${fmt(c[4], 3)}` + (splits.length ? ' (a guess takes the split points away)' : '');
-    b.innerHTML = duThumb(g, c[1], n) + `<span class="gl"><span>#${i + 1}</span><b>${costWord(i, c[0], g.k[0][0])}</b></span>`;
+    b.title = guessTitle(i, c, g.k) + (splits.length ? ' (a guess takes the split points away)' : '');
+    b.innerHTML = duThumb(g, c[1], n) + `<span class="gl"><span>#${i + 1}</span><b>${costWord(i, c, g.k)}</b></span>` +
+      (GSIZE > 1 ? `<span class="gd">${esc(guessWords(g, c[1], g.k[0][1]))}</span>` : '');
     b.onclick = () => { HAND.peekPath = null; letterPick(n, i); };
     b.onmouseenter = () => { HAND.peekPath = c[1]; handPreview(true); };
     b.onmouseleave = () => { if (HAND.peekPath === c[1]) { HAND.peekPath = null; handPreview(); } };
@@ -3176,13 +3304,7 @@ function letterUndoMsg(n, msg, cls = 'good') {
   if (!n || !hist(n).u.length) return;
   const b = document.createElement('button');
   b.type = 'button'; b.className = 'linkbtn'; b.textContent = 'Undo'; b.title = 'Back as it was before this change';
-  b.onclick = () => {
-    const h = hist(n);
-    if (!h.u.length) return;
-    const st = h.u.pop(); h.r.push(duState(n, !!st.link)); duRestore(st, n);
-    refreshCard(n); updateSaveAll(); if (LETTER === n) renderLetter(); handPreview(true);
-    m.textContent = `Undone (${n}).`;
-  };
+  b.onclick = () => { pageUndo(); m.textContent = $('cmsg').textContent; };
   m.append(' ', b);
 }
 function letterPick(n, i) {
@@ -4166,7 +4288,7 @@ function duDraw() {
   // a hand variant: the letter as the hand draws it, at rest (not while a node is dragged or a trace drawn,
   // when the frame stays as it was); the frame takes in all of its line, which may leave the letter's
   let form = null;
-  if (HAND.draft.free && !SK.live && !duTrace.length) { try { form = duTimeline(g); } catch (e) { } }
+  if (HAND.draft.free && !SK.live && !duTrace.length && $('du-form-on').checked) { try { form = duTimeline(g); } catch (e) { } }
   let box = [x0 - pad, y0 - pad, x1 + pad, y1 + pad];
   if (form) form.items.forEach(it => (it.F || []).forEach(([x, y]) => { box = [Math.min(box[0], x - w), Math.min(box[1], y - w), Math.max(box[2], x + w), Math.max(box[3], y + w)]; }));
   else if (HAND.draft.free && duFrame && duFrame.name === duName) box = duFrame.box;
@@ -4176,8 +4298,11 @@ function duDraw() {
   const flip = duFlip = duEl('g', { transform: 'scale(1,-1)' }, duSvg);
   if (g.pt) g.pt.forEach(([n, dx, dy]) => { if (GLYPH[n]) duEl('path', { d: GLYPH[n].d, transform: `translate(${dx},${dy})`, fill: 'var(--glyph)', 'fill-opacity': 0.16 }, flip); });
   else duEl('path', { d: GLYPH[duName].d, fill: 'var(--glyph)', 'fill-opacity': 0.16 }, flip);
-  if (form) handInk(duEl('g', { class: 'du-handform', opacity: 0.45 }, flip), form, w);
+  if (form) handInk(duEl('g', { class: 'du-handform', opacity: 0.22 }, flip), form, w);
   const E = duEdges(g), sz = 0.5 * w;
+  // over the hand's ink: each line on a halo of the paper, so the centreline and its nodes stay readable
+  if (form) Object.values(E).forEach(e => duEl('polyline', { points: duPts(e.points), fill: 'none', stroke: 'var(--paper)', 'stroke-opacity': 0.85, 'stroke-width': 4.5,
+                                                             'vector-effect': 'non-scaling-stroke', 'stroke-linejoin': 'round', 'stroke-linecap': 'round' }, flip));
   const arrow = (P, parent, color) => {
     if (P.length < 3) return;
     const m = Math.floor(P.length / 2), a = P[Math.max(m - 2, 0)], b = P[Math.min(m + 2, P.length - 1)];
@@ -4280,13 +4405,15 @@ function duInfo() {
   document.querySelectorAll('#ws-tools [data-tool]').forEach(b => { if (b.dataset.tool !== 'trace') b.disabled = !!g.pt; });
   $('du-preview').hidden = !!g.pt;
   // the list being walked (the grid's filter, category and search)
-  const i = shown.indexOf(duName);
-  $('du-pos').innerHTML = `${esc(queueName())} <b>${i >= 0 ? i + 1 : '–'}</b> / ${shown.length}`;
-  $('du-prev').disabled = i <= 0; $('du-next').disabled = i < 0 || i >= shown.length - 1;
+  const wl = walkList(), i = wl.indexOf(duName);
+  $('du-pos').innerHTML = `${esc(WALK ? WALK.label : queueName())} <b>${i >= 0 ? i + 1 : '–'}</b> / ${wl.length}`;
+  $('du-prev').disabled = i <= 0; $('du-next').disabled = i < 0 || i >= wl.length - 1;
   // the guesses, drawn: where each stroke starts (a dot) and which way it goes; the cost under it, the
   // rest in the tooltip. Hover: shown on the canvas; click or 1–9: picked
   const box = $('du-guesses'), cur = JSON.stringify(duPathOf(g, duEff(duName)));
-  box.innerHTML = '';
+  box.innerHTML = ''; box.dataset.size = GSIZE;
+  $('du-gsize').innerHTML = gsizeHTML() + '<button type="button" class="linkbtn" id="du-cmp" title="Every guess large, in place of the canvas">Compare all ⊞</button>';
+  gsizeWire($('du-gsize'), duInfo); $('du-cmp').onclick = () => duCompare(true);
   const own = ownCard(duName, g);
   if (own) {
     const b = ownButton(own, g, duName), name = duName;
@@ -4303,8 +4430,9 @@ function duInfo() {
   g.k.forEach((c, i) => {
     const b = document.createElement('button');
     b.type = 'button'; b.setAttribute('role', 'option'); b.setAttribute('aria-selected', String(JSON.stringify(c[1]) === cur));
-    b.title = `Guess #${i + 1}${i ? '' : ' (automatic)'}${GOPT.advanced ? '' : ` (${i ? costWord(i, c[0], g.k[0][0]) === 'as good' ? 'almost as good as the best' : 'worse than the best' : 'the best'} by the cost)`}: extra travel ${fmt(c[2], 3)} · turning ${Math.round(c[3])}° · direction ${fmt(c[4], 3)}. Click or press ${i + 1}` + (g.liftOf.length ? ' (a guess takes the split points away)' : '');
-    b.innerHTML = duThumb(g, c[1]) + `<span class="gl"><span>#${i + 1}</span><b>${costWord(i, c[0], g.k[0][0])}</b></span>`;
+    b.title = guessTitle(i, c, g.k) + `. Click or press ${i + 1}` + (g.liftOf.length ? ' (a guess takes the split points away)' : '');
+    b.innerHTML = duThumb(g, c[1]) + `<span class="gl"><span>#${i + 1}</span><b>${costWord(i, c, g.k)}</b></span>` +
+      (GSIZE > 1 ? `<span class="gd">${esc(guessWords(g, c[1], g.k[0][1]))}</span>` : '');
     b.onclick = () => { duPeek = null; duPickGuess(i); };
     b.onmouseenter = () => { duPeek = i; duPathShow(); cancelAnimationFrame(duRaf); duPlay(); };
     b.onmouseleave = () => { if (duPeek === i) { duPeek = null; if (duName) duDraw(); } };     // (closed with Esc while over it: no letter to draw)
@@ -4334,8 +4462,8 @@ function duInfo() {
   const lk = $('du-looks'), rev = isReviewed(duName);
   lk.hidden = !!g.pt; lk.setAttribute('aria-pressed', String(rev));
   // just marked here: the button goes on to the next (Enter on it too); marked before: a click unmarks
-  const nx = shown[shown.indexOf(duName) + 1];
-  lk.textContent = rev && duJustMarked === duName ? (nx && shown.indexOf(duName) >= 0 ? `Next: ${nx} ›` : '✓ Reviewed (the last)') : rev ? '✓ Reviewed (click to unmark)' : '✓ Looks right';
+  const nx = walkList()[walkList().indexOf(duName) + 1];
+  lk.textContent = rev && duJustMarked === duName ? (nx && walkList().indexOf(duName) >= 0 ? `Next: ${nx} ›` : '✓ Reviewed (the last)') : rev ? '✓ Reviewed (click to unmark)' : '✓ Looks right';
   (g.f || []).filter(f => !/^\d+ pen strokes?$/.test(f)).forEach(f => chips.push([flagWords(f), 'dim', f]));
   if (g.x) chips.push(['⚠ saved fix not applied', 'dash', g.x]);
   if (DU[duName].gx) chips.push(['⚠ centreline edit not applied', 'dash', DU[duName].gx.join('; ')]);
@@ -4379,6 +4507,61 @@ function ownButton(o, g, n) {
   b.innerHTML = duThumb(g, o.path, n) + `<span class="gl"><span>${esc(o.how)}${o.cur ? '' : ' (before)'}</span><b>${o.cur ? '✓' : '↺'}</b></span>`;
   return b;
 }
+// a guess in words: for the best, how it goes; for the others, how they differ from it (strokes, where the pen starts,
+// which way round, a line gone over twice, the order of the strokes)
+function guessWords(g, path, best) {
+  const [x0, y0, x1, y1] = g.b, ink = p => p.filter(st => !duDotOf(g, st));
+  const where = p => {
+    const st = ink(p)[0]; if (!st) return '';
+    const [x, y] = duStrokePoints(g, st)[0], fx = (x - x0) / Math.max(1, x1 - x0), fy = (y - y0) / Math.max(1, y1 - y0);
+    const v = fy > 0.66 ? 'top' : fy < 0.34 ? 'bottom' : '', h = fx < 0.34 ? 'left' : fx > 0.66 ? 'right' : '';
+    return v || h ? [v, h].filter(Boolean).join(' ') : 'in the middle';
+  };
+  const twice = p => { const seen = new Set(); return p.some(st => st.some(r => { const id = r.slice(0, -1); if (seen.has(id)) return true; seen.add(id); return false; })); };
+  const n = ink(path).length, strokes = k => k === 1 ? '1 stroke' : k + ' strokes';
+  if (path === best) return [strokes(n), 'starts ' + where(path), twice(path) ? 'goes back over a line' : ''].filter(Boolean).join(' · ');
+  const out = [];
+  if (n !== ink(best).length) out.push(strokes(n));
+  if (where(path) !== where(best)) out.push('starts ' + where(path));
+  // which way: stroke by stroke (a stroke of the best over the same lines, mostly walked the other way)
+  const dir = st => { const m = {}; st.forEach(r => { const id = r.slice(0, -1); if (!(id in m)) m[id] = r.endsWith('+'); }); return m; };
+  const lines = st => st.map(r => r.slice(0, -1)).sort().join(',');
+  const flips = [];
+  path.forEach((st, i) => {
+    if (duDotOf(g, st)) return;
+    const twin = best.find(x => lines(x) === lines(st));
+    if (!twin) return;
+    const a = dir(st), b = dir(twin), ids = Object.keys(a);
+    if (ids.filter(id => a[id] !== b[id]).length > ids.length / 2) flips.push(i + 1);
+  });
+  if (flips.length && flips.length === ink(path).length) out.push(flips.length > 1 ? 'every stroke the other way' : 'the other way round');
+  else if (flips.length) out.push(`stroke ${flips.join(', ')} the other way`);
+  if (twice(path) !== twice(best)) out.push(twice(path) ? 'goes back over a line' : 'no line twice');
+  const sa = path.map(lines), sb = best.map(lines);
+  if (sa.length > 1 && sa.slice().sort().join('|') === sb.slice().sort().join('|') && sa.join('|') !== sb.join('|')) out.push('strokes in another order');
+  return out.length ? out.join(' · ') : 'differs only a little';
+}
+// the guesses' size (S M L: 3, 2, 1 to a row), the same in the workspace and beside the grid
+let GSIZE = 2; try { GSIZE = +(localStorage.getItem('anulekha.guessSize') || 2) || 2; } catch (e) { }
+function gsizeHTML() {
+  return `<span class="gsz" role="group" aria-label="Size of the guesses">${[[1, 'S'], [2, 'M'], [3, 'L']].map(([v, t]) => `<button type="button" data-gs="${v}" aria-pressed="${GSIZE === v}">${t}</button>`).join('')}</span>`;
+}
+function gsizeWire(box, redraw) {
+  box.querySelectorAll('[data-gs]').forEach(b => b.onclick = () => { GSIZE = +b.dataset.gs; try { localStorage.setItem('anulekha.guessSize', GSIZE); } catch (e) { } redraw(); });
+}
+// Compare (the workspace): every guess large, in place of the canvas; a click picks one, Esc closes
+function duCompare(on) {
+  const box = $('du-compare');
+  if (!on || !duName || !DU[duName]) { box.hidden = true; box.innerHTML = ''; return; }
+  const g = duG(), cur = JSON.stringify(duPathOf(g, duEff(duName))), best = g.k[0][1];
+  box.innerHTML = `<div class="cmp-head"><b>All ${g.k.length} guesses</b><span class="note">click one to take it · Esc closes</span><button type="button" class="btn" data-a="close">Close</button></div>
+    <div class="cmp-grid">${g.k.map((c, i) => `<button type="button" data-i="${i}" aria-pressed="${JSON.stringify(c[1]) === cur}">${duThumb(g, c[1])}
+      <span class="gl"><span>#${i + 1}</span><b>${costWord(i, c, g.k)}</b></span><span class="gd">${esc(guessWords(g, c[1], best))}</span></button>`).join('')}</div>`;
+  box.hidden = false;
+  box.querySelector('[data-a="close"]').onclick = () => duCompare(false);
+  box.querySelectorAll('[data-i]').forEach(b => b.onclick = () => { duCompare(false); duPeek = null; duPickGuess(+b.dataset.i); });
+  box.querySelector('[data-i]').focus();
+}
 function duThumb(g, path, name = duName) {
   const [x0, y0, x1, y1] = g.b, W = Math.max(x1 - x0, y1 - y0) * 1.12 + 2 * g.w, u = W / 100;   // u: 1 % of the drawing
   const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2, E = duEdges(g);
@@ -4404,6 +4587,37 @@ function duThumb(g, path, name = duName) {
   return `<svg viewBox="${cx - W / 2} ${-(cy + W / 2)} ${W} ${W}" aria-hidden="true"><g transform="scale(1,-1)"><g fill="var(--glyph)" fill-opacity="0.1">${ink}</g>${lines}${marks.join('')}</g></svg>`;
 }
 // the name of the list the workspace walks: the grid's filter, category, search
+// the list the workspace walks (‹ ›, Next): the grid's as it was when the workspace opened, kept as it is while it stays
+// open (a glyph fixed or marked no longer drops out of "Still to look at" under it), and over a reload of the page (per tab)
+let WALK = null;
+const walkKey = () => `anulekha.walk.${view.pid}/${view.fid}`;
+function walkStart(name, how) {
+  let w = null;
+  if (how === 'route') { try { const k = JSON.parse(sessionStorage.getItem(walkKey()) || 'null'); if (k && k.names.includes(name)) w = k; } catch (e) { } }   // a reload: the list it had
+  if (!w && shown.includes(name)) w = { names: shown.slice(), label: queueName() };
+  WALK = w || { names: shown.includes(name) ? shown.slice() : [name], label: queueName() };
+  try { sessionStorage.setItem(walkKey(), JSON.stringify(WALK)); } catch (e) { }
+}
+const walkList = () => (WALK ? WALK.names : shown);
+// Export package: saved first, then made and downloaded, saying what is in it (it was a bare link: nothing to see)
+async function exportPackage(pid, fid) {
+  const b = $('export-pkg'), m = $('cmsg');
+  if (b.disabled) return;
+  b.disabled = true; m.className = 'note'; m.textContent = 'Saving, then packaging…';
+  try {
+    await saveNow();
+    const r = await fetch(`/api/projects/${enc(pid)}/fonts/${enc(fid)}/package`, { cache: 'no-store' });
+    if (!r.ok) { let why = r.statusText; try { why = (await r.json()).error || why; } catch (e) { } throw new Error(why); }
+    const blob = await r.blob(), url = URL.createObjectURL(blob), a = document.createElement('a');
+    a.href = url; a.download = `${fid}.anulekha`; document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 10000);
+    const h = k => +(r.headers.get('X-Anulekha-' + k) || 0), kb = blob.size / 1024;
+    m.className = 'note good';
+    m.textContent = `Downloaded ${fid}.anulekha: ${plural(h('Letters'), 'character')}, ${plural(h('Glyphs'), 'glyph')} with pen paths, ` +
+      `${h('Hands') ? plural(h('Hands'), 'saved hand') : 'no saved hands'} (beside the two defaults), ${kb < 1024 ? Math.round(kb) + ' KB' : (kb / 1024).toFixed(1) + ' MB'}.`;
+  } catch (e) { m.className = 'note bad'; m.textContent = 'Not exported: ' + e.message; }
+  b.disabled = false;
+}
 function queueName() {
   if (FTAB === 'wao') return 'Written as one';
   if (FTAB === 'mini') return 'Miniatures';
@@ -4495,24 +4709,123 @@ const HIST = {};
 const hist = (n = duName) => HIST[n] || (HIST[n] = { u: [], r: [] });
 // (link: the glyph's miniature and composite links too, kept only by the steps that change them, so undoing an
 // older step leaves a link made since alone)
+const linkStateIn = (S, n) => ({ mini: S.mini[n] || null, notMini: [...S.miniR].filter(k => k.startsWith(n + '>')),
+  comp: S.comp[n] ? S.comp[n].slice() : null, notComp: S.compR.has(n), derv: S.derv[n] || null, notDerv: S.dervR.has(n) });
+const linkState = n => linkStateIn({ mini: MINI.confirmed, miniR: MINI.rejected, comp: COMP.confirmed, compR: COMP.rejected, derv: DERV.links, dervR: DERV.rejected }, n);
 const duState = (n, link) => Object.assign({ fix: duFixes[n] ? JSON.parse(JSON.stringify(duFixes[n])) : null, entry: DU[n] },
-  link ? { link: { mini: MINI.confirmed[n] || null, notMini: [...MINI.rejected].filter(k => k.startsWith(n + '>')),
-                   comp: COMP.confirmed[n] ? COMP.confirmed[n].slice() : null, notComp: COMP.rejected.has(n), derv: DERV.links[n] || null, notDerv: DERV.rejected.has(n) } } : {});
+  link ? { link: linkState(n) } : {});
 function duRecord(n = duName, link = false) {
-  const h = hist(n); h.u.push(duState(n, link)); h.r = [];
+  const h = hist(n), st = duState(n, link); h.u.push(st); h.r = [];
+  if (!UNDO.busy) UNDO.pending.push({ n, st });     // the page's undo takes it in its next step
   if (REVIEWED.has(n)) { REVIEWED.delete(n); duReviewTouched = true; }
 }
 function duRestore(st, n = duName) {
   DU[n] = st.entry; if (st.fix) duFixes[n] = st.fix; else delete duFixes[n];
-  const l = st.link;
-  if (!l) return;
+  if (st.link) setLinkState(n, st.link);
+  if (FTAB === 'comp') renderComps(); else if (FTAB === 'mini') renderMinis(); else if (FTAB === 'derv') renderDervs();
+}
+function setLinkState(n, l) {
   if (l.mini) MINI.confirmed[n] = l.mini; else delete MINI.confirmed[n];
   [...MINI.rejected].filter(k => k.startsWith(n + '>')).forEach(k => MINI.rejected.delete(k)); l.notMini.forEach(k => MINI.rejected.add(k));
   if (l.comp) COMP.confirmed[n] = l.comp.slice(); else delete COMP.confirmed[n];
   if (l.notComp) COMP.rejected.add(n); else COMP.rejected.delete(n);
   if (l.derv) DERV.links[n] = l.derv; else delete DERV.links[n];
   if (l.notDerv) DERV.rejected.add(n); else DERV.rejected.delete(n);
+}
+// ---- one undo list for the font page (the toolbar's Undo / Redo; ⌘Z / ⇧⌘Z outside the workspace). Each step is what
+// changed between two updateSaveAll calls (every change ends with one): the glyphs' fixes (their own undo steps, duRecord),
+// links (miniatures, composites, derived, either way) and Reviewed marks, compared with how they were after the step
+// before. The workspace's Undo stays the glyph's own; a glyph step it undid is skipped here (that glyph left alone)
+const UNDO = { u: [], r: [], pending: [], base: null, rev: new Set(), busy: false };
+const linksCopy = () => ({ mini: Object.assign({}, MINI.confirmed), miniR: new Set(MINI.rejected), comp: JSON.parse(JSON.stringify(COMP.confirmed)),
+  compR: new Set(COMP.rejected), derv: Object.assign({}, DERV.links), dervR: new Set(DERV.rejected) });
+function linkKeys(S) {                         // glyph -> its links as a string, to compare
+  const m = new Map(), put = (n, x) => { const a = m.get(n); if (a) a.push(x); else m.set(n, [x]); };
+  for (const n in S.mini) put(n, 'm' + S.mini[n]);
+  S.miniR.forEach(k => put(k.split('>')[0], 'x' + k));
+  for (const n in S.comp) put(n, 'c' + S.comp[n].join('+'));
+  S.compR.forEach(n => put(n, 'X'));
+  for (const n in S.derv) put(n, 'd' + S.derv[n]);
+  S.dervR.forEach(n => put(n, 'D'));
+  m.forEach((a, n) => m.set(n, a.sort().join('|')));
+  return m;
+}
+function undoRebase() { UNDO.base = linksCopy(); UNDO.baseKeys = linkKeys(UNDO.base); UNDO.rev = new Set(REVIEWED); UNDO.pending = []; undoButtons(); }
+function undoReset() { UNDO.u = []; UNDO.r = []; UNDO.busy = false; undoRebase(); }
+function undoTake() {
+  if (UNDO.busy || !UNDO.base) return;
+  const cur = linksCopy(), keys = linkKeys(cur), before = UNDO.baseKeys;
+  const ln = [...new Set([...keys.keys(), ...before.keys()])].filter(n => keys.get(n) !== before.get(n));
+  const on = [...REVIEWED].filter(n => !UNDO.rev.has(n)), off = [...UNDO.rev].filter(n => !REVIEWED.has(n));
+  // a glyph step that changed nothing yet (recorded, its change still on its way from the server, or left as it was)
+  // waits for the next step
+  const moved = ({ n, st }) => st.entry !== DU[n] || JSON.stringify(st.fix) !== JSON.stringify(duFixes[n] || null) || (st.link && ln.includes(n));
+  const glyphs = UNDO.pending.filter(moved), wait = UNDO.pending.filter(x => !moved(x)).slice(-50);
+  if (!glyphs.length && !ln.length && !on.length && !off.length) return;
+  const fixedNow = [...new Set(glyphs.map(x => x.n))].filter(n => duFixes[n] && kinOf(n).length);
+  if (fixedNow.length) setTimeout(() => kinOffer(fixedNow, fixedNow.length === 1 ? `${charName(fixedNow[0]) || fixedNow[0]} has a new path.` : `${fixedNow.length} letters have new paths.`), 0);
+  UNDO.u.push({ glyphs, links: ln.map(n => ({ n, before: linkStateIn(UNDO.base, n), after: linkStateIn(cur, n) })), on, off });
+  if (UNDO.u.length > 200) UNDO.u.shift();
+  UNDO.r = [];
+  undoRebase(); UNDO.pending = wait;
+}
+function undoWhat(s) {                         // "path of GHA", "links of 158 letters", "Looks right of A"
+  const kinds = [], names = new Set();
+  const linkNames = new Set(s.links.map(x => x.n));
+  if (s.glyphs.some(x => !linkNames.has(x.n))) kinds.push('path'); if (s.links.length) kinds.push(s.links.length > 1 ? 'links' : 'link'); if (s.on.length || s.off.length) kinds.push('Looks right');
+  s.glyphs.forEach(x => names.add(x.n)); s.links.forEach(x => names.add(x.n)); s.on.concat(s.off).forEach(n => names.add(n));
+  const ns = [...names], nm = n => charName(n) || n;
+  return `${kinds.join(', ')} of ${ns.length > 3 ? ns.length + ' letters' : ns.map(nm).join(', ')}`;
+}
+function undoButtons() {
+  const u = $('g-undo'), r = $('g-redo');
+  if (!u) return;
+  const a = UNDO.u[UNDO.u.length - 1], b = UNDO.r[UNDO.r.length - 1];
+  u.disabled = !a; r.disabled = !b;
+  u.title = a ? `Undo: ${undoWhat(a)} (⌘Z)` : 'Nothing to undo'; r.title = b ? `Redo: ${undoWhat(b)} (⇧⌘Z)` : 'Nothing to redo';
+}
+function undoShow(msg) {
+  undoRebase(); UNDO.busy = false;
+  duReviewTouched = true;
+  renderChips(); renderGrid(); if (LETTER) renderLetter(); handPreview(true);
   if (FTAB === 'comp') renderComps(); else if (FTAB === 'mini') renderMinis(); else if (FTAB === 'derv') renderDervs();
+  if (duName && DU[duName]) { duDraw(); duInfo(); duUndoState(); }
+  updateSaveAll();
+  $('cmsg').textContent = msg; $('cmsg').className = 'note good';
+}
+function pageUndo() {
+  undoTake();
+  const s = UNDO.u.pop();
+  if (!s) { $('cmsg').textContent = 'Nothing to undo.'; $('cmsg').className = 'note'; return; }
+  UNDO.busy = true;
+  const back = { glyphs: [], links: s.links, on: s.on, off: s.off };
+  s.glyphs.slice().reverse().forEach(({ n, st }) => {
+    const h = hist(n);
+    if (h.u[h.u.length - 1] !== st) return;      // undone in the workspace since
+    h.u.pop(); const now = duState(n, !!st.link); h.r.push(now); duRestore(st, n);
+    back.glyphs.unshift({ n, st: now });
+  });
+  s.links.forEach(x => setLinkState(x.n, x.before));
+  s.on.forEach(n => REVIEWED.delete(n)); s.off.forEach(n => REVIEWED.add(n));
+  UNDO.r.push(back);
+  undoShow(`Undone: ${undoWhat(s)}.`);
+}
+function pageRedo() {
+  undoTake();
+  const s = UNDO.r.pop();
+  if (!s) return;
+  UNDO.busy = true;
+  const again = { glyphs: [], links: s.links, on: s.on, off: s.off };
+  s.glyphs.forEach(({ n, st }) => {
+    const h = hist(n);
+    if (h.r[h.r.length - 1] !== st) return;
+    h.r.pop(); const was = duState(n, !!st.link); h.u.push(was); duRestore(st, n);
+    again.glyphs.push({ n, st: was });
+  });
+  s.links.forEach(x => setLinkState(x.n, x.after));
+  s.on.forEach(n => REVIEWED.add(n)); s.off.forEach(n => REVIEWED.delete(n));
+  UNDO.u.push(again);
+  undoShow(`Redone: ${undoWhat(s)}.`);
 }
 function duUndoState() {
   if (!duName) return;
@@ -4526,14 +4839,14 @@ function duUndo() {
   const h = hist();
   if (!h.u.length) { duMsg('Nothing to undo.'); return; }
   const st = h.u.pop(); h.r.push(duState(duName, !!st.link)); duRestore(st);
-  duHistDone('Undone.');
+  undoRebase(); duHistDone('Undone.');
 }
 function duRedo() {
   if (!duName || SK.busy) return;
   const h = hist();
   if (!h.r.length) return;
   const st = h.r.pop(); h.u.push(duState(duName, !!st.link)); duRestore(st);
-  duHistDone('Redone.');
+  undoRebase(); duHistDone('Redone.');
 }
 // back to the automatic guess: no traced path or guess, no split points, the centreline as found; a linked
 // miniature or composite is unlinked too (marked Not, so it is not offered again), in the same undo step
@@ -4560,7 +4873,7 @@ $('du-revert').onclick = duRevert;
 let duJustMarked = null;
 function duLooksRight(toggle) {
   if (!duName || (DU[duName] && DU[duName].pt)) return;
-  const name = duName, i = shown.indexOf(name), next = i >= 0 && i < shown.length - 1 ? shown[i + 1] : null;
+  const wl = walkList(), name = duName, i = wl.indexOf(name), next = i >= 0 && i < wl.length - 1 ? wl[i + 1] : null;
   if (REVIEWED.has(name)) {
     if (toggle && duJustMarked !== name) { REVIEWED.delete(name); duReviewTouched = true; duMsg('No longer marked reviewed.'); duInfo(); refreshCard(name); updateSaveAll(); return; }
     if (next) { stepWin(1); $('du-looks').focus(); }
@@ -4577,6 +4890,13 @@ function duLooksRight(toggle) {
 let duReviewTouched = false;
 $('du-looks').onclick = () => duLooksRight(true);
 $('du-redo').onclick = duRedo;
+// ⌘Z / ⇧⌘Z on the font page outside the workspace: the page's undo (in the workspace: the letter's own)
+document.addEventListener('keydown', e => {
+  if (!(e.metaKey || e.ctrlKey) || e.key.toLowerCase() !== 'z' || view.kind !== 'font' || $('win').classList.contains('open') || dlgOpen()) return;
+  const t = e.target, typing = t.tagName === 'TEXTAREA' || t.tagName === 'SELECT' || (t.tagName === 'INPUT' && !/^(checkbox|radio|button|range)$/.test(t.type)) || t.isContentEditable;
+  if (typing) return;
+  e.preventDefault(); if (e.shiftKey) pageRedo(); else pageUndo();
+});
 // the path as text, under the guesses: always the path the canvas shows (a guess hovered: dimmed); typed
 // over, it is checked as it goes (duCheck, as a trace is), drawn on the canvas while it makes sense, the
 // line under the caret marked; Enter or leaving the box applies it as the glyph's fix (one undo), Esc puts
@@ -4752,6 +5072,8 @@ duSvg.addEventListener('pointercancel', duEnd);
 $('du-undo').onclick = duUndo;
 $('du-edges').onchange = () => duDraw();
 $('du-nodes').onchange = () => duDraw();
+try { $('du-form-on').checked = localStorage.getItem('anulekha.wsForm') !== '0'; } catch (e) { }
+$('du-form-on').onchange = () => { try { localStorage.setItem('anulekha.wsForm', $('du-form-on').checked ? '1' : '0'); } catch (e) { } duDraw(); };
 $('du-adv').onchange = () => { GOPT.advanced = $('du-adv').checked; try { localStorage.setItem('anulekha.grid', JSON.stringify(GOPT)); } catch (e) { } renderGridOpts(); advancedChanged(); };
 document.body.classList.toggle('adv', !!GOPT.advanced); $('du-adv').checked = !!GOPT.advanced;
 // ---- how the pen moves: Anulekha.motion with the project's Handwriting (the panel), shared by the
@@ -5305,6 +5627,8 @@ function openWin(name, how) {
     return;
   }
   const wasOpen = $('win').classList.contains('open');
+  if (!wasOpen || !WALK || !WALK.names.includes(name)) walkStart(name, how);
+  duCompare(false);
   duName = name; duTrace = []; duMissing = []; duJump = null; duLastTap = null; duLeaveWarn = 0; setTool('trace');
   HAND.preview = name;
   document.documentElement.style.setProperty('--hdr-h', document.querySelector('header').offsetHeight + 'px');
@@ -5328,9 +5652,10 @@ function duMayLeave() {
 }
 function stepWin(d) {
   if (!duMayLeave()) return;
-  let i = shown.indexOf(duName) + d;
-  while (i >= 0 && i < shown.length && !DU[shown[i]]) i += d;
-  if (i >= 0 && i < shown.length) openWin(shown[i]);
+  const wl = walkList();
+  let i = wl.indexOf(duName) + d;
+  while (i >= 0 && i < wl.length && !DU[wl[i]]) i += d;
+  if (i >= 0 && i < wl.length) openWin(wl[i]);
 }
 function closeWin(quiet) {
   if (!$('win').classList.contains('open')) return;
@@ -5338,6 +5663,7 @@ function closeWin(quiet) {
   cancelAnimationFrame(duRaf); closePops();
   const name = duName;
   $('win').classList.remove('open');
+  WALK = null; try { sessionStorage.removeItem(walkKey()); } catch (e) { }
   duHandHere(false);
   duName = null; setTool('trace');
   if (!quiet) {
@@ -5387,6 +5713,7 @@ document.addEventListener('keydown', e => {
   const typing = e.target.tagName === 'TEXTAREA' || (e.target.tagName === 'INPUT' && /^(text|number|search)$/.test(e.target.type));
   if (!$('win').classList.contains('open') || dlgOpen() || typing) return;
   const k = e.key, mod = e.metaKey || e.ctrlKey;
+  if (!$('du-compare').hidden) { if (k === 'Escape') { e.preventDefault(); duCompare(false); } return; }   // Compare: its own keys (Tab, Enter)
   if (mod && k.toLowerCase() === 'z') { e.preventDefault(); if (e.shiftKey) duRedo(); else duUndo(); return; }
   if (mod && k.toLowerCase() === 's') { e.preventDefault(); AS.err = null; duSave(); return; }
   if (mod || e.altKey) return;
@@ -5499,10 +5826,15 @@ async function openHistory() {
     const bits = [];
     if (x.differ.length) bits.push(`${plural(x.differ.length, 'letter')} differ${x.differ.length === 1 ? 's' : ''} from now: ${esc(x.differ.slice(0, 8).join(', '))}${x.differ.length > 8 ? '…' : ''}`);
     if (x.reviewedDiffer) bits.push(`Reviewed: ${x.reviewedDiffer} differ`);
-    if (x.miniaturesDiffer) bits.push(`miniature links: ${x.miniaturesDiffer} differ`);
+    const L = x.links || {};
+    [['miniatures', 'miniature'], ['composites', 'composite'], ['derived', 'derived']].forEach(([k, w]) => {
+      const ns = L[k] || [];
+      if (ns.length) bits.push(`${w} links: ${ns.length} differ (${esc(ns.slice(0, 6).map(n => charName(n) || n).join(', '))}${ns.length > 6 ? '…' : ''})`);
+    });
+    if (!x.links && x.miniaturesDiffer) bits.push(`miniature links: ${x.miniaturesDiffer} differ`);
     if (x.unitsDiffer) bits.push('Written as one differs');
     const same = !bits.length;
-    return `<div class="hist-row"><div><b>${esc(whenText(x.time))}</b> <span class="note">${x.fixes} fix${x.fixes === 1 ? '' : 'es'}, ${x.reviewed} reviewed${x.miniatures ? `, ${plural(x.miniatures, 'miniature link')}` : ''}</span>
+    return `<div class="hist-row"><div><b>${esc(whenText(x.time))}</b> <span class="note">${x.fixes} fix${x.fixes === 1 ? '' : 'es'}, ${x.reviewed} reviewed${x.miniatures ? `, ${plural(x.miniatures, 'miniature link')}` : ''}${x.composites ? `, ${plural(x.composites, 'composite')}` : ''}${x.derived ? `, ${x.derived} derived` : ''}</span>
       <div class="note">${same ? 'The same as now.' : bits.join(' · ')}</div></div>
       <button class="btn" data-i="${i}" ${same ? 'disabled' : ''}>Restore</button></div>`;
   }).join('');
@@ -5513,8 +5845,7 @@ async function openHistory() {
       const res = await api(`/${enc(v.pid)}/fonts/${enc(v.fid)}/history/restore`, { method: 'POST', body: JSON.stringify({ name: x.name }) });
       if (view !== v) return;
       d.close();
-      Object.keys(HIST).forEach(k => delete HIST[k]);              // (undo steps were of the fixes before)
-      await loadDuctus();
+      await loadDuctus();                                          // (undo steps were of the fixes before: cleared)
       renderTabs(); renderChips(); renderGrid(); renderLetter(); handPreview();
       if (duName) { if (DU[duName]) { duDraw(); duInfo(); } else closeWin(true); }
       $('cmsg').textContent = `Restored the fixes of ${whenText(x.time)} (${plural(res.changed, 'letter')} changed).` + (res.needsCompute ? ' Compute to rebuild what is written as one.' : '');

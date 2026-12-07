@@ -43,6 +43,7 @@ from .geometry import IDENT
 from .graph import edit, lift_breaks, rewrite, split
 from .paths import analyse, as_graph, finalize, path_geometry, rank
 from .profile import INDIC
+from .taught import teach, FIELDS
 
 ALGO = 11         # same as anulekha.ALGO
 
@@ -64,7 +65,7 @@ def _work(name):
 
 
 def _key(g, profile):
-    return hashlib.sha1(json.dumps([ALGO, profile.key(), g["d"]]).encode()).hexdigest()
+    return hashlib.sha1(json.dumps([ALGO, profile.key(search=True), g["d"]]).encode()).hexdigest()
 
 
 def _read(p, default):
@@ -82,37 +83,43 @@ def _write(p, data, compact=True):
 
 
 BASE = ("nodes", "edges", "candidates", "searchFlags")
+TAUGHT = FIELDS                # the letter as taught (taught.teach): what it matched, or that nothing did; the cuts made for it
 # an entry's fields from links and edits, taken off before it is worked out again
 LINKED = ("base", "graphEdits", "graphProblems", "follows", "followFix", "followNote", "composedOf", "derivedFrom")
 
 
-def edited(base, fix, profile=INDIC):
+def edited(base, fix, profile=INDIC, cp=None):
     """base (an analysis: strokeWidth, nodes, edges, candidates, searchFlags) with the fix's
     centreline edits applied and ranked again: a new dict with base (the original's BASE fields),
-    graphEdits and graphProblems; base itself when the fix has no edits."""
+    graphEdits and graphProblems; base itself when the fix has no edits. Then, if the profile names a
+    model and the character (cp, else base's) has one, the letter as taught put first (taught.teach)."""
+    cp = base.get("cp") if cp is None else cp
     ops = (fix or {}).get("graph")
+    cut = not (fix or {}).get("splits")
     if not ops:
-        return base
+        return teach(base, cp, profile, cut)
     w = base["strokeWidth"]
     nodes, edges, problems = edit(base["nodes"], base["edges"], ops, w)
     r = rank(as_graph(dict(nodes=nodes, edges=edges), w), None, profile=profile) if edges else None
     keep = {k: base[k] for k in BASE}
     if r is None:
-        return dict(base, base=keep, graphEdits=len(ops),
-                    graphProblems=problems + ["the edited centreline can't be written (edits not applied)"])
+        return teach(dict(base, base=keep, graphEdits=len(ops),
+                          graphProblems=problems + ["the edited centreline can't be written (edits not applied)"]), cp, profile, cut)
     flags = r["searchFlags"] + [f for f in base["searchFlags"] if f == "crossing merged"]
-    return dict(base, nodes=r["nodes"], edges=r["edges"], candidates=r["candidates"], searchFlags=flags,
-                base=keep, graphEdits=len(ops), graphProblems=problems)
+    out = {k: v for k, v in base.items() if k not in TAUGHT}        # (the cuts were the unedited lines')
+    return teach(dict(out, nodes=r["nodes"], edges=r["edges"], candidates=r["candidates"], searchFlags=flags,
+                      base=keep, graphEdits=len(ops), graphProblems=problems), cp, profile, cut)
 
 
 def _entry(g, res, fix, profile):
-    res = edited(res, fix, profile)
+    res = edited(res, fix, profile, cp=(g["unicodes"] or [None])[0])
     chosen, strokes, flags = finalize(res, fix, profile=profile)
     out = dict(glyph=g["name"], cp=(g["unicodes"] or [None])[0], bounds=g["bounds"],
                strokeWidth=res["strokeWidth"], nodes=res["nodes"], edges=res["edges"],
                candidates=res["candidates"], chosen=chosen, strokes=strokes, flags=flags,
                searchFlags=res["searchFlags"])
     if res.get("cornerParts"): out["cornerParts"] = res["cornerParts"]
+    out.update({k: res[k] for k in TAUGHT if k in res})
     if "base" in res:
         out.update(base=res["base"], graphEdits=res["graphEdits"], graphProblems=res["graphProblems"])
     return out
@@ -221,10 +228,14 @@ def refinalize_in(d, doc, names, profile=INDIC):
             fix = doc.get("ductus", {}).get(n)
             # the centreline edits, applied to the analysis as found (never to an edited one)
             base = dict(e, **e["base"]) if "base" in e else e
+            if "base" in e:
+                for k in TAUGHT: e.pop(k, None)             # (the edited lines' cuts: the lines as found have none)
             for k in LINKED: e.pop(k, None)
             e.update({k: base[k] for k in BASE})
             res = edited(dict(e), fix, profile)
             e.update({k: res[k] for k in BASE})
+            for k in TAUGHT: e.pop(k, None)
+            e.update({k: res[k] for k in TAUGHT if k in res})
             if "base" in res:
                 e.update(base=res["base"], graphEdits=res["graphEdits"], graphProblems=res["graphProblems"])
         else:

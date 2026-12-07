@@ -17,7 +17,8 @@ direction heuristics are per script).
   step_budget: search steps per connected piece (very complex glyphs stop there).
 
 INDIC is the thesis's preset for Indic scripts (left to right, top to bottom, 0.4 / 0.4 / 0.2).
-LATIN: the same, and the pen lifts where that saves going back over a line.
+LATIN: the same, the pen lifts where that saves going back over a line, and letters with a taught model
+(taught.py) are written as taught (ball-and-stick; "continuous": continuous print).
 Planned, not yet in the ranking: the order of pen strokes beyond where each starts, the direction
 of closed loops.
 """
@@ -34,20 +35,24 @@ class Profile:
     step_budget: int = 120000
     lift: float = None
     max_lifts: int = 3
+    model: str = None          # Latin letters as taught: "ball" (ball-and-stick) or "continuous" (taught.py); None: the cost alone
 
     def __post_init__(self):
         if self.horizontal not in ("ltr", "rtl"): raise ValueError("horizontal is 'ltr' or 'rtl'")
         if self.vertical not in ("ttb", "btt"): raise ValueError("vertical is 'ttb' or 'btt'")
         if len(self.weights) != 3: raise ValueError("weights are (length, turning, direction)")
         if self.lift is not None and not 0 <= self.lift <= 1: raise ValueError("lift is a cost from 0 to 1, or None")
+        if self.model not in (None, "ball", "continuous"): raise ValueError("model is 'ball', 'continuous' or None")
 
-    def key(self):
-        """A JSON-able value that changes when the profile does (for caches)."""
+    def key(self, search=False):
+        """A JSON-able value that changes when the profile does (for caches). search: only what the search uses
+        (the taught model is applied after it, so the search's cache holds either way)."""
         k = [list(self.weights), self.horizontal, self.vertical, self.top_n, self.close, self.step_budget]
-        return k + [self.lift, self.max_lifts] if self.lift is not None else k     # (never lifting: the key as before)
+        k = k + [self.lift, self.max_lifts] if self.lift is not None else k     # (never lifting: the key as before)
+        return k + [self.model] if self.model and not search else k
 
 
 INDIC = Profile()
 LIFT_READILY = 0.08       # a lift costs this (calibrated on Latin and Tamil: see docs/NOTES.md, pen lifts)
-LATIN = Profile(lift=LIFT_READILY)
+LATIN = Profile(lift=LIFT_READILY, model="ball")
 PRESETS = {"indic": INDIC, "latin": LATIN}

@@ -55,6 +55,7 @@ src/anulekha/
   minis.py      miniatures: glyphs whose centreline is another's, smaller (structure only)
   composites.py composites: one piece of ink written as several of the font's glyphs (a consonant + its sign touching)
   derived.py    derived glyphs: another glyph with more written on (aa from a), written as it, then what is added
+  taught.py     Latin letters as taught (ball-and-stick, continuous print): the school order made guess #1
   graph.py      split points, join (a mark's centreline onto its base), rewrite, edit (skeleton edits)
   profile.py    writing habits (Profile: weights, direction, top_n, close, step_budget)
   compact.py    ductus.json -> the compact page format; page_data(font, d)
@@ -550,7 +551,39 @@ or comma list; the opening hand added) -> `package.from_project(hands=)`; the ki
 (unticked kept in localStorage `anulekha.unpublished.PID`, the opening hand locked in), Opens in = HAND.from;
 elements.js: anulekha-text `autoplay` (IntersectionObserver, once the font's `ready()`; not under reduced motion),
 `loop` (ms after `anulekha-end` ok), `speed`; a fixed `.anulekha-file-note` on file:// with a fetched package;
-`.anulekha-teach-lines` overflow hidden (lines spilled out of cards). Not done: batch E.
+`.anulekha-teach-lines` overflow hidden (lines spilled out of cards).
+**Batch E** (2026-12-07, the owner: "do this", after a plan per item; CHANGES.md). Page undo: `UNDO` {u, r, pending,
+base, rev, busy}; `duRecord` pushes {n, st} to pending; `undoTake()` (first thing in `updateSaveAll`) makes a step of
+pending glyph records that moved (records whose change is still on its way wait, ≤ 50), links that differ from
+`UNDO.base` (`linksCopy`, `linkKeys`, per glyph `linkStateIn`) and Reviewed on / off; `pageUndo` / `pageRedo` pop a
+glyph's record only if it is still the top of its own `hist(n)` (else that glyph is skipped: undone in the workspace),
+`setLinkState` (split out of duRestore), `undoShow` re-renders; workspace duUndo / duRedo `undoRebase()`; buttons
+`#g-undo` / `#g-redo` wired in the font page's render (the toolbar is a template), ⌘Z outside the workspace; the tabs'
+Undo and `letterUndoMsg` call pageUndo; loadDuctus clears HIST and `undoReset()`. Accents: `KIN`, `kinOf(n)` (NFD: first
+code point's glyph), `kinOpen`, `kinOffer(bases, why)` (`#kin-bar`), offered from undoTake for changed glyphs with an own
+fix, and `kinAtOpen` (once per font per tab, sessionStorage); Apply = duRecord(k, true), the own fix dropped, `dervSet`.
+`isSettled`, `settledShow` (in updateSaveAll), FILTER `unsettled`. Guesses: `guessWords(g, path, best)`, `GSIZE`
+(localStorage anulekha.guessSize, `gsizeHTML` / `gsizeWire`, `data-size` on the lists), `duCompare(on)` (`#du-compare`
+over the canvas). `WALK` {names, label} (`walkStart(name, how)`: a route = reload takes sessionStorage's; `walkList()`
+in place of `shown` for ‹ ›, the position, Looks right's Next), cleared by closeWin. Hand form at rest: opacity 0.22,
+paper halos under the lines, View `#du-form-on` (localStorage anulekha.wsForm). Server: `Store._links_differ`, versions'
+`links` {kind: [glyphs]}; the package GET sends X-Anulekha-Glyphs / Hands / Letters; `exportPackage(pid, fid)`.
+elements.js teach `fit()` (width of the parent, height left below, ≥ 45 % of the window; again on the parent's resize),
+the bar wraps (≤ 700 px).
+**Latin letters as taught** (batch E item 1, 2026-12-07; the owner chose both models, ball-and-stick the default; CHANGES.md
+has the method and numbers). `taught.py`: `TABLE` {ball, continuous} of forms per character (strokes in the letter's box,
+y up), `model_of(cp, model)` (accented: NFD's base), `teach(res, cp, profile, cut)`: forms laid (`_laid`: box, then
+`derived.fit`), followed (`_made`: `derived.follow(again=AGAIN, reach, first)` over `WAYS`, serifs `_spurs` out then back
+in, `_run_on`, `_attach`), else cut (`_cuts`: stroke ends and turn-backs inside a line; `_cut` = `graph.split`, kind
+`taught`) and followed again; compared (`distance`: DTW / diagonal + LIFT_COST + BACKWARDS) with every guess; within MATCH
+0.1 -> first, `taught` on it (made: `made`, cost None), entry `taught` {model, letter, off}; else `taughtMiss` (not for
+accented letters) -> flag `not as taught` (REVIEW_FLAGS). `untaught` restores the search's list (re-teaching is
+idempotent). `Profile.model` (key only when set; `key(search=True)` for the search's caches), LATIN has "ball";
+`build.edited(base, fix, profile, cp)` calls teach (no cuts under fix splits); `build.TAUGHT` fields kept by `_entry` /
+refinalize; finalize: `taughtParts` fallback, no close call on taught #1; compact k[5], `tg` / `tx`; server `to_profile` /
+`profile_json` `model`, `set_profile` keeps cut paths as splits when the model changes. Editor: `MODELS`, `#h-model`,
+`TAUGHT_NAMES`, `costWord(i, c, k)` ("as taught"; best = first guess with a cost), `guessTitle`. Fonts with a model: the
+cut nodes are part of the glyph's graph (ids after the analysis's), so the editor, fixes and pages see one graph.
 **How the pen moves** (2026-12-02; the owner: "a real page with live samples in the app", not a .md): `app/motion.html` at
 `/motion` (server route; links: start page, Handwriting panel "How it works ↗", playground header). Shares `app/pen-demo.js`
 with the playground (served at `/lib/pen-demo.js`; static: beside the page): the shapes (`ROWS`, `shape(id)`), `ownGraph`,
@@ -1069,7 +1102,8 @@ light/dark, own dialogs.
     letters, flagged when its direction or way round disagrees with nearly all, as a "To check" filter; count the real
     errors it finds on Ikshu and Tamil; (b) the grouping prototype, ~2 days, a page of groups / members / outliers for the
     owner to judge; (c) the editor features (naming, per-template settings), ~1 week. Verdict: worth it as an error check
-14. **A teaching (pedagogic) ductus model** (2026-12-01, the owner's idea; assessed, not started): Latin letter formation
+14. **A teaching (pedagogic) ductus model** (2026-12-01, the owner's idea; done 2026-12-07 for Latin as Latin letters
+    as taught, both models, see Batch E; "save a project's letters as the model" not started): Latin letter formation
     is taught, so a built-in model would fix the cost's wrong guesses (R's stem up, 5 backwards) and give a real "To
     check" list. No single model: ball-and-stick (US), continuous (D'Nealian, UK, German school print) differ in t f E A 7
     Z, starts, exit strokes, so a chosen model, starting with one "common print" and the letters where models disagree

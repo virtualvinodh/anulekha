@@ -179,7 +179,7 @@ def build_units(compiled_path, glyphs, bounds, doc, texts, profile=INDIC, cache=
         for n, dx, dy in parts:
             x0, y0, x1, y1 = bounds[n]
             b = [min(b[0], x0 + dx), min(b[1], y0 + dy), max(b[2], x1 + dx), max(b[3], y1 + dy)]
-        key = hashlib.sha1(json.dumps([profile.key(), U, first["strokeWidth"], hint], sort_keys=True).encode()).hexdigest()
+        key = hashlib.sha1(json.dumps([profile.key(search=True), U, first["strokeWidth"], hint], sort_keys=True).encode()).hexdigest()
         units[name] = dict(kind=kind, text=text, example=example,
                            parts=[dict(name=n, glyph=n, dx=dx, dy=dy) for n, dx, dy in parts],
                            joints=joints, strokeWidth=first["strokeWidth"], bounds=b, _U=U, _hint=hint, _key=key)

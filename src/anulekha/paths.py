@@ -470,12 +470,15 @@ def finalize(res, fix, profile=INDIC):
                 chosen = lift_breaks(rewrite(cands[0]['path'], parts), edges, lifts)
             elif 'path' in fix:
                 chosen = fix['path']
-                if res.get('cornerParts') and not splits:
+                if (res.get('cornerParts') or res.get('taughtParts')) and not splits:
                     try: path_geometry(edges, chosen)
-                    except ValueError:              # a path saved before corners were nodes: its
-                        old = rewrite(chosen, res['cornerParts'])   # edges as they were then
-                        try: path_geometry(edges, old); chosen = old
-                        except ValueError: pass
+                    except ValueError:              # a path saved before corners were nodes, or before the
+                        for parts in (res.get('taughtParts'), res.get('cornerParts')):   # lines were cut for the
+                            if not parts: continue  # letter as taught: its edges as they were then
+                            old = rewrite(chosen, parts)
+                            if parts is res.get('cornerParts') and res.get('taughtParts'): old = rewrite(old, res['taughtParts'])
+                            try: path_geometry(edges, old); chosen = old; break
+                            except ValueError: pass
             else:
                 raise ValueError('expected "candidate" or "path"')
             path_geometry(edges, chosen)
@@ -488,9 +491,10 @@ def finalize(res, fix, profile=INDIC):
     flags = list(res['searchFlags'])
     # a close call only matters when the runner-up starts somewhere else or the other way
     # round; two walks differing only in where a retrace goes are not worth a look
-    if len(cands) > 1 and cands[1]['cost'] - cands[0]['cost'] < profile.close:
+    if len(cands) > 1 and not cands[0].get('taught') and cands[1]['cost'] - cands[0]['cost'] < profile.close:
         starts = lambda c: [st[0] for st in c['path']]
         if starts(cands[0]) != starts(cands[1]): flags.insert(0, 'close call')
+    if res.get('taughtMiss') and source == 'auto': flags.append('not as taught')
     if len(ids) > len(set(ids)): flags.append('retrace')
     if len(chosen) > 1: flags.append(f'{len(chosen)} pen strokes')
     return dict(source=source, path=chosen, **({'splits': splits} if splits else {}), **({'timing': timing} if timing else {}),

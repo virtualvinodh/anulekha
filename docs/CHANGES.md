@@ -4,6 +4,98 @@ Changes to how Anulekha behaves: what changed, why, how, and what was measured. 
 Pages carry their own copy of the library (`writer.js`, `elements.js`), so a page gets a change only
 when it is rebuilt or its copy replaced.
 
+## 2026-12-07 · Undo everywhere, accented letters, a settled meter, bigger guesses (the review's batch E)
+
+- **Undo on the font page.** ⌘Z did nothing outside the workspace (a guess picked beside the grid could not be undone),
+  and each tab had its own Undo or none. Now **↶ Undo / ↷ Redo** sit in the toolbar (⌘Z / ⇧⌘Z outside the workspace),
+  one list for the page: each step is what changed between two saves of the page's state (the editor already marks
+  every change): paths (the glyphs' own undo steps), links of the three tabs and Looks right marks, named in the
+  tooltip ("Undo: links of 25 letters"). The tabs' Undo and the letter panel's go through it. The workspace's Undo
+  stays the letter's own, now labelled (↶ Undo, ↷ Redo: the icons alone looked disabled).
+- **Accented letters follow their base.** After a letter's path changes, or on opening a font whose fixed letters have
+  unlinked accented forms, a bar lists them (characters that decompose to it: É È Ê Ë … from E, ť ţ ț … from t),
+  ticked unless they have their own path or another link: **Apply** links them as derived (written as the base, then the
+  accent, following it from then on), one undo step; **Not now**; **Never** (marked Not derived). Bradley Hand with E
+  and t fixed: 25 letters, all written as their base + the mark.
+- **Settled n / total** beside Undo: letters marked Looks right, fixed, or linked without a problem, with a bar; a click
+  filters to the rest (**Not settled**, also a chip).
+- **Guesses**: S / M / L (3, 2 or 1 to a row; M at first, was S), and in words how each differs from the best: "stroke 2
+  the other way", "starts bottom left", "strokes in another order", "goes back over a line" (the best: "2 strokes ·
+  starts top left"). **Compare all ⊞** in the workspace shows every guess large in place of the canvas; a click takes
+  one, Esc closes.
+- **The workspace keeps its list.** It walked the grid's current list, which changed under it (a letter marked or fixed
+  dropped out of "Still to look at", so the next one moved); now the list is fixed when the workspace opens, and kept
+  over a reload of the tab.
+- **The freehand form at rest** no longer hides the centreline: paler, each line on a halo; View › Hand form at rest
+  turns it off.
+- **History** names the composite and derived links that differ, not only miniatures.
+- **Export package** is a button: it saves first, then says what it downloaded ("1,496 characters, 1,526 glyphs with
+  pen paths, 1 saved hand, 601 KB") or why not.
+- **Teach on a tablet**: the letter is made smaller where it would not fit the width, or the height left below it, so
+  its buttons stay on the screen (iPad, largest Size: the bar was 7 px below the screen in landscape); on narrow screens
+  the bar wraps, the count on a row of its own.
+
+Checked (scratch copies, browser): Bradley Hand (accent bar, Apply, Undo / Redo by button and key, a guess picked beside
+the grid undone by ⌘Z, Not settled, export, the list kept after Looks right and a reload, guess words, Compare), Ikshu
+Teach at 768 × 1024 and 1024 × 768; no console errors.
+
+## 2026-12-07 · Latin letters as taught (the review's batch E, item 1)
+
+**What.** Writing habits › **Latin letters as taught**: Off / **Ball-and-stick** / **Continuous**. With a model on, each
+of A–Z, a–z, 0–9 (and their accented forms, by their base letter) gets that school model's order of strokes as guess #1,
+labelled **as taught**; a letter none of whose ways comes close keeps the cost's order and is flagged **not as taught**
+(Worth a look). The Latin preset, and so every new Latin font, has Ball-and-stick on; projects already made are unchanged
+until a model is chosen.
+
+**Why.** The cost finds the cheapest walk, which is often not how the letter is taught: R's stem written up, 5 from its
+bar, E in one stroke going back over its bars, n written from its end in a handwriting font. And the search can't lift
+the pen at a corner at all (corners are folded away), so "E: stem, then three bars" was never among the guesses. The
+owner chose both models, ball-and-stick first.
+
+**How** (`taught.py`). The models: strokes as polylines in the letter's box, one or more forms per letter (a and g with one
+or two storeys, open or closed 4, I with or without bars, 1 with or without flag and base). Ball-and-stick (Zaner-Bloser
+manuscript): the pen lifts between a letter's ball and stick (a d g q: ball, then stick; b p: stick, then ball), a stem
+and its bowls (B D P R) or bars (E F), M (two stems, then the V); n h m r u are one stroke going back up the stem.
+Continuous print (D'Nealian, the UK's) differs only where the pen goes back up a stem instead of lifting (a b d g p q, B D
+P R, M N, k) and in E / F (from the top bar round, then the middle bar).
+1. A form's strokes are laid on the letter's lines: their box, then fitted (a scale and shift each way, `derived.fit`).
+   An accented letter: on its base letter's lines (the largest piece and the pieces beside it), the mark after.
+2. Each stroke is followed along the lines (`derived.follow`, with two new options: `again`, going back over a line cheap
+   since the model means it; `first`, the first pass near a line's end, for B's middle bar written out and back) from its
+   nearest node or, if its places are rough, a node up to 2 widths away; lines a stroke carries straight on into, to a
+   free end, are added to it (A's foot); serifs the model doesn't draw are left out and written in where they hang (from a
+   stroke's start, on from its end, out and back where it passes); other lines left over as derived letters' are.
+3. Where that doesn't come close, the lines are cut where a model stroke starts, ends or turns back inside a line
+   (`graph.split`, node kind `taught`; E's stem and bar where Bradley Hand's corner is rounded, Q's tail), and followed
+   again. The cuts are kept with the entry (`taughtCuts`, `taughtParts`); all guesses' paths are rewritten into the cut
+   lines (same walks, same costs).
+4. That path and every guess of the search are compared with the model drawn (DTW over points 1/40 of the box's diagonal
+   apart, as a share of the diagonal; + 0.04 per pen stroke more or fewer; + 0.05 per stroke starting clearly nearer the
+   model's end: one long stroke written backwards otherwise hides in the mean). The closest is #1 if within 0.1; a guess
+   of the search is preferred on a near tie (it has a cost). A path made here has no cost (`k` null; the editor: "as
+   taught").
+
+Wiring: `Profile.model` (in `key()` only when set; the search's cache uses `key(search=True)`, so turning a model on or
+off recomputes in seconds); `build.edited` applies it (so Compute, refinalize, previews and links all see one graph; not
+cutting under a fix's own split points); `finalize` reads a fix path saved before the cuts through `taughtParts`, gives
+no close call when #1 is taught, flags `not as taught` only when the path is automatic; compact `k`'s 6th element (the
+model), `tg` / `tx`; `set_profile`, when the model changes, keeps a fix path over cut lines with the cuts as its split
+points (the same points cut in the same order give the same ids).
+
+**Measured** (68 letters: A–Z a–z 0–9 + 6 accented; misses, ball-and-stick / continuous): Arial 0 / 0, Arial Rounded
+Bold 1 (8) / 2 (8, b), Comic Sans 1 (8) / 1 (8), Georgia (serif) 4 (A Q g r) / 6; Bradley Hand Bold (a handwriting font,
+458 Latin glyphs) 5 of 62 plain letters (7 9 d y, k or P), 75 accented forms left as they were (no flag). Drawn and
+looked at, stroke by stroke, for every letter of Arial, Arial Rounded, Comic Sans and Bradley Hand: what is matched is the
+taught order (Arial: E stem then three bars, B / D / P / R stem then bowls, a d q ball then stick, T stem then bar, 4
+closed: the diagonal and bar, then the stem). Time: ~30 ms a letter, ~45 ms in a font with many accented forms (Bradley
+Hand: 21 s for 458). No model: Ikshu's (1,500) and Noto Sans Grantha's (443) entries refinalize byte-identical.
+
+Checked (scratch Arial subset on 8795): a new Latin font computes with Ball-and-stick on; Writing habits shows the
+choice; B's #1 "as taught · 2 strokes · starts top left", Continuous: one stroke; a fix saved without the model read
+through the cuts with it on; a fix over cut lines (Q) keeps its cuts as split points when the model is turned off, and
+stays valid with Continuous; no console errors. Not done: the dotted circle and other Common signs; serifs fonts' g and r;
+8 (its two loops meet in a bar in most sans fonts).
+
 ## 2026-12-07 · Plain words, and publishing (the review's batches C and D)
 
 The same three reviewers had stumbled over the editor's engineering words, and over getting a font onto a website.

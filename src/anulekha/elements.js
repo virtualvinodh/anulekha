@@ -129,12 +129,16 @@
   border-radius: var(--anulekha-radius, 6px); background: ${BG}; color: ${FG}; box-shadow: 0 8px 28px rgba(0, 0, 0, 0.28);
   font: var(--anulekha-controls-font, 600 0.88rem/1 system-ui, -apple-system, sans-serif); font-weight: 500; }
 .anulekha-menu[hidden] { display: none !important; }
-anulekha-teach { display: inline-flex; flex-direction: column; align-items: center; gap: 10px; outline: none; }
+anulekha-teach { display: inline-flex; flex-direction: column; align-items: center; gap: 10px; outline: none; max-width: 100%; }
 anulekha-teach:focus-visible { outline: 2px solid currentColor; outline-offset: 6px; border-radius: 4px; }
 .anulekha-teach-box { position: relative; align-self: stretch; display: flex; justify-content: center; padding: 0 0.5em; }
 .anulekha-teach-lines { position: absolute; left: 0; top: 0; width: 100%; height: 100%; overflow: hidden; pointer-events: none; }
 .anulekha-teach-letter { position: relative; line-height: 1.6; white-space: nowrap; }
-.anulekha-teach-bar { white-space: nowrap; }
+.anulekha-teach-bar { white-space: nowrap; max-width: 100%; flex-wrap: wrap; justify-content: center; }
+@media (max-width: 700px) {   /* a phone or a tablet upright: the bar wraps instead of running off the screen */
+  anulekha-teach:not([compact]) .anulekha-teach-bar [data-t="play"], anulekha-teach:not([compact]) .anulekha-teach-bar .anulekha-lcount { min-width: 0; }
+  anulekha-teach:not([compact]) .anulekha-teach-bar .anulekha-lcount { flex-basis: 100%; border-left: none; border-top: 1px solid color-mix(in srgb, ${FG} 28%, transparent); }
+}
 .anulekha-teach-bar button + button, .anulekha-teach-bar .anulekha-lcount { border-left: 1px solid color-mix(in srgb, ${FG} 28%, transparent); }
 .anulekha-teach-bar button:disabled { opacity: 0.4; cursor: default; background: none; }
 .anulekha-teach-bar [data-t="play"] { min-width: 9.6em; justify-content: center; }
@@ -1236,6 +1240,11 @@ body.anulekha-pen-mode anulekha-text[pen] :is(input[type="text"], textarea) { cu
       const box = this.letterEl;
       box.textContent = text;
       box.style.fontSize = this.getAttribute('size') || '12rem';
+      if (!this._fitRO && typeof ResizeObserver !== 'undefined' && this.parentElement) {
+        let t = 0, last = 0;
+        this._fitRO = new ResizeObserver(() => { const w = this.parentElement ? this.parentElement.clientWidth : 0; if (Math.abs(w - last) < 2) return; last = w; clearTimeout(t); t = setTimeout(() => { if (this.W && !this.playing && !this.pr) { this.fit(); this.reset(false); } }, 150); });
+        this._fitRO.observe(this.parentElement);
+      }
       this.querySelector('.anulekha-teach-bar').setAttribute('aria-label', 'Learn to write ' + text);
       this.querySelectorAll('.anulekha-lesson-bar button').forEach(b => b.addEventListener('click', () => this.act(b.dataset.t)));
       this.querySelectorAll('.anulekha-practice-bar button').forEach(b => b.addEventListener('click', () => this.practiceAct(b.dataset.p)));
@@ -1256,6 +1265,7 @@ body.anulekha-pen-mode anulekha-text[pen] :is(input[type="text"], textarea) { cu
         if (f.family) box.style.fontFamily = `'${f.family}'`;
         (document.fonts ? document.fonts.ready : Promise.resolve()).then(() => requestAnimationFrame(() => {
           if (!this.isConnected) return;
+          this.fit();
           this.reset(false);
           if (this.hasAttribute('autoplay')) this._auto = setTimeout(() => this.act('play', true), 700);
         }));
@@ -1267,6 +1277,7 @@ body.anulekha-pen-mode anulekha-text[pen] :is(input[type="text"], textarea) { cu
       if (this.pr) { this.pr.stop(); this.pr = null; }
       if (this.p) this.p.stop();
       if (this._plan) this._plan.remove();
+      if (this._fitRO) { this._fitRO.disconnect(); this._fitRO = null; }
       if (this._ro) this._ro.disconnect();
     }
     get letterEl() { return this.querySelector('.anulekha-teach-letter'); }
@@ -1288,6 +1299,18 @@ body.anulekha-pen-mode anulekha-text[pen] :is(input[type="text"], textarea) { cu
       if (next) next.disabled = !!(p && !p.paused);
     }
     // the plan, still (drawn: as written, after Play)
+    // the size asked for, made smaller where it would not fit: wider than the space it has, or taller than most of the
+    // window (a tablet, the Teach page's largest Size), so the letter and its buttons stay on the screen
+    fit() {
+      const box = this.letterEl;
+      if (!box) return;
+      box.style.fontSize = this.getAttribute('size') || '12rem';
+      const host = this.parentElement, avail = (host ? host.clientWidth : global.innerWidth) - 16, r = box.getBoundingClientRect();
+      // height: what is left of the window below where the letter starts on the page, less its buttons (at least 45 %)
+      const top = r.top + (global.scrollY || 0), hAvail = Math.max(0.45 * global.innerHeight, Math.min(0.72 * global.innerHeight, global.innerHeight - top - 110));
+      const k = Math.min(1, avail > 0 && r.width ? avail / r.width : 1, r.height ? hAvail / r.height : 1);
+      if (k < 0.995) box.style.fontSize = (parseFloat(getComputedStyle(box).fontSize) * k).toFixed(1) + 'px';
+    }
     reset(drawn) {
       if (!this.W) return;
       if (this._plan) this._plan.remove();

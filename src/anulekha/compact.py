@@ -9,13 +9,15 @@ segments a path with the same rule as paths.segment).
 
 Entry fields: n (name), cp, w (stroke width), b (bounds), nd (nodes: id -> [x, y]),
 e (edges: id -> [from, to, level, [x0, y0, dx1, dy1, ...]], a dot's radius 5th: a tap, not a line), k (guesses: [cost, path, extra
-travel, turning, direction]), p (chosen path), s ("fix" when a hand fix chose it), x (why a
+travel, turning, direction], and a 6th, the model, on the letter as taught: first; a path made for it has cost, turning and
+direction null: taught.py), p (chosen path), s ("fix" when a hand fix chose it), x (why a
 hand fix was ignored), f (flags), bf (built from: chain of names), sp (split points), tm (the letter's own timing at some joins: [{at, dir, nth, flow}],
 writer.js timedJoins), ti (a unit: the part of it that is its glyphs'), fo / ff / fn (the big glyph
 a miniature follows, the fix it was given, why its path was not carried; a composite: its parts, "a + b", and co,
 the parts as a list), ge (how many
 hand edits of the centreline the entry has), gx (those edits' problems), cn (the nodes that are
-corners, or junctions marked sharp: the line turns sharply there, a movement of the hand ends).
+corners, or junctions marked sharp: the line turns sharply there, a movement of the hand ends), tg / tx (the letter
+written as taught, or a model none of its ways came close to: taught.py).
 """
 from .graph import split, rewrite
 
@@ -36,9 +38,12 @@ def entry(name, g, cut=True):
         edges[eid] = [e["a"], e["b"], e["level"], flat] + ([e["dot"]] if e.get("dot") else [])
     out = dict(n=name, w=g["strokeWidth"], b=[round(v) for v in g["bounds"]],
                nd={nid: [nd["x"], nd["y"]] for nid, nd in g["nodes"].items()}, e=edges,
-               k=[[c["cost"], c["path"], c["length"], c["turning_deg"], c["direction"]] for c in g["candidates"]],
+               k=[[c["cost"], c["path"], c["length"], c["turning_deg"], c["direction"]] + ([c["taught"]] if c.get("taught") else [])
+                  for c in g["candidates"]],
                p=g["chosen"]["path"], f=g["flags"])
     if g.get("cp"): out["cp"] = g["cp"]
+    if g.get("taught"): out["tg"] = g["taught"]                 # {model, letter, off}: written as taught
+    elif g.get("taughtMiss"): out["tx"] = g["taughtMiss"]       # a model, but no way of writing it came close
     if g["chosen"]["source"] == "fix": out["s"] = "fix"
     if g["chosen"].get("fixError"): out["x"] = g["chosen"]["fixError"]
     if g.get("builtFrom"): out["bf"] = g["builtFrom"]

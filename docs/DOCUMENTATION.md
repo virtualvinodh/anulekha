@@ -252,7 +252,12 @@ letters are compared by outline, and Compute redoes only the changed and new one
 carried over by where their lines run, so a letter moved, resized or slightly redrawn keeps its path; where a path no
 longer fits, the letter goes back to its guess, its old fix is kept aside, and it is listed under the filter "Update: to
 check" ("New or changed in the update" lists them all). Fixes of glyphs no longer in the font are kept aside too. The cards then
-show each glyph's path and start, `?` on the ones worth a look (**Worth a look**: the guess may be wrong; **Still to look
+show each glyph's path and start, `?` on the ones worth a look. The toolbar has **↶ Undo / ↷ Redo** for the whole page
+(⌘Z / ⇧⌘Z outside the workspace: paths, links, Looks right marks, the last change first, named in the tooltip) and
+**Settled n / total** (letters marked Looks right, fixed, or linked without a problem; a click lists the others, also the
+filter **Not settled**). After a letter's path changes (or on opening a font whose fixed letters have them), its
+accented forms not linked yet are offered in a bar: **Apply** writes them as the letter, then the accent (derived links),
+Not now, Never. Cards `?` on the ones worth a look (**Worth a look**: the guess may be wrong; **Still to look
 at**: those not yet marked Looks right or fixed); filter by those, by hand-fixed,
 by no path; hovering a card shows which way its pen goes (an arrow on every edge it walks) and
 where each stroke starts (numbered), and plays it in the current hand. With a hand variant, every
@@ -274,7 +279,8 @@ of them: Hand sets a setting in all (≠ marks one that differs between them; �
 Ductus shows them small (a click plays one) with Revert to Auto, Mark reviewed and Follow (miniatures with a path of
 their own) for all at once. A double-click (or Enter, or Workspace ↗) opens the **glyph workspace** in place of the grid (its address,
 `#/p/…/f/…/g/NAME`, reopens it; Back returns to the grid): the canvas always fits the glyph; a bar
-with the list being walked ("Worth a look 12 / 393", ← →), Play and its speed, Undo / Redo (one
+with the list being walked ("Worth a look 12 / 393", ← →; the grid's list as it was when the workspace opened, kept
+while it is open and over a reload), Play and its speed, Undo / Redo (one
 history per glyph: strokes, guesses, splits, centreline edits), View (Advanced; with it, edge ids and node ids; the speed
 profile) and "?" (the rules); tools down the side: **Trace** (the default: draw
 it as written, fitted onto the centreline; double-click the line to split it), **Split** (a tap where the pen lifts: the
@@ -291,7 +297,8 @@ the hand's own form; under them "This letter only", the letter's own settings, a
 variant the letter is shown as the hand draws it, at rest (hidden while it plays, back after; redrawn when the hand
 changes); hovering a guess plays it (the letter panel's guesses too),
 the guesses as small drawings (where each stroke starts, which way it goes, what is walked twice,
-dashed; under each **best**, **as good** (within the habits' close margin of the best) or **worse**, the cost itself
+dashed; S / M / L sets their size, and from M each says how it differs from the best ("stroke 2 the other way",
+"starts bottom left", "strokes in another order"); **Compare all ⊞** shows them all large in place of the canvas; under each **best**, **as good** (within the habits' close margin of the best) or **worse**, the cost itself
 with Advanced; hover shows one on the canvas; click or 1–9 picks; a path that is none of them, traced,
 typed or followed from a bigger glyph, comes first as its own card, **Traced** / **Typed** / **↳ glyph**, and stays
 there after a guess is picked, as "(before)", a click bringing it back, until the page is reloaded), under them **the path as text**
@@ -355,8 +362,11 @@ Latin lifts the pen readily, other scripts never by choice, and the message afte
 right or right → left, top → bottom or bottom → top), the three weights of the cost, how many
 guesses to keep, **Lift the pen** (Never, the thesis's walk, which goes back over a line where the centreline
 branches; Rarely, Sometimes, Readily: a lift costs 0.16, 0.12, 0.08, and the pen's way through the air a quarter of
-its length, so the pen lifts where that is cheaper than going back), an Indic and a Latin preset (Latin: lifts
-readily), and "How it's calculated" in plain words. The glyph window shows each guess's
+its length, so the pen lifts where that is cheaper than going back), **Latin letters as taught** (Off,
+Ball-and-stick, Continuous: A–Z, a–z, 0–9 and their accented forms written as children are taught, that order of
+strokes made guess #1 and marked "as taught" wherever the font's letter allows it; a letter it can't be matched to keeps
+the cost's order and is marked Worth a look, "not written as it is taught"), an Indic and a Latin preset (Latin: lifts
+readily, letters as taught in ball-and-stick), and "How it's calculated" in plain words. The glyph window shows each guess's
 cost and its three parts, and **Preview with the panel's settings** re-ranks the open glyph before
 anything is applied. **Apply** recomputes the font; a fix naming a guess ("#2") is first kept as
 the path it stands for.

@@ -202,13 +202,18 @@ class Store:
         lift = p.get("lift")
         if lift is not None and not (isinstance(lift, (int, float)) and not isinstance(lift, bool) and 0 <= lift <= 1):
             raise ValueError("pen lift: a cost from 0 to 1, or none (never by choice)")
+        model = p.get("model")
+        if model not in (None, "ball", "continuous"):
+            raise ValueError("letters as taught: ball (ball-and-stick), continuous (continuous print) or none")
         return Profile(weights=w, horizontal=p.get("horizontal", "ltr"), vertical=p.get("vertical", "ttb"),
-                       top_n=top_n, close=float(close), step_budget=budget, lift=None if lift is None else float(lift))
+                       top_n=top_n, close=float(close), step_budget=budget, lift=None if lift is None else float(lift),
+                       model=model)
 
     @staticmethod
     def profile_json(pr):
         return dict(horizontal=pr.horizontal, vertical=pr.vertical, weights=list(pr.weights), top_n=pr.top_n,
-                    close=pr.close, step_budget=pr.step_budget, **({"lift": pr.lift} if pr.lift is not None else {}))
+                    close=pr.close, step_budget=pr.step_budget, **({"lift": pr.lift} if pr.lift is not None else {}),
+                    **({"model": pr.model} if pr.model else {}))
 
     def profile(self, pid):
         try:
@@ -323,6 +328,7 @@ class Store:
         """Save the project's writing habits. Fixes naming a guess ("candidate": n) are first turned into
         the path they stand for, since the numbering changes with the ranking."""
         pr = self.to_profile(p)
+        was = self.profile(pid)
         frozen = 0
         for f in self.meta(pid).get("fonts", []):
             dp = os.path.join(self.bdir(pid, f["id"]), "ductus.json")
@@ -336,8 +342,12 @@ class Store:
                 for n, e in list(doc[sec].items()):
                     g = entries.get(n)
                     if "candidate" in e and g and g["chosen"].get("source") == "fix":
-                        doc[sec][n] = dict({k: v for k, v in e.items() if k != "candidate"}, path=g["chosen"]["path"])
+                        e = doc[sec][n] = dict({k: v for k, v in e.items() if k != "candidate"}, path=g["chosen"]["path"])
                         changed = True; frozen += 1
+                    # a path over lines cut for the letter as taught: the cuts kept as its split points (the same
+                    # points cut in the same order give the same lines), as the model changes and may not cut there
+                    if g and g.get("taughtCuts") and "path" in e and not e.get("splits") and was.model != pr.model:
+                        doc[sec][n] = dict(e, splits=g["taughtCuts"]); changed = True
             if changed:
                 self.save_doc(pid, f["id"], doc)
         m = self.meta(pid)
@@ -462,8 +472,20 @@ class Store:
                             differ=sorted(k for k in set(fx) | set(fn) if fx.get(k) != fn.get(k)),
                             reviewed=len(d["reviewed"]), reviewedDiffer=len(set(d["reviewed"]) ^ set(now["reviewed"])),
                             miniatures=len(d["miniatures"]), miniaturesDiffer=sum(1 for k in set(d["miniatures"]) | set(now["miniatures"]) if d["miniatures"].get(k) != now["miniatures"].get(k)),
+                            composites=len(d["composites"]), derived=len(d["derived"]),
+                            links={kind: self._links_differ(d, now, kind, nk) for kind, nk in
+                                   (("miniatures", "notMiniatures"), ("composites", "notComposites"), ("derived", "notDerived"))},
                             unitsDiffer=any(d[k] != now[k] for k in ("joins", "together", "apart"))))
         return out
+
+    @staticmethod
+    def _links_differ(a, b, kind, nk):
+        """The glyphs whose links of a kind differ between two fixes documents (linked to another, or marked Not)."""
+        glyph = (lambda k: k.split(">")[0]) if kind == "miniatures" else (lambda k: k)
+        nots = lambda d: {g: sorted(k for k in d[nk] if glyph(k) == g) for g in {glyph(k) for k in d[nk]}}
+        na, nb = nots(a), nots(b)
+        return sorted(g for g in set(a[kind]) | set(b[kind]) | set(na) | set(nb)
+                      if a[kind].get(g) != b[kind].get(g) or na.get(g) != nb.get(g))
 
     HISTORY_EVERY = 600                      # seconds: at most one earlier version kept per ten minutes
     HISTORY_KEEP = 50                        # the latest ones kept
@@ -1052,9 +1074,15 @@ def make_handler(store):
                     if rest == ["package"] and method == "GET":
                         from .package import from_project
                         data = from_project(store.pdir(pid), fid)
+                        import zipfile as _zf
+                        m = json.loads(_zf.ZipFile(io.BytesIO(data)).read("manifest.json"))
                         self.send_response(200)
                         self.send_header("Content-Type", "application/zip")
                         self.send_header("Content-Disposition", f'attachment; filename="{fid}.anulekha"')
+                        # what is in it, for the editor's message (Export package)
+                        self.send_header("X-Anulekha-Glyphs", str(m.get("glyphs", 0)))
+                        self.send_header("X-Anulekha-Hands", str(len(m.get("hands") or [])))
+                        self.send_header("X-Anulekha-Letters", str(len(m.get("letters") or "")))
                         self.send_header("Content-Length", str(len(data)))
                         self.send_header("Cache-Control", "no-store")
                         self.end_headers()

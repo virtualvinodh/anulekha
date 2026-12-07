@@ -131,9 +131,12 @@ class _G:
         return best
 
 
-def follow(G, S, w, used=None):
+def follow(G, S, w, used=None, again=0.5, reach=None, first=False):
     """The glyph's lines along the stroke S (points, every w/4): a list of refs, or None. used: lines written by
-    the strokes before (going over one again costs a little: a retrace, only where the stroke does)."""
+    the strokes before (going over one again costs again·w: a retrace, only where the stroke does; a model
+    that means to go back over a line, taught.py, makes it cheap). reach: how near S[0] a node must be to start
+    there (END·w); first: where a line ends along S, the first pass near its end, not the nearest (a stroke that
+    passes a node twice, out along B's middle bar and back)."""
     used = set() if used is None else used
     if len(S) < 2 or np.hypot(*(S[-1] - S[0])) < 0.5 * w and len(S) < 8:
         # a dot or a speck: the line nearest it
@@ -143,7 +146,7 @@ def follow(G, S, w, used=None):
     # where it starts: the node nearest S[0] if within END, else the end of the line S[0] lies on behind it
     # (the stroke takes in that part of the line: ink the base doesn't have)
     nid = min(G.npos, key=lambda n: np.hypot(*(G.npos[n] - S[0])))
-    if np.hypot(*(G.npos[nid] - S[0])) > END * w:
+    if np.hypot(*(G.npos[nid] - S[0])) > (END * w if reach is None else reach):
         d, k, s0 = G.nearest_edge(S[0])
         ahead = S[min(len(S) - 1, int(np.searchsorted(arc, arc[0] + 1.5 * w)))]
         nid = G.edges[k]["a"] if _proj(G.pts[k], ahead)[1] >= s0 else G.edges[k]["b"]
@@ -160,15 +163,18 @@ def follow(G, S, w, used=None):
             j = int(np.searchsorted(arc, arc[i] + min(Le, rem)))
             win = S[i:max(j, i + 2)]
             score = float(np.mean([_proj(Pe, x)[0] for x in win])) if len(Pe) > 1 else 9 * w
-            if k in used or k in mine: score += 0.5 * w
-            if path and k == path[-1][:-1]: score += 0.5 * w
+            if k in used or k in mine: score += again * w
+            if path and k == path[-1][:-1]: score += again * w
             # where along S the line ends: the nearest point of S from half the line on; a line running on past
             # S's end (into ink the base doesn't have) ends the stroke
             lo = int(np.searchsorted(arc, arc[i] + 0.5 * min(Le, rem)))
             hi = int(np.searchsorted(arc, arc[i] + 1.5 * Le + 2 * w))
             seg = S[lo:max(hi, lo + 1)]
             dd = np.hypot(*(seg - Pe[-1]).T)
-            k2 = lo + int(np.argmin(dd)) if len(seg) else len(S) - 1
+            if first and len(seg):
+                k2 = lo + int(np.argmax(dd <= dd.min() + w))
+            else:
+                k2 = lo + int(np.argmin(dd)) if len(seg) else len(S) - 1
             if (not len(seg) or dd.min() > 1.5 * w) and Le >= rem: k2 = len(S) - 1
             if best is None or score < best[0]: best = (score, ref, k2)
         if best is None or best[0] > 1.5 * w:
