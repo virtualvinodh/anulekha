@@ -43,6 +43,10 @@
          (the text underneath, invisible), instead of the page's own text coming back: no change at all
          between the last moment of the writing and after (browsers draw text a little differently
          from the same outline drawn as a shape). For short texts: banners, headings.
+         autoplay: written by itself once the font is ready and the text is in view (no controls
+         needed); loop: written again and again (loop="3000": the pause in ms, default 2000);
+         speed="2": its own speed (½ … 8; else the controls'). Readers who ask for reduced motion
+         see the text still.
          Events (bubbling): anulekha-start, anulekha-progress {written, runs}, anulekha-end {ok},
          anulekha-show-progress {done, total} (the text being drawn in the hand).
 
@@ -128,7 +132,7 @@
 anulekha-teach { display: inline-flex; flex-direction: column; align-items: center; gap: 10px; outline: none; }
 anulekha-teach:focus-visible { outline: 2px solid currentColor; outline-offset: 6px; border-radius: 4px; }
 .anulekha-teach-box { position: relative; align-self: stretch; display: flex; justify-content: center; padding: 0 0.5em; }
-.anulekha-teach-lines { position: absolute; left: 0; top: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
+.anulekha-teach-lines { position: absolute; left: 0; top: 0; width: 100%; height: 100%; overflow: hidden; pointer-events: none; }
 .anulekha-teach-letter { position: relative; line-height: 1.6; white-space: nowrap; }
 .anulekha-teach-bar { white-space: nowrap; }
 .anulekha-teach-bar button + button, .anulekha-teach-bar .anulekha-lcount { border-left: 1px solid color-mix(in srgb, ${FG} 28%, transparent); }
@@ -242,7 +246,20 @@ body.anulekha-pen-mode anulekha-text[pen] :is(input[type="text"], textarea) { cu
     return { hb, font: new hb.Font(new hb.Face(new hb.Blob(bytes), 0)) };
   }
   class AnulekhaFont extends HTMLElement {
-    connectedCallback() { if (this.hasAttribute('package')) this.ready().catch(err => console.error('anulekha-font: package', err)); }
+    connectedCallback() {
+      if (!this.hasAttribute('package')) return;
+      this.ready().catch(err => {
+        console.error('anulekha-font: package', err);
+        // a page opened from disk cannot fetch its package: say so where a reader sees it
+        if (location.protocol === 'file:' && !this.getAttribute('package').startsWith('#') && !document.querySelector('.anulekha-file-note')) {
+          const n = document.createElement('div');
+          n.className = 'anulekha-file-note'; n.setAttribute('role', 'alert');
+          n.style.cssText = 'position:fixed;left:12px;right:12px;bottom:12px;z-index:2147483647;padding:12px 16px;border-radius:10px;background:#222;color:#fff;font:14px/1.45 system-ui,sans-serif;box-shadow:0 4px 18px rgba(0,0,0,.3)';
+          n.textContent = 'This page writes its font only when opened from a web server, not as a file. Put the folder on your site, or see README.txt for trying it on your computer.';
+          (document.body || document.documentElement).appendChild(n);
+        }
+      });
+    }
     // the package: its font, pen paths, hands and default hand, once
     loadPackage() {
       if (!this._pkgP) {
@@ -388,6 +405,27 @@ body.anulekha-pen-mode anulekha-text[pen] :is(input[type="text"], textarea) { cu
   // ---- <anulekha-text> ----
   class AnulekhaText extends HTMLElement {
     get fontEl() { return fontFor(this); }
+    // autoplay: written once the font is ready and the text in view; loop: again after a pause
+    connectedCallback() {
+      if (!this.hasAttribute('autoplay') || this._autoInit) return;
+      this._autoInit = true;
+      if (global.matchMedia && global.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+      const go = async () => {
+        const f = this.fontEl;
+        if (!f || !this.isConnected) return;
+        try { await (f.writer ? Promise.resolve(f.writer) : f.ready()); } catch (e) { return; }
+        if (!state.playing) write(this);
+      };
+      this.addEventListener('anulekha-end', e => {
+        if (!this.hasAttribute('loop') || !(e.detail && e.detail.ok)) return;
+        clearTimeout(this._loopT);
+        this._loopT = setTimeout(go, Math.max(0, parseFloat(this.getAttribute('loop')) || 2000));
+      });
+      if (typeof IntersectionObserver === 'undefined') { setTimeout(go, 0); return; }
+      const io = new IntersectionObserver(es => { if (es.some(x => x.isIntersecting)) { io.disconnect(); go(); } });
+      io.observe(this);
+    }
+    disconnectedCallback() { clearTimeout(this._loopT); }
     writeRoot() {
       const sel = this.getAttribute('write');
       return sel ? this.querySelector(sel) : this;
@@ -472,7 +510,7 @@ body.anulekha-pen-mode anulekha-text[pen] :is(input[type="text"], textarea) { cu
     if (!root) return;
     const emit = (type, detail) => textEl.dispatchEvent(new CustomEvent(type, { bubbles: true, detail }));
     const p = W.playInline(root, Object.assign({
-      speed: SPEEDS[state.speedIdx][1], canSeek: () => !state.pen, keepHand: f.free || textEl.keepDrawn,
+      speed: parseFloat(textEl.getAttribute('speed')) || SPEEDS[state.speedIdx][1], canSeek: () => !state.pen, keepHand: f.free || textEl.keepDrawn,
       onEnd: ok => {
         clearInterval(state.progT);
         if (state.playing === p) { state.playing = null; state.current = null; }
@@ -915,7 +953,7 @@ body.anulekha-pen-mode anulekha-text[pen] :is(input[type="text"], textarea) { cu
       if (best && due && best !== due && due.cost <= Math.max(best.cost * 1.15, best.cost + 0.15 * this.tol) && due.cost <= this.tol) best = due;
       const line = { pts: raw, el: c.el };
       this.lines.push(line);
-      const num = j => (this.exp[j].nums || [j + 1])[0];
+      const num = j => this.exp[j].pen || j + 1;
       const fault = (kind, j) => { this.faults.push({ kind, stroke: j }); line.bad = true; c.el.classList.add('bad'); };
       const refuse = (kind, msg, j) => {               // each stroke: shown, the right one drawn along, written again
         this.faults.push({ kind, stroke: j });
@@ -1162,6 +1200,8 @@ body.anulekha-pen-mode anulekha-text[pen] :is(input[type="text"], textarea) { cu
   }
   const pathD = P => P.length === 1 ? `M${P[0][0].toFixed(1)},${P[0][1].toFixed(1)}l0.01,0` : 'M' + P.map(p => p[0].toFixed(1) + ',' + p[1].toFixed(1)).join('L');
   const SVGNS = 'http://www.w3.org/2000/svg';
+  // "1 stroke · 8 parts": a pen stroke goes from touching down to lifting; its parts are where it turns up or down
+  const countWords = (strokes, parts) => (strokes === 1 ? '1 stroke' : strokes + ' strokes') + (parts > strokes ? ` · ${parts} parts` : '');
   function svgEl(tag, attrs = {}) { const e = document.createElementNS(SVGNS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); return e; }
 
   // ---- <anulekha-teach>: one letter (or syllable), large, as a copybook teaches it ----
@@ -1251,7 +1291,7 @@ body.anulekha-pen-mode anulekha-text[pen] :is(input[type="text"], textarea) { cu
     reset(drawn) {
       if (!this.W) return;
       if (this._plan) this._plan.remove();
-      this._plan = this.W.plan(this.letterEl, { drawn, onDraw: n => { if (!this.playing && !drawn && !this.pr) this.say((n === 1 ? '1 stroke' : n + ' strokes') + this.bestStars()); } });
+      this._plan = this.W.plan(this.letterEl, { drawn, onDraw: (n, k) => { if (!this.playing && !drawn && !this.pr) this.say(countWords(k, n) + this.bestStars()); } });
       this.drawLines();
       this.say(drawn ? 'Written' : '\u00a0');
     }
@@ -1279,7 +1319,9 @@ body.anulekha-pen-mode anulekha-text[pen] :is(input[type="text"], textarea) { cu
         learn: true, stops, even: true, speed, seek: false, follow: false, family: this.f.family,
         onStep: info => {
           if (!info || this.p !== p) return;
-          const where = `stroke ${info.stroke} of ${info.strokes}` + (info.letters > 1 ? ` · letter ${info.letter} of ${info.letters}` : '');
+          // a pen stroke is from where the pen touches down to where it lifts; its parts, where it turns up or down
+          const where = (info.strokes > 1 ? `stroke ${info.stroke} of ${info.strokes}` + (info.parts > info.strokes ? ` · part ${info.part} of ${info.parts}` : '')
+            : info.parts > 1 ? `part ${info.part} of ${info.parts}` : 'stroke 1 of 1') + (info.letters > 1 ? ` · letter ${info.letter} of ${info.letters}` : '');
           this.say(!info.paused ? where[0].toUpperCase() + where.slice(1) : info.done >= info.total ? 'Written' : 'Next: ' + where, info);
           this.dispatchEvent(new CustomEvent('anulekha-step', { bubbles: true, detail: info }));
         },
@@ -1292,7 +1334,7 @@ body.anulekha-pen-mode anulekha-text[pen] :is(input[type="text"], textarea) { cu
         },
       });
       if (p.stopped) { this.p = null; this.reset(false); return; }
-      this.say(stops ? 'Next: stroke 1' : 'Stroke 1');
+      this.say(stops ? 'Next: the first part' : 'Writing');
     }
     // the best marks so far for this letter, for the count at rest
     bestStars() {

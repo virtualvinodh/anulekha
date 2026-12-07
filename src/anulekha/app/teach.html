@@ -110,8 +110,8 @@
       <anulekha-sheet id="sheet" font="teach"></anulekha-sheet>
       <p class="note">On a page of your own: <code id="sheet-code"></code> <button type="button" class="btn" id="sheet-copy">Copy</button></p>
     </div>
-    <p class="note" id="help">Each stroke is numbered where it starts, its arrow showing the way. <b>Play</b> writes it at the speed set;
-      <b>Next</b> (Space or →) one stroke at a time, <b>◀</b> (←) back; <b>↺</b> the plan again. <b>✎ Trace</b>: write over the letter yourself,
+    <p class="note" id="help">Each pen stroke (from touching down to lifting) is numbered where it starts; a small ring marks each of its parts, where the pen
+      turns up or down, its arrow showing the way. <b>Play</b> writes it at the speed set; <b>Next</b> (Space or →) one part at a time, <b>◀</b> (←) back; <b>↺</b> the plan again. <b>✎ Trace</b>: write over the letter yourself,
       with a finger, pen or mouse; each stroke is checked (order, direction, start, shape, pen lifts), and at the end the letter gets up
       to three stars and your writing is shown beside the font's. <b>✍ Copy</b>: write it in the space beside the letter, then see the two
       side by side, numbered, written again together (nothing is marked: compare them yourself). [ and ] go to the letter before and after. In the font's saved pen paths and fixes and the project's hands (save in the editor, then reload).</p>
@@ -291,7 +291,7 @@
       $('v-one').setAttribute('aria-pressed', String(v === 'one')); $('v-sheet').setAttribute('aria-pressed', String(v === 'sheet'));
       $('stage').hidden = v === 'sheet'; $('o-write').hidden = v === 'sheet'; $('sheetview').hidden = v !== 'sheet';
       $('help').innerHTML = v === 'sheet'
-        ? 'Each letter with its own buttons: <b>▶</b> writes it, <b>◀</b> / <b>Next ▶</b> one stroke at a time (Space, → and ← on the letter in focus), <b>↺</b> its plan again, <b>✎</b> trace it yourself. A click on a letter below adds or removes it.'
+        ? 'Each letter with its own buttons: <b>▶</b> writes it, <b>◀</b> / <b>Next ▶</b> one part at a time (Space, → and ← on the letter in focus), <b>↺</b> its plan again, <b>✎</b> trace it yourself. A click on a letter below adds or removes it.'
         : HELP;
       if (v === 'sheet') { if (!$('sheet').children.length) setSheet(mem.sheet && mem.sheet.length ? mem.sheet : scriptLetters(text)); else setSheet(sheetList(), { build: false }); }
       else if (text) show(text, { keep: true });

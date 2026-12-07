@@ -95,9 +95,10 @@ def build(font_path, ductus, out_path=None, hands=(), default=None, name=None, p
     return manifest
 
 
-def from_project(project_dir, font_id, out_path=None):
+def from_project(project_dir, font_id, out_path=None, hands=None):
     """A package from an editor project: the font's computed pen paths (build/<font>/ductus.json),
-    the project's saved hands (the workbench is not published; a page picks its hand)."""
+    the project's saved hands (the workbench is not published; a page picks its hand); hands: the names
+    of those to publish (None: all)."""
     with open(os.path.join(project_dir, "anulekha.json"), encoding="utf-8") as f:
         meta = json.load(f)
     font = next((x for x in meta.get("fonts", []) if x["id"] == font_id), None)
@@ -113,7 +114,10 @@ def from_project(project_dir, font_id, out_path=None):
     if os.path.isdir(path):                       # a UFO: the compiled copy (glyph ids as the page uses them)
         from .units import compile_ufo
         path = compile_ufo(path, bdir)
-    return build(path, ductus, out_path, hands=meta.get("hands", []),
+    saved = meta.get("hands", [])
+    if hands is not None:
+        saved = [h for h in saved if h.get("name") in set(hands)]
+    return build(path, ductus, out_path, hands=saved,
                  name=font_id, project=meta.get("name"))
 
 

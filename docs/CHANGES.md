@@ -4,6 +4,57 @@ Changes to how Anulekha behaves: what changed, why, how, and what was measured. 
 Pages carry their own copy of the library (`writer.js`, `elements.js`), so a page gets a change only
 when it is rebuilt or its copy replaced.
 
+## 2026-12-07 · Plain words, and publishing (the review's batches C and D)
+
+The same three reviewers had stumbled over the editor's engineering words, and over getting a font onto a website.
+
+**Words.**
+- **Characters by name.** Cards and the workspace's and letter panel's heads name the character (GHA, VOWEL SIGN AA,
+  small a), the glyph name small beside it (u11395) or in the tooltip; glyphs without a character keep their name.
+- **Flags in words**: "close call" → "two ways almost equally good", "crossing merged" → "two lines joined where they
+  cross", "closed loop (start guessed)" → "a closed loop: where it starts is a guess", "retrace" → "a line written
+  twice"; "skeleton edits" → "centreline edited". The flags themselves are unchanged (files, filters).
+- **Filters**: "Worth checking" / "To check", side by side with nearly the same count, are now **Worth a look** (the guess
+  may be wrong) and **Still to look at** (of those, not yet marked Looks right or fixed), each with a tooltip.
+- **A path that jumps** ("e2- starts at n4, but the pen is at n3") now reads "The pen can't jump to e2- without lifting:
+  it starts somewhere else", and the two places are ringed on the canvas (the pen's solid, the line's dashed); typed, it
+  adds "Type | before it for a pen lift".
+- **Advanced** (Grid ▾, and View in the workspace), off at first: the guesses read **best / as good / worse** (as good:
+  within the habits' close margin, 0.03) instead of costs (0.147); edge and node ids and speeds in units/s show only with it.
+- **Strokes mean pen strokes.** Teach said A had "8 strokes" when the pen never lifts: the 8 were its up and down parts.
+  Now a ring with a number marks where each pen stroke starts, a small ring each later part, numbered through the
+  syllable (ghe: 1 and 2, not 1 and 1); the count reads "1 stroke · 8 parts", the step "Next: part 3 of 8" (with more
+  strokes "stroke 2 of 2 · part 9 of 13"). Trace's messages name pen strokes too.
+- **Search** matches whole words ("ga": GA and glyph names starting ga, 54 in Ikshu, not the 1,222 Tulu-Tigalari letters);
+  glyph names by their start, or anywhere from three letters; exact matches (name, character, code point, the
+  character's short name) first. The search box and the snippet fall back to the project's font (Tulu-Tigalari no longer
+  shows empty boxes).
+- **The grid in the script's order**: letters by code point (vowels, then consonants), then signs, then digits and the
+  rest, then unencoded glyphs in the font's order (a reviewer's Grantha grid began with candrabindu and virama before A).
+
+**Publishing** (the site kit).
+- **Write writes only the sample line** (`write=".line"`); it also wrote the whole letter list (1,534 glyphs for a Latin
+  font, 6 % after 30 s).
+- **Letters are buttons**, one per character (vowel signs no longer pile onto the letter before them), reachable by Tab,
+  named by their Unicode name; a click or Enter shows the letter large with its strokes numbered, with or without the pen.
+- **Which hands readers see**: the kit dialog ticks every saved hand; untick test hands (remembered per project); the
+  hand it opens in always goes in, and is the hand last taken up in the editor at first. `GET …/sitekit?publish=["A","B"]`,
+  `package.from_project(…, hands=)`.
+- **learn.html** in the kit: the script's letters as `<anulekha-sheet>`, large with numbered strokes, Print….
+- **A README for people who don't program**: upload the folder (GitHub Pages, Netlify), why a double-clicked page can't
+  load the font and how to try it locally, the snippet, writing without buttons, the licences ("The library (anulekha/)
+  is … GPL, version 3 or later … The font keeps its own licence. If you are unsure what the GPL means for your site, read
+  the GPL FAQ or ask the author.").
+- **Writing without buttons**: `<anulekha-text autoplay loop="2500" speed="2">` writes once the font is ready and the text
+  on screen, again after the pause; reduced motion: still.
+- **Opened from disk**, a page with a package it can't fetch says so at the top, pointing to README.txt.
+- The teach cards' ruled lines no longer run outside their box (Ikshu's tall ascender line crossed the page).
+
+Checked (scratch copy of Ikshu, browser): the kit with Fast + test3 only (package `hands` = those two), Write writes 4
+layers in the sample and none in the letters, Enter on a letter opens its card, learn.html 53 cards, autoplay with loop 8
+times in 9 s, the disk notice; the editor's cards, chips, search, Advanced on / off, the jump marks; Teach's count and
+steps; no console errors.
+
 ## 2026-12-06 · After a review by three personas: trust in the link tabs, and better defaults
 
 Three reviewers (a type designer animating a Latin font, a scholar teaching Tulu-Tigalari, a type engineer checking a

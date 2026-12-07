@@ -109,6 +109,8 @@
   .gopt-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 5px 6px; font-size: 0.82rem; }
   .gopt-row input[type="range"] { width: 140px; accent-color: var(--accent); }
   .gcard .nm { font: 0.66rem/1.2 ui-monospace, "SF Mono", Menlo, monospace; color: var(--dim); max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .gcard .nm.cn { font: 600 0.62rem/1.2 system-ui, -apple-system, sans-serif; letter-spacing: 0.02em; }
+  small.gname { font: 400 0.62em ui-monospace, "SF Mono", Menlo, monospace; color: var(--dim); margin-left: 4px; }
   .gcard .badge { position: absolute; top: 4px; right: 6px; font-size: 0.72rem; }
   .gcard .badge.fix { color: var(--accent); }
   .gcard .badge.check { color: var(--warn); font-weight: 700; }
@@ -361,7 +363,10 @@
   #embed h3 { margin: 0; font-size: 1rem; }
   .embed-opts { display: flex; flex-wrap: wrap; gap: 10px 18px; font-size: 0.85rem; }
   .embed-opts label { display: inline-flex; align-items: center; gap: 6px; }
-  #embed-snippet { margin: 6px 0; padding: 10px 12px; background: var(--paper); border: 1px solid var(--line); border-radius: 8px; font: 0.74rem/1.45 ui-monospace, Menlo, monospace;
+  body:not(.adv) .adv-only { display: none !important; }
+  .embed-pub { font-size: 0.85rem; margin: 10px 0 0; } .embed-pub label { display: inline-flex; align-items: center; gap: 4px; margin: 2px 12px 2px 0; }
+  #q { font-family: system-ui, -apple-system, sans-serif, var(--projfont, sans-serif); }
+  #embed-snippet { margin: 6px 0; padding: 10px 12px; background: var(--paper); border: 1px solid var(--line); border-radius: 8px; font: 0.74rem/1.45 ui-monospace, Menlo, monospace, var(--projfont, monospace);
     white-space: pre-wrap; word-break: break-word; max-height: 34vh; overflow: auto; }
   dialog#parts { border: 1px solid var(--line); border-radius: 14px; background: var(--card); color: var(--ink); padding: 16px 18px; width: min(860px, 94vw); max-height: 88vh; }
   dialog#parts::backdrop { background: var(--backdrop); }
@@ -561,12 +566,14 @@
 <dialog id="embed" aria-labelledby="embed-title">
   <div class="pick-head"><h3 id="embed-title">Put it on a site</h3><button type="button" class="linkbtn" id="embed-close">Close</button></div>
   <p class="note">A page that writes this font, ready as it is: download the kit and upload the folder, or paste the snippet into a page of your own
-    (with the kit's files beside it). The fixes (saved by themselves) and the saved hands go in.</p>
+    (with the kit's files beside it). The fixes (saved by themselves) and the hands ticked below go in. The kit also has learn.html: every letter large,
+    its strokes numbered, to learn and to print.</p>
   <div class="embed-opts">
     <label>Opens in <select id="embed-hand"></select></label>
     <label>Outline <select id="embed-outline"><option value="auto">As the hand (auto)</option><option value="font">The font's form</option><option value="hand">The hand's own line</option><option value="off">None</option></select></label>
     <label>Speed <select id="embed-speed"><option value="0.5">½×</option><option value="1">1×</option><option value="2" selected>2×</option><option value="3">3×</option><option value="4">4×</option></select></label>
   </div>
+  <div class="embed-pub" id="embed-pub" hidden><span class="lab">Hands readers can pick</span> <span class="note">(besides the library's Default and Default freehand; a hand left out stays in the project)</span><div id="embed-pub-list"></div></div>
   <div class="row" style="gap:8px;margin:10px 0"><a class="btn primary" id="embed-zip">Download the site kit (.zip)</a><a class="btn" id="embed-try" target="_blank" rel="noopener">Try it ↗</a></div>
   <div class="lab">The snippet <button type="button" class="linkbtn" id="embed-copy">Copy</button> <span class="note" id="embed-msg"></span></div>
   <pre id="embed-snippet"></pre>
@@ -595,8 +602,9 @@
       <span class="ws-sep"></span>
       <span class="ws-popwrap"><button type="button" class="wsb" id="du-view" aria-haspopup="true" aria-expanded="false">View ▾</button>
         <div class="ws-pop" id="du-view-pop" hidden>
-          <label><input type="checkbox" id="du-edges"> Edge ids <kbd>E</kbd></label>
-          <label><input type="checkbox" id="du-nodes"> Node ids <kbd>N</kbd></label>
+          <label><input type="checkbox" id="du-adv"> Advanced: costs, ids, speeds</label>
+          <label class="adv-only"><input type="checkbox" id="du-edges"> Edge ids <kbd>E</kbd></label>
+          <label class="adv-only"><input type="checkbox" id="du-nodes"> Node ids <kbd>N</kbd></label>
           <label><input type="checkbox" id="du-speed-on"> Speed profile, joins' timing <kbd>P</kbd></label>
         </div></span>
       <span style="flex:1"></span>
@@ -612,7 +620,7 @@
             <dt>Node <kbd>O</kbd></dt><dd>Click the line: a node (◎) there, where the pen may start, end or turn back and go over the line again (a retrace), with no pen lift. The guesses start strokes at the ends, so to use it, trace the letter through it. A corner: it becomes such a place too. Click a node again to take it away.</dd>
             <dt>Corner <kbd>C</kbd></dt><dd>Click the line, or a node between two edges, where it should turn sharply: a corner (□) is made there and the line runs straight into it; a movement of the hand ends there and the free hand keeps it sharp. A junction: every line runs straight into it (also curved ones, which the analysis leaves alone) and it is marked sharp. A corner (also one the analysis found): undone, the turn rounded again; a sharp junction: no longer sharp.</dd>
           </dl>
-          <p>Move, Merge, Delete, Corner, Node and Split act once, then it is Trace again; Shift-click a tool (or Shift with its key) to keep it. Where an edit leaves two edges meeting at a turn, the node stays, a corner. A skeleton edit takes a traced or picked path back to guess #1 (it named the old edges); split points stay.</p>
+          <p>Move, Merge, Delete, Corner, Node and Split act once, then it is Trace again; Shift-click a tool (or Shift with its key) to keep it. Where an edit leaves two edges meeting at a turn, the node stays, a corner. A centreline edit takes a traced or picked path back to guess #1 (it named the old edges); split points stay.</p>
           <h4>Guesses</h4>
           <p>Every way to walk the centreline, ranked by cost = w₁·extra travel + w₂·turning + w₃·direction (the weights: Writing habits, beside Compute). Click one, or press 1–5.</p>
           <h4>Path as text</h4>
@@ -622,7 +630,7 @@
           <h4>Movements</h4>
           <p>The Movements tab lists the model's six values for each movement: t₀ when it starts (ms from its stroke's start), D its length, μ and σ its pulse, θs and θe its directions at the start and end (θe − θs is how far it turns). In a freehand hand, type over one, or step it with ↑ ↓ (Shift: ×10). It is kept for this letter in this hand. Empty the box, or press ↺, for the hand's own value. Only that number changes, except that later movements without a t₀ of their own move along. Traced only shows them, as the line is the font's.</p>
           <h4>Reviewing</h4>
-          <p>✓ Looks right (<kbd>Enter</kbd>) marks a glyph reviewed; <kbd>Enter</kbd> again goes to the next; the grid's "To check" lists the ones worth checking that are neither reviewed nor fixed. Saved with the fixes.</p>
+          <p>✓ Looks right (<kbd>Enter</kbd>) marks a glyph reviewed; <kbd>Enter</kbd> again goes to the next; the grid's "Still to look at" lists the ones worth a look that are neither reviewed nor fixed. Saved with the fixes.</p>
           <h4>Keys</h4>
           <p><kbd>Space</kbd> play · <kbd>←</kbd> <kbd>→</kbd> previous / next · <kbd>⌘Z</kbd> <kbd>⇧⌘Z</kbd> undo / redo · <kbd>⌘S</kbd> save · <kbd>H</kbd> the hand · <kbd>Esc</kbd> back to Trace, drop an unfinished trace, then back to the grid</p>
         </div></span>
@@ -658,7 +666,7 @@
         aria-label="The path as text" aria-describedby="du-path-note"
         title="The path as text: the lines in the order written, + along a line, - against it, | where the pen lifts. Type over it; Enter (or leaving the box) applies it, Esc puts it back."></textarea>
         <div class="du-note" id="du-path-note" aria-live="polite"></div></div>
-      <div class="du-row"><button type="button" id="du-revert" title="Take this glyph's fix away: its traced path or guess, split points, skeleton edits and timed joins">Revert to Auto</button></div>
+      <div class="du-row"><button type="button" id="du-revert" title="Take this glyph's fix away: its traced path or guess, split points, centreline edits and timed joins">Revert to Auto</button></div>
       </div>
       <div class="seg ws-tabs" role="tablist" aria-label="Kind of hand"><button type="button" role="tab" data-wt="font" title="Traced: the font's own shape, written at this speed (the canvas shows it so)">Traced</button><button type="button" role="tab" data-wt="hand" title="Freehand: the model draws the letter (the canvas shows it so)">Freehand</button><button type="button" role="tab" data-wt="moves" title="This letter's movements, one by one: the model's six values of each (t₀, D, μ, σ, θs, θe), to change in freehand">Movements</button></div>
       <div id="du-tab-moves" hidden><div id="du-moves"></div></div>
@@ -750,6 +758,15 @@ function closeMenus() {
 }
 document.addEventListener('mousedown', e => { if (!e.target.closest('.menu, .menuwrap')) closeMenus(); });
 const REVIEW_FLAGS = ['close call', 'closed loop (start guessed)'];
+// the analysis's flags in plain words (the flags themselves stay as they are: filters and the files use them)
+const FLAG_WORDS = { 'close call': 'two ways almost equally good', 'crossing merged': 'two lines joined where they cross',
+  'closed loop (start guessed)': 'a closed loop: where it starts is a guess', 'retrace': 'a line written twice',
+  'pen lift between parts': 'the pen lifts between its parts', 'build order not kept': 'parts not in their usual order',
+  'not all joined': 'not all joined' };
+const flagWords = f => FLAG_WORDS[f] || f;
+const editsWord = n => `centreline edited${n > 1 ? ` (${n})` : ''}`;
+// a guess's cost, in words unless Advanced is on: the cheapest is best; within the habits' "close" of it, almost as good
+const costWord = (i, c, c0) => GOPT.advanced ? fmt(c, 3) : i === 0 ? 'best' : c - c0 < ((HAB.saved && HAB.saved.close) || 0.03) ? 'as good' : 'worse';
 
 // ---------------------------------------------------------------- routing: #/  #/p/ID  #/p/ID/f/FONT
 let view = {}, lastHash = location.hash;
@@ -1042,7 +1059,7 @@ async function showFont(pid, fid) {
     <div id="grid"></div><div id="empty" hidden>Nothing matches.</div></div>
     <aside id="letter" aria-label="This letter">
       <div class="lp-head"><div><h3 id="lp-name">No letter picked</h3><div class="note" id="lp-chars">Below: the first letter of the grid. Click one to see it written and to change it alone; double-click to open it in the workspace.</div></div>
-        <button class="btn" id="lp-open" title="Trace it, split it, edit its skeleton (or double-click the letter)" disabled>Workspace ↗</button></div>
+        <button class="btn" id="lp-open" title="Trace it, split it, edit its centreline (or double-click the letter)" disabled>Workspace ↗</button></div>
       <div class="row" style="justify-content:space-between"><span class="note" id="hp-name"></span><span class="row" style="gap:6px"><span class="pspeed" title="Playback speed"></span><a class="btn" id="hp-learn" target="_blank" rel="noopener" hidden title="Teach: this letter large on the Teach page, each stroke numbered where it starts, written slowly or one stroke at a time (Next)">Teach ↗</a><button class="btn" id="hp-play">▶ Play</button></span></div>
       <svg id="hp-glyph" role="img" aria-label="The letter, written"></svg>
       <div id="hp-attempts" hidden></div>
@@ -1133,8 +1150,8 @@ const isReviewed = n => REVIEWED.has(n);
 const FILTERS = [
   ['all', 'All', g => true],
   ['path', 'With a pen path', g => !!DU[g.name]],
-  ['check', 'Worth checking ?', g => isCheck(g.name)],
-  ['todo', 'To check', g => isCheck(g.name) && !isReviewed(g.name) && !isFixed(g.name)],
+  ['check', 'Worth a look ?', g => isCheck(g.name), 'Letters whose guess may be wrong (two ways almost equally good, or a loop whose start is a guess), whether looked at or not'],
+  ['todo', 'Still to look at', g => isCheck(g.name) && !isReviewed(g.name) && !isFixed(g.name), 'Worth a look, and not yet marked ✓ Looks right or fixed: what is left to do'],
   ['reviewed', 'Reviewed ✓', g => isReviewed(g.name)],
   ['fixed', 'Hand-fixed ✎', g => isFixed(g.name)],
   ['nopath', 'No pen path', g => !g.empty && !DU[g.name]],
@@ -1143,14 +1160,24 @@ const FILTERS = [
   ['empty', 'Empty', g => g.empty],
 ];
 function renderChips() {
-  $('chips').innerHTML = FILTERS.map(([id, label, fn]) => {
+  $('chips').innerHTML = FILTERS.map(([id, label, fn, tip]) => {
     const n = catGlyphs().filter(g => (SCRIPT === 'all' || !INFO || (INFO.scripts[g.name] || []).includes(SCRIPT)) && fn(g)).length;
     if (!n && id !== 'all' && id !== FILTER) return '';
-    return `<button class="chip${FILTER === id ? ' on' : ''}" data-f="${id}">${label}<span class="n">${n}</span></button>`;
+    return `<button class="chip${FILTER === id ? ' on' : ''}" data-f="${id}"${tip ? ` title="${esc(tip)}"` : ''}>${label}<span class="n">${n}</span></button>`;
   }).join('');
   $('chips').querySelectorAll('.chip').forEach(b => b.onclick = () => { FILTER = b.dataset.f; renderChips(); renderGrid(); });
 }
 const chars = g => g.unicodes.map(cp => String.fromCodePoint(cp)).join(' ');
+// a glyph's character by its Unicode name, short (its script's name left out): TULU-TIGALARI LETTER GHA -> GHA,
+// TAMIL VOWEL SIGN AA -> VOWEL SIGN AA, LATIN SMALL LETTER A -> small a; '' for a glyph without one character
+function charName(n) {
+  const g = GLYPH[n], nm = INFO && INFO.names && (INFO.names[n] || [])[0];
+  if (!nm || !g || g.unicodes.length !== 1) return '';
+  const lat = /^LATIN (CAPITAL|SMALL) LETTER (.+)$/.exec(nm);
+  if (lat) return lat[1] === 'SMALL' ? 'small ' + lat[2].toLowerCase() : lat[2];
+  const m = /\b(?:LETTER|LIGATURE|SYLLABLE)\s+(.+)$/.exec(nm) || /\b((?:VOWEL |CONSONANT |COMBINING )?SIGN\s.+|DIGIT\s.+|NUMBER\s.+|(?:DOUBLE )?DANDA|VIRAMA|NUKTA)$/.exec(nm);
+  return m ? m[1] : nm;
+}
 const uplus = g => g.unicodes.length ? 'U+' + g.unicodes[0].toString(16).toUpperCase().padStart(4, '0') : '';
 // ---- search: a glyph name; a character; a code point (U+0B95, 0B95, 0x0B95, or decimal 2965); words of its
 // characters' Unicode names (letter ka); a script (tamil); or text in the font's script, shaped as Compute
@@ -1171,19 +1198,42 @@ function queueShape() {
     } catch (e) { }
   }, 220);
 }
-function matches(g) {
-  if (!QUERY) return true;
-  const raw = QUERY.trim(), q = raw.toLowerCase();
-  if (QSHAPE && QSHAPE.has(g.name)) return true;
-  if (g.name.toLowerCase().includes(q) || (raw && chars(g).includes(raw.replace(/^["“”']|["“”']$/g, '')))) return true;
+function matches(g) { return matchRank(g) < 9; }
+// how well a glyph matches the search: 0 exact (its name, its character, a code point, its character's short name),
+// 1 a word of it starts so (a glyph name's start), 2 every word found in its names or scripts, 9 not at all.
+// Words match whole words ("ga" finds GA, not TIGALARI); a glyph name by its start, or anywhere from 3 letters
+function matchRank(g) {
+  if (!QUERY) return 0;
+  const raw = QUERY.trim(), q = raw.toLowerCase(), nm = g.name.toLowerCase(), cn = charName(g.name).toLowerCase();
+  if (!q) return 0;
+  if (nm === q || cn === q || (raw && g.unicodes.some(cp => String.fromCodePoint(cp) === raw.replace(/^["“”']|["“”']$/g, '')))) return 0;
   // a code point: U+0B95, 0x0B95, 0B95 (hex, 4 to 6 digits, or with U+ / 0x any), or decimal (5 digits or more, or 3-4 with #)
   const hex = /^(?:u\+|0x)([0-9a-f]{1,6})$/i.exec(raw) || /^([0-9a-f]{4,6})$/i.exec(raw), dec = /^#?(\d{3,7})$/.exec(raw);
-  if (hex && g.unicodes.includes(parseInt(hex[1], 16))) return true;
-  if (dec && (raw.startsWith('#') || dec[1].length >= 5) && g.unicodes.includes(parseInt(dec[1], 10))) return true;
-  // words: every one in its glyph name, its characters' Unicode names, or its scripts
-  const words = q.split(/\s+/).filter(Boolean), names = ((INFO && INFO.names[g.name]) || []).join(' ').toLowerCase(),
-        scr = ((INFO && INFO.scripts[g.name]) || []).join(' ').toLowerCase();
-  return words.length > 0 && (names || scr) && words.every(w => names.split(/[\s-]+/).includes(w) || names.includes(w + ' ') && w.length > 2 || scr.replace(/\s/g, '').includes(w.replace(/[\s-]/g, '')) || g.name.toLowerCase().includes(w));
+  if (hex && g.unicodes.includes(parseInt(hex[1], 16))) return 0;
+  if (dec && (raw.startsWith('#') || dec[1].length >= 5) && g.unicodes.includes(parseInt(dec[1], 10))) return 0;
+  if (QSHAPE && QSHAPE.has(g.name)) return 0;
+  if (nm.startsWith(q)) return 1;
+  if (q.length >= 3 && !/\s/.test(q) && nm.includes(q)) return 2;
+  // words: each a whole word of its characters' Unicode names, its scripts, or its glyph name's parts
+  const words = q.split(/\s+/).filter(Boolean), split = t => t.toLowerCase().split(/[\s_.\-]+/).filter(Boolean);
+  const names = split(((INFO && INFO.names[g.name]) || []).join(' ')), scr = ((INFO && INFO.scripts[g.name]) || []).map(x => x.toLowerCase());
+  const scrWords = scr.flatMap(x => split(x)).concat(scr.map(x => x.replace(/[\s-]/g, ''))), parts = split(g.name);
+  const has = w => names.includes(w) || scrWords.includes(w.replace(/-/g, '')) || scrWords.includes(w) || parts.includes(w);
+  if (!words.length || !words.every(has)) return 9;
+  return cn && split(cn).join(' ') === words.join(' ') ? 0 : 2;
+}
+// the grid's order: letters (by code point, so vowels before consonants as Unicode puts them), then signs, then digits
+// and the rest with a character, then glyphs with none (in the font's order); a search puts its best matches first
+const glyphClass = g => {
+  if (!g.unicodes.length) return 3;
+  const c = String.fromCodePoint(g.unicodes[0]);
+  return /\p{L}/u.test(c) ? 0 : /\p{M}/u.test(c) ? 1 : 2;
+};
+function gridOrder(names) {
+  const at = new Map(names.map((n, i) => [n, i]));
+  const key = n => { const g = GLYPH[n]; return [QUERY ? matchRank(g) : 0, glyphClass(g), g.unicodes.length ? g.unicodes[0] : 0, at.get(n)]; };
+  const K = new Map(names.map(n => [n, key(n)]));
+  return names.slice().sort((a, b) => { const x = K.get(a), y = K.get(b); for (let i = 0; i < 4; i++) if (x[i] !== y[i]) return x[i] - y[i]; return 0; });
 }
 // ---- scripts: each glyph's (its character's Unicode script, else the scripts whose characters the font turns
 // into it; Common: digits and punctuation; Internal: no character reaches it), from the server (scripts.py).
@@ -1194,6 +1244,7 @@ async function loadGlyphInfo(pid, fid) {
   catch (e) { INFO = null; }
   if (INFO && SCRIPT !== 'all' && !INFO.groups.some(([k]) => k === SCRIPT)) SCRIPT = 'all';
   renderScripts(); renderGrid();
+  if (duName && DU[duName]) duInfo();              // its character's name, in the workspace's head
 }
 const primaryScript = n => (INFO && INFO.scripts[n] && INFO.scripts[n][0]) || null;
 const SCRIPT_TIP = { Common: 'Digits, punctuation and symbols: shared by every script', Internal: 'Glyphs no character reaches: the font\'s rules never produce them (unused, or rules still to write)' };
@@ -1262,15 +1313,16 @@ function cardSVG(g) {
 }
 function cardHTML(g) {
   const fixed = isFixed(g.name), unsaved = JSON.stringify(duFixes[g.name] || null) !== JSON.stringify(duSaved[g.name] || null);
-  const ops = ((duFixes[g.name] || {}).graph || []).length, sk = ops ? ` (skeleton: ${ops} edit${ops > 1 ? 's' : ''})` : '';
+  const ops = ((duFixes[g.name] || {}).graph || []).length, sk = ops ? ` (${editsWord(ops)})` : '';
   const badge = unsaved ? `<span class="badge unsaved" title="Fix not saved${sk}">✎${ops ? '⋔' : ''}•</span>` : fixed ? `<span class="badge fix" title="Hand-fixed${sk}">✎${ops ? '⋔' : ''}</span>`
     : isReviewed(g.name) ? '<span class="badge rev" title="Reviewed: looks right">✓</span>'
     : duFollows(g.name) ? (DU[g.name].dv ? `<span class="badge rev" title="Derived: written as ${esc(DU[g.name].dv)}, then what is added${DU[g.name].fn ? ' (' + esc(DU[g.name].fn) + ')' : ''}">⊂${DU[g.name].fn ? '?' : ''}</span>`
       : DU[g.name].co ? `<span class="badge rev" title="A composite: written as ${esc(DU[g.name].fo)}, part by part${DU[g.name].fn ? ' (' + esc(DU[g.name].fn) + ')' : ''}">⊕${DU[g.name].fn ? '?' : ''}</span>`
       : `<span class="badge rev" title="A miniature: follows ${esc(DU[g.name].fo)}${DU[g.name].fn ? ' (' + esc(DU[g.name].fn) + ')' : ''}">↳${DU[g.name].fn ? '?' : ''}</span>`)
-    : isCheck(g.name) ? `<span class="badge check" title="Worth checking: ${esc(DU[g.name].f.filter(f => REVIEW_FLAGS.includes(f)).join(', '))}">?</span>` : '';
+    : isCheck(g.name) ? `<span class="badge check" title="Worth a look: ${esc(DU[g.name].f.filter(f => REVIEW_FLAGS.includes(f)).map(flagWords).join(', '))}">?</span>` : '';
   const kids = miniKids(g.name), km = kids.length ? `<span class="kids" title="${kids.length === 1 ? 'A miniature follows' : kids.length + ' miniatures follow'} it: ${esc(kids.join(', '))}">⊃${kids.length}</span>` : '';
-  return `${g.empty ? '' : cardSVG(g)}<span class="cp">${esc(uplus(g))}</span>${badge}${km}<span class="nm" title="${esc(g.name)}">${esc(g.name)}</span>`;
+  const cn = charName(g.name);
+  return `${g.empty ? '' : cardSVG(g)}<span class="cp">${esc(uplus(g))}</span>${badge}${km}<span class="nm${cn ? ' cn' : ''}" title="${esc(cn ? cn + ' · ' + g.name : g.name)}">${esc(cn || g.name)}</span>`;
 }
 function renderGrid() {
   $('grid').hidden = FTAB === 'mini' || FTAB === 'comp' || FTAB === 'derv';
@@ -1281,7 +1333,7 @@ function renderGrid() {
   $('gtools').hidden = false; $('catbar').hidden = false;
   const fn = FILTERS.find(f => f[0] === FILTER)[2];
   const inScript = g => SCRIPT === 'all' || !INFO || (INFO.scripts[g.name] || []).includes(SCRIPT);
-  let list = catGlyphs().filter(g => inScript(g) && fn(g) && matches(g)).map(g => g.name);
+  let list = gridOrder(catGlyphs().filter(g => inScript(g) && fn(g) && matches(g)).map(g => g.name));
   // All scripts: in sections by each glyph's first script (in the order of the chips), each folding
   const sections = SCRIPT === 'all' && INFO && INFO.groups.length > 1, fold = sections ? folded() : new Set();
   const secs = [];
@@ -1655,10 +1707,24 @@ const miniKey = f => f.mini + '>' + f.base;
 // ---- Put on a site: the site kit (anulekha.sitekit: a page, the package, the library, HarfBuzz) and the snippet
 function openEmbed() {
   const d = $('embed'), base = `/api/projects/${enc(view.pid)}/fonts/${enc(view.fid)}/sitekit`;
+  const saved = HAND.hands.filter(h => h.name !== 'Default' && h.name !== 'Default freehand');
   $('embed-hand').innerHTML = `<option value="">Default (traced)</option><option value="Default freehand">Default freehand</option>` +
-    HAND.hands.filter(h => h.name !== 'Default' && h.name !== 'Default freehand').map(h => `<option value="${esc(h.name)}">${esc(h.name)}${isVariant(h.settings) ? ' (freehand)' : ''}</option>`).join('');
-  const opts = () => ({ hand: $('embed-hand').value, outline: $('embed-outline').value, speed: $('embed-speed').value });
+    saved.map(h => `<option value="${esc(h.name)}">${esc(h.name)}${isVariant(h.settings) ? ' (freehand)' : ''}</option>`).join('');
+  if (HAND.from && saved.some(h => h.name === HAND.from)) $('embed-hand').value = HAND.from;   // the hand last taken up
+  // which saved hands go in: all but the ones left out before (kept per project, so a new hand is in by default)
+  const offKey = `anulekha.unpublished.${view.pid}`;
+  let off = []; try { off = JSON.parse(localStorage.getItem(offKey) || '[]'); } catch (e) { }
+  $('embed-pub').hidden = !saved.length;
+  $('embed-pub-list').innerHTML = saved.map(h => `<label><input type="checkbox" value="${esc(h.name)}"${off.includes(h.name) ? '' : ' checked'}> ${esc(h.name)}</label>`).join('');
+  const boxes = () => [...$('embed-pub-list').querySelectorAll('input')];
+  const lockOpening = () => boxes().forEach(b => { const it = b.value === $('embed-hand').value; b.disabled = it; if (it) b.checked = true; b.parentElement.title = it ? 'The page opens in it, so it goes in' : ''; });
+  const opts = () => {
+    const o = { hand: $('embed-hand').value, outline: $('embed-outline').value, speed: $('embed-speed').value };
+    if (saved.length) o.publish = JSON.stringify(boxes().filter(b => b.checked).map(b => b.value));
+    return o;
+  };
   const update = async () => {
+    lockOpening();
     const o = opts();
     $('embed-zip').href = `${base}?${new URLSearchParams(o)}`; $('embed-zip').setAttribute('download', `${view.fid}-site.zip`);
     $('embed-try').href = `/try?project=${enc(view.pid)}&font=${enc(view.fid)}`;
@@ -1666,6 +1732,10 @@ function openEmbed() {
     try { $('embed-snippet').textContent = (await api(`/${enc(view.pid)}/fonts/${enc(view.fid)}/sitekit`, { method: 'POST', body: JSON.stringify(o) })).snippet; }
     catch (e) { $('embed-snippet').textContent = ''; $('embed-msg').textContent = 'No snippet: ' + e.message; return; }
     if (duUnsavedCount()) $('embed-msg').textContent = `${duUnsavedCount()} change(s) not saved: the kit has what is saved.`;
+  };
+  $('embed-pub-list').onchange = () => {
+    try { localStorage.setItem(offKey, JSON.stringify(boxes().filter(b => !b.checked).map(b => b.value))); } catch (e) { }
+    update();
   };
   ['embed-hand', 'embed-outline', 'embed-speed'].forEach(id => { $(id).onchange = update; });
   $('embed-copy').onclick = async () => {
@@ -2891,7 +2961,8 @@ function renderLetter() {
     $('lp-chars').textContent = 'Below: the first letter of the grid. Click one to see it written and to change it alone; double-click to open it in the workspace.';
     return;
   }
-  $('lp-name').innerHTML = g && g.pt ? unitLabelHTML(n) : esc(n);
+  const lcn = !(g && g.pt) && charName(n);
+  $('lp-name').innerHTML = g && g.pt ? unitLabelHTML(n) : lcn ? `${esc(lcn)} <small class="gname">${esc(n)}</small>` : esc(n);
   $('lp-chars').innerHTML = gl ? (gl.unicodes.length ? `<span class="ch">${esc(chars(gl))}</span>${esc(uplus(gl))}` : 'Not mapped to a character')
     : g && g.kd === 'syllable' ? 'A syllable written as one' : 'Written as one';
   if (!g) { body.innerHTML = `<div class="note">${gl && gl.empty ? 'It is empty: nothing to write.' : view.computed ? 'No pen path was found for it.' : 'Compute the pen paths first.'}</div>`; return; }
@@ -3022,7 +3093,7 @@ function renderLetterMany(names, body) {
   const shownN = 48;
   body.innerHTML = `<div class="lp-many">${names.slice(0, shownN).map(x => `<button type="button" data-n="${esc(x)}" class="${x === HAND.preview ? 'on' : ''}" title="${esc(x)}: play it">${miniSVG(x)}</button>`).join('')}${names.length > shownN ? `<span class="note">+${names.length - shownN} more</span>` : ''}</div>
     <div class="row" style="gap:6px;flex-wrap:wrap;margin-top:8px">
-      <button class="btn" data-a="revert" ${fixed.length ? '' : 'disabled'} title="Their fixes away: traced paths, guesses picked, split points, skeleton edits, timed joins">Revert to Auto${fixed.length ? ` (${fixed.length})` : ''}</button>
+      <button class="btn" data-a="revert" ${fixed.length ? '' : 'disabled'} title="Their fixes away: traced paths, guesses picked, split points, centreline edits, timed joins">Revert to Auto${fixed.length ? ` (${fixed.length})` : ''}</button>
       ${notRev.length ? `<button class="btn" data-a="rev" title="They look right: mark them reviewed">✓ Mark reviewed (${notRev.length})</button>` : '<button class="btn" data-a="unrev" title="No longer marked reviewed">Unmark reviewed</button>'}
       ${own.length ? `<button class="btn" data-a="follow" title="Miniatures or composites with a path of their own: drop it, so they follow their bigger glyph or their parts">Follow (${own.length})</button>` : ''}
 </div>`;
@@ -3054,18 +3125,18 @@ function renderLetterPath(n, body) {
     if (entry.path) chips.push(['Traced', 'solid']);
     else if (entry.candidate) chips.push([`Guess #${entry.candidate}`, 'solid']);
     if (splits.length) chips.push([`${splits.length} split${splits.length > 1 ? 's' : ''}`, '']);
-    if (ops) chips.push([`${ops} skeleton edit${ops > 1 ? 's' : ''}`, '']);
+    if (ops) chips.push([editsWord(ops), '', 'Its centreline changed by hand: nodes moved, merged, deleted, corners or lifts']);
     if (!entry.path && !entry.candidate && !splits.length && !ops) chips.push(['Auto', 'dim']);
   }
   const nTimed = duTiming(n).length;
   if (nTimed) chips.push([`${nTimed} timed join${nTimed > 1 ? 's' : ''}`, '']);
   if (isReviewed(n)) chips.push(['Reviewed ✓', '']);
-  (g.f || []).filter(f => !/^\d+ pen strokes?$/.test(f)).forEach(f => chips.push([f, 'dim']));
+  (g.f || []).filter(f => !/^\d+ pen strokes?$/.test(f)).forEach(f => chips.push([flagWords(f), 'dim', f]));
   if (g.x) chips.push(['⚠ saved fix not applied', 'dash', g.x]);
   body.innerHTML = `<div id="lp-chips">${chips.map(([t, c, tip]) => `<span class="chip ${c}"${tip ? ` title="${esc(tip)}"` : ''}>${esc(t)}</span>`).join('')}</div>
     <div id="lp-links">${DU[n].pt ? '' : linkLineHTML(n)}</div>
     <div id="lp-guesses" role="listbox" aria-label="Guesses"></div>
-    <div class="note">The ways to walk its centreline, cheapest first: the dot is where the pen starts, the arrow the way it goes, a dashed line an edge walked twice. To trace it yourself, split it or edit its skeleton: the workspace.</div>`;
+    <div class="note">The ways to walk its centreline, cheapest first: the dot is where the pen starts, the arrow the way it goes, a dashed line an edge walked twice. To trace it yourself, split it or edit its centreline: the workspace.</div>`;
   linkWire($('lp-links'), n, {
     here: () => LETTER === n,
     open: x => setLetter(x),
@@ -3090,8 +3161,8 @@ function renderLetterPath(n, body) {
   g.k.forEach((c, i) => {
     const b = document.createElement('button');
     b.type = 'button'; b.setAttribute('role', 'option'); b.setAttribute('aria-selected', String(JSON.stringify(c[1]) === cur));
-    b.title = `Guess #${i + 1}${i ? '' : ' (automatic)'}: extra travel ${fmt(c[2], 3)} · turning ${Math.round(c[3])}° · direction ${fmt(c[4], 3)}` + (splits.length ? ' (a guess takes the split points away)' : '');
-    b.innerHTML = duThumb(g, c[1], n) + `<span class="gl"><span>#${i + 1}</span><b>${fmt(c[0], 3)}</b></span>`;
+    b.title = `Guess #${i + 1}${i ? '' : ' (automatic)'}${GOPT.advanced ? '' : ` (${i ? costWord(i, c[0], g.k[0][0]) === 'as good' ? 'almost as good as the best' : 'worse than the best' : 'the best'} by the cost)`}: extra travel ${fmt(c[2], 3)} · turning ${Math.round(c[3])}° · direction ${fmt(c[4], 3)}` + (splits.length ? ' (a guess takes the split points away)' : '');
+    b.innerHTML = duThumb(g, c[1], n) + `<span class="gl"><span>#${i + 1}</span><b>${costWord(i, c[0], g.k[0][0])}</b></span>`;
     b.onclick = () => { HAND.peekPath = null; letterPick(n, i); };
     b.onmouseenter = () => { HAND.peekPath = c[1]; handPreview(true); };
     b.onmouseleave = () => { if (HAND.peekPath === c[1]) { HAND.peekPath = null; handPreview(); } };
@@ -3158,6 +3229,7 @@ const GRID_OPTS = [
   { group: 'On hover', key: 'hoverMarks', label: 'Arrows and start dots', kind: 'check', def: true, tip: 'Which way the pen goes on every edge, and where each stroke starts (numbered).' },
   { group: 'Cards', key: 'cardPath', label: 'Pen path', kind: 'check', def: true, tip: 'Traced: each card shows its pen path and where it starts.', redraw: true },
   { group: 'Cards', key: 'handForms', label: 'Hand forms (freehand)', kind: 'check', def: false, tip: 'Freehand: each card shows the letter as that hand draws it, drawn again when a setting changes.', redraw: true },
+  { group: 'Details', key: 'advanced', label: 'Advanced: costs, line ids, speeds', kind: 'check', def: false, tip: 'Show the numbers behind the guesses (their costs, in place of best / almost as good / worse), the line and node ids in the workspace, and speeds in units per second. Also in the workspace\'s View menu.' },
 ];
 const GOPT = (() => {
   const o = Object.fromEntries(GRID_OPTS.map(x => [x.key, x.def]));
@@ -3180,9 +3252,19 @@ function renderGridOpts() {
     try { localStorage.setItem('anulekha.grid', JSON.stringify(GOPT)); } catch (e) { }
     renderGridOpts();
     if (GRID_OPTS.find(x => x.key === key).redraw && $('grid')) renderGrid();
+    if (key === 'advanced') advancedChanged();
   };
   box.querySelectorAll('input[data-go]').forEach(i => i.onchange = () => set(i.dataset.go, i.checked));
   box.querySelectorAll('button[data-go]').forEach(b => b.onclick = () => set(b.dataset.go, +b.dataset.v));
+}
+// Advanced (Grid ▾ and the workspace's View): the numbers shown, else words; .adv-only shows with it
+function advancedChanged() {
+  document.body.classList.toggle('adv', !!GOPT.advanced);
+  if ($('du-adv')) $('du-adv').checked = !!GOPT.advanced;
+  if (!GOPT.advanced) { $('du-edges').checked = false; $('du-nodes').checked = false; }
+  if (LETTER) renderLetter();
+  if (duName) { duInfo(); duDraw(); }
+  handPreview(true);
 }
 function cardMarksOff(c) {
   clearTimeout(c._playT); cancelAnimationFrame(c._raf); c._raf = 0;
@@ -3383,7 +3465,7 @@ function handPreview(play) {
   }
   HAND.chart = Object.assign(drawSpeed($('hp-speed'), tl, 130), { w });
   const fitErr = tl.free ? Math.max(0, ...tl.items.map(it => it.m.fitError || 0)) : 0;
-  $('hp-note').textContent = `${tl.items.length} stroke${tl.items.length === 1 ? '' : 's'}, ${HAND.chart.pulses} pulses, ${(tl.total / 1000).toFixed(2)} s; fastest ${Math.round(HAND.chart.fastest).toLocaleString()} units/s.` +
+  $('hp-note').textContent = `${tl.items.length} stroke${tl.items.length === 1 ? '' : 's'}, ${HAND.chart.pulses} pulses, ${(tl.total / 1000).toFixed(2)} s${GOPT.advanced ? `; fastest ${Math.round(HAND.chart.fastest).toLocaleString()} units/s` : ''}.` +
     (tl.free ? ` Fitted to the font within ${fitErr.toFixed(2)} stroke widths.` : '');
   // played, then at rest (the letter stays)
   if (play) animate(flip, g, tl, r => { HAND.raf = r; if (!r) handInk(flip, tl, w); }, t => speedHead(HAND.chart, t));
@@ -3429,7 +3511,7 @@ function computeState(job) {
     const hab = habName(HAB.saved), why = HAB.from && hab.toLowerCase() === HAB.from.preset ? ` (for a ${HAB.from.script || 'font of that'} font)` : '';
     $('cmsg').innerHTML = `Computed ${r.glyphs} pen paths in ${job.seconds} s` + (r.analysed < r.glyphs ? ` (${r.analysed} new)` : '') +
       ` · <button type="button" class="linkbtn" id="cmsg-hab" title="${esc(describe(HAB.saved))}${HAB.from ? `\nChosen when the font was added, by its script (${esc(HAB.from.script || '?')}).` : ''}\nClick to change them.">${esc(hab)} habits${esc(why)}</button>` +
-      (kept ? ` · <span title="A Recompute keeps every fix and link; a fix whose lines changed is listed under To check">your ${kept} kept</span>` : '') +
+      (kept ? ` · <span title="A Recompute keeps every fix and link; a fix whose lines changed is listed under Update: to check">your ${kept} kept</span>` : '') +
       (r.noPath && r.noPath.length ? ` · ${r.noPath.length} without a centreline` : '') +
       (Object.keys(r.errors || {}).length ? ` · <span class="bad">${Object.keys(r.errors).length} failed</span>` : '');
     $('cmsg-hab').onclick = () => { const b = $('compute-more'); if ($('rank-pop').hidden) togglePop(b, $('rank-pop')); b.focus(); };
@@ -3500,7 +3582,7 @@ async function updateFont(file) {
 // Save sends the fixes, and the server applies the changed ones at once.
 const duSvg = $('du-svg');
 const DU_NS = 'http://www.w3.org/2000/svg';
-let duName = null, duTrace = [], duDrawing = null, duMissing = [], duRaf = 0, duFlip = null;
+let duName = null, duTrace = [], duDrawing = null, duMissing = [], duRaf = 0, duFlip = null, duJump = null;   // duJump: [pen at, line starts at] of a path that jumps
 function duEl(tag, attrs, parent) {
   const e = document.createElementNS(DU_NS, tag);
   for (const k in attrs) e.setAttribute(k, attrs[k]);
@@ -3538,13 +3620,13 @@ function duCheck(g, path) {
     let at = null;
     for (const ref of stroke) {
       const e = E[ref.slice(0, -1)], fwd = ref.endsWith('+');
-      if (!e) return { err: `"${ref}" is not an edge of this glyph.`, missing: [] };
-      if (at !== null && (fwd ? e.a : e.b) !== at) return { err: `${ref} starts at ${fwd ? e.a : e.b}, but the pen is at ${at}.`, missing: [] };
+      if (!e) return { err: `"${ref}" is not one of this letter's lines.`, missing: [] };
+      if (at !== null && (fwd ? e.a : e.b) !== at) return { err: `The pen can't jump to ${ref} without lifting: it starts somewhere else (both places marked${GOPT.advanced ? `: the pen at ${at}, ${ref} from ${fwd ? e.a : e.b}` : ''}).`, missing: [], jump: [at, fwd ? e.a : e.b] };
       at = fwd ? e.b : e.a; covered.add(ref.slice(0, -1));
     }
   }
   const missing = Object.keys(E).filter(id => !covered.has(id));
-  return missing.length ? { err: `Not traced yet: ${missing.join(', ')} (red).`, missing } : { err: null, missing: [] };
+  return missing.length ? { err: `${missing.length === 1 ? 'A line' : missing.length + ' lines'} not written yet (dashed red: ${missing.join(', ')}).`, missing } : { err: null, missing: [] };
 }
 // a pen stroke's points, with .corners (where it passes the entry's corner nodes) for the motion
 function duStrokePoints(g, stroke) {
@@ -4036,7 +4118,7 @@ async function duSkelApply(ops, note) {
     if (Object.keys(fx).length) duFixes[name] = fx; else delete duFixes[name];
     const dropped = !!(old.path || old.candidate);
     if (duName === name) {
-      duTrace = []; duMissing = []; SK.first = null;
+      duTrace = []; duMissing = []; duJump = null; SK.first = null;
       duSkelStatus(note + (dropped ? ' The path you had traced or picked named the old edges, so it is guess #1 again (the split points stay).' : '')
         + (r.problems.length ? ' ' + r.problems.join('; ') + '.' : '') + '', r.problems.length || dropped ? 'bad' : 'good');
       duToolDone(); duDraw(); duInfo(); duPlay();
@@ -4116,6 +4198,12 @@ function duDraw() {
       t.textContent = id;
     }
   });
+  if (duJump && g.nd[duJump[0]] && g.nd[duJump[1]]) {   // a jump without a lift: where the pen is (solid), where the line starts (dashed)
+    const [a, b] = duJump.map(n => g.nd[n]);
+    duEl('line', { x1: a[0], y1: a[1], x2: b[0], y2: b[1], stroke: 'var(--warn)', 'stroke-width': 2, 'stroke-dasharray': '4 4', 'vector-effect': 'non-scaling-stroke' }, flip);
+    duEl('circle', { cx: a[0], cy: a[1], r: 0.7 * w, fill: 'none', stroke: 'var(--warn)', 'stroke-width': 3, 'vector-effect': 'non-scaling-stroke' }, flip);
+    duEl('circle', { cx: b[0], cy: b[1], r: 0.7 * w, fill: 'none', stroke: 'var(--warn)', 'stroke-width': 3, 'stroke-dasharray': '5 4', 'vector-effect': 'non-scaling-stroke' }, flip);
+  }
   const path = duCurrentPath(g);
   path.forEach(stroke => {
     const P = duStrokePoints(g, stroke), dt = duDotOf(g, stroke);
@@ -4185,7 +4273,8 @@ function duDraw() {
 }
 function duInfo() {
   const g = duG(), entry = duFixes[duName] || null, gl = GLYPH[duName], hex = cp => cp.toString(16).toUpperCase().padStart(4, '0');
-  $('du-name').innerHTML = g.pt ? unitLabelHTML(duName) : esc(duName);
+  const dcn = !g.pt && charName(duName);
+  $('du-name').innerHTML = g.pt ? unitLabelHTML(duName) : dcn ? `${esc(dcn)} <small class="gname">${esc(duName)}</small>` : esc(duName);
   $('du-chars').innerHTML = g.pt ? esc(g.kd === 'syllable' ? 'A syllable written as one' : `Written as one${g.ex ? ', as in ' + g.ex : ''}`)
     : gl.unicodes.length ? gl.unicodes.map(cp => `<span class="ch">${esc(String.fromCodePoint(cp))}</span>U+${hex(cp)}`).join(' · ') : 'Not mapped to a character';
   document.querySelectorAll('#ws-tools [data-tool]').forEach(b => { if (b.dataset.tool !== 'trace') b.disabled = !!g.pt; });
@@ -4204,7 +4293,7 @@ function duInfo() {
     b.onclick = () => {
       duPeek = null;
       if (own.cur) { duPlay(); return; }
-      duTrace = []; duMissing = []; duSet(ownEntry(name));
+      duTrace = []; duMissing = []; duJump = null; duSet(ownEntry(name));
       duMsg(`${own.how} path again.`, 'good'); duPlay();
     };
     b.onmouseenter = () => { duPeek = 'own'; duPathShow(); cancelAnimationFrame(duRaf); duPlay(); };
@@ -4214,8 +4303,8 @@ function duInfo() {
   g.k.forEach((c, i) => {
     const b = document.createElement('button');
     b.type = 'button'; b.setAttribute('role', 'option'); b.setAttribute('aria-selected', String(JSON.stringify(c[1]) === cur));
-    b.title = `Guess #${i + 1}${i ? '' : ' (automatic)'}: extra travel ${fmt(c[2], 3)} · turning ${Math.round(c[3])}° · direction ${fmt(c[4], 3)}. Click or press ${i + 1}` + (g.liftOf.length ? ' (a guess takes the split points away)' : '');
-    b.innerHTML = duThumb(g, c[1]) + `<span class="gl"><span>#${i + 1}</span><b>${fmt(c[0], 3)}</b></span>`;
+    b.title = `Guess #${i + 1}${i ? '' : ' (automatic)'}${GOPT.advanced ? '' : ` (${i ? costWord(i, c[0], g.k[0][0]) === 'as good' ? 'almost as good as the best' : 'worse than the best' : 'the best'} by the cost)`}: extra travel ${fmt(c[2], 3)} · turning ${Math.round(c[3])}° · direction ${fmt(c[4], 3)}. Click or press ${i + 1}` + (g.liftOf.length ? ' (a guess takes the split points away)' : '');
+    b.innerHTML = duThumb(g, c[1]) + `<span class="gl"><span>#${i + 1}</span><b>${costWord(i, c[0], g.k[0][0])}</b></span>`;
     b.onclick = () => { duPeek = null; duPickGuess(i); };
     b.onmouseenter = () => { duPeek = i; duPathShow(); cancelAnimationFrame(duRaf); duPlay(); };
     b.onmouseleave = () => { if (duPeek === i) { duPeek = null; if (duName) duDraw(); } };     // (closed with Esc while over it: no letter to draw)
@@ -4236,7 +4325,7 @@ function duInfo() {
     const cuts = g.liftOf.filter(n => g.splitNodes.has(n)).length, rings = g.liftOf.length - cuts;
     if (cuts) chips.push([`${cuts} split${cuts > 1 ? 's' : ''}`, '']);
     if (rings) chips.push([`${rings} lift${rings > 1 ? 's' : ''}`, '']);
-    if (ops.length) chips.push([`${ops.length} skeleton edit${ops.length > 1 ? 's' : ''}`, '']);
+    if (ops.length) chips.push([editsWord(ops.length), '', 'Its centreline changed by hand: nodes moved, merged, deleted, corners or lifts']);
     if (!entry.path && !entry.candidate && !cuts && !rings && !ops.length) chips.push(['Auto', 'dim']);
   }
   const nTimed = duTiming(duName).length;
@@ -4247,9 +4336,9 @@ function duInfo() {
   // just marked here: the button goes on to the next (Enter on it too); marked before: a click unmarks
   const nx = shown[shown.indexOf(duName) + 1];
   lk.textContent = rev && duJustMarked === duName ? (nx && shown.indexOf(duName) >= 0 ? `Next: ${nx} ›` : '✓ Reviewed (the last)') : rev ? '✓ Reviewed (click to unmark)' : '✓ Looks right';
-  (g.f || []).filter(f => !/^\d+ pen strokes?$/.test(f)).forEach(f => chips.push([f, 'dim']));
+  (g.f || []).filter(f => !/^\d+ pen strokes?$/.test(f)).forEach(f => chips.push([flagWords(f), 'dim', f]));
   if (g.x) chips.push(['⚠ saved fix not applied', 'dash', g.x]);
-  if (DU[duName].gx) chips.push(['⚠ skeleton', 'dash', DU[duName].gx.join('; ')]);
+  if (DU[duName].gx) chips.push(['⚠ centreline edit not applied', 'dash', DU[duName].gx.join('; ')]);
   $('du-fix-state').innerHTML = chips.map(([t, c, tip]) => `<span class="chip ${c}"${tip ? ` title="${esc(tip)}"` : ''}>${esc(t)}</span>`).join('');
   $('du-revert').disabled = !entry && !linked(duName) && (!DU[duName].ge || !!DU[duName].fo);
   duMiniLine(g);
@@ -4358,7 +4447,7 @@ document.querySelectorAll('.ws-tabs [data-wt]').forEach(b => b.onclick = () => w
 function duPickGuess(i) {
   const g = duG();
   if (!g.k[i]) return;
-  duTrace = []; duMissing = [];
+  duTrace = []; duMissing = []; duJump = null;
   duSet(i === 0 && !linked(duName) ? null : { candidate: i + 1 });
   duMsg(`Guess #${i + 1}${i ? '' : ' (automatic)'}.`, 'good'); duPlay();
 }
@@ -4383,7 +4472,7 @@ async function duPreview() {
       tr.onclick = () => {
         // the same centreline (the settings only change the ranking): this path as a fix
         const g0 = duGraph(duName, []), entry = duEntryFor(g0, c[1], []);
-        duTrace = []; duMissing = []; duSet(entry); duMsg('Took the previewed path.', 'good'); duPlay();
+        duTrace = []; duMissing = []; duJump = null; duSet(entry); duMsg('Took the previewed path.', 'good'); duPlay();
         duPreview();
       };
       tb.appendChild(tr);
@@ -4430,7 +4519,7 @@ function duUndoState() {
   const h = hist();
   $('du-undo').disabled = !duTrace.length && !h.u.length; $('du-redo').disabled = !h.r.length;
 }
-function duHistDone(msg) { SK.first = null; duMissing = []; duTrace = []; duMsg(msg, 'good'); duDraw(); duInfo(); duPlay(); refreshCard(duName); updateSaveAll(); }
+function duHistDone(msg) { SK.first = null; duMissing = []; duJump = null; duTrace = []; duMsg(msg, 'good'); duDraw(); duInfo(); duPlay(); refreshCard(duName); updateSaveAll(); }
 function duUndo() {
   if (!duName || SK.busy) return;
   if (duTrace.length) { duTrace.pop(); duAfterTrace(); duUndoState(); return; }
@@ -4524,9 +4613,10 @@ function duPathInput() {
   let msg = r.err, drawable = null;
   if (!msg) {
     const chk = duCheck(g, r.path);
-    msg = chk.err; duMissing = chk.missing;
+    msg = chk.err; duMissing = chk.missing; duJump = chk.jump || null;
+    if (chk.jump) msg += ' Type | before it for a pen lift.';
     if (!chk.err || chk.missing.length) drawable = r.path;            // whole, or only lines missing: drawn
-  } else duMissing = [];
+  } else { duMissing = []; duJump = null; }
   const same = !msg && JSON.stringify(r.path) === JSON.stringify(duPathOf(g, duEff(duName)));
   DPT.typed = drawable && !same ? drawable : null;
   ta.classList.toggle('bad', !!msg); ta.classList.remove('peek');
@@ -4549,7 +4639,7 @@ function duPathApply() {
   const ta = $('du-path'), g = duG(), r = duPathParse(ta.value, g);
   const chk = r.err ? { err: r.err } : duCheck(g, r.path);
   if (chk.err) return false;
-  DPT.typed = null; duMissing = [];
+  DPT.typed = null; duMissing = []; duJump = null;
   if (JSON.stringify(r.path) !== JSON.stringify(duPathOf(g, duEff(duName)))) {
     const entry = duEntryFor(g, r.path, duSplitsOf(duName));
     if (entry && entry.path) OWNP[duName] = { path: r.path, how: 'Typed', follow: false, splits: entry.splits };
@@ -4566,7 +4656,7 @@ function duPathLeave(apply) {
     kept = duPathApply();
     if (!kept && ta.value.trim() !== duPathFmt(duPathOf(duG(), duEff(duName)))) duMsg('Not applied: ' + $('du-path-note').textContent.replace(/^⚠ /, ''), 'bad');
   }
-  DPT.focus = false; DPT.typed = null; DPT.hot = null; duMissing = [];
+  DPT.focus = false; DPT.typed = null; DPT.hot = null; duMissing = []; duJump = null;
   if (duName) duDraw();
 }
 $('du-path').addEventListener('focus', () => { DPT.focus = true; duPeek = null; duPathHot(); if (duName) duDraw(); });
@@ -4579,7 +4669,7 @@ $('du-path').addEventListener('keydown', e => {
     else $('du-path-note').classList.add('bad');
   } else if (e.key === 'Escape') {
     e.preventDefault(); e.stopPropagation();
-    DPT.focus = false; DPT.typed = null; DPT.hot = null; duMissing = [];
+    DPT.focus = false; DPT.typed = null; DPT.hot = null; duMissing = []; duJump = null;
     $('du-path').blur(); if (duName) duDraw();
   }
 });
@@ -4593,9 +4683,9 @@ function duSet(entry) {
 function duTraceStatus(text, cls) { if (text) duMsg(text, cls); }
 function duAfterTrace() {
   const g = duG();
-  if (!duTrace.length) { duMissing = []; duDraw(); duTraceStatus(''); return; }
+  if (!duTrace.length) { duMissing = []; duJump = null; duDraw(); duTraceStatus(''); return; }
   const path = duSnap(g), chk = duCheck(g, path);
-  duMissing = chk.missing;
+  duMissing = chk.missing; duJump = chk.jump || null;
   if (chk.err) {
     duDraw();
     duTraceStatus(chk.err + (path.length ? ' So far: ' + path.map(s => s.join(' ')).join(' | ') + '.' : '') + ' Keep drawing, or Undo (Esc drops it).', 'bad');
@@ -4662,6 +4752,8 @@ duSvg.addEventListener('pointercancel', duEnd);
 $('du-undo').onclick = duUndo;
 $('du-edges').onchange = () => duDraw();
 $('du-nodes').onchange = () => duDraw();
+$('du-adv').onchange = () => { GOPT.advanced = $('du-adv').checked; try { localStorage.setItem('anulekha.grid', JSON.stringify(GOPT)); } catch (e) { } renderGridOpts(); advancedChanged(); };
+document.body.classList.toggle('adv', !!GOPT.advanced); $('du-adv').checked = !!GOPT.advanced;
 // ---- how the pen moves: Anulekha.motion with the project's Handwriting (the panel), shared by the
 // glyph window (Play, the speed profile) and the panel's preview
 const hashStr = s => { let h = 2166136261; for (const ch of String(s)) h = Math.imul(h ^ ch.codePointAt(0), 16777619); return h >>> 0; };
@@ -4850,7 +4942,7 @@ function drawSpeed(svg, tl, H, edit = false, span = tl.total) {
   }
   const ts = [50, 100, 200, 250, 500, 1000, 2000, 5000].find(s => span / s <= Math.max(3, (W - ml) / 70)) || 10000;
   for (let t = 0; t <= span + 1; t += ts) text(X(t), H - mb + 15, t >= 1000 || ts >= 500 ? (t / 1000).toFixed(ts >= 1000 ? 0 : 1) + ' s' : t + ' ms', { 'text-anchor': 'middle' });
-  text(4, mt - 8, 'speed (units / s)', { 'text-anchor': 'start' });
+  text(4, mt - 8, GOPT.advanced ? 'speed (units / s)' : 'speed', { 'text-anchor': 'start' });
   tl.items.forEach((it, i) => {
     const p = profs[i];
     p.pulses.forEach(q => line(q.v.map((v, k) => [it.t0 + k * p.dt, v]).filter(([t, v], k, a) => v > 0.5 || (a[k - 1] && a[k - 1][1] > 0.5) || (a[k + 1] && a[k + 1][1] > 0.5)),
@@ -4898,7 +4990,7 @@ function speedHover(svg, state, ringParent, w) {
     const t = Math.max(0, Math.min(st.tl.total, (x - st.ml) / (st.W - st.ml - st.mr) * st.tl.total));
     st.hover.setAttribute('x1', st.X(t)); st.hover.setAttribute('x2', st.X(t)); st.hover.setAttribute('visibility', 'visible');
     const sp = speedAt(st, t), pen = penAt(st.tl, t);
-    st.read.textContent = `${(t / 1000).toFixed(2)} s · ${sp ? Math.round(sp.v).toLocaleString() + ' units/s' : ''}${sp && sp.air ? ' (pen up)' : sp && st.tl.items.length > 1 ? ' (stroke ' + sp.stroke + ')' : ''}`;
+    st.read.textContent = `${(t / 1000).toFixed(2)} s · ${sp && GOPT.advanced ? Math.round(sp.v).toLocaleString() + ' units/s' : ''}${sp && sp.air ? ' (pen up)' : sp && st.tl.items.length > 1 ? ' (stroke ' + sp.stroke + ')' : ''}`;
     let m = parent.querySelector('.hover-pen');
     if (!m) m = duEl('circle', { class: 'hover-pen', r: 0.42 * w(), fill: 'none', stroke: 'var(--ink)', 'stroke-width': 2.5, 'vector-effect': 'non-scaling-stroke' }, parent);
     if (pen) { m.setAttribute('cx', pen[0]); m.setAttribute('cy', pen[1]); m.setAttribute('stroke-dasharray', pen[2] ? '3 3' : 'none'); }
@@ -5075,7 +5167,7 @@ function duSpeedDraw() {
   if (!tl || !tl.items.length || !tl.total) { $('du-speed-svg').textContent = ''; $('du-join').hidden = true; note.textContent = 'No pen path to time yet.'; return; }
   const st = duSpeedState = drawSpeed($('du-speed-svg'), tl, 190, true, JD.drag ? JD.drag.span : tl.total);
   jdBar(tl);
-  note.textContent = `${tl.items.length} stroke${tl.items.length === 1 ? '' : 's'}, ${st.pulses} pulse${st.pulses === 1 ? '' : 's'}, ${(tl.total / 1000).toFixed(2)} s; fastest ${Math.round(st.fastest).toLocaleString()} units/s (the panel's Handwriting). ` +
+  note.textContent = `${tl.items.length} stroke${tl.items.length === 1 ? '' : 's'}, ${st.pulses} pulse${st.pulses === 1 ? '' : 's'}, ${(tl.total / 1000).toFixed(2)} s${GOPT.advanced ? `; fastest ${Math.round(st.fastest).toLocaleString()} units/s` : ''} (the panel's Handwriting). ` +
     'Bold: the pen\'s speed along the path. Thin: each lognormal pulse (added as vectors, so they cancel where the path turns back). ○: where two pulses meet (drag one to time it; ●: timed). Shaded: the pen in the air.';
 }
 // ---- the joins' timing, in the workspace's speed profile: a join's marker is dragged (or stepped with
@@ -5213,7 +5305,7 @@ function openWin(name, how) {
     return;
   }
   const wasOpen = $('win').classList.contains('open');
-  duName = name; duTrace = []; duMissing = []; duLastTap = null; duLeaveWarn = 0; setTool('trace');
+  duName = name; duTrace = []; duMissing = []; duJump = null; duLastTap = null; duLeaveWarn = 0; setTool('trace');
   HAND.preview = name;
   document.documentElement.style.setProperty('--hdr-h', document.querySelector('header').offsetHeight + 'px');
   $('win').classList.add('open');

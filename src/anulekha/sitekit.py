@@ -82,6 +82,7 @@ def snippet(name, family, hand=None, outline="auto", speed=1, text="…"):
             f'<anulekha-text id="anulekha-text" pen style="font-family: \'{html.escape(family)}\'">\n'
             f'  <p>{html.escape(text)}</p>\n'
             f'</anulekha-text>\n\n'
+            f'<!-- no buttons wanted? leave out <anulekha-controls> and add autoplay (and loop) to <anulekha-text> -->\n\n'
             f'<!-- the library, once, at the end of <body> -->\n'
             f'<script src="anulekha/writer.js"></script>\n'
             f'<script src="anulekha/elements.js"></script>')
@@ -100,12 +101,15 @@ PAGE = """<!doctype html>
   body {{ margin: 0; background: var(--paper); color: var(--ink); font: 16px/1.5 system-ui, -apple-system, sans-serif; }}
   main {{ max-width: 960px; margin: 0 auto; padding: 32px 16px 80px; }}
   h1 {{ font-size: 1.4rem; margin: 0 0 18px; }}
+  a {{ color: inherit; }}
   anulekha-controls {{ display: inline-block; --anulekha-controls-bg: var(--ink); --anulekha-controls-fg: var(--paper); }}
   .line {{ font-size: clamp(2rem, 6vw, 3.4rem); line-height: 1.6; margin: 20px 0 34px; }}
   h2 {{ font-family: system-ui, -apple-system, sans-serif; font-size: 0.78rem; letter-spacing: 0.06em; text-transform: uppercase; color: var(--dim); margin: 0 0 8px; }}
-  .letters {{ font-size: 2rem; line-height: 1.8; word-break: break-all; margin: 0 0 22px; }}
-  .letters span {{ cursor: pointer; border-radius: 4px; }}
-  .letters span:hover {{ background: var(--line); }}
+  .letters {{ display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 22px; padding: 0; }}
+  .letters button {{ font: 1.9rem/1 '{family}', system-ui, sans-serif; min-width: 2.2em; height: 2.2em; padding: 0 0.25em; color: inherit; background: transparent;
+    border: 1px solid var(--line); border-radius: 8px; cursor: pointer; }}
+  .letters button:hover, .letters button:focus-visible {{ background: var(--line); outline: none; }}
+  .note {{ color: var(--dim); font-size: 0.85rem; }}
   footer {{ margin-top: 40px; color: var(--dim); font-size: 0.8rem; }}
 </style>
 </head>
@@ -114,22 +118,58 @@ PAGE = """<!doctype html>
 {font}
   <h1>{title}</h1>
 {controls}
-  <anulekha-text id="anulekha-text" pen exclude="h2" pen-exclude="h2" style="font-family: '{family}'">
+  <anulekha-text id="anulekha-text" pen write=".line" pen-exclude="h2, .letters, .note" style="font-family: '{family}'">
     <p class="line">{text}</p>
-{letters}
   </anulekha-text>
+  <p class="note">Every letter of the font: click one to see it written large, each stroke numbered. <a href="learn.html">All the letters on one page, to learn and print</a>.</p>
+{letters}
   <footer>Written with Anulekha: press Write, click a letter to see how it is written, or turn on the pen (✎) and click a word.</footer>
 </main>
 <script src="anulekha/writer.js"></script>
 <script src="anulekha/elements.js"></script>
 <script>
-  // a click on a letter (the pen off): it large, each stroke numbered, written at once (<anulekha-teach> in a card)
+  // a letter clicked (or Enter on it): it large, each stroke numbered, written at once (<anulekha-teach> in a card)
   document.addEventListener('click', e => {{
-    const s = e.target.closest && e.target.closest('.letters span');
-    if (!s || !window.Anulekha || !Anulekha.teach || Anulekha.penOn) return;
-    Anulekha.teach(s.textContent, {{ at: s }});
+    const b = e.target.closest && e.target.closest('.letters button');
+    if (!b || !window.Anulekha || !Anulekha.teach) return;
+    Anulekha.teach(b.dataset.ch, {{ at: b }});
   }});
 </script>
+</body>
+</html>
+"""
+
+LEARN = """<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{title}: the letters</title>
+<style>
+  :root {{ --paper: #fbfaf7; --ink: #1b1a17; --dim: #77716a; --line: #e2ddd4; }}
+  @media (prefers-color-scheme: dark) {{ :root {{ --paper: #161513; --ink: #ece8e1; --dim: #9b948a; --line: #35322d; }} }}
+  * {{ box-sizing: border-box; }}
+  body {{ margin: 0; background: var(--paper); color: var(--ink); font: 16px/1.5 system-ui, -apple-system, sans-serif; }}
+  main {{ max-width: 1100px; margin: 0 auto; padding: 28px 16px 60px; }}
+  h1 {{ font-size: 1.3rem; margin: 0 0 6px; }}
+  a, button {{ color: inherit; }}
+  .bar {{ display: flex; gap: 12px; align-items: center; flex-wrap: wrap; margin: 0 0 18px; }}
+  .bar button {{ font: inherit; font-size: 0.9rem; padding: 6px 12px; border: 1px solid var(--line); border-radius: 8px; background: transparent; cursor: pointer; }}
+  .note {{ color: var(--dim); font-size: 0.85rem; }}
+  anulekha-sheet {{ font-family: '{family}'; }}
+  @media print {{ .bar, .note, h1 a {{ display: none !important; }} :root {{ --paper: #fff; --ink: #000; }} }}
+</style>
+</head>
+<body>
+<main>
+{font}
+  <h1>{title}: the letters <a class="note" href="index.html">back</a></h1>
+  <div class="bar"><button type="button" onclick="print()">Print…</button>
+    <span class="note">Each pen stroke numbered where it starts, a small ring where it turns up or down: ▶ writes it, Next ▶ one part at a time, ✎ trace it yourself.</span></div>
+  <anulekha-sheet letters="{letters}" size="9rem"></anulekha-sheet>
+</main>
+<script src="anulekha/writer.js"></script>
+<script src="anulekha/elements.js"></script>
 </body>
 </html>
 """
@@ -137,24 +177,46 @@ PAGE = """<!doctype html>
 README = """{name}: a page that writes this font
 {rule}
 
-Open index.html from a web server, not by double-clicking it: a browser does not load the font's
-package or the shaping engine from a file opened directly. To try it on your computer, in this folder:
+What is in this folder
+  index.html          a page that writes the font: a sample line, every letter (click one to see it
+                      written large, its strokes numbered), the controls (Write, speed, hand, pen)
+  learn.html          the letters on one page, large, with numbered strokes: to learn, and to print
+  {pkg} the font with its pen paths and hands
+  anulekha/           the library that writes it
+  harfbuzz/           the shaping engine it uses
 
-    python3 -m http.server 8000        then open  http://localhost:8000/
+Putting it on your website
+  Upload the whole folder as it is, to any web host that serves plain files (your own site, GitHub
+  Pages, Netlify: drag the folder onto it). Then open index.html at its web address.
 
-On your site: upload the whole folder (index.html, {name}.anulekha, anulekha/, harfbuzz/), or copy
-the files into a page of your own and paste this where the page should write:
+  Double-clicking index.html will not work: browsers do not let a page opened as a file load the
+  font's package (the page says so). To try it on your own computer first, run a small web server in
+  this folder, for example with Python:  python3 -m http.server 8000   then open http://localhost:8000/
+
+On a page of your own
+  Copy the files beside your page and paste this where the page should write:
 
 {snippet}
 
-The hand: {hand}. Readers can pick another from the controls' hand menu{hands}.
-Settings on <anulekha-controls>: hand="NAME", speed="2" (½ to 8), outline="font" | "hand" | "off". A click on a
-letter in the page's lists (or, with the pen ✎, on any syllable) shows it large, each stroke numbered where it starts. To show one letter so on a page of its own:
+  Without the buttons (a banner, a specimen, a teaser): leave out <anulekha-controls> and write by itself:
 
-    <anulekha-teach size="12rem">LETTER</anulekha-teach>     (lines="off": no ruled lines; autoplay: writes it at once)
+    <anulekha-text autoplay loop="2500" speed="2" style="font-family: '{family}'">Your text</anulekha-text>
 
-Anulekha (anulekha/) is free software under the GNU GPL, version 3 or later (anulekha/LICENSE).
-HarfBuzz (harfbuzz/) is harfbuzzjs, under its own licence (harfbuzz/LICENSE).
+    autoplay   writes it once the font is loaded and the text is on screen
+    loop       writes it again and again; the number is the pause between, in milliseconds
+    speed      ½ to 8 (1 is the hand's own pace)
+  Readers who ask their system for reduced motion see the text still.
+
+  The hand: on <anulekha-font> or <anulekha-controls>, hand="NAME". This kit opens in {hand}.{hands}
+  Other settings on <anulekha-controls>: speed="2" (½ to 8), outline="font" | "hand" | "off".
+  One letter, large, with numbered strokes:  <anulekha-teach size="12rem">LETTER</anulekha-teach>
+  (lines="off": no ruled lines; autoplay: writes it at once). Several:  <anulekha-sheet letters="A B C">
+
+Licences
+  The library (anulekha/) is free software under the GNU GPL, version 3 or later (anulekha/LICENSE).
+  The font keeps its own licence. If you are unsure what the GPL means for your site, read the GPL FAQ
+  (https://www.gnu.org/licenses/gpl-faq.html) or ask the author.
+  HarfBuzz (harfbuzz/) is harfbuzzjs, under its own licence (harfbuzz/LICENSE).
 """
 
 
@@ -198,17 +260,23 @@ def build(package_bytes, manifest, hand=None, outline="auto", speed=1, texts=(),
     font = (f'  <anulekha-font name="{html.escape(name)}" package="{html.escape(name)}.anulekha" register="{html.escape(family)}" '
             f'family="{html.escape(family)}" harfbuzz="harfbuzz/index.mjs"></anulekha-font>')
     controls = f'  <anulekha-controls for="anulekha-text"{_attrs(hand=hand, outline=None if outline == "auto" else outline, speed=None if float(speed) == 1 else speed)}></anulekha-controls>'
-    every = "\n".join(f'    <h2>{html.escape(k)} · {len(chs)}</h2>\n    <p class="letters">{"".join(f"<span>{html.escape(c)}</span>" for c in chs)}</p>' for k, chs in groups(letters))
+    def cell(c):
+        nm = unicodedata.name(c, "") or f"U+{ord(c):04X}"
+        return f'<button type="button" data-ch="{html.escape(c)}" title="{html.escape(nm)}" aria-label="{html.escape(nm.lower())}">{html.escape(c)}</button>'
+    every = "\n".join(f'  <h2>{html.escape(k)} · {len(chs)}</h2>\n  <div class="letters">{"".join(cell(c) for c in chs)}</div>' for k, chs in groups(letters))
     page = PAGE.format(title=html.escape(title or family), font=font, controls=controls, family=html.escape(family),
                        text=html.escape(text), letters=every)
+    to_learn = [c for c in own if unicodedata.category(c).startswith("L")] or list(own)
+    learn = LEARN.format(title=html.escape(title or family), font=font, family=html.escape(family), letters=html.escape(" ".join(to_learn)))
     hands = manifest.get("hands") or []
-    readme = README.format(name=name, rule="=" * (len(name) + 31), snippet=snippet(name, family, hand, outline, speed, text),
-                           hand=hand or "the library's Default (traced)",
-                           hands=f" ({', '.join(hands)})" if hands else "")
+    readme = README.format(name=name, pkg=f"{name}.anulekha".ljust(19), family=family, rule="=" * (len(name) + 31), snippet="\n".join("    " + l for l in snippet(name, family, hand, outline, speed, text).split("\n")),
+                           hand=f'the hand "{hand}"' if hand else "the library's Default (traced)",
+                           hands=f" Readers can pick from: {', '.join(hands)}, and the library's Default and Default freehand." if hands else "")
     buf = io.BytesIO()
     root = f"{name}-site/"
     with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
         z.writestr(root + "index.html", page)
+        z.writestr(root + "learn.html", learn)
         z.writestr(root + "README.txt", readme)
         z.writestr(root + f"{name}.anulekha", package_bytes)
         for f in ("writer.js", "elements.js"):

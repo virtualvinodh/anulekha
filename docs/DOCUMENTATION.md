@@ -51,11 +51,16 @@ menu. A page opened from disk cannot fetch: it carries the zip inside, base64 in
 and says `package="#that-id"` (Ikshu's `ikshu-offline.html` does).
 
 **Put on a site…** (the font page's toolbar) makes a **site kit**: one zip with a page that writes the font as it
-is (`index.html`: a line of text in the font's own script, every letter, the controls; a click on a letter shows it
-large, numbered, in the teach card), the package, the library
-(`anulekha/writer.js`, `anulekha/elements.js`), HarfBuzz (`harfbuzz/`, from a source checkout) and a README. Pick the
-hand it opens in (a hand variant too), its outline and speed; the dialog also shows the snippet to paste into a page of
-your own. Open the page from a web server (`python3 -m http.server` in its folder to try it), not by double-clicking.
+is (`index.html`: a line of text in the font's own script, which Write writes, and every letter, each a button: a click,
+or Enter, shows it large with its strokes numbered, in the teach card, named for screen readers by its Unicode name),
+`learn.html` (the script's letters as an `<anulekha-sheet>`, large, numbered, with Print…), the package, the library
+(`anulekha/writer.js`, `anulekha/elements.js`), HarfBuzz (`harfbuzz/`, from a source checkout) and a README written for
+people who don't program: put the folder on any web host (GitHub Pages, Netlify), paste the snippet into a page of your
+own, write without buttons (`autoplay`, `loop`, `speed`, below), the licences. Pick the hand it opens in (a hand variant
+too; the hand last taken up in the editor at first), its outline and speed, and **the hands readers can pick**: every
+saved hand is ticked at first, untick test hands (remembered per project in the browser; the one it opens in always goes
+in). The dialog also shows the snippet. A page opened by double-clicking can't load its package: it says so on the page;
+open it from a web server.
 
 **Miniatures** (a tab beside Glyphs): glyphs whose centreline is another's, smaller (a subjoined
 consonant, a small form), found from the shapes alone (`anulekha.minis`: the centrelines normalised to their
@@ -131,9 +136,13 @@ in the fixes file lists the ones turned down).
 
 The grid's **Scripts** chips show one script's glyphs (a glyph without a character of its own counts under the scripts
 whose characters the font's substitutions turn into it; Common: digits and punctuation; Internal: glyphs no character
-reaches); with All the grid is in sections by script, each one folding. **Search** takes a glyph name, a character, a code
-point (U+0B95, 0B95, 0x0B95, 2965), words of the Unicode name (letter ka), a script, or a syllable typed in the font's script
-(the glyphs it shapes into; Latin in quotes).
+reaches); with All the grid is in sections by script, each one folding. Within each the letters come first in code order
+(so vowels, then consonants, as Unicode orders the script), then signs, then digits and the rest, then glyphs without a
+character in the font's order; each card is named by its character (GHA, VOWEL SIGN AA, small a; the glyph's name in its
+tooltip). **Search** takes a glyph name (by its start, or anywhere from three letters), a character, a code
+point (U+0B95, 0B95, 0x0B95, 2965), whole words of the Unicode name (letter ka; "ga" finds GA, not every TIGALARI letter),
+a script, or a syllable typed in the font's script (the glyphs it shapes into; Latin in quotes); exact matches first. The
+search box and the site kit's snippet fall back to the project's font, so a script the system has no font for shows.
 
 **Try it ↗** (the font page's toolbar) opens a sample page for the font, `/try?project=ID&font=ID`: the
 font as Export package makes it (saved pen paths, fixes and hands), your own text (remembered per font, or one
@@ -143,8 +152,8 @@ marks). The sample line is in the font's own script: the one named in the font's
 Latin, Greek and Cyrillic, else Latin. Save in the editor, then Reload font.
 
 **Teach ↗** (beside Try it; also in the letter preview, for that letter) opens a copybook for the font,
-`/teach?project=ID&font=ID[&text=…]`: one letter large in `<anulekha-teach>` (its plan, each stroke numbered where it
-starts, on ruled lines, waiting for the reader), Play at the speed set, Next / ◀ one stroke at a time, ‹ › (or [ and ]) the letter before and
+`/teach?project=ID&font=ID[&text=…]`: one letter large in `<anulekha-teach>` (its plan, each pen stroke numbered where it
+starts, a small ring where it turns up or down, on ruled lines, waiting for the reader), Play at the speed set, Next / ◀ one part at a time, ‹ › (or [ and ]) the letter before and
 after, every letter below grouped by script (the letters Unicode names LETTER first, in code order, so a script's
 alphabet runs in order), or any letter, syllable or short word typed in Write. Hand (Traced / Freehand), Speed (¼×–1×),
 Size and Ruled lines are remembered per font in the browser, and the letter is in the address, so it can be linked.
@@ -243,13 +252,15 @@ letters are compared by outline, and Compute redoes only the changed and new one
 carried over by where their lines run, so a letter moved, resized or slightly redrawn keeps its path; where a path no
 longer fits, the letter goes back to its guess, its old fix is kept aside, and it is listed under the filter "Update: to
 check" ("New or changed in the update" lists them all). Fixes of glyphs no longer in the font are kept aside too. The cards then
-show each glyph's path and start, `?` on the ones worth checking; filter by those, by hand-fixed,
+show each glyph's path and start, `?` on the ones worth a look (**Worth a look**: the guess may be wrong; **Still to look
+at**: those not yet marked Looks right or fixed); filter by those, by hand-fixed,
 by no path; hovering a card shows which way its pen goes (an arrow on every edge it walks) and
 where each stroke starts (numbered), and plays it in the current hand. With a hand variant, every
 card in view shows the letter as that hand draws it (drawn a few at a time, again whenever a setting
 changes), so a change shows across the whole grid. **Grid ▾** (beside the filters) holds how the grid
 shows them: Size; on hover, Play it, its speed (½×–8×), Keep playing, Arrows and start dots; on the
-cards, Pen path (font form) and Hand forms (hand variants). Kept in the browser, not the project. The **Handwriting** sits above the grid (Hide folds it to one
+cards, Pen path (font form) and Hand forms (hand variants); **Advanced** (also in the workspace's View): the guesses' costs
+in numbers, the edge and node ids, speeds in units per second (off: words, and none of these). Kept in the browser, not the project. The **Handwriting** sits above the grid (Hide folds it to one
 line: the kind of hand, which hand, how many letters have their own settings). A click on a glyph
 shows it beside the grid, written in the current hand at once (Play again, its speed profile), with two tabs:
 **Path** (first: its fix in chips and its guesses as small drawings; a click picks one and writes it
@@ -263,30 +274,33 @@ of them: Hand sets a setting in all (≠ marks one that differs between them; �
 Ductus shows them small (a click plays one) with Revert to Auto, Mark reviewed and Follow (miniatures with a path of
 their own) for all at once. A double-click (or Enter, or Workspace ↗) opens the **glyph workspace** in place of the grid (its address,
 `#/p/…/f/…/g/NAME`, reopens it; Back returns to the grid): the canvas always fits the glyph; a bar
-with the list being walked ("Worth checking 12 / 393", ← →), Play and its speed, Undo / Redo (one
-history per glyph: strokes, guesses, splits, skeleton edits), View (edge ids, node ids, the speed
+with the list being walked ("Worth a look 12 / 393", ← →), Play and its speed, Undo / Redo (one
+history per glyph: strokes, guesses, splits, centreline edits), View (Advanced; with it, edge ids and node ids; the speed
 profile) and "?" (the rules); tools down the side: **Trace** (the default: draw
 it as written, fitted onto the centreline; double-click the line to split it), **Split** (a tap where the pen lifts: the
 letter is planned again around the lift, so the guesses change; at a junction the lines carrying straight on stay one
 stroke and the others come off, a tap on a line just by a junction takes that line off it; a ◆ again takes it away),
 **Move**, **Merge**, **Delete**, **Corner** (make a turn sharp, mark a junction sharp, or undo a corner), **Node** (O: a
 place on the line where the pen may start, end or turn back over the line, a retrace, without lifting; trace the letter
-through it; click it again to take it away); one status line under the canvas; on the right the glyph's name and
-character, chips for its state (Auto, Guess #2, Traced, splits, skeleton edits, flags), **Ductus** at the top
+through it; click it again to take it away); one status line under the canvas; on the right the character's name (GHA; the glyph's name, u11395, small beside it) and
+character, chips for its state (Auto, Guess #2, Traced, splits, centreline edited, and the analysis's flags in words:
+"two ways almost equally good", "two lines joined where they cross", "a closed loop: where it starts is a guess"), **Ductus** at the top
 (always shown, below), and under it three tabs, **Font form**, **Hand** and **Movements** (its movements, above; the first two: the handwriting's settings of that kind:
 picking one makes the hand being edited that kind, so the canvas shows the chosen ductus that way, the font traced or
 the hand's own form; under them "This letter only", the letter's own settings, as in the letter panel); with a hand
 variant the letter is shown as the hand draws it, at rest (hidden while it plays, back after; redrawn when the hand
 changes); hovering a guess plays it (the letter panel's guesses too),
 the guesses as small drawings (where each stroke starts, which way it goes, what is walked twice,
-dashed; the cost under each; hover shows one on the canvas; click or 1–9 picks; a path that is none of them, traced,
+dashed; under each **best**, **as good** (within the habits' close margin of the best) or **worse**, the cost itself
+with Advanced; hover shows one on the canvas; click or 1–9 picks; a path that is none of them, traced,
 typed or followed from a bigger glyph, comes first as its own card, **Traced** / **Typed** / **↳ glyph**, and stays
 there after a guess is picked, as "(before)", a click bringing it back, until the page is reloaded), under them **the path as text**
 (always the path the canvas shows, a hovered guess dimmed: `e1- e5- e5+ e1+ | e4+ e2+`, the lines in the order written,
 `+` along a line, `-` against it, `|` a pen lift; type over it: the line ids show on the canvas, the one at the caret
 marked, what is typed is checked and drawn as you go, Enter or leaving the box applies it as the glyph's fix, one undo step;
-Esc puts it back), Revert to Auto, **✓ Looks right** (Enter: marks the glyph reviewed and stays;
-the button turns into **Next: NAME ›**, and Enter again goes on; Undo in the status line unmarks it; the grid's "To check" lists those worth checking that are neither reviewed nor fixed,
+Esc puts it back; a line that starts away from where the pen is: "The pen can't jump to e6+ without lifting", both
+places ringed on the canvas, the pen's solid, the line's dashed), Revert to Auto, **✓ Looks right** (Enter: marks the glyph reviewed and stays;
+the button turns into **Next: NAME ›**, and Enter again goes on; Undo in the status line unmarks it; the grid's "Still to look at" lists those worth a look that are neither reviewed nor fixed,
 "Reviewed ✓" the others; saved with the fixes as `reviewed`) and the save status (Saved ✓; ⌘S saves at once). Keys: T S V M X C tools (Shift keeps
 one), Space play, Esc (back to Trace, drop an unfinished trace, then to the grid), ⌘Z / ⇧⌘Z.
 **Skeleton** (the Move, Merge, Delete tools; each acts once, then it is Trace again, unless kept;
@@ -393,6 +407,15 @@ In a page:
 Write writes the text where it stands (click a word to jump there); with the ✎ pen, a click on a
 syllable opens a card with it large, written at once at half speed with its plan (as `<anulekha-teach>` below; Esc or a click
 outside closes it). Keys W and E; theme with `--anulekha-controls-bg` / `-fg` (the card: `--anulekha-card-bg` / `-fg`).
+`write=".line"` on `<anulekha-text>`: Write writes only what the selector picks (the site kit's sample line).
+
+Without controls, an `<anulekha-text>` can write by itself: `autoplay` (once the font is ready and the text is on screen),
+`loop` (again and again; `loop="2500"`: the pause in ms, default 2000), `speed="2"` (its own speed, ½ to 8, else the
+controls'). Readers who ask for reduced motion see the text still.
+
+```html
+<anulekha-text autoplay loop="2500" speed="2" style="font-family: 'MyFont'">Your text</anulekha-text>
+```
 
 **Teach** (`<anulekha-teach>`, a letter as a copybook teaches it):
 
@@ -402,14 +425,16 @@ outside closes it). Keys W and E; theme with `--anulekha-controls-bg` / `-fg` (t
 
 It shows the letter (or syllable) large, with its plan, over ruled lines (ascender, letter height, baseline, descender;
 the letter height measured on the font's letters of the same script). Each stroke is taken in its parts (where the pen
-turns from going down to going up: the up and down strokes of the ductus), and each part has a hollow ring with its number
-on the line where it starts and a chevron on the line after it, pointing the way to go; a dotted line shows each pen lift.
+turns from going down to going up: the up and down strokes of the ductus), and each pen stroke (from touching down to lifting) has a hollow ring with its number on the line where it starts, each
+later part of it a small ring without one, and every part a chevron on the line after it, pointing the way to go; a dotted
+line shows each pen lift. Strokes are numbered through the syllable (ghe: 1 for gha, 2 for the sign).
 It waits. **▶ Play** writes it following the numbers, at an even teaching pace (the hand's strokes and shape, but each
 stroke at the hand's average speed, easing only at its ends and a little where a part starts, and a quick glide for each
 pen lift: the hand's own rhythm, slowed down, looked stop-go): the ring of the part being written fills, and fades once the part
 is written (Pause stops at the end of that part, then Write the rest). **Next ▶** (Space or →) writes one part at a time,
 the next one's ring dark; **◀** (←) takes one back; **↺** shows the plan again. Written, it stays with its numbers. A counter
-says where it is ("Next: stroke 2 of 6"), read out by screen readers. Attributes: `size` (any CSS length, default 12rem),
+says how many ("1 stroke · 8 parts") and where it is ("Next: part 3 of 8", "stroke 2 of 2 · part 9 of 13"), read out by
+screen readers. Attributes: `size` (any CSS length, default 12rem),
 `speed` (default 0.5), `lines="off"` (no ruled lines), `autoplay` (plays once when ready), `font`. Events `anulekha-step`, `anulekha-end`. It writes in the font's current hand, Traced or Freehand.
 **✎ Trace** (under every `<anulekha-teach>`, so in sheets, the pen's card and the Teach page): the learner writes over
 the faint letter with a finger, pen or mouse. Each line is matched against the strokes still to write: which stroke it

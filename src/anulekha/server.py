@@ -1075,7 +1075,7 @@ def make_handler(store):
                         return self.send_json(dict(syllables=out))
                     if rest == ["sitekit"] and method in ("GET", "POST"):
                         # a site kit (sitekit.py): the package, a page, the library and HarfBuzz in one zip;
-                        # GET ?hand=&outline=&speed= : the zip; POST {hand, outline, speed}: the snippet and the sample
+                        # GET ?hand=&outline=&speed=&publish= : the zip; POST {hand, outline, speed, publish}: the snippet and the sample
                         from . import sitekit
                         from .package import from_project
                         q = {k: v[0] for k, v in parse_qs(urlparse(self.path).query).items()} if method == "GET" else json.loads(self.body() or b"{}")
@@ -1087,7 +1087,13 @@ def make_handler(store):
                         names = [h["name"] for h in store.meta(pid).get("hands", [])] + ["Default", "Default freehand"]   # + the library's two
                         if hand and hand not in names: raise ValueError(f"no saved hand {hand!r}")
                         if hand == "Default": hand = None
-                        data = from_project(store.pdir(pid), fid)
+                        # publish: the saved hands readers may pick (a JSON list; none given: all); the one it opens in always
+                        pub = q.get("publish")
+                        if isinstance(pub, str): pub = json.loads(pub) if pub.strip().startswith("[") else [x for x in pub.split(",") if x]
+                        if pub is not None:
+                            if not isinstance(pub, list) or not all(isinstance(x, str) for x in pub): raise ValueError("publish: a list of hand names")
+                            pub = [x for x in pub if x in names] + ([hand] if hand and hand not in pub else [])
+                        data = from_project(store.pdir(pid), fid, hands=pub)
                         import zipfile as _zf
                         manifest = json.loads(_zf.ZipFile(io.BytesIO(data)).read("manifest.json"))
                         texts = [t["text"] for t in store.texts(pid)]

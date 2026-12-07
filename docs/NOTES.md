@@ -525,7 +525,32 @@ set_profile); the editor: `HAB.from`, `habName`, the compute message (habits, "y
 **Writing habits ▾** button, Esc closes pops (capture), Compute closes them; GOPT handForms default false; Try it and the
 site kit dialog speed 2×. Checked (scratch copies, browser): Noto 49 / 158 / 53 strong, none of the reviewer's wrong
 pairs, no glyph with two links, Undo; Ikshu 445 composites; a new Latin font → Latin habits; the printed sheet; no
-console errors. Not done: batches C (words), D (publishing), E.
+console errors.
+**Batches C (words) and D (publishing)** (2026-12-07, the owner: "implement c an d"; CHANGES.md). C, editor: `charName(n)`
+(INFO.names' first, script left out: LETTER / LIGATURE / SYLLABLE x -> x, VOWEL SIGN …, DIGIT …, Latin "small a") on
+cards (`.nm.cn`, glyph name in the title), `#du-name` / `#lp-name` (glyph name in `small.gname`; loadGlyphInfo re-runs
+duInfo, the names come after a direct /g/ link); `FLAG_WORDS` / `flagWords` (display only, the tooltip keeps the flag),
+`editsWord` ("centreline edited"); FILTERS got a 4th field (tooltip): Worth a look ? / Still to look at; `costWord(i, c,
+c0)`: best / as good (c − c0 < HAB.saved.close) / worse, numbers with **GOPT.advanced** (GRID_OPTS group Details, the
+workspace View's `#du-adv`, `advancedChanged`, `body.adv`, `.adv-only` on the Edge / Node ids rows; units/s in the
+letter note, the speed chart and its readout only with it; E / N keys still toggle ids); `duCheck` returns `jump: [pen
+node, line's start node]` -> `duJump`, drawn in duDraw (solid ring, dashed ring, dashed line), reset with duMissing;
+`matchRank(g)` 0 exact / 1 name prefix / 2 words / 9 none (whole words of Unicode names, scripts, glyph-name parts;
+substring of the name only from 3 letters), `matches` = rank < 9; `gridOrder` (rank when searching, `glyphClass`: L 0,
+M 1, other encoded 2, none 3; code point; font order); `#q` and `#embed-snippet` fall back to `--projfont`. Teach
+(writer.js planOf): steps carry `pen` (pen stroke number) and `num` (part), both counted through the plan segment (was
+per glyph: ghe showed 1, 1); a stroke's first part: the numbered ring (its pen number), later parts a ring SUB_RING 0.42
+× r, no number; learnInfo {part, parts, stroke, strokes}; plan's onDraw(parts, strokes); elements.js `countWords`
+("1 stroke · 8 parts"), the step "part 3 of 8" / "stroke 2 of 2 · part 9 of 13"; Practice's `num(j)` = the stroke's
+`pen`. D: sitekit PAGE (`write=".line"`, `pen-exclude="h2, .letters, .note"`, letters as `<button data-ch aria-label>`
+by `groups`, a click / Enter -> `Anulekha.teach`, pen on or off), LEARN (learn.html: `<anulekha-sheet>` of the main
+script's letters, \p{L} only, Print…), README (hosting, file://, snippet, autoplay / loop / speed, hands, the licence
+line the owner chose: neutral, the GPL FAQ, "ask the author"); snippet() mentions autoplay; server `publish` (JSON list
+or comma list; the opening hand added) -> `package.from_project(hands=)`; the kit dialog: `#embed-pub` checkboxes
+(unticked kept in localStorage `anulekha.unpublished.PID`, the opening hand locked in), Opens in = HAND.from;
+elements.js: anulekha-text `autoplay` (IntersectionObserver, once the font's `ready()`; not under reduced motion),
+`loop` (ms after `anulekha-end` ok), `speed`; a fixed `.anulekha-file-note` on file:// with a fetched package;
+`.anulekha-teach-lines` overflow hidden (lines spilled out of cards). Not done: batch E.
 **How the pen moves** (2026-12-02; the owner: "a real page with live samples in the app", not a .md): `app/motion.html` at
 `/motion` (server route; links: start page, Handwriting panel "How it works ↗", playground header). Shares `app/pen-demo.js`
 with the playground (served at `/lib/pen-demo.js`; static: beside the page): the shapes (`ROWS`, `shape(id)`), `ownGraph`,
@@ -841,7 +866,8 @@ machinery stays in writer.js for it. The motion page's B's keep their own (pen-d
 renamed Step.
 - writer.js `playInline(opts.learn, opts.stops, opts.onStep)`: per segment `learnSetup` -> `planOf(g, rv, k)`: the reveal's
   `items` by t0, letters by placement (gx, gy); a step is a **part**, the stroke's primitives (`rv.partsOf`: its up / down
-  strokes; under PART_MIN 0.8 w joined to the one before), ending at `rv.timeAt(it, s)`, numbered through the letter. Marks
+  strokes; under PART_MIN 0.8 w joined to the one before), ending at `rv.timeAt(it, s)`, numbered through the letter
+  (since 2026-12-07: through the syllable, the rings numbering pen strokes, parts small rings; see Batches C and D). Marks
   in a `g.ikd-learn`: a **hollow ring** (Canvas at 0.6 inside, so the line shows) with the number, centred **on the line**
   where the part starts (two digits: a pill), and a **chevron on the line** just past it; a dotted air path from the stroke
   before to the ring's edge; r = max(9 px, 0.06 em). A ring that would cover an earlier ring of its letter slides along its
