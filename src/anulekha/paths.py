@@ -372,7 +372,8 @@ def rank(g, hint, ordered=True, profile=INDIC):
                for k, v in g['nodes'].items()},
         edges={e['id']: dict(a=e['a'], b=e['b'], length=round(e['len']), level=e['level'],
                              points=[[round(x), round(y)] for x, y in rdp(e['pts'], 1.2)],
-                             **({'dot': round(e['dot'])} if e.get('dot') else {})) for e in g['edges']},
+                             **({'dot': round(e['dot'])} if e.get('dot') else {}), **({'ctrl': e['ctrl']} if e.get('ctrl') else {}))
+               for e in g['edges']},
         candidates=cands, searchFlags=flags, **({'cornerParts': g['parts']} if g.get('parts') else {}))
 
 
@@ -511,6 +512,7 @@ def as_graph(U, width):
     edges = []
     for k, e in U['edges'].items():
         P = np.array(e['points'], float)
-        edges.append(dict(id=k, a=e['a'], b=e['b'], pts=P, len=plen(P), level=e['level'], **({'dot': e['dot']} if e.get('dot') else {})))
+        edges.append(dict(id=k, a=e['a'], b=e['b'], pts=P, len=plen(P), level=e['level'], **({'dot': e['dot']} if e.get('dot') else {}),
+                          **({'ctrl': e['ctrl']} if e.get('ctrl') else {})))
     edges.sort(key=lambda e: int(e['id'][1:]))
     return dict(nodes=nodes, edges=edges, width=width, merged=[])

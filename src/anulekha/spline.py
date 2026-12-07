@@ -9,7 +9,9 @@ as keep every point of the line within `tol` stroke widths of it: 2 control poin
     fit(P, w, tol)           -> control points [[x, y], ...] (the ends: P's)
     curve(ctrl, w)           -> the spline's points, about every STEP stroke widths (ends exact)
     fit_lines(g, tol)        -> build_graph's graph with every line (not dots, not shorter than MIN_LEN) refitted: the
-                                Writing habits' "Lines: spline" (profile.lines)
+                                Writing habits' "Lines: spline" (profile.lines); each line keeps its control points
+                                ("ctrl", from node a to node b), shown and dragged in the editor's Line tool
+    local(P, was, ctrl, w)   -> P moved by the change of its spline: only the stretch the moved points govern
     straighten(P, s0, s1, w) / smooth(P, s0, s1, w, tol) / bend(P, s, by, w)   the line edits' shapes (graph.py)
 
 The editor draws and drags the same splines (app/index.html splEval / splFit: keep the two alike).
@@ -156,11 +158,36 @@ def fit_lines(g, tol):
         if e.get("dot"): continue
         P = np.asarray(e["pts"], float)
         if len(P) < 2 or plen(P) < MIN_LEN * w: continue
-        Q = curve(fit(P, w, tol), w)
+        C = fit(P, w, tol)
+        Q = curve(C, w)
         Q[0], Q[-1] = P[0], P[-1]
         e["pts"] = Q
         e["len"] = plen(Q)
+        e["ctrl"] = rnd_ctrl(C)
     return g
+
+
+def rnd_ctrl(C):
+    return [[round(float(x), 1), round(float(y), 1)] for x, y in C]
+
+
+def params(P, C):
+    """For each point of P, the parameter of the place on the spline C nearest it (non-decreasing along P)."""
+    P = np.asarray(P, float)
+    ts = np.linspace(0, 1, 60 * len(C) + 1)
+    Q = evaluate(C, ts)
+    t = ts[np.linalg.norm(P[:, None, :] - Q[None], axis=2).argmin(1)]
+    t[0], t[-1] = 0, 1
+    return np.maximum.accumulate(t)
+
+
+def local(P, was, ctrl, w):
+    """P moved by the change of its spline, from `was` to `ctrl` (the same number of points): each point by how much the
+    spline moved where it is nearest. A B-spline control point moves only the stretch it governs, so the rest of the
+    line keeps its own points exactly."""
+    P = resample(np.asarray(P, float), STEP * w)
+    t = params(P, was)
+    return P + evaluate(ctrl, t) - evaluate(was, t)
 
 
 # ---- the line edits' shapes (graph.py applies them to an edge's points, a list of [x, y]; s: arc lengths)

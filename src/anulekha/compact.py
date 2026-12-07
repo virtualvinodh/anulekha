@@ -20,7 +20,8 @@ corners, or junctions marked sharp: the line turns sharply there, a movement of 
 written as taught, or a model none of its ways came close to: taught.py), hd (a font with a headline: the path in three
 parts, [body, head, above]: the letter without its headline, the headline left to right, what lies above it; writer.js
 writes them apart in a hand that says so; headline.py) and ha (the lines found as headline by themselves, when some were
-marked on or off by hand: hd's head is the lines as marked).
+marked on or off by hand: hd's head is the lines as marked), sc (cut=False only, for the editor: {edge: control points}
+of the lines that are splines, from the Writing habits' Lines or a spline edit).
 """
 from .graph import split, rewrite
 
@@ -51,6 +52,9 @@ def entry(name, g, cut=True):
     if g["chosen"].get("fixError"): out["x"] = g["chosen"]["fixError"]
     if g.get("builtFrom"): out["bf"] = g["builtFrom"]
     if sp: out["sp"] = sp
+    if not cut:                                # the editor's Line tool: each line's spline (spline.py), where it has one
+        sc = {k: e["ctrl"] for k, e in g["edges"].items() if e.get("ctrl")}
+        if sc: out["sc"] = sc
     if g["chosen"].get("timing"): out["tm"] = g["chosen"]["timing"]
     if g.get("partsTiming"): out["ti"] = g["partsTiming"]
     if g.get("graphEdits"): out["ge"] = g["graphEdits"]

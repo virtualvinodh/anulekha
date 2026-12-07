@@ -676,7 +676,7 @@
             <dt>Delete <kbd>X</kbd></dt><dd>Click a node: an end takes its spur, a junction all its edges, a dot the dot.</dd>
             <dt class="hl-only">Headline <kbd>L</kbd></dt><dd class="hl-only">Fonts with a headline (Devanagari, Bengali, Gurmukhi…): the lines found as the headline are shaded. Click a line to make it headline, or not. Where the headline ends partway along a line, put a Node there first. A hand can write the headline with each letter, after it, after the whole word or before it (Handwriting › Speed).</dd>
             <dt>Node <kbd>O</kbd></dt><dd>Click the line: a node (◎) there, where the pen may start, end or turn back and go over the line again (a retrace), with no pen lift. The guesses start strokes at the ends, so to use it, trace the letter through it. A corner: it becomes such a place too. Click a node again to take it away.</dd>
-            <dt>Line <kbd>B</kbd></dt><dd>Click a line: its spline's control points show. Drag the line to bend it (its ends stay), drag a control point to reshape it, − / + for fewer or more points (2: a straight line). <b>Straighten</b> and <b>Smooth</b> act on the whole line, or, after a Shift-click at a second place, on the part between. The line's ids stay, so a traced path is kept. The tool stays on until Esc. A line that strays outside the ink is pointed out: a traced hand uncovers the outline only near its line.</dd>
+            <dt>Line <kbd>B</kbd></dt><dd>The centreline as B-splines: every line's control points show (stored where the line is one, by Writing habits › Lines or an edit here; else fitted to it). Drag a control point: the line changes only along the stretch that point governs. <b>Spline all</b> (nothing picked) makes every line its spline. Drag a node to move it. Click a line to pick it: drag it to bend it (its ends stay), − / + for fewer or more points (2: a straight line; the line becomes that spline). <b>Straighten</b> and <b>Smooth</b> act on the whole line, or, after a Shift-click at a second place, on the part between. Click a node, Shift-click another (and nodes between, to choose the way): <b>Straighten</b> makes the lines from the first to the last one straight line; nodes between go, or, where other lines meet them, move onto it. The line's ids stay, so a traced path is kept. The tool stays on until Esc. A line that strays outside the ink is pointed out: a traced hand uncovers the outline only near its line.</dd>
             <dt>Corner <kbd>C</kbd></dt><dd>Click the line, or a node between two edges, where it should turn sharply: a corner (□) is made there and the line runs straight into it; a movement of the hand ends there and the free hand keeps it sharp. A junction: every line runs straight into it (also curved ones, which the analysis leaves alone) and it is marked sharp. A corner (also one the analysis found): undone, the turn rounded again; a sharp junction: no longer sharp.</dd>
           </dl>
           <p>Move, Merge, Delete, Corner, Node and Split act once, then it is Trace again (Line stays on); Shift-click a tool (or Shift with its key) to keep it. Where an edit leaves two edges meeting at a turn, the node stays, a corner. A centreline edit takes a traced or picked path back to guess #1 (it named the old edges); split points stay.</p>
@@ -3871,12 +3871,14 @@ const GRID_OPTS = [
   { group: 'On hover', key: 'hoverLoop', label: 'Keep playing', kind: 'check', def: false, tip: 'Again and again while the pointer stays on the card.' },
   { group: 'On hover', key: 'hoverMarks', label: 'Arrows and start dots', kind: 'check', def: true, tip: 'Which way the pen goes on every edge, and where each stroke starts (numbered).' },
   { group: 'Cards', key: 'cardPath', label: 'Pen path', kind: 'check', def: true, tip: 'Traced: each card shows its pen path and where it starts.', redraw: true },
-  { group: 'Cards', key: 'handForms', label: 'Hand forms (freehand)', kind: 'check', def: false, tip: 'Freehand: each card shows the letter as that hand draws it, drawn again when a setting changes.', redraw: true },
+  { group: 'Cards', key: 'handForms', label: 'Hand forms (freehand)', kind: 'check', def: true, tip: 'Freehand: each card shows the letter as that hand draws it, drawn again when a setting changes.', redraw: true },
   { group: 'Details', key: 'advanced', label: 'Advanced: costs, line ids, speeds', kind: 'check', def: false, tip: 'Show the numbers behind the guesses (their costs, in place of best / almost as good / worse), the line and node ids in the workspace, and speeds in units per second. Also in the workspace\'s View menu.' },
 ];
 const GOPT = (() => {
   const o = Object.fromEntries(GRID_OPTS.map(x => [x.key, x.def]));
   try { Object.assign(o, JSON.parse(localStorage.getItem('anulekha.grid') || '{}')); } catch (e) { }
+  // hand forms on by default again (2026-12-07; off from 2026-12-06): a saved off from then turned on once
+  if (!o.hf2) { o.handForms = true; o.hf2 = 1; try { localStorage.setItem('anulekha.grid', JSON.stringify(o)); } catch (e) { } }
   return o;
 })();
 function renderGridOpts() {
@@ -4804,11 +4806,15 @@ function duSkelDrag(ev) {
 }
 function duSkelDrop() {
   if (SK.drag.line) { lnDrop(); return; }
-  const { nid, at, to } = SK.drag, w = DU[duName].w, t = duDropTarget(nid, to);
+  const { nid, at, to, ln } = SK.drag, w = DU[duName].w, t = duDropTarget(nid, to);
   SK.drag = null; SK.live = null; SK.dropOn = null; cancelAnimationFrame(SK.raf);
-  if (t) { duSkelApply(duOps().concat([{ op: 'merge', at, with: t.xy.slice(), to: t.xy.slice() }]), `Merged ${nid} into ${t.nid}.`); return; }
-  if (Math.hypot(to[0] - at[0], to[1] - at[1]) < 0.1 * w) { duDraw(); return; }
-  duSkelApply(duOps().concat([{ op: 'move', at, to: [duRnd(to[0]), duRnd(to[1])] }]), `Moved ${nid}.`);
+  const still = Math.hypot(to[0] - at[0], to[1] - at[1]) < 0.1 * w;
+  if (ln && still) { lnNode(ln); return; }      // the Line tool: a node clicked, not dragged
+  if (ln) LN.run = [];
+  const opt = ln ? { stay: true } : {};
+  if (t) { duSkelApply(duOps().concat([{ op: 'merge', at, with: t.xy.slice(), to: t.xy.slice() }]), `Merged ${nid} into ${t.nid}.`, opt); return; }
+  if (still) { duDraw(); return; }
+  duSkelApply(duOps().concat([{ op: 'move', at, to: [duRnd(to[0]), duRnd(to[1])] }]), `Moved ${nid}.`, ln ? { stay: true, keepPath: true } : {});
 }
 // the edits so far (ops) applied by the server to the centreline as found; the fix keeps its split
 // points, its path or guess goes (it named the old edges)
@@ -4830,8 +4836,10 @@ async function duSkelApply(ops, note, opt = {}) {
     // a line's shape changed (the Line tool): the lines keep their ids, so the path stays (a guess picked: as its path)
     if (opt.keepPath && old.path) fx.path = old.path;
     else if (opt.keepPath && old.candidate) fx.path = (prevEntry.k[old.candidate - 1] || prevEntry.k[0])[1];
+    const merged = (r.merged || []).filter(m => m.op === ops.length - 1);   // lines this edit made one: the path's ids rewritten
+    if (fx.path && merged.length) { const p = fx.splits ? null : duRewritePath(fx.path, merged); if (p) fx.path = p; else delete fx.path; }
     if (Object.keys(fx).length) duFixes[name] = fx; else delete duFixes[name];
-    const dropped = !opt.keepPath && !!(old.path || old.candidate);
+    const dropped = !!(old.path || old.candidate) && !fx.path;
     if (duName === name) {
       duTrace = []; duMissing = []; duJump = null; SK.first = null;
       duSkelStatus(note + (dropped ? ' The path you had traced or picked named the old edges, so it is guess #1 again (the split points stay).' : '')
@@ -4845,12 +4853,58 @@ async function duSkelApply(ops, note, opt = {}) {
   finally { SK.busy = false; }
   return ok;
 }
-// ---- the Line tool: a line's shape (anulekha.graph's line edits; spline.py). Click a line to pick it: its spline's
-// control points show (POST …/fit). Drag the line: bend (its ends stay). Drag a control point: the line becomes that
-// spline (one edit, replaced while the same line is reshaped again). − / +: fewer or more control points. Straighten /
-// Smooth: the whole line, or (Shift-click a second place first) the part between. Stays on until Esc.
-const LN = { eid: null, pick: null, to: null, ctrl: null, n: 0, max: 16, op: null, seq: 0 };
-function lnReset() { Object.assign(LN, { eid: null, pick: null, to: null, ctrl: null, n: 0, op: null }); LN.seq++; lnBar(); }
+// a path over lines that an edit made one ({new, from: [[id, forward], ...]}): those lines in a row become the new one
+// (either way along); null if the path uses only some of them (it can't be written over the new line)
+function duRewritePath(path, merges) {
+  let P = path.map(st => st.slice());
+  for (const m of merges) {
+    const fwd = m.from.map(([k, f]) => k + (f ? '+' : '-')), back = m.from.slice().reverse().map(([k, f]) => k + (f ? '-' : '+')), ids = new Set(m.from.map(x => x[0]));
+    P = P.map(st => {
+      if (!st) return null;
+      const out = [];
+      for (let i = 0; i < st.length;) {
+        if (!ids.has(st[i].slice(0, -1))) { out.push(st[i]); i++; continue; }
+        const seg = st.slice(i, i + fwd.length).join(' ');
+        if (seg === fwd.join(' ')) { out.push(m.new + '+'); i += fwd.length; }
+        else if (seg === back.join(' ')) { out.push(m.new + '-'); i += back.length; }
+        else return null;
+      }
+      return out;
+    });
+    if (P.some(st => !st)) return null;
+  }
+  return P;
+}
+// ---- the Line tool: the centreline as B-splines (anulekha.graph's line edits; spline.py). On, every line's control
+// points show (LN.all): the stored ones (compact sc: a line made by a spline, by the Lines habit, Spline all or a reshape),
+// the others fitted (POST …/fit, many at once). Drag a control point: only the stretch it governs moves (the spline edit
+// with `was`: the line moved by how much its spline moved; one edit, replaced while the same line is reshaped again).
+// Click a line to pick it; drag it: bend (its ends stay). − / +: fewer or more control points (the line becomes that
+// spline). Straighten / Smooth: the whole line, or (Shift-click a second place first) the part between. Drag a node: Move.
+// Spline all: every line refitted (the fitall edit). Stays on until Esc.
+// Nodes picked (a click on a node, Shift-click for more: LN.run) instead: Straighten makes the lines from the first to
+// the last one straight (the graph's run edit), the nodes between going, or moving onto it if other lines meet there.
+const LN = { eid: null, pick: null, to: null, ctrl: null, n: 0, max: 16, op: null, seq: 0, run: [], all: {}, stored: new Set(), of: null, aseq: 0 };
+function lnReset() { Object.assign(LN, { eid: null, pick: null, to: null, ctrl: null, n: 0, op: null, run: [] }); LN.seq++; lnBar(); }
+// the shortest way along the lines through the nodes picked, in order (graph._route): [[edge id, forward]] or null
+function lnRoute(g, nids) {
+  const E = duEdges(g), adj = {};
+  Object.entries(E).forEach(([k, e]) => { if (e.dot || e.a === e.b) return; (adj[e.a] = adj[e.a] || []).push([k, e.b, true]); (adj[e.b] = adj[e.b] || []).push([k, e.a, false]); });
+  const len = k => { const c = duCum(E[k].points); return c[c.length - 1]; }, seen = new Set([nids[0]]), out = [];
+  for (let j = 1; j < nids.length; j++) {
+    const s = nids[j - 1], t = nids[j], best = { [s]: 0 }, prev = {}, todo = new Set([s]);
+    while (todo.size) {
+      let n = null; todo.forEach(x => { if (n === null || best[x] < best[n]) n = x; }); todo.delete(n);
+      if (n === t) break;
+      (adj[n] || []).forEach(([k, m, f]) => { if (seen.has(m) && m !== t) return; const d = best[n] + len(k); if (!(m in best) || d < best[m]) { best[m] = d; prev[m] = [n, k, f]; todo.add(m); } });
+    }
+    if (!prev[t]) return null;
+    const leg = []; for (let n = t; n !== s; n = prev[n][0]) leg.unshift([prev[n][1], prev[n][2]]);
+    for (const [k, f] of leg) { const m = f ? E[k].b : E[k].a; if (seen.has(m)) return null; seen.add(m); }
+    out.push(...leg);
+  }
+  return out;
+}
 // a point of the clamped uniform B-spline through C at t (de Boor; spline.py's basis: keep the two alike)
 function splPoint(C, t) {
   const n = C.length, k = Math.min(3, n - 1), U = [];
@@ -4903,20 +4957,90 @@ async function lnFit(n) {
   } catch (err) { duMsg('Could not fit the line: ' + err.message, 'bad'); return null; }
 }
 function lnPick(eid, q) {
-  Object.assign(LN, { eid, pick: [duRnd(q[0]), duRnd(q[1])], to: null, ctrl: null, n: 0, op: null });
-  lnBar(); lnFit();
+  const C = LN.all[eid] || null;
+  Object.assign(LN, { eid, pick: [duRnd(q[0]), duRnd(q[1])], to: null, ctrl: C, n: C ? C.length : 0, op: null });
+  lnBar(); if (!C) lnFit();
+}
+// every line's control points, for the glyph as it is now (duG(): a new object after every edit)
+async function lnLoadAll() {
+  const g = duG(), E = duEdges(g), sc = DU[duName].sc || {}, w = g.w, want = {}, seq = ++LN.aseq;
+  LN.of = g; LN.all = {}; LN.stored = new Set();
+  const near = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]) < 0.5 * w;
+  Object.entries(E).forEach(([k, e]) => {
+    const P = e.points, C = sc[k];
+    if (e.dot || P.length < 2) return;
+    if (C && near(C[0], P[0]) && near(C[C.length - 1], P[P.length - 1])) { LN.all[k] = C; LN.stored.add(k); }
+    else { const c = duCum(P); if (c[c.length - 1] >= w) want[k] = P; }
+  });
+  if (Object.keys(want).length) {
+    try {
+      const r = await api(`/${enc(view.pid)}/fonts/${enc(view.fid)}/fit`, { method: 'POST', body: JSON.stringify({ lines: want, w }) });
+      if (seq !== LN.aseq) return;
+      Object.assign(LN.all, r.ctrl); LN.max = r.max;
+    } catch (err) { if (seq === LN.aseq) duMsg('Could not fit the lines: ' + err.message, 'bad'); }
+  }
+  if (LN.eid && LN.all[LN.eid]) { LN.ctrl = LN.all[LN.eid]; LN.n = LN.ctrl.length; }
+  lnBar(); if (TOOL === 'line') duDraw();
+}
+// for each point of P, the parameter of the place on the spline C nearest it, never going back (spline.py params)
+function splParams(P, C) {
+  const m = 60 * C.length, S = [];
+  for (let i = 0; i <= m; i++) S.push(splPoint(C, i / m));
+  let lo = 0;
+  return P.map((p, n) => {
+    let best = 0, bd = Infinity;
+    S.forEach((q, i) => { const d = (q[0] - p[0]) ** 2 + (q[1] - p[1]) ** 2; if (d < bd) { bd = d; best = i; } });
+    const t = n === 0 ? 0 : n === P.length - 1 ? 1 : best / m;
+    return (lo = Math.max(lo, t));
+  });
+}
+// the interior control point nearest p, of any line (the picked one first among near ones): {eid, i, d} or null
+function lnCtrlAt(p, w) {
+  let best = null;
+  Object.entries(LN.all).forEach(([k, C]) => C.forEach((c, i) => {
+    if (i === 0 || i === C.length - 1) return;
+    const d = Math.hypot(c[0] - p[0], c[1] - p[1]) - (k === LN.eid ? 0.15 * w : 0);
+    if (d < 0.6 * w && (!best || d < best.d)) best = { eid: k, i, d };
+  }));
+  return best;
 }
 function lnDown(ev, p) {
-  const g = duG(), w = g.w;
-  if (LN.ctrl && LN.eid) {                      // a control point (not the ends: they are the line's nodes)
-    const i = LN.ctrl.findIndex((c, k) => k > 0 && k < LN.ctrl.length - 1 && Math.hypot(c[0] - p[0], c[1] - p[1]) < 0.6 * w);
-    if (i >= 0) { duSvg.setPointerCapture(ev.pointerId); SK.drag = { line: 'ctrl', i, from: p, to: p, ctrl: LN.ctrl.map(c => c.slice()) }; return; }
-  }
-  const q = duNearestEdge(g, p);
-  if (!q || q.d > w) {
-    if (LN.eid) { lnReset(); duDraw(); duMsg(''); } else duMsg('Click one of the thin lines.', 'bad');
+  const g = duG(), w = g.w, hit = duNodeAt(p), cp = lnCtrlAt(p, w);
+  if (cp && (!hit || cp.d < hit.d)) {           // a control point of any line (not the ends: they are the line's nodes)
+    const e = duEdges(g)[cp.eid];
+    if (!e) return;
+    if (LN.eid !== cp.eid) Object.assign(LN, { eid: cp.eid, pick: lnMid(e), to: null, op: null, run: [] });
+    LN.ctrl = LN.all[cp.eid]; LN.n = LN.ctrl.length; lnBar();
+    const was = LN.ctrl.map(c => c.slice()), Q = duResample(e.points, 0.25 * w);
+    duSvg.setPointerCapture(ev.pointerId);
+    SK.drag = { line: 'ctrl', eid: cp.eid, i: cp.i, from: p, to: p, ctrl: was, was, Q, t: splParams(Q, was) };
     return;
   }
+  if (hit) {                                    // a node: dragged, it moves (duSkelDrop); clicked, the run to straighten (lnNode)
+    duSvg.setPointerCapture(ev.pointerId);
+    SK.drag = { nid: hit.nid, at: hit.xy.slice(), to: hit.xy.slice(), ln: { hit, shift: ev.shiftKey } };
+    return;
+  }
+  lnBlank(ev, p);
+}
+function lnNode({ hit, shift }) {
+  const g = duG();
+  if (shift && LN.run.length) {
+    const i = LN.run.findIndex(r => r.nid === hit.nid);
+    if (i >= 0) LN.run.splice(i, 1); else LN.run.push({ nid: hit.nid, xy: hit.xy.slice() });
+  } else { const run = [{ nid: hit.nid, xy: hit.xy.slice() }]; lnReset(); LN.run = run; }
+  const ok = LN.run.length < 2 || lnRoute(g, LN.run.map(r => r.nid));
+  duMsg(LN.run.length < 2 ? `${hit.nid}: Shift-click the node at the other end (and nodes between, to choose the way).`
+    : ok ? `${LN.run.map(r => r.nid).join(' → ')}: Straighten makes it one straight line.` : 'No way along the lines through those nodes in that order.', ok ? '' : 'bad');
+  lnBar(); duDraw();
+}
+function lnBlank(ev, p) {
+  const g = duG(), w = g.w, q = duNearestEdge(g, p);
+  if (!q || q.d > w) {
+    if (LN.eid || LN.run.length) { lnReset(); duDraw(); duMsg(''); } else duMsg('Click one of the thin lines, or a node.', 'bad');
+    return;
+  }
+  if (LN.run.length) LN.run = [];
   if (ev.shiftKey && LN.eid === q.id) {
     LN.to = [duRnd(q.q[0]), duRnd(q.q[1])]; lnBar(); duDraw();
     duMsg('Part of the line chosen: Straighten or Smooth act on it only.');
@@ -4933,7 +5057,11 @@ function lnLive() {
   const mv = [D.to[0] - D.from[0], D.to[1] - D.from[1]];
   let pts;
   if (D.line === 'bend') pts = lnBend(e.points, lnS(e.points, D.at), mv, g.w);
-  else { D.cur = D.ctrl.map((c, k) => k === D.i ? [c[0] + mv[0], c[1] + mv[1]] : c); pts = splCurve(D.cur, g.w); }
+  else {                                        // the line moved by how much its spline moves where it is nearest (spline.py local)
+    D.cur = D.ctrl.map((c, k) => k === D.i ? [c[0] + mv[0], c[1] + mv[1]] : c);
+    const mv2 = D.t.map(t => { const a = splPoint(D.cur, t), b = splPoint(D.was, t); return [a[0] - b[0], a[1] - b[1]]; });
+    pts = D.Q.map((q, i) => [q[0] + mv2[i][0], q[1] + mv2[i][1]]);
+  }
   return Object.assign({}, g, { _edges: Object.assign({}, E, { [LN.eid]: Object.assign({}, e, { points: pts }) }) });
 }
 function lnDrop() {
@@ -4942,23 +5070,29 @@ function lnDrop() {
   SK.drag = null; SK.live = null; cancelAnimationFrame(SK.raf);
   if (Math.hypot(mv[0], mv[1]) < 0.1 * w) { duDraw(); return; }
   if (D.line === 'bend') lnApply({ op: 'bend', at: D.at, by: [duRnd(mv[0]), duRnd(mv[1])] }, 'Bent the line.');
-  else lnSpline(D.cur.map(c => [duRnd(c[0]), duRnd(c[1])]), 'Reshaped the line.');
+  else lnSpline(D.cur.map(c => [duRnd(c[0]), duRnd(c[1])]), 'Reshaped the line there.', D.was.map(c => [duRnd(c[0]), duRnd(c[1])]));
 }
-function lnSpline(ctrl, note) {
+function lnSpline(ctrl, note, was) {
   const e = lnLine();
-  if (e) lnApply({ op: 'spline', at: lnMid(e), ctrl }, note);
+  if (e) lnApply(Object.assign({ op: 'spline', at: lnMid(e), ctrl }, was ? { was } : {}), note);
 }
 async function lnApply(op, note) {
   let ops = duOps();
   // the same line reshaped again: its spline edit replaced (it was made on the line as it was before it)
-  if (op.op === 'spline' && LN.op && ops.length && JSON.stringify(ops[ops.length - 1]) === JSON.stringify(LN.op)) { op.at = LN.op.at; ops = ops.slice(0, -1); }
+  // (a drag measured from the spline as it was before that edit: `was` from that edit, or none if it made the line that spline)
+  if (op.op === 'spline' && LN.op && ops.length && JSON.stringify(ops[ops.length - 1]) === JSON.stringify(LN.op)) {
+    op.at = LN.op.at; ops = ops.slice(0, -1);
+    if (LN.op.was && op.was) op.was = LN.op.was; else delete op.was;
+  }
   const where = op.op === 'bend' ? [op.at[0] + op.by[0], op.at[1] + op.by[1]] : LN.pick;
   const ok = await duSkelApply(ops.concat([op]), note, { keepPath: true, stay: true });
   if (!ok) return;
+  if (op.op === 'run') { lnReset(); duDraw(); return; }
   LN.op = op.op === 'spline' ? op : null; LN.to = null;
-  if (!lnLine()) { const q = duNearestEdge(duG(), where || op.at); LN.eid = q && q.d < DU[duName].w ? q.id : null; }
+  if (LN.eid && !lnLine()) { const q = (where || op.at) && duNearestEdge(duG(), where || op.at); LN.eid = q && q.d < DU[duName].w ? q.id : null; }
   if (LN.eid) LN.pick = lnMid(lnLine());
-  if (op.op === 'spline') { LN.ctrl = op.ctrl; LN.n = op.ctrl.length; lnBar(); duDraw(); } else { LN.ctrl = null; await lnFit(); }
+  if (op.op === 'spline') { LN.ctrl = op.ctrl; LN.n = op.ctrl.length; } else { LN.ctrl = null; LN.n = 0; }
+  await lnLoadAll();
   lnInk();
 }
 // the line picked, outside the letter's ink by more than half a stroke width somewhere? (said in the status)
@@ -4980,9 +5114,30 @@ function lnInk() {
 function lnBar() {
   const bar = $('du-line-bar');
   if (!bar) return;
-  bar.hidden = !(TOOL === 'line' && LN.eid);
+  bar.hidden = TOOL !== 'line' || !duName;
   if (bar.hidden) { bar.innerHTML = ''; return; }
-  bar.innerHTML = `<span>${esc(LN.eid)}${LN.to ? ' · a part' : ''}</span>
+  if (!LN.eid && !LN.run.length) {              // nothing picked: the glyph's lines
+    const n = Object.keys(LN.all).length, st = LN.stored.size;
+    bar.innerHTML = `<span title="Lines whose control points are stored: they are exactly their spline. The others' points are fitted to them (within 0.15 stroke widths); drag one, and the line moves only there.">${n ? `${st} of ${n} lines splines` : '…'}</span>
+      <button type="button" class="btn" data-ln="all" ${n && st < n ? '' : 'disabled'} title="Every line made a B-spline: the fewest control points within 0.15 stroke widths, kept with the glyph (Writing habits › Lines does it for the whole font)">Spline all</button>`;
+    bar.querySelector('[data-ln="all"]').onclick = () => { if (!SK.busy) lnApply({ op: 'fitall', tol: 0.15 }, 'Every line made a spline.'); };
+    return;
+  }
+  if (LN.run.length) {
+    const ok = LN.run.length > 1 && !!lnRoute(duG(), LN.run.map(r => r.nid));
+    bar.innerHTML = `<span>${esc(LN.run.map(r => r.nid).join(' → '))}</span>
+      <button type="button" class="btn" data-ln="run" ${ok ? '' : 'disabled'} title="The lines from the first node to the last made one straight line; nodes between go, or move onto it where other lines meet them">Straighten</button>
+      <button type="button" class="btn" data-ln="clear">Clear</button>`;
+    bar.querySelector('[data-ln="clear"]').onclick = () => { lnReset(); duDraw(); duMsg(''); };
+    bar.querySelector('[data-ln="run"]').onclick = () => {
+      if (SK.busy) return;
+      const r = LN.run, op = { op: 'run', at: r[0].xy, to: r[r.length - 1].xy };
+      if (r.length > 2) op.via = r.slice(1, -1).map(x => x.xy);
+      lnApply(op, `Straightened ${r[0].nid} → ${r[r.length - 1].nid}.`);
+    };
+    return;
+  }
+  bar.innerHTML = `<span title="${LN.stored.has(LN.eid) ? 'Its control points are stored: the line is exactly this spline' : 'Its control points are fitted to the line'}">${esc(LN.eid)}${LN.to ? ' · a part' : ''}</span>
     <button type="button" class="btn" data-ln="straight" title="${LN.to ? 'The part between the two places' : 'The whole line'} made straight">Straighten</button>
     <button type="button" class="btn" data-ln="smooth" title="${LN.to ? 'The part between the two places' : 'The whole line'} smoothed (a spline within 0.3 stroke widths)">Smooth</button>
     ${LN.to ? '<button type="button" class="btn" data-ln="whole" title="Act on the whole line again">Whole line</button>' : ''}
@@ -5006,6 +5161,19 @@ function lnBar() {
 // the line picked: shaded, its part (if one), its spline's control points (the ends square: they are its nodes)
 function lnDraw(g, flip) {
   const E = duEdges(g), e = LN.eid && E[LN.eid], w = g.w;
+  if (LN.of !== duG()) lnLoadAll();
+  if (!(SK.drag && SK.drag.nid)) Object.entries(LN.all).forEach(([k, C]) => {   // every line's control points, small
+    if (k === LN.eid || !E[k]) return;
+    duEl('polyline', { points: duPts(C), fill: 'none', stroke: 'var(--accent)', 'stroke-width': 1, 'stroke-opacity': 0.4, 'stroke-dasharray': '3 3', 'vector-effect': 'non-scaling-stroke', 'pointer-events': 'none' }, flip);
+    C.forEach((c, i) => { if (i && i < C.length - 1) duEl('circle', { cx: c[0], cy: c[1], r: 0.2 * w, fill: 'var(--paper)', stroke: 'var(--accent)', 'stroke-width': 1.5, 'stroke-opacity': 0.7, 'vector-effect': 'non-scaling-stroke', 'pointer-events': 'none' }, flip); });
+  });
+  if (LN.run.length) {
+    const way = LN.run.length > 1 && lnRoute(g, LN.run.map(r => r.nid));
+    (way || []).forEach(([k]) => duEl('polyline', { points: duPts(E[k].points), fill: 'none', stroke: 'var(--accent)', 'stroke-opacity': 0.3, 'stroke-width': 0.9 * w, 'stroke-linecap': 'round', 'pointer-events': 'none' }, flip));
+    if (way) { const a = LN.run[0].xy, b = LN.run[LN.run.length - 1].xy; duEl('line', { x1: a[0], y1: a[1], x2: b[0], y2: b[1], stroke: 'var(--accent)', 'stroke-width': 1.5, 'stroke-dasharray': '5 4', 'vector-effect': 'non-scaling-stroke', 'pointer-events': 'none' }, flip); }
+    LN.run.forEach(r => duEl('circle', { cx: r.xy[0], cy: r.xy[1], r: 0.45 * w, fill: 'var(--accent)', 'fill-opacity': 0.5, stroke: 'var(--accent)', 'stroke-width': 2, 'vector-effect': 'non-scaling-stroke', 'pointer-events': 'none' }, flip));
+    return;
+  }
   if (!e) return;
   duEl('polyline', { points: duPts(e.points), fill: 'none', stroke: 'var(--accent)', 'stroke-opacity': 0.3, 'stroke-width': 0.9 * w, 'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'pointer-events': 'none' }, flip);
   if (LN.to && LN.pick) {
@@ -5014,7 +5182,7 @@ function lnDraw(g, flip) {
     [LN.pick, LN.to].forEach(q => duEl('circle', { cx: q[0], cy: q[1], r: 0.3 * w, fill: 'var(--accent)', 'pointer-events': 'none' }, flip));
     if (part.length > 1) duEl('polyline', { points: duPts(part), fill: 'none', stroke: 'var(--accent)', 'stroke-opacity': 0.6, 'stroke-width': 0.9 * w, 'stroke-linecap': 'round', 'pointer-events': 'none' }, flip);
   }
-  const C = (SK.drag && SK.drag.cur) || (!SK.drag || SK.drag.line !== 'bend' ? LN.ctrl : null);
+  const C = (SK.drag && SK.drag.cur) || (!SK.drag ? LN.ctrl : null);
   if (!C) return;
   duEl('polyline', { points: duPts(C), fill: 'none', stroke: 'var(--accent)', 'stroke-width': 1, 'stroke-dasharray': '4 3', 'vector-effect': 'non-scaling-stroke', 'pointer-events': 'none' }, flip);
   C.forEach((c, k) => {
@@ -5032,13 +5200,13 @@ const TOOL_HINT = { split: 'Split: click where the pen lifts (on a line, a dot, 
                     corner: 'Corner: click where the line turns sharply (a corner again: undo)',
                     node: 'Node: click the line where the pen may turn back (a node again: take it away)',
                     headline: 'Headline: click a line to make it headline, or not',
-                    line: 'Line: click a line · drag it to bend · drag a point to reshape · Shift-click: part of it' };
+                    line: 'Line: drag a control point to reshape there · drag a line to bend it · drag a node to move it · click nodes: straighten between them' };
 function setTool(t, keep) {
   t = t || 'trace';
   if (t !== 'trace' && duName && DU[duName] && DU[duName].pt) t = 'trace';     // a unit's centreline is its glyphs'
   TOOL = t; TOOL_KEEP = t !== 'trace' && !!keep;
   SK.mode = ['move', 'merge', 'delete', 'corner', 'node', 'headline', 'line'].includes(t) ? t : null;
-  if (t !== 'line') lnReset();
+  if (t !== 'line') lnReset(); else lnBar();
   SK.first = null; SK.drag = null; SK.live = null; SK.dropOn = null;
   document.querySelectorAll('#ws-tools [data-tool]').forEach(b => { const on = b.dataset.tool === t; b.setAttribute('aria-pressed', String(on)); b.classList.toggle('locked', on && TOOL_KEEP); });
   const ban = $('du-skel-banner');

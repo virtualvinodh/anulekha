@@ -1387,22 +1387,30 @@ def make_handler(store):
                         if hd or marks:
                             from .headline import apply as head_apply
                             head_apply(e, pr.head, marks, pr, None, bool(hd) and name in hd.get("glyphs", ()))
-                        return self.send_json(dict(entry=compact_entry(name, e, cut=False), problems=res.get("graphProblems", [])))
+                        return self.send_json(dict(entry=compact_entry(name, e, cut=False), problems=res.get("graphProblems", []),
+                                                   merged=res.get("graphMerged", [])))
                     if rest == ["fit"] and method == "POST":
                         # a line's spline (the Line tool): {points, w, tol?, n?} -> {ctrl}: the fewest control points within
-                        # tol stroke widths, or exactly n (spline.fit)
+                        # tol stroke widths, or exactly n (spline.fit); or every line of a glyph at once: {lines: {id:
+                        # points}, w, tol?} -> {ctrl: {id: ctrl}}
                         from .spline import MAX_CTRL, fit
                         req = json.loads(self.body() or b"{}")
-                        P, w, n = req.get("points"), req.get("w"), req.get("n")
+                        w, n = req.get("w"), req.get("n")
                         num = lambda v: isinstance(v, (int, float)) and not isinstance(v, bool) and math.isfinite(v)
-                        if not (isinstance(P, list) and 2 <= len(P) <= 20000 and all(isinstance(q, list) and len(q) == 2 and all(map(num, q)) for q in P)):
-                            raise ValueError("points: a list of [x, y]")
+                        line = lambda P: isinstance(P, list) and 2 <= len(P) <= 20000 and all(isinstance(q, list) and len(q) == 2 and all(map(num, q)) for q in P)
                         if not (num(w) and w > 0): raise ValueError("w: the stroke width")
                         if n is not None and not (isinstance(n, int) and 2 <= n <= MAX_CTRL): raise ValueError(f"n: 2 to {MAX_CTRL}")
                         tol = req.get("tol", 0.15)
                         if not (num(tol) and 0.02 <= tol <= 2): raise ValueError("tol: 0.02 to 2 stroke widths")
-                        C = fit(P, w, tol, n=n)
-                        return self.send_json(dict(ctrl=[[round(x, 1), round(y, 1)] for x, y in C], max=MAX_CTRL))
+                        rnd = lambda C: [[round(float(x), 1), round(float(y), 1)] for x, y in C]
+                        if "lines" in req:
+                            L = req["lines"]
+                            if not (isinstance(L, dict) and len(L) <= 500 and all(isinstance(k, str) and line(P) for k, P in L.items())):
+                                raise ValueError("lines: {id: a list of [x, y]}")
+                            return self.send_json(dict(ctrl={k: rnd(fit(P, w, tol, n=n)) for k, P in L.items()}, max=MAX_CTRL))
+                        P = req.get("points")
+                        if not line(P): raise ValueError("points: a list of [x, y]")
+                        return self.send_json(dict(ctrl=rnd(fit(P, w, tol, n=n)), max=MAX_CTRL))
                     if rest == ["preview"] and method == "POST":
                         req = json.loads(self.body() or b"{}")
                         pr = store.font_profile(pid, fid, store.to_profile(req.get("profile")))[0]

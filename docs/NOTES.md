@@ -343,7 +343,34 @@ its ends put on the line's nodes); nodes and ids unchanged, so the editor keeps 
 last op: LN.op), `lnFit` (POST …/fonts/F/fit {points, w, n?} -> {ctrl, max}), `splPoint` / `splCurve` (de Boor, the
 live drag; the server's curve is what is kept), `lnBend`, `lnDraw` (the line shaded, its part, the control polygon,
 ends square), `lnBar` (#du-line-bar), `lnInk` (points outside the outline with no ink within 0.5 w: a note).
-**Writing habits › Lines** (`Profile.lines`: None | tolerance; key(search=True) + ["lines", tol] only when set, so other
+**Runs** (the same day; the owner: "select a bunch of nodes and straighten it to a line … with just two end nodes"):
+`{"op": "run", "at": node, "to": node, "via": [nodes]}` (`graph._run`, `_route`: the shortest way along the lines through
+the nodes in order, no node twice; not dots or loops): straight from the first node to the last (they stay); a node
+between with two lines goes (the stretch becomes one edge, a new id, level the lowest; `edit(..., log)` gets {op, new,
+from: [[id, forward]]}, build's `graphMerged`, returned by POST …/graph as `merged`, not stored), a junction or stop node
+stays, moved onto the line by its share of the way, its other lines bent to it (`_bend_end`). Editor: in the Line tool a
+click on a node starts `LN.run`, Shift-click adds / removes, `lnRoute` (the same route, drawn shaded with the chord
+dashed), the bar's Straighten; `duRewritePath(path, merges)` (the lines in a row, either way, -> the new one; null if a
+path uses only some of them or a stroke ends inside: the path dropped, guess #1, as other skeleton edits; also with split
+points). Checked: ITF क bar n1 -> n3 through the junction (it stays, the stem follows), a corner on e4 then e4 + e8 -> e9
+with a picked path rewritten [... "e8-", "e4-"] -> [... "e9-"]; undo / redo; Ikshu and the banner byte-identical.
+**Spline mode** (the same day; the owner: the Line button "should act like a B-spline mode … show all the control points
+by default", and with the habit on "only make the control points visible"): edges carry `ctrl` (a → b, rounded to 0.1:
+`spline.rnd_ctrl`) from `fit_lines`, a `spline` or `fitall` edit; kept through rank's output, ductus.json, `as_graph` and
+`graph.edit`, dropped where an edit changes the line's points otherwise (`edit` compares points per op) and by
+`graph.split`; compact `sc` {eid: ctrl} in the editor's data only (cut=False). `spline` edit `was` (the control points
+before, oriented and snapped like ctrl): `spline.local` = the line resampled + S_new(t) − S_was(t) at each point's nearest
+parameter on S_was (`params`, never going back), so only the stretch the moved points govern changes (cubic, n points:
+a point governs up to 4 of the n − 3 spans; with 4–6 points that is most of the line). `fitall {tol?}` (no `at`:
+`OPS_ANYWHERE`; check_fix): every line ≥ MIN_LEN refitted, ctrl stored. POST `…/fit` takes `{lines: {id: points}, w}` too.
+Profile key `["lines", tol, 2]` (2: lines keep ctrl; older caches recompute). Editor: `LN.all` / `LN.stored` / `LN.of` (the
+`duG()` object they are for: reloaded in `lnDraw` after every edit, `lnLoadAll`: sc where its ends sit on the line's,
+else fitted in one request), `lnCtrlAt` (any line's interior point, the picked line first), the drag's preview
+`splParams` + `splPoint` (as `local`), drop -> `{op: spline, at, ctrl, was}`; again on the same line replaces it, keeping
+the first `was` (none if the edit before made the line that spline: − / +); a node pressed: `SK.drag.ln`, dragged -> Move
+(`stay`, `keepPath`; dropped on a node: merge), clicked -> `lnNode` (the run); the bar with nothing picked: "n of m lines
+splines" + **Spline all** (`fitall` 0.15). Checked (scratch ITF, habit on / off): see CHANGES.md.
+**Writing habits › Lines** (`Profile.lines`: None | tolerance; key(search=True) + ["lines", tol, 2] only when set, so other
 fonts' caches hold): `paths.analyse` refits build_graph's lines (`fit_lines`, not dots, not < MIN_LEN 1 w) before
 ranking. Measured (2026-12-07): fit 4 ms a line, median 4 control points, 99 % within 0.15 w (worst 0.34 w at 16 points);
 ITF Devanagari (1,039 glyphs, no fixes) 0.15: lines moved median 0.05 w (90 % 0.12), straight lines 1,202 -> 2,623, #1
@@ -552,7 +579,7 @@ redoes), label "Saving… redoing n" / "Saved ✓ · n linked redone". Print: wr
 elements.js hides the teach bars, teach.html print CSS + Print…. Defaults: `add_font` sets the first font's habits by
 `sitekit.main_script` (Latin → LATIN) when the profile is untouched, `profileFrom` {preset, script} (cleared by
 set_profile); the editor: `HAB.from`, `habName`, the compute message (habits, "your n fixes and n links kept"),
-**Writing habits ▾** button, Esc closes pops (capture), Compute closes them; GOPT handForms default false; Try it and the
+**Writing habits ▾** button, Esc closes pops (capture), Compute closes them; GOPT handForms default false (on again 2026-12-07, the owner: "keep it on by default"; `hf2` turns a saved off on once); Try it and the
 site kit dialog speed 2×. Checked (scratch copies, browser): Noto 49 / 158 / 53 strong, none of the reviewer's wrong
 pairs, no glyph with two links, Undo; Ikshu 445 composites; a new Latin font → Latin habits; the printed sheet; no
 console errors.

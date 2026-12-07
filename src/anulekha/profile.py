@@ -59,7 +59,7 @@ class Profile:
         (the taught model is applied after it, so the search's cache holds either way)."""
         k = [list(self.weights), self.horizontal, self.vertical, self.top_n, self.close, self.step_budget]
         k = k + [self.lift, self.max_lifts] if self.lift is not None else k     # (never lifting: the key as before)
-        if self.lines is not None: k = k + [["lines", self.lines]]              # (as found: the key as before)
+        if self.lines is not None: k = k + [["lines", self.lines, 2]]           # (as found: the key as before; 2: lines keep their control points)
         return k + [self.model] if self.model and not search else k
 
 

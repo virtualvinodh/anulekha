@@ -4,6 +4,12 @@ Changes to how Anulekha behaves: what changed, why, how, and what was measured. 
 Pages carry their own copy of the library (`writer.js`, `elements.js`), so a page gets a change only
 when it is rebuilt or its copy replaced.
 
+## 2026-12-07 · The grid draws freehand hands again by default
+
+- **What**: with a Freehand hand in the Handwriting panel, the grid's cards show the letters as that hand draws them
+  (Grid ▾ › Hand forms, on by default again; it was turned off on 2026-12-06 with the review's defaults). A browser that
+  had saved it off gets it on once. Why: the owner switched the panel to Freehand and the grid did not follow.
+
 ## 2026-12-07 · Lines you can shape: the Line tool and Lines: spline
 
 - **What**: the centreline's lines can be shaped, as in the thesis, which laid a B-spline over the skeleton. In the
@@ -21,10 +27,28 @@ when it is rebuilt or its copy replaced.
   ITF Devanagari moves lines a median 0.05 stroke widths, makes 2,623 lines straight (1,202 before), and changes 113 of
   1,039 guesses #1, all near-ties (#1 and #2 within 0.005); on Ikshu 35 of 1,500. Off by default: Ikshu and the banner
   recompute byte-identical.
+- **Runs of nodes**: in the Line tool, click a node and Shift-click another (and nodes between, to choose the way):
+  **Straighten** makes the lines between them one straight line from the first node to the last. Nodes between that
+  only join two lines go (the lines become one, and a traced path is rewritten to use it); a junction stays, moved onto
+  the line, and the lines meeting it follow. For a bar broken into pieces by thinning.
+- **Spline mode**: the Line tool now shows every line's control points at once and works on the spline. With Lines:
+  Spline on, the points are the stored ones (each line kept with its control points, so the tool shows exactly the
+  spline the line is); otherwise each line is fitted when the tool opens (0.15 stroke widths). Dragging a control point
+  moves only the stretch of the line that point governs: the line moves by how much its spline moved where it is
+  nearest, so a line that was never a spline keeps its own points elsewhere (on ka's 6-point lower curve, dragging the
+  middle point left a fifth of it untouched; a 4-point line has little to spare, as one point shapes most of it). A
+  node dragged moves (Move). **Spline all** (nothing picked) makes every line of the glyph its spline, the habit for
+  one glyph. Why: the owner: the Line button "should act like a B-spline mode … show all the control points by
+  default", and with the habit on "only make the control points visible". How: edges carry `ctrl`; the `spline` edit
+  takes `was` (the control points before) for the local change; a new edit `fitall`; the editor's preview is the same
+  computation (within 0.02 w of the server's). Analyses cached with Lines on before this are computed again (their
+  key changed); with Lines off nothing changes (Ikshu and the banner byte-identical, the banner analysed afresh too).
 - **Fixed with it**: a font's "computed with other settings" check misread a settings key holding more than one list.
 
 Checked (scratch ITF Devanagari, browser): every edit, undo, a picked guess kept as its path, the off-ink note, Lines:
-Spline applied and computed; no console errors.
+Spline applied and computed; spline mode with the habit on (7 of 7 lines stored) and off (fitted): a point dragged, the
+same line dragged again (one edit, its first `was` kept), a node dragged and clicked, Spline all, undo, saved; no console
+errors.
 
 ## 2026-12-07 · Strokes: small pieces joined into the strokes a script repeats
 

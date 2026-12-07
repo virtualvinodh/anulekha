@@ -64,6 +64,7 @@ def split(nodes, edges, splits, w):
         plen = lambda Q: _rnd(sum(math.hypot(Q[j][0] - Q[j - 1][0], Q[j][1] - Q[j - 1][1]) for j in range(1, len(Q))))
         edges[new] = dict(a=nid, b=e["b"], length=plen(rest), level=e["level"], points=rest)
         edges[eid] = dict(e, b=nid, length=plen(first), points=first)
+        edges[eid].pop("ctrl", None)
         o = owner[eid]; owner[new] = o
         seq = parts.setdefault(o, [o])
         seq.insert(seq.index(eid) + 1, new)
@@ -196,8 +197,9 @@ LIFT_HIT = 0.6          # stroke widths: a lift this near a node is at that node
 LIFT_NEAR = 1.5         # a lift on a line this near a junction takes that line off the junction
 LIFT_STRAIGHT = 60      # degrees: at a junction, two lines carrying on through it within this stay one stroke
 LINE_HIT = 1.0          # stroke widths: a line edit's "at" (and "to") this near a line is on it
-LINE_OPS = ("straighten", "smooth", "bend", "spline")
-OPS = ("delete", "merge", "move", "corner", "lift", "node") + LINE_OPS
+LINE_OPS = ("straighten", "smooth", "bend", "spline", "run")
+OPS_ANYWHERE = ("fitall",)  # edits of the whole glyph (no "at")
+OPS = ("delete", "merge", "move", "corner", "lift", "node") + LINE_OPS + OPS_ANYWHERE
 
 
 def _cum(P):
@@ -509,15 +511,125 @@ def _line_edit(nodes, edges, op, w):
         Q = S.bend(P, _s_on(P, q), op["by"], w)
     else:
         C = [list(p) for p in op["ctrl"]]
+        W = [list(p) for p in op["was"]] if op.get("was") else None
         a, b = [nodes[e["a"]]["x"], nodes[e["a"]]["y"]], [nodes[e["b"]]["x"], nodes[e["b"]]["y"]]
-        if e["a"] != e["b"] and math.dist(C[0], b) + math.dist(C[-1], a) < math.dist(C[0], a) + math.dist(C[-1], b): C = C[::-1]
+        if e["a"] != e["b"] and math.dist(C[0], b) + math.dist(C[-1], a) < math.dist(C[0], a) + math.dist(C[-1], b):
+            C = C[::-1]; W = W[::-1] if W else None
         C[0], C[-1] = a, b
-        Q = S.curve(C, w)
+        if W:                                    # only the stretch the moved points govern changes
+            W[0], W[-1] = a, b
+            Q = S.local(P, W, C, w)
+        else:
+            Q = S.curve(C, w)
     Q = [[_rnd(x), _rnd(y)] for x, y in Q]
     Q[0], Q[-1] = list(P[0]), list(P[-1])
     Q = [p for i, p in enumerate(Q) if i == 0 or p != Q[i - 1]]
     if len(Q) < 2: Q = [list(P[0]), list(P[-1])]
     edges[eid] = dict(e, points=Q, length=_plen(Q))
+    edges[eid].pop("ctrl", None)
+    if kind == "spline": edges[eid]["ctrl"] = S.rnd_ctrl(C)
+    return None
+
+
+def _fitall(nodes, edges, op, w):
+    """Every line of the glyph (not dots, not shorter than spline.MIN_LEN widths) refitted as a spline within op["tol"]
+    stroke widths (default 0.15), as the Writing habits' Lines do for a whole font."""
+    from . import spline as S
+    tol = op.get("tol", 0.15)
+    for k, e in edges.items():
+        P = e["points"]
+        if e.get("dot") or len(P) < 2 or _plen(P) < S.MIN_LEN * w: continue
+        C = S.fit(P, w, tol)
+        Q = [[_rnd(x), _rnd(y)] for x, y in S.curve(C, w)]
+        Q[0], Q[-1] = list(P[0]), list(P[-1])
+        Q = [p for i, p in enumerate(Q) if i == 0 or p != Q[i - 1]]
+        edges[k] = dict(e, points=Q, length=_plen(Q), ctrl=S.rnd_ctrl(C))
+
+
+def _route(nodes, edges, stops):
+    """The shortest way along the lines (not dots, not loops) through the nodes `stops` in order: [(edge id, forward)],
+    or None when there is none or it would pass a node twice."""
+    import heapq
+    adj = {}
+    for k, e in edges.items():
+        if e.get("dot") or e["a"] == e["b"]: continue
+        adj.setdefault(e["a"], []).append((k, e["b"], True))
+        adj.setdefault(e["b"], []).append((k, e["a"], False))
+    out, seen = [], {stops[0]}
+    for s, t in zip(stops, stops[1:]):
+        best, prev, heap = {s: 0.0}, {}, [(0.0, s)]
+        while heap:
+            d, n = heapq.heappop(heap)
+            if n == t: break
+            if d > best.get(n, math.inf): continue
+            for k, m, fwd in adj.get(n, ()):
+                if m in seen and m != t: continue
+                nd = d + edges[k]["length"]
+                if nd < best.get(m, math.inf): best[m] = nd; prev[m] = (n, k, fwd); heapq.heappush(heap, (nd, m))
+        if t not in prev: return None
+        leg, n = [], t
+        while n != s:
+            p, k, fwd = prev[n]; leg.append((k, fwd)); n = p
+        leg.reverse()
+        for k, fwd in leg:
+            m = edges[k]["b"] if fwd else edges[k]["a"]
+            if m in seen: return None
+            seen.add(m)
+        out += leg
+    return out
+
+
+def _run(nodes, edges, op, w, new_edge, log):
+    """The run edit (the Line tool, nodes picked): the lines from node "at" to node "to" (by the shortest way, through
+    the nodes "via" in order) made one straight line between those two nodes, which stay where they are. A node between
+    with only these two lines goes (the lines become one: a new id, logged as {"new", "from": [[id, forward], ...]} for
+    a path to be rewritten); a junction, or a node made by hand (stop), stays, moved onto the line (by its share of the
+    way along), its other lines bending to it. Returns a problem, or None."""
+    from . import spline as S
+    ids = [_nearest(nodes, q, w) for q in [op["at"]] + list(op.get("via") or []) + [op["to"]]]
+    if None in ids: return "no node there (skipped)"
+    if len(set(ids)) != len(ids): return "the same node twice (skipped)"
+    way = _route(nodes, edges, ids)
+    if not way: return "no way along the lines between those nodes (skipped)"
+    seq = [ids[0]] + [edges[k]["b"] if f else edges[k]["a"] for k, f in way]
+    A = (nodes[seq[0]]["x"], nodes[seq[0]]["y"]); B = (nodes[seq[-1]]["x"], nodes[seq[-1]]["y"])
+    if math.dist(A, B) < 0.5 * w: return "the two ends are too close (skipped)"
+    lens = [edges[k]["length"] for k, _ in way]
+    total = sum(lens) or 1.0
+    deg = _deg(nodes, edges)
+    keep, s = [0], 0.0
+    for i in range(1, len(seq) - 1):
+        s += lens[i - 1]
+        n = seq[i]
+        if deg.get(n, 0) > 2 or nodes[n].get("stop"):
+            t = s / total
+            to = (_rnd(A[0] + t * (B[0] - A[0])), _rnd(A[1] + t * (B[1] - A[1])))
+            d = (to[0] - nodes[n]["x"], to[1] - nodes[n]["y"])
+            on_way = {k for k, _ in way}
+            for k, e in edges.items():
+                if k in on_way: continue
+                if e["a"] == n: e["points"] = _bend_end(e["points"], True, d, w)
+                if e["b"] == n: e["points"] = _bend_end(e["points"], False, d, w)
+                if n in (e["a"], e["b"]): e["length"] = _plen(e["points"])
+            nodes[n] = dict(nodes[n], x=to[0], y=to[1])
+            keep.append(i)
+    keep.append(len(seq) - 1)
+    for i, j in zip(keep, keep[1:]):                # each stretch between two nodes kept: one straight line
+        p, q = nodes[seq[i]], nodes[seq[j]]
+        pts = [[_rnd(x), _rnd(y)] for x, y in S.resample([[p["x"], p["y"]], [q["x"], q["y"]]], S.STEP * w)]
+        pts = [pt for k, pt in enumerate(pts) if k == 0 or pt != pts[k - 1]]
+        part = way[i:j]
+        if len(part) == 1:
+            k, fwd = part[0]
+            edges[k] = dict(edges[k], points=pts if fwd else pts[::-1], length=_plen(pts))
+            continue
+        first = edges[part[0][0]]
+        lv = min(edges[k]["level"] for k, _ in part)
+        for k, _ in part: del edges[k]
+        for n in seq[i + 1:j]: nodes.pop(n, None)
+        new = new_edge()
+        edges[new] = dict(first, a=seq[i], b=seq[j], points=pts, length=_plen(pts), level=lv)
+        log.append({"new": new, "from": [[k, f] for k, f in part]})
     return None
 
 
@@ -624,7 +736,7 @@ def _join_at(nodes, edges, nid, new_id, soften=None):
     return True
 
 
-def edit(nodes, edges, ops, w):
+def edit(nodes, edges, ops, w, log=None):
     """The centreline (ductus.json format, not changed: copies come back) edited by hand, ops in
     order (see above). delete: an end node takes its edge (a spur) with it; a node with two edges is
     dissolved (the two become one); a junction goes with all its edges; either node of a dot takes
@@ -640,7 +752,11 @@ def edit(nodes, edges, ops, w):
     edges join again, the turn rounded): also how a corner the analysis found is taken away. lift:
     the pen lifts there, the centreline taken apart (see _lift; the Split tool). node: a place where the
     pen may start, end or turn back (a retrace), kept by the search (see _node; the Node tool). straighten, smooth,
-    bend, spline: a line's shape (see _line_edit; the Line tool): nodes and ids stay. Afterwards nodes left with no edge go, nodes left with two are dissolved where the line runs
+    bend, spline: a line's shape (see _line_edit; the Line tool): nodes and ids stay; a spline with "was" (the control
+    points before) moves only the stretch the changed points govern. fitall (no "at"): every line refitted as a spline
+    (op "tol", stroke widths). A line keeps its control points ("ctrl") until another edit changes it. run: the lines between two nodes
+    made one straight line (see _run; log, if given, gets {"op": index, "new", "from"} for each line made of several).
+    Afterwards nodes left with no edge go, nodes left with two are dissolved where the line runs
     on through them (turning less than SMOOTH_DEG) and kept as corners where it turns, and the kinds
     are set again (end, corner, junction; dots and a loop's own node keep theirs). New edges get new
     ids (e<largest + 1>). Returns (nodes, edges, problems): an operation that finds no node where
@@ -654,83 +770,12 @@ def edit(nodes, edges, ops, w):
         ne[0] += 1
         return f"e{ne[0]}"
 
-    for op in ops:
+    for i, op in enumerate(ops):
         kind, at = op.get("op"), op.get("at")
-        where = f"{kind} at ({_rnd(at[0])}, {_rnd(at[1])})" if at else str(kind)
-        if kind == "corner" and at:
-            problem = _corner(nodes, edges, at, w, new_edge)
-            if problem: problems.append(f"{where}: {problem}")
-            continue
-        if kind == "node" and at:
-            problem = _node(nodes, edges, at, w, new_edge)
-            if problem: problems.append(f"{where}: {problem}")
-            continue
-        if kind == "lift" and at:
-            problem = _lift(nodes, edges, at, w, new_edge)
-            if problem: problems.append(f"{where}: {problem}")
-            continue
-        if kind in LINE_OPS and at:
-            problem = _line_edit(nodes, edges, op, w)
-            if problem: problems.append(f"{where}: {problem}")
-            continue
-        nid = _nearest(nodes, at, w) if at else None
-        if nid is None:
-            problems.append(f"{where}: no node there (skipped)"); continue
-        touched = set()
-        if kind == "delete":
-            dot = next((k for k, e in edges.items() if e.get("dot") and nid in (e["a"], e["b"])), None)
-            inc = [k for k, e in edges.items() if nid in (e["a"], e["b"])]
-            if dot:
-                e = edges.pop(dot); touched |= {e["a"], e["b"]}
-            elif len(inc) == 2 and not any(edges[k]["a"] == edges[k]["b"] for k in inc):
-                _join_at(nodes, edges, nid, new_edge(), soften=w if nodes[nid].get("kind") == "corner" else None)
-            elif len(inc) == 1 and edges[inc[0]]["a"] == edges[inc[0]]["b"]:
-                problems.append(f"{where}: the only node of a loop (move it instead; skipped)"); continue
-            else:                              # an end (its spur) or a junction (all its edges)
-                for k in inc:
-                    e = edges.pop(k); touched |= {e["a"], e["b"]}
-            touched.discard(nid)
-            if nid in nodes and not any(nid in (e["a"], e["b"]) for e in edges.values()): del nodes[nid]
-        elif kind == "merge":
-            other = _nearest(nodes, op.get("with") or at, w, skip=nid)
-            if other is None:
-                problems.append(f"{where}: no second node near ({_rnd(op['with'][0])}, {_rnd(op['with'][1])}) (skipped)"); continue
-            if any(e.get("dot") and (nid in (e["a"], e["b"]) or other in (e["a"], e["b"])) for e in edges.values()):
-                problems.append(f"{where}: a dot can't be merged (skipped)"); continue
-            dg = _deg(nodes, edges)
-            ends = [k for k in (nid, other) if dg.get(k, 0) == 1]
-            if len(ends) == 1 and ends[0] == nid:   # the junction keeps its id (its edges stay as they are)
-                nid, other = other, nid
-            a, b = nodes[nid], nodes[other]
-            if op.get("to"):                    # where it was dropped
-                mid = tuple(op["to"])
-            elif len(ends) == 1:                # an end with a junction: the stroke turns where the end is
-                mid = (b["x"], b["y"])
-            else:                               # a crossing found as two, a gap: halfway
-                mid = ((a["x"] + b["x"]) / 2, (a["y"] + b["y"]) / 2)
-            between = [k for k, e in edges.items() if {e["a"], e["b"]} == {nid, other}]
-            gap = math.hypot(a["x"] - b["x"], a["y"] - b["y"])
-            short = [k for k in between if edges[k]["length"] < max(MERGE_SHORT * w, MERGE_STRAIGHT * gap)]
-            for k in short: del edges[k]
-            _move(nodes, edges, nid, mid, w)
-            _move(nodes, edges, other, mid, w)
-            for e in edges.values():
-                if e["a"] == other: e["a"] = nid
-                if e["b"] == other: e["b"] = nid
-            del nodes[other]
-            touched.add(nid)
-        elif kind == "move":
-            to = op.get("to")
-            _move(nodes, edges, nid, to, w)
-        else:
-            problems.append(f"{where}: not an operation (skipped)"); continue
-        # afterwards: nodes left with no edge go; with two (on two edges) they are dissolved where the
-        # line runs on smoothly (a gap closed), kept where it turns (a corner)
-        for t in sorted(touched):
-            if t not in nodes: continue
-            inc = [k for k, e in edges.items() if t in (e["a"], e["b"])]
-            if not inc: del nodes[t]
-            elif len(inc) == 2 and not nodes[t].get("stop") and _turn_at(nodes, edges, t, w) < SMOOTH_DEG: _join_at(nodes, edges, t, new_edge())
+        had = {k: e["points"] for k, e in edges.items() if "ctrl" in e}   # (a line's control points go when it changes otherwise)
+        _apply(nodes, edges, op, kind, at, w, new_edge, log, problems, i)
+        for k, e in edges.items():
+            if "ctrl" in e and not (kind == "spline" or kind == "fitall") and (k not in had or e["points"] != had[k]): e.pop("ctrl")
     deg = _deg(nodes, edges)
     loops = {e["a"] for e in edges.values() if e["a"] == e["b"]}
     for k, n in nodes.items():
@@ -741,3 +786,92 @@ def edit(nodes, edges, ops, w):
         else: n["kind"] = "junction"
         if n.get("stop") and (deg.get(k, 0) != 2 or k in loops): n.pop("stop")   # an end or junction: a stop anyway
     return nodes, edges, problems
+
+
+def _apply(nodes, edges, op, kind, at, w, new_edge, log, problems, i):
+    """One edit (see edit)."""
+    where = f"{kind} at ({_rnd(at[0])}, {_rnd(at[1])})" if at else str(kind)
+    if kind == "fitall":
+        _fitall(nodes, edges, op, w)
+        return
+    if kind == "corner" and at:
+        problem = _corner(nodes, edges, at, w, new_edge)
+        if problem: problems.append(f"{where}: {problem}")
+        return
+    if kind == "node" and at:
+        problem = _node(nodes, edges, at, w, new_edge)
+        if problem: problems.append(f"{where}: {problem}")
+        return
+    if kind == "lift" and at:
+        problem = _lift(nodes, edges, at, w, new_edge)
+        if problem: problems.append(f"{where}: {problem}")
+        return
+    if kind == "run" and at:
+        made = []
+        problem = _run(nodes, edges, op, w, new_edge, made)
+        if log is not None: log += [dict(m, op=i) for m in made]
+        if problem: problems.append(f"{where}: {problem}")
+        return
+    if kind in LINE_OPS and at:
+        problem = _line_edit(nodes, edges, op, w)
+        if problem: problems.append(f"{where}: {problem}")
+        return
+    nid = _nearest(nodes, at, w) if at else None
+    if nid is None:
+        problems.append(f"{where}: no node there (skipped)"); return
+    touched = set()
+    if kind == "delete":
+        dot = next((k for k, e in edges.items() if e.get("dot") and nid in (e["a"], e["b"])), None)
+        inc = [k for k, e in edges.items() if nid in (e["a"], e["b"])]
+        if dot:
+            e = edges.pop(dot); touched |= {e["a"], e["b"]}
+        elif len(inc) == 2 and not any(edges[k]["a"] == edges[k]["b"] for k in inc):
+            _join_at(nodes, edges, nid, new_edge(), soften=w if nodes[nid].get("kind") == "corner" else None)
+        elif len(inc) == 1 and edges[inc[0]]["a"] == edges[inc[0]]["b"]:
+            problems.append(f"{where}: the only node of a loop (move it instead; skipped)"); return
+        else:                              # an end (its spur) or a junction (all its edges)
+            for k in inc:
+                e = edges.pop(k); touched |= {e["a"], e["b"]}
+        touched.discard(nid)
+        if nid in nodes and not any(nid in (e["a"], e["b"]) for e in edges.values()): del nodes[nid]
+    elif kind == "merge":
+        other = _nearest(nodes, op.get("with") or at, w, skip=nid)
+        if other is None:
+            problems.append(f"{where}: no second node near ({_rnd(op['with'][0])}, {_rnd(op['with'][1])}) (skipped)"); return
+        if any(e.get("dot") and (nid in (e["a"], e["b"]) or other in (e["a"], e["b"])) for e in edges.values()):
+            problems.append(f"{where}: a dot can't be merged (skipped)"); return
+        dg = _deg(nodes, edges)
+        ends = [k for k in (nid, other) if dg.get(k, 0) == 1]
+        if len(ends) == 1 and ends[0] == nid:   # the junction keeps its id (its edges stay as they are)
+            nid, other = other, nid
+        a, b = nodes[nid], nodes[other]
+        if op.get("to"):                    # where it was dropped
+            mid = tuple(op["to"])
+        elif len(ends) == 1:                # an end with a junction: the stroke turns where the end is
+            mid = (b["x"], b["y"])
+        else:                               # a crossing found as two, a gap: halfway
+            mid = ((a["x"] + b["x"]) / 2, (a["y"] + b["y"]) / 2)
+        between = [k for k, e in edges.items() if {e["a"], e["b"]} == {nid, other}]
+        gap = math.hypot(a["x"] - b["x"], a["y"] - b["y"])
+        short = [k for k in between if edges[k]["length"] < max(MERGE_SHORT * w, MERGE_STRAIGHT * gap)]
+        for k in short: del edges[k]
+        _move(nodes, edges, nid, mid, w)
+        _move(nodes, edges, other, mid, w)
+        for e in edges.values():
+            if e["a"] == other: e["a"] = nid
+            if e["b"] == other: e["b"] = nid
+        del nodes[other]
+        touched.add(nid)
+    elif kind == "move":
+        to = op.get("to")
+        _move(nodes, edges, nid, to, w)
+    else:
+        problems.append(f"{where}: not an operation (skipped)"); return
+    # afterwards: nodes left with no edge go; with two (on two edges) they are dissolved where the
+    # line runs on smoothly (a gap closed), kept where it turns (a corner)
+    for t in sorted(touched):
+        if t not in nodes: continue
+        inc = [k for k, e in edges.items() if t in (e["a"], e["b"])]
+        if not inc: del nodes[t]
+        elif len(inc) == 2 and not nodes[t].get("stop") and _turn_at(nodes, edges, t, w) < SMOOTH_DEG: _join_at(nodes, edges, t, new_edge())
+
