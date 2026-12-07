@@ -130,7 +130,8 @@ def _ball():
     M["6"] = [[_arc(.55, .55, .45, .45, 70, 180) + _arc(.5, .3, .5, .3, 180, 540)]]
     M["7"] = [[_line((0, 1), (1, 1), (.3, 0))]]
     M["8"] = [[_arc(.5, .75, .42, .25, 30, 270) + _arc(.5, .26, .5, .26, 90, -270) + _line((.5, .5)) + _arc(.5, .75, .42, .25, -90, 30)]]
-    M["9"] = [[_arc(.5, .7, .5, .3, 20, 380) + _line((1, .7), (1, 0))]]
+    M["9"] = [[_arc(.5, .7, .5, .3, 20, 380) + _line((1, .7), (1, 0))],
+              [_arc(.5, .7, .5, .3, 20, 380) + _line((1, .7), (1, .45)) + _arc(.45, .45, .55, .45, 0, -115)]]   # (a tail that sweeps left)
     return M
 
 
@@ -452,6 +453,17 @@ def _cut(res, cuts):
     return dict(res, nodes=nodes, edges=edges, candidates=cands), parts
 
 
+def _shown(S, w):
+    """The model's strokes as laid on the letter, for the editor to draw under a letter that misses: whole numbers,
+    points about half a stroke width apart (a dot: its one point)."""
+    from .derived import _resample
+    out = []
+    for st in S:
+        P = _resample(st, w / 2) if len(st) > 1 else np.asarray(st, float)
+        out.append([[int(round(x)), int(round(y))] for x, y in P])
+    return out
+
+
 def untaught(cands):
     """The search's guesses as they were (a path made here taken out, a guess moved first put back)."""
     out = [dict(c) for c in cands if not c.get("made")]
@@ -465,7 +477,8 @@ FIELDS = ("taught", "taughtMiss", "taughtCuts", "taughtParts")
 def teach(res, cp, profile, cut=True):
     """res (an analysis: strokeWidth, nodes, edges, candidates) with the taught order first, if the profile names a
     model and cp has one: a new dict (candidates changed; "taught": {model, letter, off}; or "taughtMiss" when no
-    way of writing it comes close; "taughtCuts" / "taughtParts" when its lines were cut for it). res itself
+    way of writing it comes close, with the model's strokes laid on the letter, closest form, to draw for tracing by
+    hand; "taughtCuts" / "taughtParts" when its lines were cut for it). res itself
     otherwise. (On an entry already taught: worked out again from the search's guesses.) cut: whether its lines
     may be cut (not under a fix's own split points: their new lines' ids would move)."""
     model = getattr(profile, "model", None)
@@ -484,9 +497,12 @@ def teach(res, cp, profile, cut=True):
     lo, hi = _box(res["edges"], ids)
     diag = float(np.hypot(*(hi - lo))) or 1.0
     best = None                     # (distance, index in cands or None, path, cut res or None)
+    near = None                     # (distance, S): the form laid closest, shown on a letter that misses
     for form in forms:
         if accented and ch in "ij": form = [st for st in form if len(st) > 1]     # (the mark in place of the dot)
         S = _laid(form, res["edges"], ids, w)
+        if near is None: near = (float("inf"), S)
+        b0 = best
         for i, c in enumerate(cands):
             try: d = distance(_on(out, c["path"], ids), S, diag)
             except ValueError: continue
@@ -497,6 +513,7 @@ def teach(res, cp, profile, cut=True):
             if p is not None:
                 d = distance(_on(out, p, ids), S, diag)
                 if best is None or d < best[0] - PREFER: best = (d, None, p, None)
+        if best is not b0 and best[0] < near[0]: near = (best[0], S)
         if best is not None and best[0] <= MATCH * 0.5: continue
         cuts = _cuts(out, S) if cut else []
         if not cuts: continue
@@ -508,9 +525,11 @@ def teach(res, cp, profile, cut=True):
             if p is not None:
                 d = distance(_on(cr, p, cids), S, diag)
                 if best is None or d < best[0] - PREFER: best = (d, None, p, (cr, cuts, parts))
+        if best is not b0 and best[0] < near[0]: near = (best[0], S)
     if best is None or best[0] > MATCH:
         if accented: return out                 # (its base letter says it: a mark joined on, ç, throws the comparison)
-        return dict(out, taughtMiss=dict(model=model, letter=ch, off=round(best[0], 3) if best else None))
+        return dict(out, taughtMiss=dict(model=model, letter=ch, off=round(best[0], 3) if best else None,
+                                         strokes=_shown(near[1], w)))
     d, i, path, cut = best
     if cut:
         cr, cuts, parts = cut

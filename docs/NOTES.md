@@ -583,7 +583,9 @@ idempotent). `Profile.model` (key only when set; `key(search=True)` for the sear
 refinalize; finalize: `taughtParts` fallback, no close call on taught #1; compact k[5], `tg` / `tx`; server `to_profile` /
 `profile_json` `model`, `set_profile` keeps cut paths as splits when the model changes. Editor: `MODELS`, `#h-model`,
 `TAUGHT_NAMES`, `costWord(i, c, k)` ("as taught"; best = first guess with a cost), `guessTitle`. Fonts with a model: the
-cut nodes are part of the glyph's graph (ids after the analysis's), so the editor, fixes and pages see one graph.
+cut nodes are part of the glyph's graph (ids after the analysis's), so the editor, fixes and pages see one graph. A miss carries the closest
+form's strokes (`taughtMiss.strokes`, `_shown`), drawn dashed with numbered dashed rings in the workspace to trace over
+(View › Taught order, `du-taught-on`); Looks right takes a letter off Worth a look (`isCheck` skips REVIEWED).
 **How the pen moves** (2026-12-02; the owner: "a real page with live samples in the app", not a .md): `app/motion.html` at
 `/motion` (server route; links: start page, Handwriting panel "How it works ↗", playground header). Shares `app/pen-demo.js`
 with the playground (served at `/lib/pen-demo.js`; static: beside the page): the shapes (`ROWS`, `shape(id)`), `ownGraph`,

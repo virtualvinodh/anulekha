@@ -365,7 +365,8 @@ branches; Rarely, Sometimes, Readily: a lift costs 0.16, 0.12, 0.08, and the pen
 its length, so the pen lifts where that is cheaper than going back), **Latin letters as taught** (Off,
 Ball-and-stick, Continuous: A–Z, a–z, 0–9 and their accented forms written as children are taught, that order of
 strokes made guess #1 and marked "as taught" wherever the font's letter allows it; a letter it can't be matched to keeps
-the cost's order and is marked Worth a look, "not written as it is taught"), an Indic and a Latin preset (Latin: lifts
+the cost's order and is marked Worth a look, "not as taught", with its taught order drawn dashed in the workspace to
+trace over; Looks right takes it off the list), an Indic and a Latin preset (Latin: lifts
 readily, letters as taught in ball-and-stick), and "How it's calculated" in plain words. The glyph window shows each guess's
 cost and its three parts, and **Preview with the panel's settings** re-ranks the open glyph before
 anything is applied. **Apply** recomputes the font; a fix naming a guess ("#2") is first kept as

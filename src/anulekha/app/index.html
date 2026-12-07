@@ -627,6 +627,7 @@
         <div class="ws-pop" id="du-view-pop" hidden>
           <label><input type="checkbox" id="du-adv"> Advanced: costs, ids, speeds</label>
           <label title="Freehand: the letter as the hand draws it, under the centreline"><input type="checkbox" id="du-form-on" checked> Hand form at rest</label>
+          <label title="A Latin letter not written as taught (Writing habits): the taught strokes drawn faintly, numbered, with arrows, to trace over"><input type="checkbox" id="du-taught-on" checked> Taught order</label>
           <label class="adv-only"><input type="checkbox" id="du-edges"> Edge ids <kbd>E</kbd></label>
           <label class="adv-only"><input type="checkbox" id="du-nodes"> Node ids <kbd>N</kbd></label>
           <label><input type="checkbox" id="du-speed-on"> Speed profile, joins' timing <kbd>P</kbd></label>
@@ -788,7 +789,7 @@ const REVIEW_FLAGS = ['close call', 'closed loop (start guessed)', 'not as taugh
 const FLAG_WORDS = { 'close call': 'two ways almost equally good', 'crossing merged': 'two lines joined where they cross',
   'closed loop (start guessed)': 'a closed loop: where it starts is a guess', 'retrace': 'a line written twice',
   'pen lift between parts': 'the pen lifts between its parts', 'build order not kept': 'parts not in their usual order',
-  'not all joined': 'not all joined', 'not as taught': 'not written as it is taught: no way of writing it came close' };
+  'not all joined': 'not all joined', 'not as taught': 'not as taught (dashed: the taught order)' };
 const flagWords = f => FLAG_WORDS[f] || f;
 const editsWord = n => `centreline edited${n > 1 ? ` (${n})` : ''}`;
 // a guess's cost, in words unless Advanced is on: the cheapest is best; within the habits' "close" of it, almost as good
@@ -1185,7 +1186,8 @@ async function loadFontFace() {
     await ff.load(); document.fonts.add(ff); fontFaceFor = key;
   } catch (e) { /* no compiled font yet: syllables show in the system font */ }
 }
-const isCheck = n => DU[n] && (DU[n].f || []).some(f => REVIEW_FLAGS.includes(f));
+// (a letter marked Looks right has been looked at: off the list, whatever its flags say)
+const isCheck = n => DU[n] && !REVIEWED.has(n) && (DU[n].f || []).some(f => REVIEW_FLAGS.includes(f));
 const isFixed = n => !!duFixes[n];
 const isReviewed = n => REVIEWED.has(n);
 // settled: someone has looked at it and it is right as it is: marked Looks right, fixed by hand, or linked (miniature,
@@ -1194,7 +1196,7 @@ const isSettled = n => !!DU[n] && !DU[n].pt && (isReviewed(n) || isFixed(n) || (
 const FILTERS = [
   ['all', 'All', g => true],
   ['path', 'With a pen path', g => !!DU[g.name]],
-  ['check', 'Worth a look ?', g => isCheck(g.name), 'Letters whose guess may be wrong (two ways almost equally good, or a loop whose start is a guess), whether looked at or not'],
+  ['check', 'Worth a look ?', g => isCheck(g.name), 'Letters whose guess may be wrong (two ways almost equally good, a loop whose start is a guess, or a Latin letter not written as taught), until marked Looks right'],
   ['todo', 'Still to look at', g => isCheck(g.name) && !isReviewed(g.name) && !isFixed(g.name), 'Worth a look, and not yet marked ✓ Looks right or fixed: what is left to do'],
   ['unsettled', 'Not settled', g => !!DU[g.name] && !isSettled(g.name), 'Letters with a pen path that nobody has settled yet: not marked Looks right, not fixed, not linked'],
   ['reviewed', 'Reviewed ✓', g => isReviewed(g.name)],
@@ -4311,6 +4313,25 @@ function duDraw() {
     duEl('polyline', { points: duPts([wing(2.6), c, wing(-2.6)]), fill: 'none', stroke: color, 'stroke-width': 2.5, 'vector-effect': 'non-scaling-stroke', 'stroke-linecap': 'round' }, parent);
   };
   const showIds = $('du-edges').checked || DPT.focus, showNodes = $('du-nodes').checked, lab = Math.min(w, 0.05 * Math.max(x1 - x0, y1 - y0));
+  // a Latin letter not written as taught: the model's strokes as laid on it (taught.py), faint and dashed, numbered at
+  // their starts, an arrow on each: the order to trace (from the server, only on letters that missed)
+  if (g.tx && g.tx.strokes && $('du-taught-on').checked && !SK.live) {
+    const tg = duEl('g', { class: 'du-taught', opacity: 0.5 }, flip);
+    g.tx.strokes.forEach((P, i) => {
+      if (P.length < 2) duEl('circle', { cx: P[0][0], cy: P[0][1], r: 0.45 * w, fill: 'none', stroke: 'var(--good)', 'stroke-width': 2.5, 'stroke-dasharray': '3 3', 'vector-effect': 'non-scaling-stroke' }, tg);
+      else {
+        duEl('polyline', { points: duPts(P), fill: 'none', stroke: 'var(--good)', 'stroke-width': 7, 'stroke-dasharray': '10 7', 'vector-effect': 'non-scaling-stroke', 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }, tg);
+        arrow(P, tg, 'var(--good)');
+      }
+    });
+    g.tx.strokes.forEach((P, i) => {        // the numbers on top, upright
+      const [x, y] = P[0], r = 0.55 * lab + 0.25 * w;
+      duEl('circle', { cx: x, cy: -y, r, fill: 'var(--paper)', 'fill-opacity': 0.7, stroke: 'var(--good)', 'stroke-width': 2, 'stroke-dasharray': '4 3', 'vector-effect': 'non-scaling-stroke' }, duSvg);
+      const t = duEl('text', { x, y: -y + 0.35 * r, 'font-size': 1.0 * r, fill: 'var(--good)', 'text-anchor': 'middle', 'font-style': 'italic' }, duSvg);
+      t.textContent = i + 1;
+      duEl('title', {}, t).textContent = `Taught stroke ${i + 1} (${TAUGHT_NAMES[g.tx.model] || g.tx.model})`;
+    });
+  }
   Object.values(E).forEach(e => duEl('polyline', { points: duPts(e.points), fill: 'none', stroke: 'var(--ink)', 'stroke-opacity': 0.6, 'stroke-width': 1.2,
                                                    'vector-effect': 'non-scaling-stroke', 'stroke-linejoin': 'round' }, flip));
   Object.entries(E).forEach(([id, e]) => {
@@ -5074,6 +5095,8 @@ $('du-edges').onchange = () => duDraw();
 $('du-nodes').onchange = () => duDraw();
 try { $('du-form-on').checked = localStorage.getItem('anulekha.wsForm') !== '0'; } catch (e) { }
 $('du-form-on').onchange = () => { try { localStorage.setItem('anulekha.wsForm', $('du-form-on').checked ? '1' : '0'); } catch (e) { } duDraw(); };
+try { $('du-taught-on').checked = localStorage.getItem('anulekha.wsTaught') !== '0'; } catch (e) { }
+$('du-taught-on').onchange = () => { try { localStorage.setItem('anulekha.wsTaught', $('du-taught-on').checked ? '1' : '0'); } catch (e) { } duDraw(); };
 $('du-adv').onchange = () => { GOPT.advanced = $('du-adv').checked; try { localStorage.setItem('anulekha.grid', JSON.stringify(GOPT)); } catch (e) { } renderGridOpts(); advancedChanged(); };
 document.body.classList.toggle('adv', !!GOPT.advanced); $('du-adv').checked = !!GOPT.advanced;
 // ---- how the pen moves: Anulekha.motion with the project's Handwriting (the panel), shared by the

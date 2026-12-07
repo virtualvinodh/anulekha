@@ -39,6 +39,25 @@ Checked (scratch copies, browser): Bradley Hand (accent bar, Apply, Undo / Redo 
 the grid undone by ⌘Z, Not settled, export, the list kept after Looks right and a reload, guess words, Compare), Ikshu
 Teach at 768 × 1024 and 1024 × 768; no console errors.
 
+## 2026-12-07 · Fixing a letter not written as taught by hand
+
+**What.** A Latin letter flagged "not as taught" now shows its taught order in the workspace, to trace over: the model's
+strokes as laid on the letter (the closest form), dashed, an arrow on each, their numbers in dashed italic rings (so they
+can't be taken for the path's own numbers). View › **Taught order** turns it off. **Looks right** now takes a letter off
+**Worth a look** too, for every flag (before, a close call stayed listed after it was looked at); the filter's tooltip
+names "not as taught". The 9 has a second form, its tail sweeping left.
+
+**Why.** The owner: not every font can be matched automatically, so the miss has to be easy to fix by hand; the flag said
+it missed but not what "as taught" meant for that letter.
+
+**How.** `taught.teach` keeps the strokes of the form laid closest on a miss (`taughtMiss.strokes`, points every half
+stroke width: a few hundred bytes, only on missed letters; compact `tx`); the editor draws them in `duDraw`
+(`.du-taught`, localStorage `anulekha.wsTaught`); `isCheck` leaves out reviewed letters.
+
+Checked (scratch Bradley Hand, ball-and-stick: 5 misses, now 4 with the new 9, which comes out bowl first from the
+junction, then the tail): d, 7 and 9 drawn with their taught order, Looks right on d: Worth a look 791 → 790; no console
+errors. Arial, Arial Rounded, Comic Sans and Georgia: the same results as before in both models.
+
 ## 2026-12-07 · Latin letters as taught (the review's batch E, item 1)
 
 **What.** Writing habits › **Latin letters as taught**: Off / **Ball-and-stick** / **Continuous**. With a model on, each
