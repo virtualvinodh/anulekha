@@ -35,14 +35,16 @@ class Profile:
     step_budget: int = 120000
     lift: float = None
     max_lifts: int = 3
-    model: str = None          # Latin letters as taught: "ball" (ball-and-stick) or "continuous" (taught.py); None: the cost alone
+    model: str = None          # Latin letters as taught: "ball" (ball-and-stick) or "continuous" (taught.py); another font's
+                               # letters: "font:PROJECT/FONT" (its checked letters) or "…:all"; None: the cost alone
 
     def __post_init__(self):
         if self.horizontal not in ("ltr", "rtl"): raise ValueError("horizontal is 'ltr' or 'rtl'")
         if self.vertical not in ("ttb", "btt"): raise ValueError("vertical is 'ttb' or 'btt'")
         if len(self.weights) != 3: raise ValueError("weights are (length, turning, direction)")
         if self.lift is not None and not 0 <= self.lift <= 1: raise ValueError("lift is a cost from 0 to 1, or None")
-        if self.model not in (None, "ball", "continuous"): raise ValueError("model is 'ball', 'continuous' or None")
+        if self.model not in (None, "ball", "continuous") and not (isinstance(self.model, str) and self.model.startswith("font:")):
+            raise ValueError("model is 'ball', 'continuous', 'font:PROJECT/FONT[:all]' or None")
 
     def key(self, search=False):
         """A JSON-able value that changes when the profile does (for caches). search: only what the search uses

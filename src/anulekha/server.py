@@ -51,6 +51,7 @@ from .paths import finalize
 from .compact import compact, compact_units, entry as compact_entry
 from .fontfile import read_glyphs
 from .profile import INDIC, LATIN, Profile
+from .strokes import inventory as stroke_inventory   # (imported here: scipy imported by two request threads at once fails)
 
 # the handwriting settings' limits (hard, the slider's span, step, why): one table for this check and the editor
 SETTINGS = json.loads(resources.files(__package__).joinpath("settings.json").read_text(encoding="utf-8"))
@@ -203,8 +204,8 @@ class Store:
         if lift is not None and not (isinstance(lift, (int, float)) and not isinstance(lift, bool) and 0 <= lift <= 1):
             raise ValueError("pen lift: a cost from 0 to 1, or none (never by choice)")
         model = p.get("model")
-        if model not in (None, "ball", "continuous"):
-            raise ValueError("letters as taught: ball (ball-and-stick), continuous (continuous print) or none")
+        if model not in (None, "ball", "continuous") and not (isinstance(model, str) and re.fullmatch(r"font:[^/:]+/[^/:]+(:all)?", model)):
+            raise ValueError("letters as taught: ball (ball-and-stick), continuous (continuous print), font:PROJECT/FONT[:all] or none")
         return Profile(weights=w, horizontal=p.get("horizontal", "ltr"), vertical=p.get("vertical", "ttb"),
                        top_n=top_n, close=float(close), step_budget=budget, lift=None if lift is None else float(lift),
                        model=model)
@@ -217,9 +218,35 @@ class Store:
 
     def profile(self, pid):
         try:
-            return self.to_profile(self.meta(pid).get("profile"))
+            pr = self.to_profile(self.meta(pid).get("profile"))
         except ValueError:
             return INDIC
+        if pr.model and pr.model.startswith("font:"): self.model_forms(pr.model)
+        return pr
+
+    def model_forms(self, model):
+        """Another font's letters as a model (taught.py's font models): its forms registered in taught.FONTS from its
+        ductus.json (only its checked letters, marked Looks right or fixed, unless the model says :all), read again
+        when that file or its fixes change. A font that is gone: none registered (nothing is taught)."""
+        from . import taught
+        pid, fid, every = taught.font_model(model)
+        try:
+            dp = os.path.join(self.bdir(pid, fid), "ductus.json")
+            fp = os.path.join(self.pdir(pid), "fixes", fid + ".json")
+            key = tuple(os.stat(p).st_mtime if os.path.exists(p) else 0 for p in (dp, fp))
+            if not hasattr(self, "_models"): self._models = {}
+            if self._models.get(model) == key and model in taught.FONTS: return taught.FONTS[model]
+            d = self.ductus_read(pid, fid)
+            only = None
+            if not every:
+                doc = self.doc(pid, fid)
+                only = set(doc["reviewed"]) | set(doc["ductus"])
+            taught.FONTS[model] = taught.font_forms(d["glyphs"], only)
+            self._models[model] = key
+            return taught.FONTS[model]
+        except (OSError, ValueError, KeyError):
+            taught.FONTS.pop(model, None)
+            return None
 
     # the handwriting: how the pen moves (writer.js STYLE); no recompute, the paths stay
     # each setting's accepted range: the hard limits of the package's settings.json (the editor's sliders
@@ -328,6 +355,10 @@ class Store:
         """Save the project's writing habits. Fixes naming a guess ("candidate": n) are first turned into
         the path they stand for, since the numbering changes with the ranking."""
         pr = self.to_profile(p)
+        if pr.model and pr.model.startswith("font:"):
+            from .taught import font_model
+            if font_model(pr.model)[0] == pid: raise ValueError("a font can't be its own model: pick another project's font")
+            if not self.model_forms(pr.model): raise ValueError("that font has no pen paths to be the model (compute it first)")
         was = self.profile(pid)
         frozen = 0
         for f in self.meta(pid).get("fonts", []):
@@ -415,7 +446,10 @@ class Store:
     # updateKept: {glyph: its fix} set aside when the font was updated (build.update_fixes): the glyph changed and
     # its path could not be carried over, or it is no longer in the font
     SECTIONS = {"ductus": dict, "joins": dict, "together": list, "apart": list, "paths": dict, "reviewed": list,
-                "miniatures": dict, "notMiniatures": list, "composites": dict, "notComposites": list, "derived": dict, "notDerived": list, "updateKept": dict}
+                "miniatures": dict, "notMiniatures": list, "composites": dict, "notComposites": list, "derived": dict, "notDerived": list, "updateKept": dict,
+                "strokes": dict}
+    # strokes: the stroke inventory's settings (strokes.py): {level, threshold, size (keep size), levels: {"0".."3": {names: {piece key:
+    # name}, merges: [[key, key]], splits: {key: threshold}}}}; a piece key is "glyph:stroke:piece" (1-based)
 
     def doc(self, pid, fid):
         """The font's fixes file, every section present."""
@@ -538,6 +572,16 @@ class Store:
     def fixes(self, pid, fid):
         return self.doc(pid, fid)["ductus"]
 
+    def strokes(self, pid, fid, level):
+        """The font's stroke inventory at a level (strokes.inventory), kept while ductus.json is the same."""
+        d = self.ductus_read(pid, fid)
+        if not hasattr(self, "_strokes"): self._strokes = {}
+        key, hit = id(d), self._strokes.get((pid, fid, level))
+        if hit and hit[0] == key: return hit[1]
+        out = stroke_inventory(d["glyphs"], level)
+        self._strokes[(pid, fid, level)] = (key, out)
+        return out
+
     def ductus_read(self, pid, fid):
         """The font's ductus.json, parsed, kept while the file is the same (read only: copy what you change)."""
         p = os.path.join(self.bdir(pid, fid), "ductus.json")
@@ -620,6 +664,19 @@ class Store:
         if not all(isinstance(k, str) and k and isinstance(v, str) and v and k != v for k, v in out["derived"].items()):
             raise ValueError("derived: {glyph: the glyph it is derived from}")
         if not all(isinstance(t, str) and t for t in out["notDerived"]): raise ValueError("notDerived: a list of glyph names")
+        st = out["strokes"]
+        num = lambda v, lo, hi: isinstance(v, (int, float)) and not isinstance(v, bool) and lo <= v <= hi
+        if ("level" in st and not (isinstance(st["level"], int) and 0 <= st["level"] <= 3)) or ("threshold" in st and not num(st["threshold"], 0, 2)):
+            raise ValueError("strokes: level 0 to 3, threshold 0 to 2")
+        if "size" in st and not isinstance(st["size"], bool): raise ValueError("strokes: size is true or false")
+        for lv, x in (st.get("levels") or {}).items():
+            if lv not in ("0", "1", "2", "3") or not isinstance(x, dict): raise ValueError("strokes: levels are \"0\" to \"3\"")
+            if not all(isinstance(k, str) and isinstance(v, str) and len(v) <= 60 for k, v in (x.get("names") or {}).items()):
+                raise ValueError("strokes: names are {piece: name}, 60 characters at most")
+            if not all(isinstance(m, list) and len(m) == 2 and all(isinstance(k, str) for k in m) for m in x.get("merges") or []):
+                raise ValueError("strokes: merges are [piece, piece] pairs")
+            if not all(isinstance(k, str) and num(v, 0, 2) for k, v in (x.get("splits") or {}).items()):
+                raise ValueError("strokes: splits are {piece: threshold}")
         out["notComposites"] = sorted(set(out["notComposites"]))
         out["notDerived"] = sorted(set(out["notDerived"]))
         out["notMiniatures"] = sorted(set(out["notMiniatures"]))
@@ -1214,6 +1271,19 @@ def make_handler(store):
                             return self.send_json(dict(mini=small, base=big, **measure(C[big], C[small])))
                         doc = store.doc(pid, fid)
                         return self.send_json(dict(found=found, computed=True, confirmed=doc["miniatures"], rejected=doc["notMiniatures"]))
+                    if rest == ["strokes"] and method == "GET":
+                        # the stroke inventory at a level (strokes.py): under a second on a large font, kept per ductus.json
+                        q = parse_qs(urlparse(self.path).query)
+                        lv = int((q.get("level") or ["2"])[0])
+                        if not 0 <= lv <= 3: raise ValueError("level: 0 to 3")
+                        inv = store.strokes(pid, fid, lv)
+                        if q.get("odd"):            # only the direction check: {glyph: [[stroke, piece, other, same]]}
+                            odd = {}
+                            for i, (o, s) in inv["odd"].items():
+                                p = inv["pieces"][int(i)]
+                                odd.setdefault(p[0], []).append([p[1], p[2], o, s])
+                            return self.send_json(dict(level=lv, odd=odd))
+                        return self.send_json(inv)
                     if rest == ["composites"] and method == "GET":
                         # looked for in the background (tens of seconds on a large font), kept beside ductus.json
                         p = os.path.join(bd, "ductus.json")

@@ -586,6 +586,32 @@ refinalize; finalize: `taughtParts` fallback, no close call on taught #1; compac
 cut nodes are part of the glyph's graph (ids after the analysis's), so the editor, fixes and pages see one graph. A miss carries the closest
 form's strokes (`taughtMiss.strokes`, `_shown`), drawn dashed with numbered dashed rings in the workspace to trace over
 (View › Taught order, `du-taught-on`); Looks right takes a letter off Worth a look (`isCheck` skips REVIEWED).
+**Strokes** (2026-12-07; open item 13, steps 1–4, the owner: "do 1 2 3 4 and font model thingy"): `strokes.py`
+`inventory(glyphs, level)` -> {pieces [[glyph, stroke, piece, rep, flat points every w/2, len/w]], reps, weight, tree
+(scipy linkage over micro-groups: merges n + i), odd {piece: [other, same]}, dots}; levels LEVELS (0 pen strokes, 1
+turn-backs BACK 150°, 2 corners CORNER 75°, 3 up / down = finalize's primitives), SHORT 0.8 w, K 16, MICRO 0.06 (grows
+past MAX_REPS 3000), ODD_NEAR 0.22 / ODD_MIN 4 / ODD_RATIO 3. Server: GET `…/strokes?level=` (`Store.strokes`, kept by
+the parsed ductus.json's id), `&odd=1` only {glyph: [[stroke, piece, other, same]]}; strokes.py is imported when server.py loads (scipy imported lazily by two
+request threads at once failed with a circular import); fixes SECTION `strokes` {level,
+threshold, size, levels: {"0".."3": {names {key: name}, merges [[key, key]], splits {key: threshold}}}}, key
+"glyph:stroke:piece" 1-based. Editor: `STRK`, `loadStrokes`, `strkGroups` (the tree cut at t; a split blocks merges above
+its threshold in the subtree holding its key; then user merges by union; keep size parts where lengths jump > 1.4×; the
+example a named piece else the heaviest micro-group's), `renderStrokes` (views groups / odd / letters), `strkCard`,
+`strkWire`, `strkLine` (a dot at the start, an open chevron halfway along as the ductus view marks direction; the
+owner: a head at the end hid the strokes), `strkSelect` (SEL + FILTER 'selected'), `strkPrint` (a window to print); `strkUnsaved` in the save count,
+`savePayload.strokes`; after a save that changed paths: `STRK.stale` (Refresh) and the odd list again
+(`loadStrokeOdd(true)`); FILTER `oddstroke`, chips in the workspace and letter panel. Not done (step 4's rest): hand
+settings per kind of stroke (Select letters + the letter panel covers it), carrying paths across fonts by strokes (the
+font model below carries whole letters).
+**Another font as the model** (2026-12-07, same request): `taught.FONTS` {model: {cps, names}}, `font_forms(glyphs,
+only)` (pen strokes in the letter's centreline box, points w/2 apart, a dot one point), `is_font`, `font_model`;
+`model_of(cp, model, name)` -> (forms, letter, accented) (`_base`: NFD with only Mn marks, or a singleton);
+`teach(..., name)`, `build.edited(..., name)` pass the glyph name. Profile.model "font:PROJECT/FONT" (checked letters:
+fixes `reviewed` ∪ `ductus`) or "…:all"; `Store.profile` registers it (`model_forms`, keyed by the mtimes of that
+font's ductus.json and fixes); `set_profile` refuses its own project and a font without paths. A changed model font
+reaches this one at its next Compute or refinalize (not live). Editor: `isFontModel`, `modelParts`, `modelName`, the
+Another font button with a project select and "checked letters only" (`HAB.projects` from GET /api/projects), "as
+model" on guesses.
 **How the pen moves** (2026-12-02; the owner: "a real page with live samples in the app", not a .md): `app/motion.html` at
 `/motion` (server route; links: start page, Handwriting panel "How it works ↗", playground header). Shares `app/pen-demo.js`
 with the playground (served at `/lib/pen-demo.js`; static: beside the page): the shapes (`ROWS`, `shape(id)`), `ownGraph`,
@@ -1092,7 +1118,8 @@ light/dark, own dialogs.
     few strokes in Node against stored output. Then CI on the GitHub remote.
 11. Pen lifts as a choice: done (2026-12-01, see **Pen lifts** above).
 12. Retrace loop: done (`loop`, above). Separated retraces (a pen lift instead) are item 11.
-13. **Stroke inventory of a script** (2026-12-01, the owner's idea; assessed, not started): decompose a script into its
+13. **Stroke inventory of a script** (2026-12-01, the owner's idea; steps 1–4 done 2026-12-07 as the Strokes tab, see
+    **Strokes** above; per-template hand settings and stroke-wise carrying across fonts not started): decompose a script into its
     basic template strokes (as Chinese strokes, or Latin stem / arch / bowl / crossbar / dot: n = stem + arch), each
     letter a sequence of them. How: cut each letter into elements (the thesis's up / down primitives plus corners and pen
     lifts; loops and arches may need to stay whole), compare shapes independent of place and size but keeping direction
@@ -1105,7 +1132,8 @@ light/dark, own dialogs.
     errors it finds on Ikshu and Tamil; (b) the grouping prototype, ~2 days, a page of groups / members / outliers for the
     owner to judge; (c) the editor features (naming, per-template settings), ~1 week. Verdict: worth it as an error check
 14. **A teaching (pedagogic) ductus model** (2026-12-01, the owner's idea; done 2026-12-07 for Latin as Latin letters
-    as taught, both models, see Batch E; "save a project's letters as the model" not started): Latin letter formation
+    as taught, both models, see Batch E; another project's letters as the model done 2026-12-07, see **Another font as
+    the model**): Latin letter formation
     is taught, so a built-in model would fix the cost's wrong guesses (R's stem up, 5 backwards) and give a real "To
     check" list. No single model: ball-and-stick (US), continuous (D'Nealian, UK, German school print) differ in t f E A 7
     Z, starts, exit strokes, so a chosen model, starting with one "common print" and the letters where models disagree

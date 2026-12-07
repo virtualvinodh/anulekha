@@ -4,6 +4,40 @@ Changes to how Anulekha behaves: what changed, why, how, and what was measured. 
 Pages carry their own copy of the library (`writer.js`, `elements.js`), so a page gets a change only
 when it is rebuilt or its copy replaced.
 
+## 2026-12-07 · A stroke inventory (the Strokes tab), and another font's letters as the model
+
+- **The Strokes tab** (new): every letter's pen path cut into pieces, the pieces grouped by shape, so a script's kinds of
+  stroke show and can be named. Why: the owner's idea of a script's stroke inventory (Chinese strokes; Latin stem, arch,
+  bowl), taken in steps, each one only if the one before pays off. How (`strokes.py`): pieces cut at one of four levels
+  (pen strokes; + turn-backs ≥ 150°; + corners ≥ 75° over a stroke width each way; + the up / down primitives), pieces
+  under 0.8 w joined; each piece's shape is 16 points along it, centred and scaled (direction kept); near-identical
+  pieces (RMS 0.06) are one micro-group, average linkage over those; the server sends the pieces and the tree once per
+  level, the browser cuts it at the threshold (instant). Names, merges and splits per level in the fixes file
+  (`strokes`), each kept by a piece of the group, so a named group keeps its name across thresholds. Measured on Ikshu
+  (1,500 glyphs): pen strokes 1,911 pieces, turn-backs 2,831, corners 4,444, up / down 10,858; at Alike 0.30, corners:
+  462 groups (352 of two or more); the server's cut and compare under a second, 1.7 MB a level.
+- **Direction check**: a piece is flagged when pieces like it (RMS 0.22) run the other way at least 4 times and 3 times as
+  often as its way. At corners on Ikshu: 141 letters, 178 pieces (found earlier: 7 and y's diagonals written up, real
+  errors; most others horizontal strokes written right to left, worth a look). At up / down it is too noisy (795), so the
+  chip and filter use the saved level, corners by default.
+- **Letters** reads each letter as its groups (A = #113 + #52 + #31); **Print chart…**; **Select letters** (a group's
+  letters selected in the grid, for setting their hand together in the letter panel; a new chip **Selected**).
+- **Another font's letters as the model** (Writing habits › Letters as taught › Another font): `taught.py`'s model, laid
+  on and followed as the Latin school models are, can now be another project's font: its chosen paths' pen strokes in
+  each letter's box, matched by character, else an accented letter's base, else glyph name; by default only its checked
+  letters (Looks right or an own fix), else all (`font:PROJECT/FONT[:all]` in the profile). The server registers the
+  forms (`Store.model_forms`, read again when that font's paths or fixes change); a font can't be its own model.
+  Measured: Ikshu's 15 checked letters as the model for Ikshu-old: all 15 written as in Ikshu, 11 of them changing
+  Ikshu-old's guess #1 (its fixes carried to the other version); every letter of Ikshu: 1,485 of 1,493 written as
+  model, 8 not, 35 s for the font; Arial's letters for Bradley Hand: 342 taught, 14 not. Fixed with it: a letter with a
+  spacing vowel sign (Tigalari aa = a + aa-sign by NFD) was taken as an accented a; only non-spacing marks (or a
+  singleton, the Kelvin sign) make a base now. Latin as taught: identical to before on Arial and Bradley Hand (1,600
+  glyphs).
+
+Checked (scratch Ikshu and Ikshu-old, browser): the tab at each level, Alike, keep size, name, Split / Join back, Merge /
+Unmerge, Direction, Letters, Print chart, Select letters, saved and read back; Another font in Writing habits, Apply,
+"as model" on the guesses; no console errors.
+
 ## 2026-12-07 · Undo everywhere, accented letters, a settled meter, bigger guesses (the review's batch E)
 
 - **Undo on the font page.** ⌘Z did nothing outside the workspace (a guess picked beside the grid could not be undone),

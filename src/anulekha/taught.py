@@ -163,16 +163,86 @@ _B = _ball()
 TABLE = {"ball": _B, "continuous": _continuous(_B)}
 
 
-def model_of(cp, model):
-    """The model's forms for the character cp (a list of forms, each a list of strokes in the unit box), and the
-    character it is taught as (an accented letter: its base letter's), or (None, None)."""
-    if cp is None or model not in TABLE: return None, None
+def model_of(cp, model, name=None):
+    """The model's forms for the character cp (a list of forms, each a list of strokes in the unit box), the
+    character it is taught as (an accented letter: its base letter's; a font model's glyph without a character: its
+    name), and whether that is a base letter (the mark written after), or (None, None, False). name: the glyph's name
+    (a font model takes a glyph of the same name where the character is not in it)."""
+    if is_font(model):
+        M = FONTS.get(model)
+        if not M: return None, None, False
+        if cp is not None:
+            if cp in M["cps"]: return M["cps"][cp], chr(cp), False
+            base = _base(chr(cp))
+            if base and ord(base) in M["cps"]: return M["cps"][ord(base)], base, True
+        if name and name in M["names"]: return M["names"][name], name, False
+        return None, None, False
+    if cp is None or model not in TABLE: return None, None, False
     ch = chr(cp)
     M = TABLE[model]
-    if ch in M: return M[ch], ch
-    base = unicodedata.normalize("NFD", ch)[:1]
-    if base != ch and base in M: return M[base], base
-    return None, None
+    if ch in M: return M[ch], ch, False
+    base = _base(ch)
+    if base and base in M: return M[base], base, True
+    return None, None, False
+
+
+def _base(ch):
+    """An accented letter's base letter (NFD: a letter and non-spacing marks, é = e + ´; or one letter, K for the
+    Kelvin sign), else None (a letter with a
+    spacing vowel sign, Tigalari aa = a + aa-sign, is a letter of its own)."""
+    d = unicodedata.normalize("NFD", ch)
+    if d == ch: return None
+    return d[0] if all(unicodedata.category(c) == "Mn" for c in d[1:]) else None      # (a singleton: the Kelvin sign is K)
+
+
+# ---------------------------------------------------------------- another font's letters as the model
+# A font of another project, its letters' paths as they are now (checked ones only: marked Looks right or fixed by
+# hand; or every one), stands as the model: "font:PROJECT/FONT" (checked) or "font:PROJECT/FONT:all". The server reads
+# that font's ductus.json and registers its forms here (FONTS) before working with a profile naming it; a model not
+# registered (the font gone) teaches nothing. Matched by character, else an accented letter's base, else glyph name.
+FONTS = {}             # model name -> {"cps": {cp: [form]}, "names": {glyph: [form]}}
+
+
+def is_font(model):
+    return isinstance(model, str) and model.startswith("font:")
+
+
+def font_model(model):
+    """(project, font, every letter?) of a font model's name."""
+    body = model[5:]
+    every = body.endswith(":all")
+    pid, _, fid = (body[:-4] if every else body).partition("/")
+    return pid, fid, every
+
+
+def font_forms(glyphs, only=None):
+    """A font's letters as model forms (ductus.json's glyphs: their chosen paths' pen strokes): {"cps": {cp: [form]},
+    "names": {glyph: [form]}}, a form being the pen strokes in the letter's own box (0..1 each way across its
+    centreline, as the built-in forms are), points about half a stroke width apart; a dot one point. only: the
+    glyph names to take (None: every one with a path)."""
+    from .strokes import _strokes_of
+    cps, names = {}, {}
+    for n, e in glyphs.items():
+        if only is not None and n not in only: continue
+        S = _strokes_of(e)
+        if not S: continue
+        w = e.get("strokeWidth") or 1
+        allp = np.concatenate([P for P, _ in S])
+        lo, hi = allp.min(0), allp.max(0)
+        span = np.maximum(hi - lo, 1.0)
+        form = []
+        for P, _ in S:
+            L = float(np.hypot(*np.diff(P, axis=0).T).sum()) if len(P) > 1 else 0.0
+            if L < w:
+                Q = P.mean(0, keepdims=True)
+            else:
+                d = np.r_[0, np.cumsum(np.hypot(*np.diff(P, axis=0).T))]
+                t = np.linspace(0, d[-1], max(2, int(d[-1] / (w / 2)) + 1))
+                Q = np.c_[np.interp(t, d, P[:, 0]), np.interp(t, d, P[:, 1])]
+            form.append([tuple(round(float(v), 4) for v in q) for q in (Q - lo) / span])
+        names[n] = [form]
+        if e.get("cp") is not None and e["cp"] not in cps: cps[e["cp"]] = [form]
+    return dict(cps=cps, names=names)
 
 
 # ---------------------------------------------------------------- matching
@@ -474,7 +544,7 @@ def untaught(cands):
 FIELDS = ("taught", "taughtMiss", "taughtCuts", "taughtParts")
 
 
-def teach(res, cp, profile, cut=True):
+def teach(res, cp, profile, cut=True, name=None):
     """res (an analysis: strokeWidth, nodes, edges, candidates) with the taught order first, if the profile names a
     model and cp has one: a new dict (candidates changed; "taught": {model, letter, off}; or "taughtMiss" when no
     way of writing it comes close, with the model's strokes laid on the letter, closest form, to draw for tracing by
@@ -485,14 +555,13 @@ def teach(res, cp, profile, cut=True):
     cands = res.get("candidates") or []
     had = any(c.get("taught") or c.get("made") for c in cands) or any(k in res for k in FIELDS[:2])
     if had: cands = untaught(cands)
-    forms, ch = model_of(cp, model)
+    forms, ch, accented = model_of(cp, model, name if name is not None else res.get("glyph"))
     keep = {k: res[k] for k in FIELDS[2:] if k in res}          # (cut before: the cuts stay, they are nodes now)
     out = dict({k: v for k, v in res.items() if k not in FIELDS}, candidates=cands, **keep)
     if not forms or not cands or not res.get("edges"):
         return out if had else res
     from .paths import path_geometry
     w = res["strokeWidth"]
-    accented = ch != chr(cp)
     ids = _main(res["edges"], accented)
     lo, hi = _box(res["edges"], ids)
     diag = float(np.hypot(*(hi - lo))) or 1.0

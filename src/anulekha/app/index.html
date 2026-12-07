@@ -338,6 +338,31 @@
   #comp .mpair .mg { flex: 1 1 0; min-width: 0; }
   #derv .mpair .mg { flex: 1 1 0; min-width: 0; }
   #derv .mini-list { grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); }
+  /* the Strokes tab */
+  .strk-t { display: inline-flex; align-items: center; gap: 6px; font-size: 0.8rem; } .strk-t input { width: 160px; } #strk-tv { font-variant-numeric: tabular-nums; min-width: 2.4em; }
+  .strk-size { font-size: 0.8rem; display: inline-flex; gap: 4px; align-items: center; }
+  .strk-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 10px; }
+  .strk-list.odd { grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); }
+  .strk-list.odd .mg.big svg { height: 140px; width: 100%; }
+  .sgrp { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; display: flex; flex-direction: column; gap: 6px; }
+  .sgrp.merging { border-color: var(--accent); }
+  .shead { display: flex; gap: 10px; align-items: flex-start; } .sinfo { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+  .sshape { width: 84px; height: 84px; flex: none; background: var(--paper); border-radius: 8px; }
+  .sshape .sp { stroke: var(--dim); stroke-opacity: 0.35; } .sshape .sp.ex { stroke: var(--ink); stroke-opacity: 1; }
+  .sshape .sp.cv { stroke: var(--ink); stroke-opacity: 1; } .sshape .st { fill: var(--paper); stroke: var(--ink); stroke-width: 0.04; }
+  .sname { font: inherit; font-weight: 600; border: 1px solid transparent; background: none; color: var(--ink); padding: 2px 4px; border-radius: 6px; width: 100%; }
+  .sname:hover, .sname:focus { border-color: var(--line); background: var(--paper); }
+  .smem { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
+  .smem .mg, .strk-let .mg { width: 50px; height: 50px; padding: 0; border: 1px solid var(--line); border-radius: 6px; background: var(--paper); cursor: pointer; flex: none; }
+  .smem .mg svg, .strk-let .mg svg { width: 100%; height: 100%; display: block; }
+  #strk .spc { stroke: var(--accent); }  #strk .spc.st { fill: var(--paper); stroke-width: 0; }
+  #strk .spc.odd { stroke: var(--warn); } 
+  #strk .spr { stroke: var(--ink); stroke-opacity: 0.55; }  #strk .spr.st { fill: var(--paper); stroke-width: 0; }
+  .strk-letters { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 6px; }
+  .strk-let { display: flex; gap: 8px; align-items: center; background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 4px 8px; }
+  .strk-let .nm { font-size: 0.75rem; color: var(--dim); } .strk-let .seq { display: flex; flex-wrap: wrap; gap: 3px; align-items: center; font-size: 0.8rem; }
+  .strk-let .sq { border: 1px solid var(--line); border-radius: 999px; padding: 0 6px; cursor: default; } .strk-let .sq.named { border-color: var(--ink); }
+  .strk-let .lift { color: var(--accent); font-weight: 700; } .strk-let .plus { color: var(--dim); }
   .mgroup { grid-column: 1 / -1; font-size: 0.78rem; color: var(--dim); margin: 6px 0 -2px; }
   .mgroup b { color: var(--ink); font-weight: 600; }
   .mrow .bad { color: var(--warn); }
@@ -796,14 +821,23 @@ const editsWord = n => `centreline edited${n > 1 ? ` (${n})` : ''}`;
 // (a guess is [cost, path, extra travel, turning, direction, model]: the letter as taught comes first, with the model's name;
 // one made for it, not found by the search, has no cost)
 const TAUGHT_NAMES = { ball: 'ball-and-stick', continuous: 'continuous print' };
+// another font's letters as the model (taught.py): "font:PROJECT/FONT" (its checked letters) or "…:all"
+const isFontModel = m => typeof m === 'string' && m.startsWith('font:');
+const modelParts = m => { const b = m.slice(5), all = b.endsWith(':all'), [pid, fid] = (all ? b.slice(0, -4) : b).split('/'); return { pid, fid, all }; };
+function modelName(m) {
+  if (!m) return '';
+  if (!isFontModel(m)) return TAUGHT_NAMES[m] || m;
+  const { pid, all } = modelParts(m), p = (HAB.projects || []).find(x => x.id === pid);
+  return `as in ${p ? p.name : pid}${all ? '' : ' (its checked letters)'}`;
+}
 const costIdx = k => k.findIndex(c => c[0] != null && !c[5]);
-const costWord = (i, c, k) => c[5] ? 'as taught' : GOPT.advanced ? fmt(c[0], 3) : i === costIdx(k) ? 'best'
+const costWord = (i, c, k) => c[5] ? (isFontModel(c[5]) ? 'as model' : 'as taught') : GOPT.advanced ? fmt(c[0], 3) : i === costIdx(k) ? 'best'
   : c[0] - k[costIdx(k)][0] < ((HAB.saved && HAB.saved.close) || 0.03) ? 'as good' : 'worse';
 // a guess's tooltip
 function guessTitle(i, c, k) {
   const w = costWord(i, c, k);
   const head = `Guess #${i + 1}${i ? '' : ' (automatic)'}`;
-  if (c[5]) return `${head}: the letter as it is taught (${TAUGHT_NAMES[c[5]] || c[5]}, chosen in Writing habits)` + (c[0] == null ? '' : `; extra travel ${fmt(c[2], 3)} · turning ${Math.round(c[3])}° · direction ${fmt(c[4], 3)}`);
+  if (c[5]) return `${head}: ${isFontModel(c[5]) ? `the letter written ${modelName(c[5])} (chosen in Writing habits)` : `the letter as it is taught (${modelName(c[5])}, chosen in Writing habits)`}` + (c[0] == null ? '' : `; extra travel ${fmt(c[2], 3)} · turning ${Math.round(c[3])}° · direction ${fmt(c[4], 3)}`);
   return `${head}${GOPT.advanced ? '' : ` (${w === 'best' ? 'the best' : w === 'as good' ? 'almost as good as the best' : 'worse than the best'} by the cost)`}: extra travel ${fmt(c[2], 3)} · turning ${Math.round(c[3])}° · direction ${fmt(c[4], 3)}`;
 }
 
@@ -828,6 +862,7 @@ async function route() {
     MINI.confirmed = JSON.parse(MINI.savedC || '{}'); MINI.rejected = new Set(MINI.savedR); MINI.undo = null;
     COMP.confirmed = JSON.parse(COMP.savedC || '{}'); COMP.rejected = new Set(COMP.savedR); COMP.undo = null;
     DERV.links = JSON.parse(DERV.saved || '{}'); DERV.rejected = new Set(DERV.savedR); DERV.undo = null;
+    STRK.doc = JSON.parse(STRK.saved || '{}');
     history.replaceState(null, '', to);
   }
   lastHash = location.hash;
@@ -1091,6 +1126,7 @@ async function showFont(pid, fid) {
     <div id="mini" hidden></div>
     <div id="comp" hidden></div>
     <div id="derv" hidden></div>
+    <div id="strk" hidden></div>
     <div id="catbar"><div class="cats" id="cats"></div><div class="cats" id="scripts" hidden></div><div id="selbar" hidden></div></div>
     <div class="toolbar" id="gtools"><input type="search" id="q" placeholder="Search: name, character, U+0B95, Unicode name, a syllable" size="34" title="A glyph name; a character; a code point (U+0B95, 0B95, 0x0B95, or 2965); words of its Unicode name (letter ka); a script (tamil); or text in the font's script (கொ, 𑎦𑏐𑎬): the glyphs it shapes into. Put Latin text in quotes to shape it (&quot;fi&quot;)."><div class="chips" id="chips"></div>
       <span class="ws-popwrap gopt-wrap"><button type="button" class="btn" id="gopt-btn" aria-haspopup="true" aria-expanded="false" title="How the grid shows the glyphs: size, playing on hover, what the cards draw">Grid ▾</button>
@@ -1168,7 +1204,7 @@ async function loadDuctus() {
   DERV.rejected = new Set(d.doc.notDerived || []); DERV.savedR = new Set(DERV.rejected);
   miniSigReset();
   clearTimeout(AS.t); AS.err = null; AS.own = []; AS.kept = new Set(); AS.followed = 0; AS.composed = 0; AS.derived = 0;
-  loadMinis(); loadComps(); loadDervs();
+  strkReset(d.doc.strokes); loadMinis(); loadComps(); loadDervs(); loadStrokeOdd();
   WAO = { joins: d.doc.joins || {}, together: d.doc.together || [], apart: d.doc.apart || [] }; WAO_SAVED = JSON.parse(JSON.stringify(WAO));
   JR = d.joinReport || {}; WAO_INFO = { skipped: d.unitsSkipped || {}, problems: d.unitsProblems || [], note: d.unitsNote };
   view.computed = d.computed;
@@ -1205,6 +1241,8 @@ const FILTERS = [
   ['updated', 'New or changed in the update', g => !!UPD && (UPD.changed.includes(g.name) || UPD.new.includes(g.name))],
   ['updcheck', 'Update: to check', g => !!UPD && (UPD.check || []).includes(g.name)],
   ['empty', 'Empty', g => g.empty],
+  ['oddstroke', 'Stroke direction differs', g => !!STRK.odd[g.name], 'A piece of its path runs the other way from most pieces shaped like it (the Strokes tab, at its saved level): worth a look, not always wrong'],
+  ['selected', 'Selected', g => SEL.has(g.name), 'The letters selected (⌘ / Shift-click, or a group\'s Select letters in the Strokes tab)'],
 ];
 function renderChips() {
   $('chips').innerHTML = FILTERS.map(([id, label, fn, tip]) => {
@@ -1372,7 +1410,8 @@ function cardHTML(g) {
   return `${g.empty ? '' : cardSVG(g)}<span class="cp">${esc(uplus(g))}</span>${badge}${km}<span class="nm${cn ? ' cn' : ''}" title="${esc(cn ? cn + ' · ' + g.name : g.name)}">${esc(cn || g.name)}</span>`;
 }
 function renderGrid() {
-  $('grid').hidden = FTAB === 'mini' || FTAB === 'comp' || FTAB === 'derv';
+  $('grid').hidden = FTAB === 'mini' || FTAB === 'comp' || FTAB === 'derv' || FTAB === 'strk';
+  if (FTAB === 'strk') { $('empty').hidden = true; return renderStrokes(); }
   if (FTAB === 'mini') { $('empty').hidden = true; return renderMinis(); }
   if (FTAB === 'comp') { $('empty').hidden = true; return renderComps(); }
   if (FTAB === 'derv') { $('empty').hidden = true; return renderDervs(); }
@@ -1682,13 +1721,14 @@ window.addEventListener('resize', setHH); setHH();
 // syllables listed by hand. Only the syllables in the project's texts are checked.
 function renderTabs() {
   const n = UNITS.length;
-  $('ftabs').innerHTML = [['glyphs', 'Glyphs', GLYPHS.length], ['wao', 'Written as one', n], ['mini', 'Miniatures', MINI.loaded ? MINI.found.length : '…'], ['comp', 'Composites', COMP.loaded ? COMP.found.length : '…'], ['derv', 'Derived', DERV.loaded ? dervAll().length : '…']]
+  $('ftabs').innerHTML = [['glyphs', 'Glyphs', GLYPHS.length], ['wao', 'Written as one', n], ['mini', 'Miniatures', MINI.loaded ? MINI.found.length : '…'], ['comp', 'Composites', COMP.loaded ? COMP.found.length : '…'], ['derv', 'Derived', DERV.loaded ? dervAll().length : '…'], ['strk', 'Strokes', STRK.data[STRK.level] ? STRK.data[STRK.level].pieces.length : '']]
     .map(([id, t, c]) => `<button class="ftab${FTAB === id ? ' on' : ''}" data-t="${id}">${t}<span class="n">${c}</span></button>`).join('');
   $('ftabs').querySelectorAll('.ftab').forEach(b => b.onclick = () => { if (FTAB !== b.dataset.t) { FTAB = b.dataset.t; renderTabs(); renderGrid(); } });
   $('wao').hidden = FTAB !== 'wao';
   $('mini').hidden = FTAB !== 'mini';
   $('comp').hidden = FTAB !== 'comp';
   $('derv').hidden = FTAB !== 'derv';
+  $('strk').hidden = FTAB !== 'strk';
   if (FTAB === 'wao') renderWao();
 }
 const glyphLabel = n => n.replace(/-tutg$/, '');
@@ -2383,6 +2423,322 @@ function renderComps() {
   box.querySelectorAll('[data-open]').forEach(b => b.onclick = () => { if (DU[b.dataset.open]) openWin(b.dataset.open); });
   updateSaveAll();
 }
+// ---- the Strokes tab: the font's pen paths cut into pieces and grouped by shape (strokes.py), so the script's kinds of
+// stroke show (stems, arches, loops, hooks). The level (where strokes are cut) and the threshold (how alike pieces must be)
+// are the user's; the server sends the pieces and a tree over them once per level, so a threshold regroups at once here.
+// Names, merges and splits are kept in the fixes file's `strokes` section, per level, by a piece of the group ("glyph:2:1"),
+// so a named group keeps its name across thresholds. Also the direction check (pieces running the other way from most
+// like them: STRK.odd, the grid's filter "Stroke direction differs") and the letters read as sequences of groups.
+const STRK = { level: 2, t: 0.3, size: false, view: 'groups', data: {}, busy: {}, err: null, doc: {}, saved: '{}', limit: 40,
+               merging: null, q: '', odd: {}, oddLv: null, stale: false, more: new Set(), lim: 60 };
+const STRK_LEVELS = [['pen strokes', 'Cut only where the pen lifts: each pen stroke whole'],
+                     ['turn-backs', 'Also where the pen goes back on itself (a retrace)'],
+                     ['corners', 'Also at sharp corners (75° or more over a stroke width)'],
+                     ['up / down', 'Also where the pen turns from going up to going down or back (the thesis\'s primitives)']];
+const strkKey = p => `${p[0]}:${p[1] + 1}:${p[2] + 1}`;
+const strkLvDoc = (make) => {
+  const L = (STRK.doc.levels || {})[STRK.level];
+  if (L || !make) return L || { names: {}, merges: [], splits: {} };
+  STRK.doc.levels = STRK.doc.levels || {};
+  return (STRK.doc.levels[STRK.level] = { names: {}, merges: [], splits: {} });
+};
+const strkUnsaved = () => JSON.stringify(STRK.doc) !== STRK.saved ? 1 : 0;
+function strkReset(doc) {
+  STRK.doc = JSON.parse(JSON.stringify(doc || {}));
+  STRK.saved = JSON.stringify(STRK.doc);
+  STRK.level = STRK.doc.level != null ? STRK.doc.level : 2; STRK.t = STRK.doc.threshold != null ? STRK.doc.threshold : 0.3; STRK.size = !!STRK.doc.size;
+  STRK.data = {}; STRK.busy = {}; STRK.err = null; STRK.merging = null; STRK.odd = {}; STRK.oddLv = null; STRK.stale = false; STRK.more = new Set();
+}
+function strkSet(k, v) { STRK.doc[k] = v; updateSaveAll(); }
+async function loadStrokes(level) {
+  const v = view;
+  if (STRK.busy[level]) return;
+  STRK.busy[level] = true; STRK.err = null;
+  if (FTAB === 'strk') renderStrokes();
+  try {
+    const D = await api(`/${enc(v.pid)}/fonts/${enc(v.fid)}/strokes?level=${level}`);
+    if (view !== v) return;
+    D.keyIdx = new Map(D.pieces.map((p, i) => [strkKey(p), i]));
+    STRK.data[level] = D;
+    if (level === strkOddLevel()) strkOddFrom(D);
+    if (level === STRK.level) STRK.stale = false;
+  } catch (e) { if (view !== v) return; STRK.err = e.message; }
+  STRK.busy[level] = false;
+  if ($('ftabs')) renderTabs();
+  if (FTAB === 'strk') renderStrokes();
+}
+// the direction check at the saved level (the grid's filter, the workspace's chip): {glyph: [[stroke, piece, other, same]]}
+const strkOddLevel = () => (STRK.doc.level != null ? STRK.doc.level : 2);
+function strkOddFrom(D) {
+  const odd = {};
+  Object.entries(D.odd || {}).forEach(([i, [o, s]]) => { const p = D.pieces[+i]; (odd[p[0]] = odd[p[0]] || []).push([p[1], p[2], o, s]); });
+  STRK.odd = odd; STRK.oddLv = D.level;
+}
+async function loadStrokeOdd(force) {
+  const v = view, lv = strkOddLevel();
+  try {
+    const r = await api(`/${enc(v.pid)}/fonts/${enc(v.fid)}/strokes?level=${lv}&odd=1`);
+    if (view !== v || (STRK.data[lv] && !force)) return;
+    STRK.odd = r.odd || {}; STRK.oddLv = lv;
+    if (FTAB === 'glyphs') renderChips();
+  } catch (e) { /* not computed yet: no check */ }
+}
+// the groups at the threshold: the tree cut (splits cut lower where they are), then the user's merges, then (keep size)
+// each group parted where its pieces' lengths jump; [{id, m: [piece indices], ex: the example piece, name, root, rep}]
+function strkGroups(D) {
+  const L = strkLvDoc(), n = D.reps.length, t = STRK.t;
+  const lim = new Float64Array(2 * n).fill(Infinity), par = new Int32Array(2 * n).map((_, i) => i), blocked = new Uint8Array(2 * n), dist = new Float64Array(2 * n);
+  Object.entries(L.splits || {}).forEach(([k, v]) => { const i = D.keyIdx.get(k); if (i == null) return; const r = D.pieces[i][3]; if (r >= 0) lim[r] = Math.min(lim[r], v); });
+  D.tree.forEach(([a, b, d], i) => {
+    const m = n + i; lim[m] = Math.min(lim[a], lim[b]); dist[m] = d;
+    if (d > t || blocked[a] || blocked[b] || d > lim[m]) { blocked[m] = 1; return; }
+    par[a] = m; par[b] = m;
+  });
+  const top = r => { while (par[r] !== r) r = par[r]; return r; };
+  const uf = new Map(), find = x => { while (uf.has(x) && uf.get(x) !== x) x = uf.get(x); return x; };
+  const roots = D.reps.map((_, r) => top(r));
+  const gOf = i => { const r = D.pieces[i][3]; return r < 0 ? -1 : find(roots[r]); };
+  (L.merges || []).forEach(([a, b]) => {
+    const i = D.keyIdx.get(a), j = D.keyIdx.get(b);
+    if (i == null || j == null) return;
+    const x = gOf(i), y = gOf(j);
+    if (x >= 0 && y >= 0 && x !== y) uf.set(y, x);
+  });
+  const by = new Map(), dots = [];
+  D.pieces.forEach((p, i) => { if (p[3] < 0) { dots.push(i); return; } const g = gOf(i); (by.get(g) || by.set(g, []).get(g)).push(i); });
+  let out = [];
+  by.forEach((m, g) => {
+    if (!STRK.size || m.length < 2) { out.push({ id: String(g), m, root: g }); return; }
+    const s = m.slice().sort((a, b) => D.pieces[a][5] - D.pieces[b][5]);
+    let cur = [s[0]], k = 0;
+    for (let j = 1; j < s.length; j++) {
+      if (D.pieces[s[j]][5] > 1.4 * Math.max(0.5, D.pieces[s[j - 1]][5])) { out.push({ id: g + '~' + k++, m: cur, root: g, sized: true }); cur = []; }
+      cur.push(s[j]);
+    }
+    out.push({ id: g + '~' + k, m: cur, root: g, sized: k > 0 });
+  });
+  // the example: a named piece, else the piece standing for the largest micro-group in it
+  const nameOf = new Map(Object.entries(L.names || {}).map(([k, v]) => [D.keyIdx.get(k), v]).filter(([i]) => i != null));
+  out.forEach(G => {
+    const named = G.m.filter(i => nameOf.has(i));
+    const names = [...new Set(named.map(i => nameOf.get(i)))];
+    G.name = names.join(' / '); G.clash = names.length > 1;
+    if (named.length) G.ex = named[0];
+    else {
+      const w = new Map();
+      G.m.forEach(i => { const r = D.pieces[i][3]; w.set(r, (w.get(r) || 0) + 1); });
+      const best = [...w.entries()].sort((a, b) => b[1] - a[1])[0][0];
+      G.ex = D.reps[best] != null && G.m.includes(D.reps[best]) ? D.reps[best] : G.m.find(i => D.pieces[i][3] === best);
+    }
+    G.d = G.root >= n ? dist[G.root] : 0;
+    G.letters = [...new Set(G.m.map(i => D.pieces[i][0]))];
+    G.split = Object.keys(L.splits || {}).filter(k => { const i = D.keyIdx.get(k); return i != null && G.m.includes(i); });
+    G.merged = (L.merges || []).filter(([a, b]) => { const i = D.keyIdx.get(a), j = D.keyIdx.get(b); return i != null && j != null && G.m.includes(i) && G.m.includes(j); });
+  });
+  out.sort((a, b) => (!!b.name - !!a.name) || b.m.length - a.m.length);
+  out.forEach((G, k) => { G.no = k + 1; G.label = G.name || '#' + (k + 1); });
+  if (dots.length) out.push({ id: 'dots', m: dots, ex: dots[0], name: 'dots', label: 'dots', dots: true, letters: [...new Set(dots.map(i => D.pieces[i][0]))], split: [], merged: [], no: out.length + 1 });
+  return out;
+}
+// a piece drawn: points (font units, y up) as a line with a dot where it starts and a chevron halfway along, the way it
+// goes (as the ductus view marks it: an open chevron hides less of the line than a head)
+const strkPts = (D, i) => { const f = D.pieces[i][4], P = []; for (let k = 0; k < f.length; k += 2) P.push([f[k], f[k + 1]]); return P; };
+function strkLine(P, w, cls, h = 1.6 * w) {
+  if (P.length < 2) return `<circle cx="${P[0][0]}" cy="${P[0][1]}" r="${0.7 * w}" class="${cls}"/>`;
+  const L = [0];
+  for (let k = 1; k < P.length; k++) L.push(L[k - 1] + Math.hypot(P[k][0] - P[k - 1][0], P[k][1] - P[k - 1][1]));
+  const at = s => { let k = 1; while (k < P.length - 1 && L[k] < s) k++; const t = L[k] > L[k - 1] ? Math.min(1, Math.max(0, (s - L[k - 1]) / (L[k] - L[k - 1]))) : 0;
+    return [P[k - 1][0] + t * (P[k][0] - P[k - 1][0]), P[k - 1][1] + t * (P[k][1] - P[k - 1][1])]; };
+  const mid = L[L.length - 1] / 2, c = at(mid), a = at(mid - 0.5 * h), b = at(mid + 0.5 * h), ang = Math.atan2(b[1] - a[1], b[0] - a[0]);
+  const wing = d => [c[0] + h * Math.cos(ang + d), c[1] + h * Math.sin(ang + d)].map(v => v.toFixed(2)).join(',');
+  return `<polyline points="${P.map(p => p.join(',')).join(' ')}" fill="none" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round" class="${cls}"/>` +
+    `<polyline points="${wing(2.5)} ${c.map(v => v.toFixed(2)).join(',')} ${wing(-2.5)}" fill="none" stroke-width="${0.55 * w}" stroke-linecap="round" stroke-linejoin="round" class="${cls} cv"/>` +
+    `<circle cx="${P[0][0]}" cy="${P[0][1]}" r="${0.75 * w}" class="${cls} st"/>`;
+}
+// the group's shape: every piece in it (up to 40) centred and scaled alike, faint, the example on top
+function strkShapeSVG(D, G) {
+  if (G.dots) return `<svg viewBox="-3 -3 6 6" class="sshape"><circle r="1" class="sp ex"/></svg>`;
+  const norm = P => {
+    const c = P.reduce((a, p) => [a[0] + p[0] / P.length, a[1] + p[1] / P.length], [0, 0]);
+    const r = Math.sqrt(P.reduce((a, p) => a + (p[0] - c[0]) ** 2 + (p[1] - c[1]) ** 2, 0) / P.length) || 1;
+    return P.map(p => [(p[0] - c[0]) / r, (p[1] - c[1]) / r]);
+  };
+  const some = G.m.length > 40 ? G.m.filter((_, k) => k % Math.ceil(G.m.length / 40) === 0) : G.m;
+  const all = some.filter(i => i !== G.ex).map(i => `<polyline points="${norm(strkPts(D, i)).map(p => p.map(v => v.toFixed(3)).join(',')).join(' ')}" class="sp" fill="none" stroke-width="0.06"/>`).join('');
+  return `<svg viewBox="-2.4 -2.4 4.8 4.8" class="sshape"><g transform="scale(1,-1)">${all}${strkLine(norm(strkPts(D, G.ex)), 0.13, 'sp ex', 0.62)}</g></svg>`;
+}
+// a letter with one of its pieces marked
+function strkLetterSVG(D, i, cls = 'spc', all) {
+  const n = D.pieces[i][0], g = GLYPH[n];
+  if (!g) return '';
+  const rest = all ? all.filter(j => j !== i) : [];
+  // in the glyph's own box (the grid's shared frame leaves a small letter tiny at this size)
+  const [bx0, by0, bx1, by1] = g.bounds || [0, 0, 500, 700], m = 0.12 * Math.max(bx1 - bx0, by1 - by0, 1);
+  const x0 = bx0 - m, y0 = by0 - m, W = bx1 - bx0 + 2 * m, H = by1 - by0 + 2 * m, S = Math.max(W, H);
+  const w = Math.max(0.6 * (DU[n] ? DU[n].w : 20), 0.035 * S);
+  return `<svg viewBox="${x0 - (S - W) / 2} ${-(y0 + H) - (S - H) / 2} ${S} ${S}" xmlns="http://www.w3.org/2000/svg"><g transform="scale(1,-1)"><path d="${g.d}" fill="var(--glyph)" fill-opacity="0.15"/>${rest.map(j => strkLine(strkPts(D, j), 0.6 * w, 'spr', 2 * w)).join('')}${i >= 0 ? strkLine(strkPts(D, i), w, cls, 2.4 * w) : ''}</g></svg>`;
+}
+function renderStrokes() {
+  const box = $('strk');
+  $('gtools').hidden = true; $('catbar').hidden = true;
+  if (!view.computed) { box.innerHTML = '<div class="note">Compute the pen paths first: the strokes are cut from them.</div>'; return; }
+  const D = STRK.data[STRK.level];
+  if (!D && !STRK.busy[STRK.level] && !STRK.err) { loadStrokes(STRK.level); }
+  const lvSeg = `<div class="seg" id="strk-lv" title="Where the pen paths are cut into pieces: each level cuts where the one before does, and more">${STRK_LEVELS.map(([t, tip], k) => `<button type="button" data-l="${k}" class="${STRK.level === k ? 'on' : ''}" title="${esc(tip)}">${t}</button>`).join('')}</div>`;
+  const views = [['groups', 'Groups'], ['odd', 'Direction'], ['letters', 'Letters']];
+  const viewSeg = `<div class="seg" id="strk-view">${views.map(([k, t]) => `<button type="button" data-v="${k}" class="${STRK.view === k ? 'on' : ''}">${t}${k === 'odd' && D ? ` <span class="n">${Object.keys(D.odd).length}</span>` : ''}</button>`).join('')}</div>`;
+  const slider = `<label class="strk-t" title="How alike two pieces must be to share a group: their shapes compared with where they are and how big left out, which way they go kept. Left: only near-identical pieces together; right: broad kinds">Alike <input type="range" id="strk-t" min="0.02" max="1" step="0.01" value="${STRK.t}"> <span id="strk-tv">${STRK.t.toFixed(2)}</span></label>`;
+  const size = `<label class="strk-size" title="Pieces of very different lengths apart, even when they are the same shape"><input type="checkbox" id="strk-size" ${STRK.size ? 'checked' : ''}> keep size</label>`;
+  const head = `<div class="mini-bar">${lvSeg}${viewSeg}${STRK.view === 'odd' ? '' : slider + size}
+      <button type="button" class="btn" id="strk-print" title="The groups as a chart to print: each kind of stroke, its name and letters">Print chart…</button>
+      ${STRK.stale ? '<button type="button" class="btn" id="strk-reload" title="Paths were changed since these pieces were cut">Refresh</button>' : ''}
+      ${STRK.merging ? `<span class="note bad">Pick the group to merge ${esc(STRK.merging.label)} into (Esc: cancel). <button type="button" class="linkbtn" id="strk-mcancel">Cancel</button></span>` : ''}</div>`;
+  if (!D) {
+    box.innerHTML = head + `<div class="note">${STRK.err ? 'Could not cut the strokes: ' + esc(STRK.err) : 'Cutting the pen paths into pieces and comparing them…'}</div>`;
+    strkWire(box, null, []);
+    return;
+  }
+  const groups = strkGroups(D);
+  let body = '';
+  if (STRK.view === 'groups') {
+    const many = groups.filter(G => G.m.length > 1), single = groups.length - many.length;
+    const show = groups.slice(0, STRK.limit);
+    body = `<div class="note">${D.pieces.length} pieces in ${groups.length} groups (${many.length} with two pieces or more, ${single} alone). Most common first; named ones on top.</div>
+      <div class="strk-list">${show.map(G => strkCard(D, G)).join('')}</div>
+      ${groups.length > show.length ? `<div class="mini-bar"><button type="button" class="btn" id="strk-more">Show ${Math.min(40, groups.length - show.length)} more (${groups.length - show.length} not shown)</button></div>` : ''}`;
+    shown = [];
+  } else if (STRK.view === 'odd') {
+    const rows = Object.entries(D.odd).map(([i, [o, s]]) => [+i, o, s]).sort((a, b) => (b[1] - b[2]) - (a[1] - a[2]));
+    const G = new Map(); groups.forEach(g => g.m.forEach(i => G.set(i, g)));
+    shown = [...new Set(rows.map(r => D.pieces[r[0]][0]))].filter(n => DU[n]);
+    body = `<div class="note">Pieces that run the other way from most pieces shaped like them (at least ${4} the other way, three times as many as run their way). Not always wrong (a loop may rightly go either way): worth a look. The grid's filter "Stroke direction differs" lists these letters at the saved level (${STRK_LEVELS[strkOddLevel()][0]}).</div>
+      <div class="strk-list odd">${rows.map(([i, o, s]) => {
+        const p = D.pieces[i], g = G.get(i);
+        return `<div class="mrow" data-g="${esc(p[0])}"><div class="mpair"><div class="mg big">${strkLetterSVG(D, i, 'spc odd')}</div></div>
+          <div class="mnames"><button type="button" class="linkbtn" data-open="${esc(p[0])}">${esc(charName(p[0]) || p[0])}</button> stroke ${p[1] + 1}${p[2] ? ', piece ' + (p[2] + 1) : ''}</div>
+          <div class="note">${o} pieces like it run the other way, ${s} its way${g ? ` · in group ${esc(g.label)}` : ''}</div></div>`;
+      }).join('') || '<div class="note">None: every piece runs the way most like it do.</div>'}</div>`;
+  } else {
+    const G = new Map(); groups.forEach(g => g.m.forEach(i => G.set(i, g)));
+    const by = new Map();
+    D.pieces.forEach((p, i) => { (by.get(p[0]) || by.set(p[0], []).get(p[0])).push(i); });
+    const q = STRK.q.trim().toLowerCase();
+    const names = gridOrder([...by.keys()].filter(n => DU[n] && GLYPH[n])).filter(n => !q || n.toLowerCase().includes(q) || (charName(n) || '').toLowerCase().includes(q) || chars(GLYPH[n]) === STRK.q.trim());
+    shown = names;
+    const lim = names.slice(0, STRK.lim);
+    body = `<div class="mini-bar"><input type="search" id="strk-q" placeholder="Letter, name" value="${esc(STRK.q)}" size="18"><span class="note">Each letter as its pieces, in the order written; | where the pen lifts. A group's name, else its number in Groups.</span></div>
+      <div class="strk-letters">${lim.map(n => {
+        const ps = by.get(n);
+        let seq = '';
+        ps.forEach((i, k) => {
+          if (k && D.pieces[i][1] !== D.pieces[ps[k - 1]][1]) seq += '<span class="lift">|</span>';
+          else if (k) seq += '<span class="plus">+</span>';
+          const g = G.get(i);
+          seq += `<span class="sq${g && g.name ? ' named' : ''}" data-i="${i}" title="Stroke ${D.pieces[i][1] + 1}, piece ${D.pieces[i][2] + 1}: group ${esc(g ? g.label : '?')} (${g ? g.m.length : 0} pieces)">${esc(g ? g.label : '?')}</span>`;
+        });
+        return `<div class="strk-let" data-g="${esc(n)}"><button type="button" class="mg" data-open="${esc(n)}" title="${esc(n)}: open">${strkLetterSVG(D, ps[0], 'spr', ps)}</button><div><div class="nm">${esc(charName(n) || n)}</div><div class="seq">${seq}</div></div></div>`;
+      }).join('')}</div>
+      ${names.length > lim.length ? `<div class="mini-bar"><button type="button" class="btn" id="strk-lmore">Show more (${names.length - lim.length} not shown)</button></div>` : ''}`;
+  }
+  box.innerHTML = head + body;
+  strkWire(box, D, groups);
+}
+function strkCard(D, G) {
+  const many = STRK.more.has(G.id), lets = G.letters, showL = many ? lets : lets.slice(0, 12);
+  const ex = new Map(); G.m.forEach(i => { if (!ex.has(D.pieces[i][0])) ex.set(D.pieces[i][0], i); });
+  const merging = STRK.merging, len = G.m.reduce((a, i) => a + D.pieces[i][5], 0) / G.m.length;
+  return `<div class="sgrp${merging && merging.id === G.id ? ' merging' : ''}" data-id="${esc(G.id)}">
+    <div class="shead">${strkShapeSVG(D, G)}<div class="sinfo">
+      ${G.dots ? '<b>dots</b>' : `<input class="sname" value="${esc(G.name)}" placeholder="#${G.no}: name it" maxlength="60" title="A name for this kind of stroke (kept with the font, follows the group as the threshold changes)${G.clash ? '. Two named groups merged here: a new name replaces both' : ''}"${G.clash ? ' style="color:var(--warn)"' : ''}>`}
+      <div class="note">${G.m.length} piece${G.m.length > 1 ? 's' : ''} in ${lets.length} letter${lets.length > 1 ? 's' : ''}${G.dots ? '' : ` · about ${len.toFixed(1)} stroke widths long`}${G.sized ? ' · parted by size' : ''}</div>
+      <div class="mbtns">${G.dots ? '' : merging ? (merging.id === G.id ? '' : `<button type="button" class="btn" data-a="into">Merge here</button>`)
+        : `${G.merged.length ? `<button type="button" class="btn" data-a="unmerge" title="Undo the merges made in this group">Unmerge</button>` : G.d > 0 ? `<button type="button" class="btn" data-a="split" title="Part it in two, where its pieces are least alike">Split</button>` : ''}${G.split.length ? `<button type="button" class="btn" data-a="join" title="Undo the split made here">Join back</button>` : ''}<button type="button" class="btn" data-a="merge" title="Put it together with another group">Merge…</button>`}
+        <button type="button" class="btn" data-a="sel" title="Select these ${lets.length} letters in the grid: their hand settings can be set together in the letter panel">Select letters</button></div>
+    </div></div>
+    <div class="smem">${showL.map(n => `<button type="button" class="mg" data-open="${esc(n)}" title="${esc(charName(n) || n)} (${esc(n)})">${strkLetterSVG(D, ex.get(n))}</button>`).join('')}${lets.length > 12 ? `<button type="button" class="linkbtn" data-a="more">${many ? 'fewer' : `+${lets.length - 12} more`}</button>` : ''}</div>
+  </div>`;
+}
+function strkWire(box, D, groups) {
+  box.querySelectorAll('#strk-lv button').forEach(b => b.onclick = () => { STRK.level = +b.dataset.l; STRK.merging = null; STRK.limit = 40; strkSet('level', STRK.level); renderStrokes(); });
+  box.querySelectorAll('#strk-view button').forEach(b => b.onclick = () => { STRK.view = b.dataset.v; renderStrokes(); });
+  const t = $('strk-t');
+  if (t) {
+    let raf = 0;
+    t.oninput = () => { STRK.t = +t.value; $('strk-tv').textContent = STRK.t.toFixed(2); cancelAnimationFrame(raf); raf = requestAnimationFrame(() => { renderStrokes(); const n = $('strk-t'); if (n) n.focus(); }); };
+    t.onchange = () => strkSet('threshold', STRK.t);
+  }
+  if ($('strk-size')) $('strk-size').onchange = () => { STRK.size = $('strk-size').checked; strkSet('size', STRK.size); renderStrokes(); };
+  if ($('strk-print')) $('strk-print').onclick = () => D && strkPrint(D, groups);
+  if ($('strk-reload')) $('strk-reload').onclick = () => { STRK.data = {}; STRK.stale = false; renderStrokes(); };
+  if ($('strk-mcancel')) $('strk-mcancel').onclick = () => { STRK.merging = null; renderStrokes(); };
+  if ($('strk-more')) $('strk-more').onclick = () => { STRK.limit += 40; renderStrokes(); };
+  if ($('strk-lmore')) $('strk-lmore').onclick = () => { STRK.lim += 120; renderStrokes(); };
+  const q = $('strk-q');
+  if (q) q.oninput = () => { STRK.q = q.value; const at = q.selectionStart; renderStrokes(); const n = $('strk-q'); n.focus(); n.setSelectionRange(at, at); };
+  box.querySelectorAll('[data-open]').forEach(b => b.onclick = () => { if (DU[b.dataset.open]) openWin(b.dataset.open); });
+  if (!D) return;
+  box.querySelectorAll('.sgrp').forEach(card => {
+    const G = groups.find(g => g.id === card.dataset.id);
+    if (!G) return;
+    const exKey = strkKey(D.pieces[G.ex]);
+    const inp = card.querySelector('.sname');
+    if (inp) inp.onchange = () => {
+      const L = strkLvDoc(true), v = inp.value.trim().slice(0, 60);
+      G.m.forEach(i => delete L.names[strkKey(D.pieces[i])]);
+      if (v) L.names[exKey] = v;
+      updateSaveAll(); renderStrokes();
+    };
+    card.querySelectorAll('[data-a]').forEach(b => b.onclick = () => {
+      const a = b.dataset.a, L = () => strkLvDoc(true);
+      if (a === 'more') { STRK.more.has(G.id) ? STRK.more.delete(G.id) : STRK.more.add(G.id); }
+      else if (a === 'split') L().splits[exKey] = Math.max(0, +(G.d - 1e-4).toFixed(4));
+      else if (a === 'join') G.split.forEach(k => delete L().splits[k]);
+      else if (a === 'unmerge') { const gone = new Set(G.merged.map(m => JSON.stringify(m))); L().merges = L().merges.filter(m => !gone.has(JSON.stringify(m))); }
+      else if (a === 'merge') STRK.merging = { id: G.id, key: exKey, label: G.label };
+      else if (a === 'into') { L().merges.push([exKey, STRK.merging.key]); STRK.merging = null; }
+      else if (a === 'sel') return strkSelect(G.letters);
+      if (a !== 'more' && a !== 'merge') updateSaveAll();
+      renderStrokes();
+    });
+  });
+  box.querySelectorAll('.seq .sq').forEach(s => {
+    const i = +s.dataset.i, mg = s.closest('.strk-let').querySelector('.mg'), ps = [...s.parentNode.querySelectorAll('.sq')].map(x => +x.dataset.i);
+    s.onmouseenter = () => { mg.dataset.was = mg.innerHTML; mg.innerHTML = strkLetterSVG(D, i, 'spc', ps); };
+    s.onmouseleave = () => { if (mg.dataset.was) mg.innerHTML = mg.dataset.was; };
+  });
+}
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && STRK.merging && FTAB === 'strk') { STRK.merging = null; renderStrokes(); } });
+// the letters of a group selected in the grid (the letter panel then sets their hand settings together)
+function strkSelect(names) {
+  SEL = new Set(names.filter(n => GLYPH[n])); selAnchor = null;
+  FTAB = 'glyphs'; FILTER = 'selected';
+  renderTabs(); renderChips(); renderGrid(); paintSel();
+}
+// the chart to print: every group of two pieces or more (named first), its shape, name, and letters
+function strkPrint(D, groups) {
+  const gs = groups.filter(G => !G.dots && (G.m.length > 1 || G.name)).slice(0, 300);
+  const font = (view && view.fid) || '';
+  const letter = n => { const g = GLYPH[n]; return g && g.unicodes.length === 1 ? String.fromCodePoint(g.unicodes[0]) : ''; };
+  const cards = gs.map(G => {
+    const ch = G.letters.map(letter).filter(Boolean), more = G.letters.length - Math.min(ch.length, 24);
+    return `<div class="c">${strkShapeSVG(D, G)}<div class="t"><b>${esc(G.label)}</b> <span>${G.m.length} pieces</span></div><div class="l">${ch.slice(0, 24).map(c => `<span>${esc(c)}</span>`).join(' ')}${more ? ` <i>+${more} other glyph${more > 1 ? 's' : ''}</i>` : ''}</div></div>`;
+  }).join('');
+  const w = window.open('', '_blank');
+  if (!w) return;
+  w.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>Strokes: ${esc(font)}</title><style>
+    @font-face { font-family: ProjFont; src: url("${location.origin}/api/projects/${enc(view.pid)}/fonts/${enc(view.fid)}/file"); }
+    body { font: 13px system-ui, sans-serif; margin: 18px; color: #111; }
+    h1 { font-size: 18px; margin: 0 0 4px; } p { margin: 0 0 14px; color: #555; }
+    .g { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
+    .c { border: 1px solid #ccc; border-radius: 8px; padding: 6px; break-inside: avoid; }
+    .c svg { width: 100%; height: 90px; display: block; }
+    .sp { stroke: #bbb; } .sp.ex { stroke: #111; } .sp.st { fill: #fff; stroke: #111; stroke-width: 0.05; }
+    .t span, .l i { color: #777; font: 11px system-ui, sans-serif; } .l { font-family: ProjFont, system-ui; font-size: 18px; line-height: 1.3; color: #333; word-break: break-all; }
+    @media print { body { margin: 0; } }
+  </style></head><body><h1>Kinds of stroke in ${esc(font)}</h1><p>Level: ${STRK_LEVELS[STRK.level][0]} · alike within ${STRK.t.toFixed(2)} · ${gs.length} groups, most common first. The dot is where the pen starts, the chevron the way it goes.</p><div class="g">${cards}</div>
+  <script>document.fonts.ready.then(() => setTimeout(() => print(), 300));<\/script></body></html>`);
+  w.document.close();
+}
 // a glyph drawn small: its outline faint, its centreline (the shape the match compared)
 function miniSVG(n) {
   const g = GLYPH[n];
@@ -2616,7 +2972,7 @@ function describe(p) {
   const w = shares(p.weights).map(pct).join(' / ');
   const lf = LIFTS.find(x => x[0] === (p.lift == null ? null : p.lift));
   return `${p.horizontal === 'ltr' ? 'left → right' : 'right → left'}, ${p.vertical === 'ttb' ? 'top → bottom' : 'bottom → top'}, weights ${w}, pen lifts: ${lf ? lf[1].toLowerCase() : 'cost ' + p.lift}` +
-    (p.model ? `, Latin letters as taught (${TAUGHT_NAMES[p.model]})` : '');
+    (p.model ? (isFontModel(p.model) ? `, letters written ${modelName(p.model)}` : `, Latin letters as taught (${modelName(p.model)})`) : '');
 }
 const sameProfile = (a, b) => JSON.stringify(Object.assign({}, a, { weights: shares(a.weights).map(v => +v.toFixed(4)) })) ===
                               JSON.stringify(Object.assign({}, b, { weights: shares(b.weights).map(v => +v.toFixed(4)) }));
@@ -2637,8 +2993,13 @@ function renderHabits() {
     ${wrow(2, 'Direction', 'w₃: starting far from the preferred corner, and moving against the writing direction, cost')}
     <div class="lab" title="Where the centreline branches, the pen either goes back over a line or lifts">Lift the pen</div>
     <div class="seg" id="h-lift">${LIFTS.map(([v, t, tip]) => `<button type="button" data-lift="${v}" class="${(d.lift == null ? null : d.lift) === v ? 'on' : ''}" title="${tip}">${t}</button>`).join('')}</div>
-    <div class="lab" title="Latin letters (A–Z, a–z, 0–9 and their accented forms) written as children are taught: that order of strokes becomes guess #1 wherever the font's letter allows it. Letters it can't be matched to are marked Worth a look.">Latin letters as taught</div>
-    <div class="seg" id="h-model">${MODELS.map(([v, t, tip]) => `<button type="button" data-model="${v}" class="${(d.model || null) === v ? 'on' : ''}" title="${tip}">${t}</button>`).join('')}</div>
+    <div class="lab" title="A model for the order of strokes: Latin letters (A–Z, a–z, 0–9 and their accented forms) written as children are taught, or another font's letters as they are written there (any script). That order becomes guess #1 wherever the font's letter allows it; letters it can't be matched to are marked Worth a look.">Letters as taught</div>
+    <div class="seg" id="h-model">${MODELS.map(([v, t, tip]) => `<button type="button" data-model="${v}" class="${(d.model || null) === v ? 'on' : ''}" title="${tip}">${t}</button>`).join('')}<button type="button" data-model="font" class="${isFontModel(d.model) ? 'on' : ''}" title="Another font's letters as the model: each letter here with the same character (else glyph name) is written as that font writes it, as far as its lines allow. A font you have checked, or an earlier version of this one">Another font</button></div>
+    ${isFontModel(d.model) ? (() => {
+      const mp = modelParts(d.model), others = (HAB.projects || []).filter(x => x.id !== view.pid && x.font);
+      return `<div class="row h-fontmodel"><select id="h-mfont" aria-label="The font whose letters are the model">${others.map(x => `<option value="${esc(x.id)}/${esc(x.font)}"${x.id === mp.pid ? ' selected' : ''}>${esc(x.name)}</option>`).join('')}${others.some(x => x.id === mp.pid) ? '' : `<option selected value="${esc(mp.pid)}/${esc(mp.fid)}">${esc(mp.pid)} (not found)</option>`}</select>
+        <label title="Only its letters marked Looks right or fixed by hand (the ones someone has checked); off: every letter, as its guesses have it"><input type="checkbox" id="h-mchecked" ${mp.all ? '' : 'checked'}> checked letters only</label></div>`;
+    })() : ''}
     <div class="row"><span>Guesses kept</span><input type="number" min="1" max="10" value="${d.top_n}" id="h-topn"></div>
     <details><summary>Advanced</summary>
       <div class="row" title="A runner-up this close in cost to #1, starting elsewhere, marks the glyph worth checking"><span>Close call under</span><input type="number" min="0" max="1" step="0.005" value="${d.close}" id="h-close"></div>
@@ -2660,7 +3021,7 @@ function renderHabits() {
       <p><b>Extra travel</b>: how much more the pen walks than there is ink (retraces count twice), 0 to 1.</p>
       <p><b>Turning</b>: the turns at the junctions passed through, summed and divided by π × the number of edges: carrying straight on is cheap, doubling back costly.</p>
       <p><b>Pen lifts</b>: ${d.lift == null ? 'never by choice: where the centreline branches the walk goes back over a line' : `each costs ${d.lift}, and the pen's way through the air counts a quarter of its length as extra travel; a lift is made where that is cheaper than going back over a line`}.</p>
-      <p><b>Latin letters as taught</b>: ${d.model ? `on (${TAUGHT_NAMES[d.model]}): for A–Z, a–z, 0–9 and their accented forms, the strokes of that school model are laid on the letter and followed along its centreline (cut where a taught stroke ends inside a line); that walk, or the guess that draws most like it, is #1, marked "as taught". A letter none of its ways comes close to keeps the cost's order and is marked Worth a look` : 'off'}.</p>
+      <p><b>Letters as taught</b>: ${isFontModel(d.model) ? `${modelName(d.model)}: each letter with a letter of the same character there (else of the same glyph name; an accented one: its base letter's) gets that letter's pen strokes laid on it and followed along its centreline (cut where a stroke ends inside a line); that walk, or the guess that draws most like it, is #1, marked "as model". A letter none of its ways comes close to keeps the cost's order and is marked Worth a look` : d.model ? `on (${modelName(d.model)}): for A–Z, a–z, 0–9 and their accented forms, the strokes of that school model are laid on the letter and followed along its centreline (cut where a taught stroke ends inside a line); that walk, or the guess that draws most like it, is #1, marked "as taught". A letter none of its ways comes close to keeps the cost's order and is marked Worth a look` : 'off'}.</p>
       <p><b>Direction</b>: half for where the path starts (the ${d.vertical === 'ttb' ? 'top' : 'bottom'}-${d.horizontal === 'ltr' ? 'left' : 'right'} corner is best),
         half for the share of movement ${d.horizontal === 'ltr' ? 'leftward' : 'rightward'} or ${d.vertical === 'ttb' ? 'upward' : 'downward'}, against the writing direction.</p>
       <p>The cheapest walks are the <b>guesses</b>, #1 the automatic choice. These settings are the project's, for every font; applying recomputes this one
@@ -2681,7 +3042,19 @@ function renderHabits() {
   $('h-preset').onclick = () => { HAB.draft = normProfile(Object.assign({}, PRESET, PRESETS_RANK.Indic)); renderHabits(); };
   $('h-preset-latin').onclick = () => { HAB.draft = normProfile(Object.assign({}, PRESET, PRESETS_RANK.Latin)); renderHabits(); };
   box.querySelectorAll('#h-lift button').forEach(b => b.onclick = () => { HAB.draft.lift = b.dataset.lift === 'null' ? null : +b.dataset.lift; renderHabits(); });
-  box.querySelectorAll('#h-model button').forEach(b => b.onclick = () => { HAB.draft.model = b.dataset.model === 'null' ? null : b.dataset.model; renderHabits(); });
+  box.querySelectorAll('#h-model button').forEach(b => b.onclick = () => {
+    const v = b.dataset.model;
+    if (v === 'font') {
+      if (isFontModel(HAB.draft.model)) return;
+      const o = (HAB.projects || []).find(x => x.id !== view.pid && x.font);
+      if (!o) { $('hmsg').textContent = 'No other font to take letters from: add one as a project first.'; $('hmsg').className = 'note bad'; return; }
+      HAB.draft.model = `font:${o.id}/${o.font}`;
+    } else HAB.draft.model = v === 'null' ? null : v;
+    renderHabits();
+  });
+  const fmSet = () => { HAB.draft.model = `font:${$('h-mfont').value}${$('h-mchecked').checked ? '' : ':all'}`; renderHabits(); };
+  if ($('h-mfont')) { $('h-mfont').onchange = fmSet; $('h-mchecked').onchange = fmSet; }
+  if (!HAB.projects && !HAB.projLoading) { HAB.projLoading = true; api('').then(l => { HAB.projects = l; HAB.projLoading = false; renderHabits(); }).catch(() => { HAB.projLoading = false; }); }
   $('h-apply').onclick = applyHabits;
   computeLabel();
 }
@@ -3260,6 +3633,7 @@ function renderLetterPath(n, body) {
   if (isReviewed(n)) chips.push(['Reviewed ✓', '']);
   (g.f || []).filter(f => !/^\d+ pen strokes?$/.test(f)).forEach(f => chips.push([flagWords(f), 'dim', f]));
   if (g.x) chips.push(['⚠ saved fix not applied', 'dash', g.x]);
+  (STRK.odd[n] || []).forEach(([st, pc, o, sm]) => chips.push([`stroke ${st + 1} runs the other way`, 'dash', `Stroke ${st + 1}${pc ? ', piece ' + (pc + 1) : ''}: ${o} pieces shaped like it run the other way, ${sm} its way (the Strokes tab's direction check). Not always wrong`]));
   body.innerHTML = `<div id="lp-chips">${chips.map(([t, c, tip]) => `<span class="chip ${c}"${tip ? ` title="${esc(tip)}"` : ''}>${esc(t)}</span>`).join('')}</div>
     <div id="lp-links">${DU[n].pt ? '' : linkLineHTML(n)}</div>
     <div class="gsize-row" id="lp-gsize">${gsizeHTML()}</div>
@@ -4329,7 +4703,7 @@ function duDraw() {
       duEl('circle', { cx: x, cy: -y, r, fill: 'var(--paper)', 'fill-opacity': 0.7, stroke: 'var(--good)', 'stroke-width': 2, 'stroke-dasharray': '4 3', 'vector-effect': 'non-scaling-stroke' }, duSvg);
       const t = duEl('text', { x, y: -y + 0.35 * r, 'font-size': 1.0 * r, fill: 'var(--good)', 'text-anchor': 'middle', 'font-style': 'italic' }, duSvg);
       t.textContent = i + 1;
-      duEl('title', {}, t).textContent = `Taught stroke ${i + 1} (${TAUGHT_NAMES[g.tx.model] || g.tx.model})`;
+      duEl('title', {}, t).textContent = `${isFontModel(g.tx.model) ? 'The model\'s' : 'Taught'} stroke ${i + 1} (${modelName(g.tx.model)})`;
     });
   }
   Object.values(E).forEach(e => duEl('polyline', { points: duPts(e.points), fill: 'none', stroke: 'var(--ink)', 'stroke-opacity': 0.6, 'stroke-width': 1.2,
@@ -4487,6 +4861,7 @@ function duInfo() {
   lk.textContent = rev && duJustMarked === duName ? (nx && walkList().indexOf(duName) >= 0 ? `Next: ${nx} ›` : '✓ Reviewed (the last)') : rev ? '✓ Reviewed (click to unmark)' : '✓ Looks right';
   (g.f || []).filter(f => !/^\d+ pen strokes?$/.test(f)).forEach(f => chips.push([flagWords(f), 'dim', f]));
   if (g.x) chips.push(['⚠ saved fix not applied', 'dash', g.x]);
+  (STRK.odd[duName] || []).forEach(([st, pc, o, sm]) => chips.push([`stroke ${st + 1} runs the other way`, 'dash', `Stroke ${st + 1}${pc ? ', piece ' + (pc + 1) : ''}: ${o} pieces shaped like it run the other way, ${sm} its way (the Strokes tab's direction check). Not always wrong`]));
   if (DU[duName].gx) chips.push(['⚠ centreline edit not applied', 'dash', DU[duName].gx.join('; ')]);
   $('du-fix-state').innerHTML = chips.map(([t, c, tip]) => `<span class="chip ${c}"${tip ? ` title="${esc(tip)}"` : ''}>${esc(t)}</span>`).join('');
   $('du-revert').disabled = !entry && !linked(duName) && (!DU[duName].ge || !!DU[duName].fo);
@@ -4720,7 +5095,7 @@ function duUnsavedCount() {
   let n = 0;
   new Set([...Object.keys(duFixes), ...Object.keys(duSaved)]).forEach(k => { if (JSON.stringify(duFixes[k]) !== JSON.stringify(duSaved[k])) n++; });
   if (WAO_SAVED) ['joins', 'together', 'apart'].forEach(k => { if (JSON.stringify(WAO[k]) !== JSON.stringify(WAO_SAVED[k])) n++; });
-  n += miniUnsaved() + compUnsaved() + dervUnsaved();
+  n += miniUnsaved() + compUnsaved() + dervUnsaved() + strkUnsaved();
   new Set([...REVIEWED, ...REVIEWED_SAVED]).forEach(k => { if (REVIEWED.has(k) !== REVIEWED_SAVED.has(k)) n++; });
   return n;
 }
@@ -5770,7 +6145,7 @@ function savePayload() {
   const ductus = {}, paths = {};
   Object.entries(duFixes).forEach(([k, v]) => { ((DU[k] && DU[k].kd === 'syllable') || (!GLYPH[k] && !DU[k]) ? paths : ductus)[k] = v; });
   return { ductus, paths, joins: WAO.joins, together: WAO.together, apart: WAO.apart, reviewed: [...REVIEWED],
-           miniatures: MINI.confirmed, notMiniatures: [...MINI.rejected], composites: COMP.confirmed, notComposites: [...COMP.rejected], derived: DERV.links, notDerived: [...DERV.rejected] };
+           miniatures: MINI.confirmed, notMiniatures: [...MINI.rejected], composites: COMP.confirmed, notComposites: [...COMP.rejected], derived: DERV.links, notDerived: [...DERV.rejected], strokes: STRK.doc };
 }
 function autoSave() {
   clearTimeout(AS.t);
@@ -5798,6 +6173,8 @@ async function duSave(status) {
       WAO_SAVED = JSON.parse(JSON.stringify({ joins: sent.joins, together: sent.together, apart: sent.apart }));
       REVIEWED_SAVED = new Set(sent.reviewed); MINI.savedC = JSON.stringify(sent.miniatures); MINI.savedR = new Set(sent.notMiniatures);
       COMP.savedC = JSON.stringify(sent.composites); COMP.savedR = new Set(sent.notComposites); DERV.saved = JSON.stringify(sent.derived); DERV.savedR = new Set(sent.notDerived);
+      STRK.saved = JSON.stringify(sent.strokes);
+      if (changed.length && (Object.keys(STRK.data).length || STRK.oddLv != null)) { STRK.stale = true; loadStrokeOdd(true); if (FTAB === 'strk') renderStrokes(); }
       // the server's entries, for letters (and their big glyphs) not changed since
       const same = k => [k, ...miniChain(k), ...compParts(k)].every(x => JSON.stringify(duFixes[x] || null) === JSON.stringify(sentFixes[x] || null));
       const upd = Object.keys(r.glyphs).concat(Object.keys(r.units)).filter(same);

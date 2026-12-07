@@ -134,6 +134,23 @@ selectors are never parts. The search only suggests
 bases drawn nearly the same size (within 1.2× each way); for a base redrawn more, use **Derived from…** (`notDerived`
 in the fixes file lists the ones turned down).
 
+The **Strokes** tab cuts every letter's pen path into pieces and groups the pieces by shape (where they are and how
+big left out, which way they go kept), so the script's kinds of stroke show: stems, arches, loops, hooks. Two settings,
+both yours: the **level**, where strokes are cut (pen strokes: only where the pen lifts; turn-backs: also where it goes
+back on itself; corners: also at sharp turns, the default; up / down: also where it turns from going up to down, the
+thesis's primitives), and **Alike**, how alike pieces must be to share a group (left: near-identical; right: broad
+kinds; it regroups at once). **keep size** keeps pieces of very different lengths apart. Each group shows its pieces
+laid on each other (the dot where the pen starts, the head where it ends), how many, and its letters with the piece
+marked (a click opens the letter). Name a group in its title (the name stays with it as Alike changes); **Split** parts
+it where its pieces are least alike (**Join back** undoes); **Merge…** then **Merge here** puts two together
+(**Unmerge**); **Select letters** selects its letters in the grid, so their hand settings can be set together in the
+letter panel. **Direction** lists the pieces that run the other way from most pieces shaped like them (at least 4 the
+other way, three times as many as run their way): worth a look, not always wrong; the grid's chip **Stroke direction
+differs** lists those letters (at the saved level), and the letter's chips say "stroke 2 runs the other way".
+**Letters** reads each letter as its groups in order (| where the pen lifts): A = #113 + #52 + #31, or by your names.
+**Print chart…** opens the groups as a chart to print. Saved with the fixes (`strokes`: the level, Alike, keep size, and
+per level the names, merges and splits, each kept by a piece of the group, "glyph:stroke:piece").
+
 The grid's **Scripts** chips show one script's glyphs (a glyph without a character of its own counts under the scripts
 whose characters the font's substitutions turn into it; Common: digits and punctuation; Internal: glyphs no character
 reaches); with All the grid is in sections by script, each one folding. Within each the letters come first in code order
@@ -366,7 +383,10 @@ its length, so the pen lifts where that is cheaper than going back), **Latin let
 Ball-and-stick, Continuous: A–Z, a–z, 0–9 and their accented forms written as children are taught, that order of
 strokes made guess #1 and marked "as taught" wherever the font's letter allows it; a letter it can't be matched to keeps
 the cost's order and is marked Worth a look, "not as taught", with its taught order drawn dashed in the workspace to
-trace over; Looks right takes it off the list), an Indic and a Latin preset (Latin: lifts
+trace over; Looks right takes it off the list; **Another font**: another project's font's letters as the model, each
+letter here with the same character, else the same glyph name, else an accented letter's base, written as it is written
+there, "as model", in any script; **checked letters only** (the default) takes only its letters marked Looks right or
+fixed by hand: an earlier version of the font, or a font you have checked, carries its ductus over), an Indic and a Latin preset (Latin: lifts
 readily, letters as taught in ball-and-stick), and "How it's calculated" in plain words. The glyph window shows each guess's
 cost and its three parts, and **Preview with the panel's settings** re-ranks the open glyph before
 anything is applied. **Apply** recomputes the font; a fix naming a guess ("#2") is first kept as

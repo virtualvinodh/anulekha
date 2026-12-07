@@ -88,31 +88,33 @@ TAUGHT = FIELDS                # the letter as taught (taught.teach): what it ma
 LINKED = ("base", "graphEdits", "graphProblems", "follows", "followFix", "followNote", "composedOf", "derivedFrom")
 
 
-def edited(base, fix, profile=INDIC, cp=None):
+def edited(base, fix, profile=INDIC, cp=None, name=None):
     """base (an analysis: strokeWidth, nodes, edges, candidates, searchFlags) with the fix's
     centreline edits applied and ranked again: a new dict with base (the original's BASE fields),
     graphEdits and graphProblems; base itself when the fix has no edits. Then, if the profile names a
-    model and the character (cp, else base's) has one, the letter as taught put first (taught.teach)."""
+    model and the character (cp, else base's) has one, the letter as taught put first (taught.teach; name: the
+    glyph's, for a font model, else base's)."""
     cp = base.get("cp") if cp is None else cp
+    name = base.get("glyph") if name is None else name
     ops = (fix or {}).get("graph")
     cut = not (fix or {}).get("splits")
     if not ops:
-        return teach(base, cp, profile, cut)
+        return teach(base, cp, profile, cut, name)
     w = base["strokeWidth"]
     nodes, edges, problems = edit(base["nodes"], base["edges"], ops, w)
     r = rank(as_graph(dict(nodes=nodes, edges=edges), w), None, profile=profile) if edges else None
     keep = {k: base[k] for k in BASE}
     if r is None:
         return teach(dict(base, base=keep, graphEdits=len(ops),
-                          graphProblems=problems + ["the edited centreline can't be written (edits not applied)"]), cp, profile, cut)
+                          graphProblems=problems + ["the edited centreline can't be written (edits not applied)"]), cp, profile, cut, name)
     flags = r["searchFlags"] + [f for f in base["searchFlags"] if f == "crossing merged"]
     out = {k: v for k, v in base.items() if k not in TAUGHT}        # (the cuts were the unedited lines')
     return teach(dict(out, nodes=r["nodes"], edges=r["edges"], candidates=r["candidates"], searchFlags=flags,
-                      base=keep, graphEdits=len(ops), graphProblems=problems), cp, profile, cut)
+                      base=keep, graphEdits=len(ops), graphProblems=problems), cp, profile, cut, name)
 
 
 def _entry(g, res, fix, profile):
-    res = edited(res, fix, profile, cp=(g["unicodes"] or [None])[0])
+    res = edited(res, fix, profile, cp=(g["unicodes"] or [None])[0], name=g["name"])
     chosen, strokes, flags = finalize(res, fix, profile=profile)
     out = dict(glyph=g["name"], cp=(g["unicodes"] or [None])[0], bounds=g["bounds"],
                strokeWidth=res["strokeWidth"], nodes=res["nodes"], edges=res["edges"],
