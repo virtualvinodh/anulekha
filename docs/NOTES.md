@@ -76,7 +76,7 @@ src/anulekha/
   vendor/harfbuzzjs/  HarfBuzz for Try it, the site kit and the demo (shipped with the package)
 demo/           demo page + build_demo.py (makes demo/out/demo.anulekha)
 docs/           DOCUMENTATION.md (full usage), NOTES.md (this), CORRECTIONS.md, CHANGES.md (behaviour changes: what, why, how, measured)
-scripts/        make_banner.py (the start page's banner: app/banner.anulekha + banner-OFL.txt)
+scripts/        make_banner.py (the start page's banner: app/banner.anulekha + banner-OFL.txt), make_ranking_demo.py (the How it works page's Finding the order data)
 banner/         the banner's internal project (Banner: the font cut down to the word, fixes, habits; OFL.txt)
 ```
 
@@ -710,6 +710,20 @@ font's ductus.json and fixes); `set_profile` refuses its own project and a font 
 reaches this one at its next Compute or refinalize (not live). Editor: `isFontModel`, `modelParts`, `modelName`, the
 Another font button with a project select and "checked letters only" (`HAB.projects` from GET /api/projects), "as
 model" on guesses.
+**Found ahead, and searchable** (2026-12-07; the owner: a search and a manual add in the three link tabs, "pre-do all
+combinations … don't recompute unless I override the trajectory"). Server: `Store.found(pid, fid, kind, wait)` (kind in
+`FINDERS` {miniatures, composites, derived}: versions, bump when a finder changes), `found_kept`, `_find`, keyed by
+`found_key` (sha1 of the centrelines as found: `base` or the entry, setAside too, plus the font file's mtime / size; cached
+by the parsed ductus.json's id), kept in build/F/KIND.json; miniatures with wait (~1 s), the others {busy} meanwhile; the
+miniature clouds (suggest / pair) worked out only for those queries. `refresh_derived`: proposals redone where the paths
+differ from nowPath / basePath. `keep_up(pid, fid, full, delay)`: one worker per font; Compute's end (full: the three,
+then strokes 0–3), apply_doc when entries changed (KEEP_DELAY 4 s after the last save: refresh_derived, the stroke levels
+already worked out; skipped while computing). Stroke inventories also in build/F/strokes-L.json ([paths_key,
+STROKES_VERSION]). Editor: `LQ`, `lqHit`, `lqHTML`, `lqWire` (re-render keeps focus and caret), `lqShow` (an added row:
+search = it, view All), ＋ Add a pair / composite (`pickGlyph` + `editParts`) / derived glyph (`pickGlyph` twice), each
+`duRecord(n, true)` + `unlinkOthers` (the tab's old Add a pair didn't unlink others); `matchRank(g, Q, SH)`; pickGlyph's
+search ranked by matchRank. Checked (scratch Noto Devanagari, browser): search in each tab, Esc, the three adds, saved,
+page Undo; no console errors.
 **Left out** (2026-12-07; the owner: "is there a way to remove glyphs from the tracing and analysis", then "do it"):
 fixes SECTION `leftOut` [glyph] (check_doc, sorted; History's versions count `leftOutDiffer`). build: `active(doc)` (links
 involving a glyph left out dropped, used by compute and refinalize_in), `linked_to(doc, names)`; compute: left-out glyphs
@@ -785,6 +799,17 @@ Hurried, lifting (Landing 0.25: only B2 comes apart, 13); Fluent and Hurried hav
 up at 85–90 % overlap, cancelled out (a cusp needs the pen to stop); then movements: f1 + six shapes); 2 Modelling (B1 with the six basic settings, `BASIC`, and each alone low / high, `LOHI`); 3 From font to
 handwriting (font form vs variant on B1, `secKinds`; where movements start, f41); 4 All settings (the cards, the three
 levels); 5 The mathematics (the old parts, open). The B's are in the playground too (row "A letter, three ways"); the Retrace loop card shows on B3.
+**Finding the order** (2026-12-07; the owner: Writing habits' "How it's calculated" moved "to its tab in How it works … how the
+ductus prediction works with the formula … and the parameters"): the tab `#order` (second), `secOrder`: the centreline, the
+cost (`#o-formula`, live), the terms, a live figure (shapes T, +, A, E, B; weight sliders as shares, writing direction ×2,
+Lift the pen, Indic / Latin presets; the 6 cheapest walks drawn with `ductusMarks`, each cost's parts as a bar), pieces of
+ink, the other habits. Its data (`<script id="rank-data">`, 35 KB) is every walk of each shape, from
+`scripts/make_ranking_demo.py`: `paths.search` with no keep limit under several weights × lift prices (which lifts are
+tried depends on them) × the 4 directions, unioned; per walk [path, extra travel, turning / (π · edges), lifts, turning°,
+{direction per writing direction}]; the cost = Σ w·part + lift · lifts (asserted against the search's). Checked: the
+page's three cheapest costs equal `rank`'s for every shape, never lifting and lifting readily. B has no lifted walks (no
+odd nodes: the search lifts only where strokes may start or end). Run the script again if the cost changes (paths.py).
+The editor's Writing habits now has only a link (`/motion#order`); the Handwriting panel no longer explains the Default.
 **The playground** (2026-12-02; the owner: "a play around where people can play with the parameters", shapes from a
 straight line to a T with a retrace, plus "your own shape drawn"): `app/playground.html` at `/playground` (server
 route; linked from the start page and the Handwriting panel's hands-io row), the library from `/lib/` or `../` (static).

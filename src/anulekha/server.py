@@ -19,14 +19,16 @@ GET …/fonts/F/glyphs; POST / GET / DELETE …/fonts/F/compute (start, progress
 GET /playground: simple shapes written with the hand's settings (app/playground.html); GET /motion: how the pen moves, explained with live examples (app/motion.html; both use /lib/pen-demo.js; the playground and the editor /lib/controls.js); GET /try?project=ID&font=ID: a sample page for a font (its package, written by the library); GET /teach?project=ID&font=ID[&text=…]: a copybook, one letter large in <anulekha-teach> (app/teach.html); GET …/fonts/F/ductus; POST …/fonts/F/fixes {ductus, paths, joins, together, apart}; POST …/profile;
 GET …/fonts/F/miniatures: glyphs whose centreline is another's, smaller (minis.find), with the links
 confirmed and turned down; GET …/fonts/F/composites: glyphs drawn as one piece but made of others (a consonant and
-its sign touching; composites.find, run in the background and kept in build/F/composites.json while ductus.json is
-the same: {busy} until then), with the links confirmed and turned down; POST …/fonts/F/graph {glyph, graph}: the glyph's centreline with those edits, ranked again (not saved):
+its sign touching; composites.find, run in the background and kept in build/F/composites.json while the centrelines
+as found are the same: {busy} until then), with the links confirmed and turned down (the three finders: Store.found;
+after a Compute they and the stroke inventory's levels are worked out at once, Store.keep_up); POST …/fonts/F/graph {glyph, graph}: the glyph's centreline with those edits, ranked again (not saved):
 {entry (compact, uncut), problems};
 GET …/fonts/F/history: the fixes file's kept versions; POST …/history/restore {name}: one of them back (as …/fixes);
 POST …/fonts/F/follow {glyphs, fixes, miniatures, composites, derived}: miniatures following their big glyphs, composites
 their parts and derived glyphs their base, with the page's unsaved fixes and links (not saved): {glyphs: compact, uncut};
 GET …/fonts/F/derived: glyphs found to be another with more written on, each with what it would be written as (derived.find
-and proposal, in the background, kept in build/F/derived.json until the next Compute; {busy} meanwhile); ?glyph=NAME: the
+and proposal, in the background, kept in build/F/derived.json while the centrelines are the same, the proposals redone
+after a save where a path changed; {busy} meanwhile); ?glyph=NAME: the
 glyphs whose shape lies in it, best first (derived.suggest); ?glyph=NAME&base=B: that pair's proposal now;
 POST …/fonts/F/preview; GET …/fonts/F/package (the .anulekha for pages); POST …/handwriting {handwriting} (old: the panel's settings before the font's own Defaults); POST …/defaults {defaults: {traced?, free?}}; POST …/hands {hands: [{name, settings}]}; GET / POST …/fonts/F/categories {categories: [...]} (the whole list);
 GET / POST /api/projects/P/texts, DELETE …/texts/NAME. The page is app/index.html.
@@ -110,15 +112,24 @@ def slug(s):
     return s or "untitled"
 
 
+FINDERS = {"miniatures": 1, "composites": 6, "derived": 2}    # what each finder is: bump when it changes (its results found again)
+STROKES_VERSION = 1                                            # (the same for the stroke inventory kept on disk)
+KEEP_DELAY = 4.0                                               # seconds without a save before the background work after one
+
+
 class Store:
     def __init__(self, root):
         self.root = os.path.abspath(root)
         os.makedirs(self.root, exist_ok=True)
         self.jobs = {}                       # (project, font) -> job dict
         self.lock = threading.Lock()
-        self._minis = {}                     # (project, font) -> ((ductus.json, mtime), miniatures found)
-        self._comps = {}                     # (project, font) -> the composites being looked for (a thread)
-        self._dervs = {}                     # (project, font) -> the derived glyphs being looked for (a thread)
+        self._minis = {}                     # (project, font) -> (found key, the centrelines as clouds): suggestions
+        self._found = {}                     # (project, font, kind) -> (key, found): miniatures, composites, derived
+        self._finding = {}                   # (project, font, kind) -> the search running (a thread) or failed
+        self._find_lock = threading.Lock()
+        self._keep = {}                      # (project, font) -> the background work kept up after Compute and saves
+        self._keep_lock = threading.Lock()
+        self._strokes, self._strk_lock = {}, threading.Lock()
         self._ductus = {}                    # (project, font) -> ((mtime, size), ductus.json parsed): follow previews
 
     # ---- projects
@@ -200,7 +211,7 @@ class Store:
         if os.path.exists(to): to += time.strftime("-%Y%m%d-%H%M%S")
         shutil.move(d, to)
         for k in [k for k in self.jobs if k[0] == pid]: self.jobs.pop(k, None)
-        for c in (self._minis, self._ductus, self._comps, self._dervs):
+        for c in (self._minis, self._ductus, self._found, self._finding, self._keep):
             for k in [k for k in c if k[0] == pid]: c.pop(k, None)
         return os.path.relpath(to, self.root)
 
@@ -536,6 +547,7 @@ class Store:
         g_upd = {n: e for n, e in upd.items() if "kind" not in e}
         u_upd = {n: e for n, e in upd.items() if "kind" in e}
         joins_changed = any(old[k] != doc[k] for k in ("joins", "together", "apart")) or set(old["paths"]) != set(doc["paths"])
+        if upd: self.keep_up(pid, fid, delay=KEEP_DELAY)       # paths changed: derived proposals, stroke levels (once saves stop)
         return dict(saved=len(doc["ductus"]) + len(doc["paths"]), changed=len(changed),
                     glyphs=compact(dict(glyphs=g_upd), lambda name, g: name, cut=False),
                     units=compact_units(dict(units=u_upd), lambda part: part["name"], cut=False),
@@ -665,7 +677,6 @@ class Store:
     def strokes(self, pid, fid, level, progress=None):
         """The font's stroke inventory at a level (strokes.inventory), kept while the pen paths are the same
         (paths_key). One at a time per level (a second caller waits for the first's)."""
-        if not hasattr(self, "_strokes"): self._strokes, self._strk_lock = {}, threading.Lock()
         with self._strk_lock:
             lock = self._strokes.setdefault(("lock", pid, fid, level), threading.Lock())
         pk = ("prog", pid, fid, level)                # how far it has got, whoever asked (strokes_job reports it)
@@ -681,14 +692,25 @@ class Store:
             d = self.ductus_read(pid, fid)
             key, hit = self.paths_key(pid, fid, d), self._strokes.get((pid, fid, level))
             if hit and hit[0] == key: return hit[1]
+            sp = os.path.join(self.bdir(pid, fid), f"strokes-{level}.json")       # (kept on disk too: a restart keeps it)
+            if os.path.exists(sp):
+                try:
+                    with open(sp, encoding="utf-8") as fh: got = json.load(fh)
+                    if got.get("key") == [key, STROKES_VERSION]:
+                        self._strokes[(pid, fid, level)] = (key, got["inventory"])
+                        return got["inventory"]
+                except (OSError, ValueError):
+                    pass
             out = stroke_inventory(d["glyphs"], level, tick)
             self._strokes[(pid, fid, level)] = (key, out)
+            with open(sp + ".tmp", "w", encoding="utf-8") as fh:
+                json.dump(dict(key=[key, STROKES_VERSION], inventory=out), fh, separators=(",", ":"))
+            os.replace(sp + ".tmp", sp)
             return out
 
     def strokes_job(self, pid, fid, level):
         """The inventory if it is ready, else {busy, done (0..1), what}: worked out in the background (the Strokes tab
         asks again until it is ready, showing how far it has got)."""
-        if not hasattr(self, "_strokes"): self._strokes, self._strk_lock = {}, threading.Lock()
         p = os.path.join(self.bdir(pid, fid), "ductus.json")
         if not os.path.exists(p): raise ValueError("pen paths are not computed yet")
         st = os.stat(p)
@@ -713,6 +735,151 @@ class Store:
         self._strokes[jk] = job
         job["thread"].start()
         return dict(busy=True, done=0.0, what=job["what"])
+
+    # ---- what is found from the centrelines (miniatures, composites, derived glyphs) and kept up in the background
+    def found_key(self, pid, fid, d):
+        """A fingerprint of the centrelines as found (an edited glyph's base; glyphs left out too, so leaving one out
+        or bringing it back finds nothing again) and of the font file, which the finders read: what they found holds
+        while it is the same, whatever a save rewrites in ductus.json (paths, links, reviews)."""
+        hit = self._found.get((pid, fid, "fp"))
+        if hit and hit[0] == id(d): return hit[1]
+        G = dict(d.get("setAside") or {}, **d["glyphs"])
+        lines = [(n, e.get("strokeWidth"), e.get("cp"), (e.get("base") or e).get("nodes"), (e.get("base") or e).get("edges"))
+                 for n, e in sorted(G.items())]
+        fp = self.fpath(pid, fid)
+        st = os.stat(fp) if os.path.exists(fp) else None
+        out = hashlib.sha1(json.dumps([lines, st and [st.st_mtime_ns, st.st_size]]).encode()).hexdigest()
+        self._found[(pid, fid, "fp")] = (id(d), out)
+        return out
+
+    def found(self, pid, fid, kind, wait=False):
+        """What the finder of kind (FINDERS) found in the font: kept in build/F/KIND.json while found_key is the same;
+        else looked for in a thread. -> the list, or None while it is being looked for (wait: until it is found)."""
+        d = self.ductus_read(pid, fid)
+        key, k = [self.found_key(pid, fid, d), FINDERS[kind]], (pid, fid, kind)
+        got = self.found_kept(pid, fid, kind, key)
+        if got is not None: return got
+        cp = os.path.join(self.bdir(pid, fid), kind + ".json")
+        with self._find_lock:
+            if (self._found.get(k) or (None,))[0] == key: return self._found[k][1]     # (found meanwhile)
+            job = self._finding.get(k)
+            if job and job["key"] == key and job.get("error"):
+                self._finding.pop(k, None)
+                raise ValueError(job["error"])
+            if not (job and job["key"] == key and job["thread"].is_alive()):
+                job = dict(key=key)
+                def run(job=job):
+                    try:
+                        found = self._find(pid, fid, kind, d)
+                        with open(cp + ".tmp", "w", encoding="utf-8") as fh: json.dump(dict(key=key, found=found), fh, separators=(",", ":"))
+                        os.replace(cp + ".tmp", cp)
+                        self._found[k] = (key, found)
+                    except Exception as e:
+                        job["error"] = f"{type(e).__name__}: {e}"
+                job["thread"] = threading.Thread(target=run, daemon=True)
+                self._finding[k] = job
+                job["thread"].start()
+        if not wait: return None
+        job["thread"].join()
+        if job.get("error"): raise ValueError(job["error"])
+        return self._found[k][1]
+
+    def found_kept(self, pid, fid, kind, key=None):
+        """What the finder found, if it is kept (in memory or in build/F/KIND.json) for these centrelines; else None."""
+        if key is None: key = [self.found_key(pid, fid, self.ductus_read(pid, fid)), FINDERS[kind]]
+        k = (pid, fid, kind)
+        mem = self._found.get(k)
+        if mem and mem[0] == key: return mem[1]
+        cp = os.path.join(self.bdir(pid, fid), kind + ".json")
+        if os.path.exists(cp):
+            try:
+                with open(cp, encoding="utf-8") as fh: got = json.load(fh)
+                if got.get("key") == key:
+                    self._found[k] = (key, got["found"])
+                    return got["found"]
+            except (OSError, ValueError):
+                pass
+        return None
+
+    def _find(self, pid, fid, kind, d):
+        G, bd = d["glyphs"], self.bdir(pid, fid)
+        if kind == "miniatures":
+            from . import minis
+            return minis.find(G)
+        if kind == "composites":
+            from . import composites
+            return composites.find(G, composites.ligatures(self.fpath(pid, fid)))
+        from .derived import find, proposal
+        gi, scripts = os.path.join(bd, "glyphinfo.json"), None
+        if os.path.exists(gi):
+            with open(gi, encoding="utf-8") as fh: scripts = json.load(fh).get("scripts")
+        prof = self.profile(pid)
+        return [self._proposed(G, f, prof, proposal) for f in find(G, scripts=scripts)]
+
+    @staticmethod
+    def _proposed(G, f, prof, proposal):
+        """A derived glyph found, with what linking it would write, from the paths as they are (nowPath, basePath: the
+        editor asks again for one whose paths have changed since)."""
+        f = {k: v for k, v in f.items() if k not in ("strokes", "same", "note", "nowPath", "basePath")}
+        return dict({k: v for k, v in proposal(G, f, prof).items() if k != "now"}, nowPath=G[f["glyph"]]["chosen"]["path"],
+                    basePath=G[f["base"]]["chosen"]["path"])
+
+    def refresh_derived(self, pid, fid):
+        """The derived glyphs found, their proposals worked out again where the glyph's or its base's path has changed
+        since (a save): so the Derived tab shows them at once. -> how many."""
+        k = (pid, fid, "derived")
+        if self.found_kept(pid, fid, "derived") is None: return 0     # (not found yet: nothing to bring up to date)
+        mem = self._found[k]
+        from .derived import proposal
+        d, prof, n = self.ductus_read(pid, fid), self.profile(pid), 0
+        G = d["glyphs"]
+        out = []
+        for f in mem[1]:
+            g, b = G.get(f["glyph"]), G.get(f["base"])
+            if g and b and (g["chosen"].get("path") != f.get("nowPath") or b["chosen"].get("path") != f.get("basePath")):
+                try: f = self._proposed(G, f, prof, proposal); n += 1
+                except Exception: pass
+            out.append(f)
+        if n and self._found.get(k) is mem:
+            self._found[k] = (mem[0], out)
+            cp = os.path.join(self.bdir(pid, fid), "derived.json")
+            with open(cp + ".tmp", "w", encoding="utf-8") as fh: json.dump(dict(key=mem[0], found=out), fh, separators=(",", ":"))
+            os.replace(cp + ".tmp", cp)
+        return n
+
+    def keep_up(self, pid, fid, full=False, delay=0.0):
+        """Work out in the background what the font's tabs show: after a Compute (full) the miniatures, composites and
+        derived glyphs (each kept while the centrelines are the same) and the stroke inventory at every level; after a
+        save, once the saves have stopped for delay seconds, the derived proposals and the stroke levels whose paths
+        changed. One worker per font; a request while it works runs it again after."""
+        k = (pid, fid)
+        with self._keep_lock:
+            st = self._keep.setdefault(k, dict(full=False, due=0.0, dirty=False, thread=None, error=None))
+            st["full"] = st["full"] or full
+            st["due"] = max(st["due"], time.time() + delay)
+            st["dirty"] = True
+            if st["thread"] and st["thread"].is_alive(): return
+            def run():
+                while True:
+                    while time.time() < st["due"]: time.sleep(0.25)
+                    with self._keep_lock:
+                        if not st["dirty"]:
+                            st["thread"] = None
+                            return
+                        full, st["full"], st["dirty"] = st["full"], False, False
+                    try:
+                        if any(j.get("running") for (p, f), j in self.jobs.items() if (p, f) == k): continue   # (Compute starts it again)
+                        if not os.path.exists(os.path.join(self.bdir(pid, fid), "ductus.json")): continue
+                        if full:
+                            for kind in FINDERS: self.found(pid, fid, kind, wait=True)
+                        self.refresh_derived(pid, fid)
+                        for lv in range(4):
+                            if full or (pid, fid, lv) in self._strokes: self.strokes(pid, fid, lv)
+                        st["error"] = None
+                    except Exception as e:
+                        st["error"] = f"{type(e).__name__}: {e}"
+            st["thread"] = threading.Thread(target=run, daemon=True)
+            st["thread"].start()
 
     def ductus_read(self, pid, fid):
         """The font's ductus.json, parsed, kept while the file is the same (read only: copy what you change)."""
@@ -1102,6 +1269,8 @@ class Store:
             finally:
                 job["running"] = False
                 job["seconds"] = round(time.time() - job["started"], 1)
+                if job["result"] and not job["result"].get("cancelled") and not job["error"]:
+                    self.keep_up(pid, fid, full=True)          # the tabs' searches and the stroke inventory, ready when opened
         threading.Thread(target=run, daemon=True).start()
         return job
 
@@ -1352,63 +1521,31 @@ def make_handler(store):
                         if name:
                             from .derived import suggest
                             return self.send_json(dict(suggest=suggest(store.ductus_read(pid, fid)["glyphs"], name)))
-                        p = os.path.join(bd, "ductus.json")
-                        if not os.path.exists(p): return self.send_json(dict(found=[], computed=False, **links))
-                        kp = os.path.join(bd, "cache.json") if os.path.exists(os.path.join(bd, "cache.json")) else p
-                        key = [os.path.getmtime(kp), os.path.getsize(kp), 1]          # (the last: what find is; bump when it changes)
-                        cp = os.path.join(bd, "derived.json")
-                        if os.path.exists(cp):
-                            with open(cp, encoding="utf-8") as fh: got = json.load(fh)
-                            if got.get("key") == key:
-                                # (kin: named as its base with more, aa from a: Confirm all takes only those)
-                                from .derived import kin
-                                G = store.ductus_read(pid, fid)["glyphs"]
-                                lo = set(doc["leftOut"])
-                                found = [dict(f, kin=kin(G, f["glyph"], f["base"])) for f in got["found"] if f["glyph"] not in lo and f["base"] not in lo]
-                                return self.send_json(dict(found=found, computed=True, **links))
-                        job = store._dervs.get((pid, fid))
-                        if not job or job["key"] != key:
-                            prof = store.profile(pid)
-                            def run():
-                                try:
-                                    from .derived import find, proposal
-                                    with open(p, encoding="utf-8") as fh: G = json.load(fh)["glyphs"]
-                                    gi, scripts = os.path.join(bd, "glyphinfo.json"), None
-                                    if os.path.exists(gi):
-                                        with open(gi, encoding="utf-8") as fh: scripts = json.load(fh).get("scripts")
-                                    found = []
-                                    for f in find(G, scripts=scripts):
-                                        found.append(dict({k: v for k, v in proposal(G, f, prof).items() if k != "now"}, nowPath=G[f["glyph"]]["chosen"]["path"],
-                                                          basePath=G[f["base"]]["chosen"]["path"]))
-                                    with open(cp + ".tmp", "w", encoding="utf-8") as fh: json.dump(dict(key=key, found=found), fh, separators=(",", ":"))
-                                    os.replace(cp + ".tmp", cp)
-                                except Exception as e:
-                                    store._dervs[(pid, fid)]["error"] = f"{type(e).__name__}: {e}"
-                            job = store._dervs[(pid, fid)] = dict(key=key, thread=threading.Thread(target=run, daemon=True))
-                            job["thread"].start()
-                        if job.get("error"): raise ValueError(job["error"])
-                        return self.send_json(dict(found=[], computed=True, busy=True, **links))
+                        if not os.path.exists(os.path.join(bd, "ductus.json")): return self.send_json(dict(found=[], computed=False, **links))
+                        got = store.found(pid, fid, "derived")      # (kept while the centrelines are the same; else a thread)
+                        if got is None: return self.send_json(dict(found=[], computed=True, busy=True, **links))
+                        # (kin: named as its base with more, aa from a: Confirm all takes only those)
+                        from .derived import kin
+                        G = store.ductus_read(pid, fid)["glyphs"]
+                        lo = set(doc["leftOut"])
+                        found = [dict(f, kin=kin(G, f["glyph"], f["base"])) for f in got if f["glyph"] not in lo and f["base"] not in lo]
+                        return self.send_json(dict(found=found, computed=True, **links))
                     if rest == ["miniatures"] and method == "GET":
-                        # found from the computed centrelines (kept while ductus.json is the same);
+                        # found from the centrelines as found (kept while they are the same: Store.found);
                         # ?glyph=NAME: the glyphs most like it and bigger; ?pair=SMALL>BIG: that pair measured
-                        p = os.path.join(bd, "ductus.json")
-                        if not os.path.exists(p): return self.send_json(dict(found=[], computed=False))
-                        key = (p, os.path.getmtime(p))
-                        if store._minis.get((pid, fid), (None,))[0] != key:
-                            from . import minis
-                            with open(p, encoding="utf-8") as fh:
-                                G = json.load(fh)["glyphs"]
-                            store._minis[(pid, fid)] = (key, minis.find(G), minis.clouds(G, strict=False))
-                        _, found, C = store._minis[(pid, fid)]
+                        if not os.path.exists(os.path.join(bd, "ductus.json")): return self.send_json(dict(found=[], computed=False))
                         q = parse_qs(urlparse(self.path).query)
-                        if "glyph" in q:
-                            from .minis import suggest
-                            return self.send_json(dict(suggest=suggest(C, q["glyph"][0])))
-                        if "pair" in q:
-                            from .minis import measure
+                        if "glyph" in q or "pair" in q:
+                            from . import minis
+                            fk = store.found_key(pid, fid, store.ductus_read(pid, fid))
+                            if store._minis.get((pid, fid), (None,))[0] != fk:
+                                store._minis[(pid, fid)] = (fk, minis.clouds(store.ductus_read(pid, fid)["glyphs"], strict=False))
+                            C = store._minis[(pid, fid)][1]
+                            if "glyph" in q: return self.send_json(dict(suggest=minis.suggest(C, q["glyph"][0])))
                             small, _, big = q["pair"][0].partition(">")
                             if small not in C or big not in C: raise ValueError("no centreline to compare for one of them")
-                            return self.send_json(dict(mini=small, base=big, **measure(C[big], C[small])))
+                            return self.send_json(dict(mini=small, base=big, **minis.measure(C[big], C[small])))
+                        found = store.found(pid, fid, "miniatures", wait=True)     # (a second or two)
                         doc = store.doc(pid, fid)                # (left out since: not offered)
                         found = [f for f in found if f["mini"] not in doc["leftOut"] and f["base"] not in doc["leftOut"]]
                         return self.send_json(dict(found=found, computed=True, confirmed=doc["miniatures"], rejected=doc["notMiniatures"]))
@@ -1429,36 +1566,13 @@ def make_handler(store):
                         return self.send_json(inv)
                     if rest == ["composites"] and method == "GET":
                         # looked for in the background (tens of seconds on a large font), kept beside ductus.json
-                        p = os.path.join(bd, "ductus.json")
                         doc = store.doc(pid, fid)
                         links = dict(confirmed=doc["composites"], rejected=doc["notComposites"])
-                        if not os.path.exists(p): return self.send_json(dict(found=[], computed=False, **links))
-                        # (from the centrelines as found: they change only when Compute analyses again, so keyed
-                        # by its cache, not by ductus.json, which every saved fix rewrites)
-                        kp = os.path.join(bd, "cache.json") if os.path.exists(os.path.join(bd, "cache.json")) else p
-                        key = [os.path.getmtime(kp), os.path.getsize(kp), 5]          # (the last: what find is; bump when it changes)
-                        cp = os.path.join(bd, "composites.json")
-                        if os.path.exists(cp):
-                            with open(cp, encoding="utf-8") as fh: got = json.load(fh)
-                            if got.get("key") == key:
-                                lo = set(doc["leftOut"])
-                                return self.send_json(dict(found=[f for f in got["found"] if f["glyph"] not in lo and not lo & set(f["parts"])], computed=True, **links))
-                        job = store._comps.get((pid, fid))
-                        if not job or job["key"] != key:
-                            fpath = store.fpath(pid, fid)
-                            def run(job=None):
-                                try:
-                                    from . import composites
-                                    with open(p, encoding="utf-8") as fh: G = json.load(fh)["glyphs"]
-                                    found = composites.find(G, composites.ligatures(fpath))
-                                    with open(cp + ".tmp", "w", encoding="utf-8") as fh: json.dump(dict(key=key, found=found), fh)
-                                    os.replace(cp + ".tmp", cp)
-                                except Exception as e:
-                                    store._comps[(pid, fid)]["error"] = f"{type(e).__name__}: {e}"
-                            job = store._comps[(pid, fid)] = dict(key=key, thread=threading.Thread(target=run, daemon=True))
-                            job["thread"].start()
-                        if job.get("error"): raise ValueError(job["error"])
-                        return self.send_json(dict(found=[], computed=True, busy=True, **links))
+                        if not os.path.exists(os.path.join(bd, "ductus.json")): return self.send_json(dict(found=[], computed=False, **links))
+                        got = store.found(pid, fid, "composites")   # (kept while the centrelines are the same; else a thread)
+                        if got is None: return self.send_json(dict(found=[], computed=True, busy=True, **links))
+                        lo = set(doc["leftOut"])
+                        return self.send_json(dict(found=[f for f in got if f["glyph"] not in lo and not lo & set(f["parts"])], computed=True, **links))
                     if rest == ["ductus"] and method == "GET":
                         p = os.path.join(bd, "ductus.json")
                         d = json.load(open(p, encoding="utf-8")) if os.path.exists(p) else {"glyphs": {}}

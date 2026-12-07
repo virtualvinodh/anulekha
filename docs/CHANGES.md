@@ -4,6 +4,44 @@ Changes to how Anulekha behaves: what changed, why, how, and what was measured. 
 Pages carry their own copy of the library (`writer.js`, `elements.js`), so a page gets a change only
 when it is rebuilt or its copy replaced.
 
+## 2026-12-07 · How the order is worked out: its own tab, with examples to try
+
+- **What**: Writing habits' "How it's calculated" is now a tab of the How it works page, **Finding the order**
+  (`/motion#order`; the panel links to it): the centreline, the cost and its terms, the pieces of ink, every writing
+  habit, and a live figure: T, +, A, E and B with every way of writing each, the six cheapest drawn and numbered, re-ranked
+  as the weights, the writing direction and Lift the pen change. Also: the Handwriting panel no longer says what the
+  Default is for; a little space between the Categories and Scripts rows.
+- **Why**: the owner: show how the prediction works, the formula and the parameters, on the How it works page.
+- **How**: the cost's parts depend only on the walk and the writing direction, so each walk's parts (found by the real
+  search, `scripts/make_ranking_demo.py`) are weighed again on the page: exact for any weights and lift price.
+- **Measured**: the page's three cheapest costs equal the search's for all five shapes, never lifting and lifting readily.
+
+## 2026-12-07 · The link tabs searchable, with ＋ Add; their searches ready after Compute
+
+- **What**: Miniatures, Composites and Derived each have a search box (a glyph name, a character, a code point or words
+  of its Unicode name, as the grid's search; a row shows when any glyph in it matches, the counts are of those rows;
+  Esc clears it) and a ＋ Add (＋ Add a pair, ＋ Add a composite: the glyph then its parts, ＋ Add a derived glyph: the
+  glyph then its base). Adding one already listed confirms it; an added one is shown at once (the search set to it),
+  saved, one Undo. After a Compute, the three searches and the stroke inventory at all four levels are worked out in the
+  background, so the tabs open ready; they are kept while the centrelines are the same, so a Compute that changes
+  nothing and saves (paths, links, reviews) redo none of it. A save that changes paths redoes, once saves stop for 4 s,
+  the derived proposals of the glyphs whose path or base's path changed, and the stroke levels.
+- **Why**: the owner: a search and a manual way of adding in the three tabs, and "pre-do all combinations … and don't
+  recompute unless I override the trajectory". Before, composites and derived were found when their tab was first
+  opened (tens of seconds), keyed by Compute's cache file, so any Compute found them again; miniatures were found
+  again after every save (keyed by ductus.json's time); the stroke inventory was kept only in memory.
+- **How**: server `Store.found(pid, fid, kind, wait)` for the three (`FINDERS` versions), keyed by `found_key`: a
+  fingerprint of the centrelines as found (an edited glyph's base, glyphs left out too) and the font file; kept in
+  build/F/KIND.json; `refresh_derived` (proposals redone where nowPath / basePath differ); `keep_up(pid, fid, full,
+  delay)`: one worker per font, after Compute (full) and after a save that changed entries (`KEEP_DELAY` 4 s); stroke
+  inventories kept in build/F/strokes-L.json by the paths' fingerprint. Editor: `LQ`, `lqHit`, `lqHTML`, `lqWire`,
+  `lqShow`; `matchRank(g, Q, SH)` takes a query; the glyph picker ranks as the grid's search (the exact name first: "A"
+  had been cut off behind 40 names holding "a").
+- **Measured** (scratch Noto Sans Devanagari Thin, 1,082 glyphs): after Compute all of it ready in about 2 minutes; the tabs then
+  answer in 0.01 s; a second Compute rewrote none of it; a saved change to a base's guess redid its 3 derived proposals
+  and the 4 stroke levels ~4 s later. The first visit after this change finds composites and derived once more (the key
+  is new).
+
 ## 2026-12-07 · R written as taught where its leg leaves the bowl; "Default Latin ductus"
 
 - **What**: with a Latin model on (Writing habits), R, Ŕ, Ř, Ŗ in Noto-style fonts are now written as taught (stem down;

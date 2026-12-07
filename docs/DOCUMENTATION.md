@@ -428,7 +428,7 @@ trace over; Looks right takes it off the list; **Another font**: another project
 letter here with the same character, else the same glyph name, else an accented letter's base, written as it is written
 there, "as model", in any script; **checked letters only** (the default) takes only its letters marked Looks right or
 fixed by hand: an earlier version of the font, or a font you have checked, carries its ductus over), an Indic and a Latin preset (Latin: lifts
-readily, the default Latin ductus ball-and-stick), and "How it's calculated" in plain words. The glyph window shows each guess's
+readily, the default Latin ductus ball-and-stick), and a link to "How the order is worked out" (the How it works page's Finding the order tab: the cost, every habit, and shapes to try them on). The glyph window shows each guess's
 cost and its three parts, and **Preview with the panel's settings** re-ranks the open glyph before
 anything is applied. **Apply** recomputes the font; a fix naming a guess ("#2") is first kept as
 the path it stands for.

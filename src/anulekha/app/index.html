@@ -141,6 +141,7 @@
   a.btn { color: var(--ink); text-decoration: none; }
   .cats { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
   .cats .lab { margin: 0 4px 0 0; }
+  #catbar .cats + .cats:not([hidden]) { margin-top: 14px; }
   .chip.cat.over { border-color: var(--ink); background: var(--hover); box-shadow: 0 0 0 2px var(--ink); }
   .chip.new { border-style: dashed; color: var(--dim); }
   .chip.new.over { border-color: var(--ink); border-style: solid; color: var(--ink); box-shadow: 0 0 0 2px var(--ink); }
@@ -361,6 +362,8 @@
   .mbtns .btn { padding: 4px 10px; font-size: 0.8rem; }
   .mbtns .btn[aria-pressed="true"] { background: var(--ink); color: var(--paper); border-color: var(--ink); }
   .mini-bar .btn.add { border-style: dashed; }
+  .mini-bar .lq { width: 15rem; max-width: 100%; font-size: 0.85rem; padding: 5px 9px; font-family: system-ui, -apple-system, sans-serif, var(--projfont, sans-serif); }
+  .mini-bar .lq:focus { outline: 2px solid var(--ink); outline-offset: -1px; }
   .mrow .hand { font-size: 0.7rem; color: var(--dim); border: 1px dashed var(--line); border-radius: 999px; padding: 0 7px; align-self: flex-start; }
   dialog#pick { border: 1px solid var(--line); border-radius: 14px; background: var(--card); color: var(--ink); padding: 16px 18px; width: min(640px, 92vw); max-height: 86vh; }
   dialog#pick::backdrop, dialog#embed::backdrop, dialog#hist::backdrop { background: var(--backdrop); }
@@ -1291,16 +1294,16 @@ function matches(g) { return matchRank(g) < 9; }
 // how well a glyph matches the search: 0 exact (its name, its character, a code point, its character's short name),
 // 1 a word of it starts so (a glyph name's start), 2 every word found in its names or scripts, 9 not at all.
 // Words match whole words ("ga" finds GA, not TIGALARI); a glyph name by its start, or anywhere from 3 letters
-function matchRank(g) {
-  if (!QUERY) return 0;
-  const raw = QUERY.trim(), q = raw.toLowerCase(), nm = g.name.toLowerCase(), cn = charName(g.name).toLowerCase();
+function matchRank(g, Q = QUERY, SH = QSHAPE) {
+  if (!Q) return 0;
+  const raw = Q.trim(), q = raw.toLowerCase(), nm = g.name.toLowerCase(), cn = charName(g.name).toLowerCase();
   if (!q) return 0;
   if (nm === q || cn === q || (raw && g.unicodes.some(cp => String.fromCodePoint(cp) === raw.replace(/^["“”']|["“”']$/g, '')))) return 0;
   // a code point: U+0B95, 0x0B95, 0B95 (hex, 4 to 6 digits, or with U+ / 0x any), or decimal (5 digits or more, or 3-4 with #)
   const hex = /^(?:u\+|0x)([0-9a-f]{1,6})$/i.exec(raw) || /^([0-9a-f]{4,6})$/i.exec(raw), dec = /^#?(\d{3,7})$/.exec(raw);
   if (hex && g.unicodes.includes(parseInt(hex[1], 16))) return 0;
   if (dec && (raw.startsWith('#') || dec[1].length >= 5) && g.unicodes.includes(parseInt(dec[1], 10))) return 0;
-  if (QSHAPE && QSHAPE.has(g.name)) return 0;
+  if (SH && SH.has(g.name)) return 0;
   if (nm.startsWith(q)) return 1;
   if (q.length >= 3 && !/\s/.test(q) && nm.includes(q)) return 2;
   // words: each a whole word of its characters' Unicode names, its scripts, or its glyph name's parts
@@ -1886,9 +1889,12 @@ function pickGlyph({ title, text, suggestFor, suggestDerived, suggest, suggestLa
       }).catch(e => { $('pick-sug').innerHTML = `<span class="note">${esc(e.message)}</span>`; });
     }
     $('pick-q').oninput = () => {
-      const q = $('pick-q').value.trim().toLowerCase();
+      const raw = $('pick-q').value.trim(), q = raw.toLowerCase();
       if (!q) { $('pick-res').innerHTML = ''; return; }
-      const hits = GLYPHS.filter(g => !skip.has(g.name) && !g.empty && (g.name.toLowerCase().includes(q) || chars(g).includes(q) || uplus(g).toLowerCase() === q)).slice(0, 40);
+      // as the grid's search ranks them (the exact name or character first), then any name holding it
+      const rank = g => { const r = matchRank(g, raw, null); return r < 9 ? r : g.name.toLowerCase().includes(q) || chars(g).includes(q) ? 5 : 9; };
+      const hits = GLYPHS.filter(g => !skip.has(g.name) && !g.empty).map((g, i) => [rank(g), i, g]).filter(x => x[0] < 9)
+        .sort((x, y) => x[0] - y[0] || x[1] - y[1]).slice(0, 40).map(x => x[2]);
       $('pick-res').innerHTML = hits.map(g => card(g.name)).join('') || '<span class="note">No glyph like that.</span>';
       wire($('pick-res'));
     };
@@ -2134,6 +2140,25 @@ function groupedRows(list, strong, row, tab, grouped, whole = list) {
   return (a.length ? `<div class="mgroup"><b>Strong (${na})</b>: ${STRONG_WHY[tab]}. Confirm all takes these.</div>` + a.map(row).join('') : '')
     + (b.length ? `<div class="mgroup"><b>Check each (${nb})</b>: only the shapes are alike; different letters can be too.</div>` + b.map(row).join('') : '');
 }
+// each link tab's search (a glyph name, character, code point or words of its Unicode name, as the grid's search): a row
+// shows when any glyph in it matches; the counts are of the rows that match
+const LQ = { mini: '', comp: '', derv: '' };
+const lqHit = (tab, names) => { const q = LQ[tab].trim(); return !q || names.some(n => GLYPH[n] && matchRank(GLYPH[n], q, null) < 9); };
+const lqHTML = tab => `<input type="search" class="lq" data-lq="${tab}" value="${esc(LQ[tab])}" placeholder="Search: name, character, U+…" aria-label="Search this list" title="A glyph name, a character, a code point, or words of its Unicode name: rows with any glyph that matches">`;
+function lqWire(box, tab, render) {
+  const inp = box.querySelector(`[data-lq="${tab}"]`);
+  if (!inp) return;
+  inp.oninput = () => {
+    LQ[tab] = inp.value;
+    const at = inp.selectionStart;
+    render();
+    const again = $(tab).querySelector(`[data-lq="${tab}"]`);
+    if (again) { again.focus(); try { again.setSelectionRange(at, at); } catch (e) { } }
+  };
+  inp.onkeydown = e => { if (e.key === 'Escape' && inp.value) { e.stopPropagation(); inp.value = ''; inp.oninput(); } };
+}
+// a row added by hand (＋ Add): shown at once, whatever the list and search were
+const lqShow = (tab, n, st) => { LQ[tab] = n; st.view = 'all'; };
 async function loadComps() {
   const v = view;
   clearTimeout(COMP.poll);
@@ -2321,7 +2346,7 @@ function renderDervs() {
   if (!view.computed) { box.innerHTML = '<div class="note">Compute the pen paths first: derived glyphs are found from them.</div>'; return; }
   if (DERV.busy) { box.innerHTML = '<div class="note">Looking for derived glyphs (a minute on a large font; once per Compute)…</div>'; return; }
   if (!DERV.loaded) { box.innerHTML = '<div class="note">Looking for derived glyphs…</div>'; return; }
-  const all = dervAll(), cnt = { todo: 0, yes: 0, no: 0 };
+  const all = dervAll().filter(f => lqHit('derv', [f.glyph, dervBase(f)])), cnt = { todo: 0, yes: 0, no: 0 };
   all.forEach(f => cnt[dervState(f.glyph)]++);
   const views = [['todo', 'To confirm', cnt.todo], ['yes', 'Derived ✓', cnt.yes], ['no', 'Not ✗', cnt.no], ['all', 'All', all.length]];
   const same = f => { const p = dervState(f.glyph) !== 'yes' && dervProp(f); return !!(p && p.same); };
@@ -2338,6 +2363,7 @@ function renderDervs() {
       ${DERV.view === 'yes' && cnt.yes ? `<button type="button" class="btn" id="derv-none" title="Back to To confirm, every one in this list: each is written by its own guess again (its own fix, if any, stays)">Unconfirm all ${cnt.yes}</button>` : ''}
       ${DERV.undo ? `<button type="button" class="btn" id="derv-undo" title="${esc(DERV.undo.what)}: back as it was">Undo</button>` : ''}
       ${nSame ? `<button type="button" class="btn" id="derv-same" aria-pressed="${!!DERV.hideSame}" title="Glyphs whose path would stay as it is (confirming them still makes them follow their base when it changes)">${DERV.hideSame ? 'Show' : 'Hide'} the ${nSame} written as now</button>` : ''}
+      ${lqHTML('derv')}<button type="button" class="btn add" id="derv-add" title="A derived glyph the search missed, or one to confirm: pick the glyph, then the glyph it is with less written (one already listed is confirmed)">＋ Add a derived glyph</button>
       <span class="note">Glyphs that are another glyph with more written on (aa from a), found from the shapes: each with its path now → what it would be, from its base. A confirmed one is written as its base is, then what is added where it joins, and follows its base when that changes.${DERV.err ? ' Could not look: ' + esc(DERV.err) : ''}</span></div>
     <div class="mini-list">${groupedRows(rows, strongDerv, f => {
       const st = dervState(f.glyph), b = dervBase(f), p = st === 'yes' ? null : dervProp(f);
@@ -2358,7 +2384,7 @@ function renderDervs() {
         ${f.hand || (p && p.same) ? `<div>${f.hand ? '<span class="hand">added by hand</span> ' : ''}${p && p.same ? '<span class="tag" title="Its path would draw as it does now">written as now</span>' : ''}</div>` : ''}
         <div class="mbtns"><button type="button" class="btn" data-a="yes" aria-pressed="${st === 'yes'}" title="Yes: written as ${esc(b)}, then what is added">✓ Derived</button><button type="button" class="btn" data-a="no" aria-pressed="${st === 'no'}" title="No: written by its own guess">✗ Not</button><button type="button" class="btn" data-a="other" title="Derived from another glyph: pick it">Other…</button></div>
       </div>`;
-    }, 'derv', grouped, list) || `<div class="note">${DERV.found.length ? 'Nothing in this list.' : 'No derived glyphs found in this font.'}</div>`}</div>
+    }, 'derv', grouped, list) || `<div class="note">${LQ.derv.trim() ? 'Nothing here matches the search.' : DERV.found.length ? 'Nothing in this list.' : 'No derived glyphs found in this font.'}</div>`}</div>
     ${list.length > rows.length ? `<div class="mini-bar"><button type="button" class="btn" id="derv-more">Show ${Math.min(60, list.length - rows.length)} more (${list.length - rows.length} not shown)</button></div>` : ''}`;
   box.querySelectorAll('.mini-bar .seg button').forEach(b => b.onclick = () => { DERV.view = b.dataset.v; DERV.limit = 60; renderDervs(); });
   const keep = what => { DERV.undo = linksNow(what); };
@@ -2367,6 +2393,16 @@ function renderDervs() {
   if ($('derv-undo')) $('derv-undo').onclick = () => { DERV.undo = null; pageUndo(); };
   if ($('derv-same')) $('derv-same').onclick = () => { DERV.hideSame = !DERV.hideSame; renderDervs(); };
   if ($('derv-more')) $('derv-more').onclick = () => { DERV.limit = (DERV.limit || 60) + 60; renderDervs(); };
+  $('derv-add').onclick = async () => {
+    const n = await pickGlyph({ title: 'Add a derived glyph: the glyph', text: 'The glyph that is another one with more written on (aa: a, then its sign).' });
+    if (!n) return;
+    const found = DERV.found.find(f => f.glyph === n), had = DERV.links[n] || (found && found.base);
+    const b = await pickGlyph({ title: `${n} is derived from…`, text: `The glyph it is, with less written: ${n} will be written as that one is, then what is added where it joins.${had ? ` Found: ${had}.` : ''}`, suggestDerived: n, exclude: [n] });
+    if (!b) return;
+    duRecord(n, true); unlinkOthers(n, 'derv'); DERV.rejected.delete(n); DERV.links[n] = b; refreshCard(n);
+    lqShow('derv', n, DERV); DERV.undo = null; DERV.limit = 60; renderDervs(); updateSaveAll();
+  };
+  lqWire(box, 'derv', renderDervs);
   box.querySelectorAll('.mrow').forEach(row => {
     const f = all.find(x => x.glyph === row.dataset.g);
     row.querySelectorAll('[data-a]').forEach(b => b.onclick = async () => {
@@ -2391,7 +2427,8 @@ function renderComps() {
   if (!COMP.loaded) { box.innerHTML = '<div class="note">Looking for composites…</div>'; return; }
   // composites linked by hand that the search did not find: listed too
   const known = new Set(COMP.found.map(f => f.glyph));
-  const all = COMP.found.concat(Object.keys(COMP.confirmed).filter(g => !known.has(g)).map(g => ({ glyph: g, parts: COMP.confirmed[g], hand: true, touching: true })));
+  const all = COMP.found.concat(Object.keys(COMP.confirmed).filter(g => !known.has(g)).map(g => ({ glyph: g, parts: COMP.confirmed[g], hand: true, touching: true })))
+    .filter(f => lqHit('comp', [f.glyph, ...compPartsOf(f).filter(p => p !== '*')]));
   const cnt = { todo: 0, yes: 0, no: 0 };
   all.forEach(f => cnt[compState(f.glyph)]++);
   const views = [['todo', 'To confirm', cnt.todo], ['yes', 'Composites ✓', cnt.yes], ['no', 'Not ✗', cnt.no], ['all', 'All', all.length]];
@@ -2404,6 +2441,7 @@ function renderComps() {
       ${COMP.view === 'todo' && take.length ? `<button type="button" class="btn" id="comp-all" title="Confirm the strong ones (${STRONG_WHY.comp}) not linked otherwise; the others one by one">✓ Confirm the ${take.length} strong</button>` : ''}
       ${COMP.view === 'yes' && cnt.yes ? `<button type="button" class="btn" id="comp-none" title="Back to To confirm, every one in this list: each is written as one again (its own fix, if any, stays)">Unconfirm all ${cnt.yes}</button>` : ''}
       ${COMP.undo ? `<button type="button" class="btn" id="comp-undo" title="${esc(COMP.undo.what)}: back as it was">Undo</button>` : ''}
+      ${lqHTML('comp')}<button type="button" class="btn add" id="comp-add" title="A composite the search missed, or one to confirm: pick the glyph, then its parts (one already listed is confirmed with them)">＋ Add a composite</button>
       <span class="note">Glyphs drawn as one piece but written as two or more of the font's glyphs (a consonant and its sign touching), found from the shapes. A confirmed composite is written part by part, each part as its own glyph is, the pen lifted in between; ⇄ changes the order.${COMP.err ? ' Could not look: ' + esc(COMP.err) : ''}</span></div>
     <div class="mini-list">${groupedRows(list, strongComp, f => {
       const st = compState(f.glyph), parts = compPartsOf(f), oth = elsewhere(f.glyph, 'comp'), lo = Math.min(...Object.values(f.scores || { x: 1 }));
@@ -2414,13 +2452,23 @@ function renderComps() {
         ${f.hand ? '<span class="hand">added by hand</span>' : ''}
         <div class="mbtns"><button type="button" class="btn" data-a="yes" aria-pressed="${st === 'yes'}" title="Yes: written as these, in this order">✓ Composite</button><button type="button" class="btn" data-a="no" aria-pressed="${st === 'no'}" title="No: written as one">✗ Not</button>${parts.length > 1 ? '<button type="button" class="btn" data-a="order" title="Another order: the last part first">⇄</button>' : ''}<button type="button" class="btn" data-lk="comp" title="Change a part, add or take one out, another order">Parts…</button></div>
       </div>`;
-    }, 'comp', grouped) || `<div class="note">${COMP.found.length ? 'Nothing in this list.' : 'No composites found in this font.'}</div>`}</div>`;
+    }, 'comp', grouped) || `<div class="note">${LQ.comp.trim() ? 'Nothing here matches the search.' : COMP.found.length ? 'Nothing in this list.' : 'No composites found in this font.'}</div>`}</div>`;
   box.querySelectorAll('.mini-bar .seg button').forEach(b => b.onclick = () => { COMP.view = b.dataset.v; renderComps(); });
   // Confirm all / Unconfirm all keep what was before for one Undo (the button, until the next change of the list)
   const keep = what => { COMP.undo = linksNow(what); };
   if ($('comp-all')) $('comp-all').onclick = () => { keep(`Confirm ${take.length}`); take.forEach(f => compSet(f, 'yes')); renderComps(); updateSaveAll(); };
   if ($('comp-none')) $('comp-none').onclick = () => { keep(`Unconfirm all ${cnt.yes}`); list.forEach(f => compSet(f, 'todo')); renderComps(); updateSaveAll(); };
   if ($('comp-undo')) $('comp-undo').onclick = () => { COMP.undo = null; pageUndo(); };
+  $('comp-add').onclick = async () => {
+    const n = await pickGlyph({ title: 'Add a composite: the glyph', text: 'The glyph drawn as one piece that is written as two or more of the font\'s glyphs.' });
+    if (!n) return;
+    const found = COMP.found.find(f => f.glyph === n);
+    const want = await editParts(n, COMP.confirmed[n] || COMP.order[n] || (found && found.parts) || []);
+    if (!want) return;
+    duRecord(n, true); unlinkOthers(n, 'comp'); COMP.rejected.delete(n); COMP.confirmed[n] = want; delete COMP.order[n]; refreshCard(n);
+    lqShow('comp', n, COMP); COMP.undo = null; renderComps(); updateSaveAll();
+  };
+  lqWire(box, 'comp', renderComps);
   box.querySelectorAll('.mrow').forEach(row => {
     const f = all.find(x => x.glyph === row.dataset.g);
     row.querySelectorAll('[data-a]').forEach(b => b.onclick = () => {
@@ -2906,7 +2954,8 @@ function renderMinis() {
     const k = miniKey(f);
     if (!(k in MINI.extra)) { MINI.extra[k] = null; api(`/${enc(view.pid)}/fonts/${enc(view.fid)}/miniatures?pair=${enc(k)}`).then(r => { MINI.extra[k] = r; if (FTAB === 'mini') renderMinis(); }).catch(() => { MINI.extra[k] = { d: 1, scale: [0, 0], same: false, close: false }; }); }
   });
-  const all = MINI.found.concat(extra.map(f => Object.assign({ hand: true, d: 1, scale: [0, 0], same: false, close: false }, MINI.extra[miniKey(f)] || {}, f)));
+  const all = MINI.found.concat(extra.map(f => Object.assign({ hand: true, d: 1, scale: [0, 0], same: false, close: false }, MINI.extra[miniKey(f)] || {}, f)))
+    .filter(f => lqHit('mini', [f.mini, f.base]));
   const cnt = { todo: 0, yes: 0, no: 0 };
   all.forEach(f => cnt[miniState(f)]++);
   const views = [['todo', 'To confirm', cnt.todo], ['yes', 'Miniatures ✓', cnt.yes], ['no', 'Not ✗', cnt.no], ['all', 'All', all.length]];
@@ -2918,7 +2967,7 @@ function renderMinis() {
       ${MINI.view === 'todo' && take.length ? `<button type="button" class="btn" id="mini-all" title="Confirm the strong ones (${STRONG_WHY.mini}) not linked otherwise; the others one by one">✓ Confirm the ${take.length} strong</button>` : ''}
       ${MINI.view === 'yes' && cnt.yes ? `<button type="button" class="btn" id="mini-none" title="Back to To confirm, every one in this list: each is written by its own guess again (its own fix, if any, stays)">Unconfirm all ${cnt.yes}</button>` : ''}
       ${MINI.undo ? `<button type="button" class="btn" id="mini-undo" title="${esc(MINI.undo.what)}: back as it was">Undo</button>` : ''}
-      <button type="button" class="btn add" id="mini-add" title="A pair the search missed: pick the smaller glyph, then the bigger">+ Add a pair</button>
+      ${lqHTML('mini')}<button type="button" class="btn add" id="mini-add" title="A pair the search missed, or one to confirm: pick the smaller glyph, then the bigger (a pair already listed is confirmed)">＋ Add a pair</button>
       <span class="note">Glyphs whose centreline is another's, smaller, found from the shapes. Confirm the real ones; a confirmed miniature will follow the bigger glyph's path.</span></div>
     <div class="mini-list">${groupedRows(list, strongMini, f => {
       const st = miniState(f), oth = elsewhere(f.mini, 'mini'), sc = !f.scale[0] ? '' : f.scale[0] === f.scale[1] || Math.abs(f.scale[0] - f.scale[1]) < 0.01 ? `×${f.scale[0].toFixed(2)}` : `×${f.scale[0].toFixed(2)} across, ×${f.scale[1].toFixed(2)} up`;
@@ -2929,7 +2978,7 @@ function renderMinis() {
         ${f.hand ? '<span class="hand">added by hand</span>' : ''}
         <div class="mbtns"><button type="button" class="btn" data-a="yes" aria-pressed="${st === 'yes'}" title="Yes: a miniature of it">✓ Miniature</button><button type="button" class="btn" data-a="no" aria-pressed="${st === 'no'}" title="No: only looks alike">✗ Not</button></div>
       </div>`;
-    }, 'mini', grouped) || `<div class="note">${MINI.found.length ? 'Nothing in this list.' : 'No miniatures found in this font.'}</div>`}</div>`;
+    }, 'mini', grouped) || `<div class="note">${LQ.mini.trim() ? 'Nothing here matches the search.' : MINI.found.length ? 'Nothing in this list.' : 'No miniatures found in this font.'}</div>`}</div>`;
   box.querySelectorAll('.mini-bar .seg button').forEach(b => b.onclick = () => { MINI.view = b.dataset.v; renderMinis(); });
   const keep = what => { MINI.undo = linksNow(what); };
   if ($('mini-all')) $('mini-all').onclick = () => { keep(`Confirm ${take.length}`); take.forEach(f => miniSet(f, 'yes')); renderMinis(); updateSaveAll(); };
@@ -2940,8 +2989,10 @@ function renderMinis() {
     if (!small) return;
     const big = await pickGlyph({ title: `${small} is a miniature of…`, text: 'The bigger glyph it is a smaller form of.', suggestFor: small, exclude: [small] });
     if (!big) return;
-    miniLink(small, big); MINI.view = 'yes'; renderMinis();
+    duRecord(small, true); unlinkOthers(small, 'mini'); miniLink(small, big); refreshCard(small);
+    lqShow('mini', small, MINI); MINI.undo = null; renderMinis();
   };
+  lqWire(box, 'mini', renderMinis);
   box.querySelectorAll('.mrow').forEach(row => {
     const f = all.find(x => miniKey(x) === row.dataset.k);
     row.querySelectorAll('[data-a]').forEach(b => b.onclick = () => { miniSet(f, miniState(f) === b.dataset.a ? 'todo' : b.dataset.a); MINI.undo = null; renderMinis(); updateSaveAll(); });
@@ -3164,21 +3215,7 @@ function renderHabits() {
       <button class="btn" id="h-preset-latin" title="The same, with the pen lifting readily (crossbars, arms, a stem after its bowl), and the default Latin ductus (ball-and-stick)">Latin preset</button>
     </div>
     <div class="note" id="hmsg"></div>
-    <details class="explain"><summary>How it's calculated</summary>
-      <p>The outline is thinned to its <b>centreline</b>: ends, junctions, and the edges between them. A pen path walks every edge at least once; where the
-        centreline branches, some edge has to be walked twice (a <b>retrace</b>) or the pen lifts.</p>
-      <p>Every way to walk it is scored (thesis, eq. 3.3):<br>
-        <b>cost = ${pct(w[0])}% × extra travel + ${pct(w[1])}% × turning + ${pct(w[2])}% × direction</b></p>
-      <p><b>Extra travel</b>: how much more the pen walks than there is ink (retraces count twice), 0 to 1.</p>
-      <p><b>Turning</b>: the turns at the junctions passed through, summed and divided by π × the number of edges: carrying straight on is cheap, doubling back costly.</p>
-      <p><b>Lines</b>: ${d.lines == null ? 'as thinning finds them' : `each line (between two nodes) refitted as a B-spline with as few control points as keep it within ${d.lines} stroke widths, straight where a straight line does; the ranking then sees the turns of the fitted lines, not the wobbles of thinning`}. One line at a time: the Line tool in the workspace.</p>
-      <p><b>Pen lifts</b>: ${d.lift == null ? 'never by choice: where the centreline branches the walk goes back over a line' : `each costs ${d.lift}, and the pen's way through the air counts a quarter of its length as extra travel; a lift is made where that is cheaper than going back over a line`}.</p>
-      <p><b>Default Latin ductus</b>: ${isFontModel(d.model) ? `${modelName(d.model)}: each letter with a letter of the same character there (else of the same glyph name; an accented one: its base letter's) gets that letter's pen strokes laid on it and followed along its centreline (cut where a stroke ends inside a line); that walk, or the guess that draws most like it, is #1, marked "as model". A letter none of its ways comes close to keeps the cost's order and is marked Worth a look` : d.model ? `on (${modelName(d.model)}): for A–Z, a–z, 0–9 and their accented forms, the strokes of that school model are laid on the letter and followed along its centreline (cut where a taught stroke ends inside a line); that walk, or the guess that draws most like it, is #1, marked "as taught". A letter none of its ways comes close to keeps the cost's order and is marked Worth a look` : 'off'}.</p>
-      <p><b>Direction</b>: half for where the path starts (the ${d.vertical === 'ttb' ? 'top' : 'bottom'}-${d.horizontal === 'ltr' ? 'left' : 'right'} corner is best),
-        half for the share of movement ${d.horizontal === 'ltr' ? 'leftward' : 'rightward'} or ${d.vertical === 'ttb' ? 'upward' : 'downward'}, against the writing direction.</p>
-      <p>The cheapest walks are the <b>guesses</b>, #1 the automatic choice. These settings are the project's, for every font; applying recomputes this one
-        (the cache keeps each setting's results). A fix that names a guess ("#2") is kept as the path it stands for.</p>
-    </details>`;
+    <p class="note explain"><a href="/motion#order" target="_blank" rel="noopener">How the order is worked out ↗</a>: the centreline, every way of walking it, the cost and each of these settings, with examples to try.</p>`;
   box.querySelectorAll('.seg').forEach(sg => sg.querySelectorAll('button').forEach(b => b.onclick = () => { HAB.draft[sg.dataset.k] = b.dataset.v; renderHabits(); }));
   box.querySelectorAll('input[data-w]').forEach(r => {
     r.oninput = () => {                // while dragging: just the percentages
@@ -3522,7 +3559,7 @@ function renderHand() {
     <div class="seg htabs" role="tablist" aria-label="Kind of hand"><button type="button" role="tab" data-free="0" aria-selected="${!free}" class="${free ? '' : 'on'}" title="Traced: the pen follows the font's own line; a hand of this kind changes only how fast it goes.">Traced</button><button type="button" role="tab" data-free="1" aria-selected="${free}" class="${free ? 'on' : ''}" title="Freehand: a model of a moving hand draws the letter itself; every setting applies and the shape follows (the grey in the preview is the font)">Freehand</button></div>
     <div class="note">${free ? 'The model draws the letter; its shape follows the settings.' : 'Traces the font; only the speed changes.'}</div>
     <div class="hpick"><span class="hlab">Editing</span><div class="hpresets"><button type="button" data-e="" class="${HAND.edit.name ? '' : 'on'}" title="This font's own ${free ? 'freehand' : 'traced'} Default: Try it, Teach and pages write in it unless they name another hand">Default</button>${mine.map(([hd, i]) => `<button type="button" data-u="${i}" class="mine${HAND.edit.name === hd.name ? ' on' : ''}" title="Your hand ${esc(hd.name)}: click to edit it">${esc(hd.name)}<span class="cx" data-act="rename" title="Rename">✎</span><span class="cx" data-act="delete" title="Delete">×</span></button>`).join('')}<button type="button" class="add" id="h-new" title="A hand of your own (${free ? 'freehand' : 'traced'}), starting as a copy of ${esc(editName())}">＋ New hand…</button></div></div>
-    <div class="note">${HAND.edit.name ? `Your hand ${esc(HAND.edit.name)}: a page writes in it when it names it (Put on a site › Hand).` : `This font's own Default: Try it, Teach and pages write in it unless they name another hand.`} Changes are kept at once.</div>
+    ${HAND.edit.name ? `<div class="note">Your hand ${esc(HAND.edit.name)}: a page writes in it when it names it (Put on a site › Hand). Changes are kept at once.</div>` : ''}
     ${presetsFor(free).filter(n => n !== 'Default').length ? `<div class="hpick"><span class="hlab">Start from</span><div class="hpresets">${presetsFor(free).filter(n => n !== 'Default').map(n => `<button type="button" data-p="${n}" title="${n}'s settings in place of these (the letters' own stay; Undo takes it back)">${n}</button>`).join('')}</div></div>` : ''}
     <div class="note" id="h-changed"></div>
     <div class="hands-io"><button class="linkbtn" id="h-export" title="Download this project's hands as a file" ${HAND.hands.length ? '' : 'disabled'}>Export hands</button><button class="linkbtn" id="h-import" title="Add hands from a file exported from Anulekha">Import…</button><input type="file" id="h-import-file" accept=".json,application/json" hidden><a class="linkbtn" href="/playground" target="_blank" rel="noopener" title="Simple shapes (a line, a circle, corners, retraces) written with any settings: see what each one does">Playground ↗</a><a class="linkbtn" href="/motion" target="_blank" rel="noopener" title="How the pen moves: the model, the six numbers of each movement, and what every setting does, with live examples">How it works ↗</a></div>
