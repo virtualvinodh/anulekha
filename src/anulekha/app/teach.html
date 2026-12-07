@@ -153,6 +153,9 @@
     const fontEl = document.createElement('anulekha-font');
     Object.entries({ name: 'teach', package: `/api/projects/${enc(pid)}/fonts/${enc(fid)}/package`, register: FAMILY, family: FAMILY,
                      harfbuzz: '/lib/harfbuzz/index.mjs', presets: '' }).forEach(([k, v]) => fontEl.setAttribute(k, v));
+    // the hand the editor's Handwriting panel edits last (its Default, or a hand of one's own)
+    try { const m = JSON.parse(localStorage.getItem(`anulekha.handEdit.${pid}`) || '{}');
+          if (m.kind) fontEl.setAttribute('hand', m.kind === 'free' ? m.freehand || 'Default freehand' : m.traced || 'Default'); } catch (e) { }
     document.body.prepend(fontEl);
     const load = src => new Promise((ok, no) => { const s = document.createElement('script'); s.src = src + '?v=' + Date.now(); s.onload = ok; s.onerror = no; document.head.appendChild(s); });
     try { await load('/lib/writer.js'); await load('/lib/elements.js'); }
@@ -204,7 +207,7 @@
     starsOnGrid();
     document.addEventListener('anulekha-practice', starsOnGrid);
 
-    // ---- the hand menu: Traced / Freehand, each with its Default first (the library's own, presets, the project's)
+    // ---- the hand menu: Traced / Freehand, each with its Default first (the font's own, else the library's; presets, the project's)
     const KEY = `anulekha-teach.${pid}/${fid}`;
     const mem = (() => { try { return JSON.parse(localStorage.getItem(KEY) || '{}'); } catch (e) { return {}; } })();
     const remember = () => { try { localStorage.setItem(KEY, JSON.stringify(mem)); } catch (e) { } };

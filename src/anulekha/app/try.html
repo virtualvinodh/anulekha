@@ -64,7 +64,7 @@
       <select id="texts" title="A text of this project (the editor's Written as one › Texts)"><option value="">Project texts…</option></select>
       <button class="btn" id="reload" type="button" title="Build the package again (after saving fixes or hands in the editor)">Reload font</button>
     </div>
-    <p class="note">The font as Export package would make it: the saved pen paths and fixes, and the project's hands (the hand menu: Traced and Freehand, each with the library's Default). Save in the editor, then Reload font.
+    <p class="note">The font as Export package would make it: the saved pen paths and fixes, and the project's hands (the hand menu: Traced and Freehand, each with the font's own Default, as the editor's Handwriting panel sets it; it opens in the hand the panel edits). Change them in the editor, then Reload font.
       <b>Write</b> (W) writes your text; <b>✎</b> (E), then a click on any syllable or letter, shows just that one large, numbered stroke by stroke.</p>
 
     <anulekha-text id="sample" pen write="#output" exclude="textarea, h2, .note" unit=".grid div, .out" pen-exclude="h2">
@@ -113,6 +113,9 @@
     const fontEl = document.createElement('anulekha-font');
     Object.entries({ name: 'try', package: `/api/projects/${enc(pid)}/fonts/${enc(fid)}/package`, register: FAMILY, family: FAMILY,
                      harfbuzz: '/lib/harfbuzz/index.mjs', presets: '' }).forEach(([k, v]) => fontEl.setAttribute(k, v));
+    // the hand the editor's Handwriting panel edits last (its Default, or a hand of one's own)
+    try { const m = JSON.parse(localStorage.getItem(`anulekha.handEdit.${pid}`) || '{}');
+          if (m.kind) fontEl.setAttribute('hand', m.kind === 'free' ? m.freehand || 'Default freehand' : m.traced || 'Default'); } catch (e) { }
     document.body.prepend(fontEl);
     // the library (served fresh by the editor's server), after the element exists
     const load = src => new Promise((ok, no) => { const s = document.createElement('script'); s.src = src + '?v=' + Date.now(); s.onload = ok; s.onerror = no; document.head.appendChild(s); });

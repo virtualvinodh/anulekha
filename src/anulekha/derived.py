@@ -131,12 +131,13 @@ class _G:
         return best
 
 
-def follow(G, S, w, used=None, again=0.5, reach=None, first=False):
+def follow(G, S, w, used=None, again=0.5, reach=None, first=False, tail=True):
     """The glyph's lines along the stroke S (points, every w/4): a list of refs, or None. used: lines written by
     the strokes before (going over one again costs again·w: a retrace, only where the stroke does; a model
     that means to go back over a line, taught.py, makes it cheap). reach: how near S[0] a node must be to start
     there (END·w); first: where a line ends along S, the first pass near its end, not the nearest (a stroke that
-    passes a node twice, out along B's middle bar and back)."""
+    passes a node twice, out along B's middle bar and back). tail False: a stroke whose rest is shorter than half
+    the line it came along doesn't turn back down that line (the last bit of a model laid a little past the end)."""
     used = set() if used is None else used
     if len(S) < 2 or np.hypot(*(S[-1] - S[0])) < 0.5 * w and len(S) < 8:
         # a dot or a speck: the line nearest it
@@ -180,6 +181,9 @@ def follow(G, S, w, used=None, again=0.5, reach=None, first=False):
         if best is None or best[0] > 1.5 * w:
             return None
         score, ref, k2 = best
+        if not tail and path and ref[:-1] == path[-1][:-1] and ref != path[-1]:
+            Pb = G.line(path[-1])
+            if rem < 0.5 * float(np.sum(np.hypot(*np.diff(Pb, axis=0).T))): break
         path.append(ref); mine.add(ref[:-1])
         node = G.ends(ref)[1]
         i = max(k2, min(len(S) - 1, i + 1))

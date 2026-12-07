@@ -28,9 +28,10 @@ their parts and derived glyphs their base, with the page's unsaved fixes and lin
 GET …/fonts/F/derived: glyphs found to be another with more written on, each with what it would be written as (derived.find
 and proposal, in the background, kept in build/F/derived.json until the next Compute; {busy} meanwhile); ?glyph=NAME: the
 glyphs whose shape lies in it, best first (derived.suggest); ?glyph=NAME&base=B: that pair's proposal now;
-POST …/fonts/F/preview; GET …/fonts/F/package (the .anulekha for pages); POST …/handwriting {handwriting}; POST …/hands {hands: [{name, settings}]}; GET / POST …/fonts/F/categories {categories: [...]} (the whole list);
+POST …/fonts/F/preview; GET …/fonts/F/package (the .anulekha for pages); POST …/handwriting {handwriting} (old: the panel's settings before the font's own Defaults); POST …/defaults {defaults: {traced?, free?}}; POST …/hands {hands: [{name, settings}]}; GET / POST …/fonts/F/categories {categories: [...]} (the whole list);
 GET / POST /api/projects/P/texts, DELETE …/texts/NAME. The page is app/index.html.
 """
+import hashlib
 import http.server
 import io
 import json
@@ -223,7 +224,7 @@ class Store:
             raise ValueError("lines: a tolerance from 0.02 to 1 stroke widths, or none (as found)")
         model = p.get("model")
         if model not in (None, "ball", "continuous") and not (isinstance(model, str) and re.fullmatch(r"font:[^/:]+/[^/:]+(:all)?", model)):
-            raise ValueError("letters as taught: ball (ball-and-stick), continuous (continuous print), font:PROJECT/FONT[:all] or none")
+            raise ValueError("default Latin ductus: ball (ball-and-stick), continuous (continuous print), font:PROJECT/FONT[:all] or none")
         return Profile(weights=w, horizontal=p.get("horizontal", "ltr"), vertical=p.get("vertical", "ttb"),
                        top_n=top_n, close=float(close), step_budget=budget, lift=None if lift is None else float(lift),
                        model=model, lines=None if lines is None else float(lines))
@@ -341,10 +342,41 @@ class Store:
         self.save_meta(pid, m)
         return out
 
+    # the font's own Default hands (2026-12-07, the owner: "the changes I make override the default values"): what the
+    # Handwriting panel edits when it edits Default, one per kind, {"traced": {...}, "free": {...}}, the settings that
+    # differ from the library's; packages carry them as the hands "Default" and "Default freehand" (package.own_hands),
+    # so Try it, Teach, the site kit and pages write in them. A project from before has its panel's settings (the old
+    # "handwriting", which nothing published) taken as both, each its own kind's keys
+    def defaults(self, pid):
+        m = self.meta(pid)
+        if isinstance(m.get("defaults"), dict):
+            d = m["defaults"]
+            return dict(traced=dict(d.get("traced") or {}), free=dict(d.get("free") or {}))
+        from .package import split_defaults
+        return split_defaults(m.get("handwriting") or {})
+
+    def set_defaults(self, pid, d):
+        if not isinstance(d, dict) or set(d) - {"traced", "free"}: raise ValueError("defaults: {traced, free}")
+        from .package import FONT_FORM
+        out = self.defaults(pid)
+        for kind, st in d.items():
+            st = self.check_handwriting({k: v for k, v in (st or {}).items() if k != "free"})
+            if kind == "traced":
+                st = {k: v for k, v in st.items() if k in FONT_FORM or k == "letters"}
+                if "letters" in st:
+                    L = {n: {k: v for k, v in o.items() if k in FONT_FORM} for n, o in st["letters"].items()}
+                    L = {n: o for n, o in L.items() if o}
+                    if L: st["letters"] = L
+                    else: del st["letters"]
+            out[kind] = st
+        m = self.meta(pid)
+        m["defaults"] = out
+        self.save_meta(pid, m)
+        return out
+
     # saved hands: named handwriting settings of the project ({"name", "settings"}). Two kinds: font
     # form (it traces the font; the writer applies only its speed, pen lifts, pauses and cuts) and hand
-    # variants (settings with free: true; every setting, the model draws the letters). The timing rule
-    # (keep the start times) is the workbench's, not a hand's
+    # variants (settings with free: true; every setting, the model draws the letters)
     def set_hands(self, pid, hands, default_hand=None):
         """The saved hands, and which one (by name, or None) is a page's Default (packages); the
         Handwriting panel's own settings are the workbench and are never published."""
@@ -356,7 +388,8 @@ class Store:
             name = name.strip()[:60]
             if name.casefold() in seen: raise ValueError(f"two hands named {name!r}")
             seen.add(name.casefold())
-            st = self.check_handwriting({k: v for k, v in (hd.get("settings") or {}).items() if k != "response"})
+            if name.casefold() in ("default", "default freehand"): raise ValueError(f"{name!r} is the font's own Default: pick another name")
+            st = self.check_handwriting(hd.get("settings") or {})
             if not st.get("free"): st.pop("free", None)
             out.append(dict(name=name, settings=st))
         if default_hand is not None:
@@ -620,15 +653,66 @@ class Store:
     def fixes(self, pid, fid):
         return self.doc(pid, fid)["ductus"]
 
-    def strokes(self, pid, fid, level):
-        """The font's stroke inventory at a level (strokes.inventory), kept while ductus.json is the same."""
-        d = self.ductus_read(pid, fid)
-        if not hasattr(self, "_strokes"): self._strokes = {}
-        key, hit = id(d), self._strokes.get((pid, fid, level))
-        if hit and hit[0] == key: return hit[1]
-        out = stroke_inventory(d["glyphs"], level)
-        self._strokes[(pid, fid, level)] = (key, out)
-        return out
+    def paths_key(self, pid, fid, d):
+        """A fingerprint of the letters' pen paths as drawn (what the stroke inventory is cut from), so a save that
+        changes no path (a review, a link, the Strokes tab's own level) keeps the inventory: ~0.02 s on 1,500 glyphs."""
+        hit = self._strokes.get(("fp", pid, fid))
+        if hit and hit[0] == id(d): return hit[1]
+        fp = hashlib.sha1(json.dumps([(n, e.get("strokeWidth"), e.get("strokes")) for n, e in d["glyphs"].items()]).encode()).hexdigest()
+        self._strokes[("fp", pid, fid)] = (id(d), fp)
+        return fp
+
+    def strokes(self, pid, fid, level, progress=None):
+        """The font's stroke inventory at a level (strokes.inventory), kept while the pen paths are the same
+        (paths_key). One at a time per level (a second caller waits for the first's)."""
+        if not hasattr(self, "_strokes"): self._strokes, self._strk_lock = {}, threading.Lock()
+        with self._strk_lock:
+            lock = self._strokes.setdefault(("lock", pid, fid, level), threading.Lock())
+        pk = ("prog", pid, fid, level)                # how far it has got, whoever asked (strokes_job reports it)
+        def tick(f, what):
+            self._strokes[pk] = (f, what)
+            if progress: progress(f, what)
+        if progress and pk in self._strokes: progress(*self._strokes[pk])
+        with lock:
+            p = os.path.join(self.bdir(pid, fid), "ductus.json")
+            st = os.stat(p) if os.path.exists(p) else None
+            if not st or (self._ductus.get((pid, fid)) or (None,))[0] != (st.st_mtime_ns, st.st_size):
+                tick(0.0, "Reading the pen paths")     # (only when it has to be read: no flash back to 0 for a result kept)
+            d = self.ductus_read(pid, fid)
+            key, hit = self.paths_key(pid, fid, d), self._strokes.get((pid, fid, level))
+            if hit and hit[0] == key: return hit[1]
+            out = stroke_inventory(d["glyphs"], level, tick)
+            self._strokes[(pid, fid, level)] = (key, out)
+            return out
+
+    def strokes_job(self, pid, fid, level):
+        """The inventory if it is ready, else {busy, done (0..1), what}: worked out in the background (the Strokes tab
+        asks again until it is ready, showing how far it has got)."""
+        if not hasattr(self, "_strokes"): self._strokes, self._strk_lock = {}, threading.Lock()
+        p = os.path.join(self.bdir(pid, fid), "ductus.json")
+        if not os.path.exists(p): raise ValueError("pen paths are not computed yet")
+        st = os.stat(p)
+        dk, d = self._ductus.get((pid, fid)) or (None, None)
+        hit = self._strokes.get((pid, fid, level))
+        if d is not None and dk == (st.st_mtime_ns, st.st_size) and hit and hit[0] == self.paths_key(pid, fid, d): return hit[1]
+        jk = ("job", pid, fid, level)
+        job = self._strokes.get(jk)
+        if job and job["thread"].is_alive():
+            f, what = self._strokes.get(("prog", pid, fid, level), (job["done"], job["what"]))
+            return dict(busy=True, done=round(f, 3), what=what)
+        if job and job.get("error") and job.get("stat") == (st.st_mtime_ns, st.st_size):
+            self._strokes.pop(jk, None)
+            raise ValueError(job["error"])
+        if job and not job.get("error") and job.get("stat") == (st.st_mtime_ns, st.st_size): return job["out"]
+        job = dict(done=0.0, what="Starting", stat=(st.st_mtime_ns, st.st_size))
+        def tick(f, what): job["done"], job["what"] = f, what
+        def run():
+            try: job["out"] = self.strokes(pid, fid, level, tick)
+            except Exception as e: job["error"] = f"{type(e).__name__}: {e}"
+        job["thread"] = threading.Thread(target=run, daemon=True)
+        self._strokes[jk] = job
+        job["thread"].start()
+        return dict(busy=True, done=0.0, what=job["what"])
 
     def ductus_read(self, pid, fid):
         """The font's ductus.json, parsed, kept while the file is the same (read only: copy what you change)."""
@@ -1108,7 +1192,7 @@ def make_handler(store):
                     return self.send_json({"name": store.rename(pid, json.loads(self.body() or b"{}").get("name"))})
                 if len(parts) == 1 and method == "GET":
                     m = store.meta(pid)
-                    return self.send_json(dict(id=pid, name=m.get("name", pid), profile=m.get("profile"), profileFrom=m.get("profileFrom"), handwriting=m.get("handwriting", {}), hands=m.get("hands", []), defaultHand=m.get("defaultHand"),
+                    return self.send_json(dict(id=pid, name=m.get("name", pid), profile=m.get("profile"), profileFrom=m.get("profileFrom"), handwriting=m.get("handwriting", {}), defaults=store.defaults(pid), hands=m.get("hands", []), defaultHand=m.get("defaultHand"),
                                                fonts=[store.font_info(pid, f) for f in m.get("fonts", [])]))
                 if parts[1:] == ["teaser"] and method == "GET":
                     t = store.teaser(pid)
@@ -1126,6 +1210,8 @@ def make_handler(store):
                     req = json.loads(self.body() or b"{}")
                     hands = store.set_hands(pid, req.get("hands"), req.get("defaultHand"))
                     return self.send_json(dict(hands=hands, defaultHand=store.meta(pid).get("defaultHand")))
+                if parts[1:] == ["defaults"] and method == "POST":
+                    return self.send_json(dict(defaults=store.set_defaults(pid, json.loads(self.body() or b"{}").get("defaults"))))
                 if parts[1:] == ["handwriting"] and method == "POST":
                     return self.send_json(dict(handwriting=store.set_handwriting(pid, json.loads(self.body() or b"{}").get("handwriting"))))
                 if parts[1:] == ["profile"] and method == "POST":
@@ -1331,6 +1417,8 @@ def make_handler(store):
                         q = parse_qs(urlparse(self.path).query)
                         lv = int((q.get("level") or ["2"])[0])
                         if not 0 <= lv <= 3: raise ValueError("level: 0 to 3")
+                        if not q.get("odd"):        # the whole inventory: in the background, how far it has got meanwhile
+                            return self.send_json(store.strokes_job(pid, fid, lv))
                         inv = store.strokes(pid, fid, lv)
                         if q.get("odd"):            # only the direction check: {glyph: [[stroke, piece, other, same]]}
                             odd = {}

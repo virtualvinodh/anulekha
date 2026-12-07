@@ -129,10 +129,12 @@ def shape(Q):
     return X / r
 
 
-def pieces(glyphs, level):
-    """Every piece of every glyph with a pen path: [{g, s (pen stroke), k (piece in it), pts, len, v (shape) or dot}]."""
+def pieces(glyphs, level, progress=None):
+    """Every piece of every glyph with a pen path: [{g, s (pen stroke), k (piece in it), pts, len, v (shape) or dot}].
+    progress(done, total): now and then, by glyphs."""
     out = []
-    for name, e in glyphs.items():
+    for gi, (name, e) in enumerate(glyphs.items()):
+        if progress and gi % 25 == 0: progress(gi, len(glyphs))
         w = e.get("strokeWidth") or 1
         for si, (P, ud) in enumerate(_strokes_of(e)):
             L = float(np.hypot(*np.diff(P, axis=0).T).sum()) if len(P) > 1 else 0.0
@@ -154,8 +156,11 @@ def inventory(glyphs, level, progress=None):
     length / stroke width, why it starts there: 0 a pen stroke's start, 1 a turn-back, 2 a corner, 3 up / down]],
     reps: [the piece standing for each micro-group], weight: [pieces in each], tree: [[a, b,
     distance]] (scipy's linkage over the micro-groups: a and b index micro-groups < n, merges n + i), odd: {piece index:
-    [pieces like it running the other way, running its way]}, dots: [piece indices], micro}."""
-    ps = pieces(glyphs, level)
+    [pieces like it running the other way, running its way]}, dots: [piece indices], micro}.
+    progress(share 0..1, what): as it goes (the Strokes tab's bar)."""
+    say = progress or (lambda f, what: None)
+    ps = pieces(glyphs, level, lambda i, n: say(0.6 * i / max(n, 1), f"Cutting the pen paths into pieces: {i:,} of {n:,} letters"))
+    say(0.6, f"Grouping {len(ps):,} pieces by shape")
     shapes = [i for i, p in enumerate(ps) if p["v"] is not None]
     dots = [i for i, p in enumerate(ps) if p["v"] is None]
     V = np.array([ps[i]["v"].ravel() for i in shapes]) if shapes else np.zeros((0, 2 * K))
@@ -167,6 +172,7 @@ def inventory(glyphs, level, progress=None):
         rep_of = np.full(len(V), -1)
         reps = []
         for i in range(len(V)):
+            if i % 500 == 0: say(0.6 + 0.15 * i / max(len(V), 1), f"Grouping {len(ps):,} pieces by shape")
             if rep_of[i] >= 0: continue
             near = tree.query_ball_point(V[i], micro * scale)
             r = len(reps); reps.append(i)
@@ -176,9 +182,11 @@ def inventory(glyphs, level, progress=None):
         micro *= 1.3
     weight = np.bincount(rep_of, minlength=len(reps)) if len(V) else np.zeros(0, int)
     R = V[reps] if reps else np.zeros((0, 2 * K))
+    say(0.75, f"Comparing {len(reps):,} kinds of piece with each other")
     Z = linkage(pdist(R) / scale, method="average").tolist() if len(R) > 1 else []
     # the direction check: pieces like it running its way and the other way (counted over the micro-groups)
     odd = {}
+    say(0.92, "Checking which way each piece runs")
     if len(R):
         rt = cKDTree(R)
         rev = np.array([ps[shapes[i]]["v"][::-1].ravel() for i in reps])

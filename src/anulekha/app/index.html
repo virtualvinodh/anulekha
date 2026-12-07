@@ -92,6 +92,9 @@
   [hidden] { display: none !important; }
   #progress .bar { flex: 1; height: 8px; border-radius: 4px; background: var(--line); overflow: hidden; min-width: 120px; }
   #progress .bar i { display: block; height: 100%; background: var(--accent); width: 0; transition: width 0.3s; }
+  .strk-prog { display: flex; flex-direction: column; gap: 8px; max-width: 520px; margin: 28px auto; }
+  .strk-prog .bar { height: 8px; border-radius: 4px; background: var(--line); overflow: hidden; }
+  .strk-prog .bar i { display: block; height: 100%; background: var(--accent); width: 0; transition: width 0.2s; }
   #grid .gsec { grid-column: 1 / -1; display: flex; align-items: baseline; gap: 8px; margin: 10px 0 0; padding: 4px 2px; border-bottom: 1px solid var(--line);
     background: none; border-top: none; border-left: none; border-right: none; font: inherit; color: var(--ink); cursor: pointer; text-align: left; }
   #grid .gsec:first-child { margin-top: 0; }
@@ -240,6 +243,10 @@
   .hpresets button .cx { margin-left: 6px; opacity: 0.6; }
   .hpresets button .cx:hover { opacity: 1; }
   .hpresets button .cx.star { margin: 0 4px 0 0; }
+  .hpick { display: flex; gap: 8px; align-items: baseline; margin-top: 6px; }
+  .hpick .hlab { font-size: 0.74rem; color: var(--good); white-space: nowrap; min-width: 4.6em; }
+  #hand .hrow.chg > span:first-child::after { content: '•'; margin-left: 4px; font-weight: 700; }
+  #h-changed .linkbtn { font-size: inherit; }
   .hpresets button.add { color: var(--dim); }
   .linkbtn { border: none; background: none; padding: 0; color: var(--dim); font: inherit; font-size: 0.78rem; cursor: pointer; text-decoration: underline; text-underline-offset: 2px; }
   .linkbtn:hover { color: var(--ink); } .linkbtn:disabled { opacity: 0.4; cursor: default; }
@@ -633,7 +640,7 @@
         <div class="ws-pop" id="du-view-pop" hidden>
           <label><input type="checkbox" id="du-adv"> Advanced: costs, ids, speeds</label>
           <label title="Freehand: the letter as the hand draws it, under the centreline"><input type="checkbox" id="du-form-on" checked> Hand form at rest</label>
-          <label title="A Latin letter not written as taught (Writing habits): the taught strokes drawn faintly, numbered, with arrows, to trace over"><input type="checkbox" id="du-taught-on" checked> Taught order</label>
+          <label title="A Latin letter not written as its default ductus (Writing habits › Default Latin ductus): the taught strokes drawn faintly, numbered, with arrows, to trace over"><input type="checkbox" id="du-taught-on" checked> Taught order</label>
           <label class="adv-only"><input type="checkbox" id="du-edges"> Edge ids <kbd>E</kbd></label>
           <label class="adv-only"><input type="checkbox" id="du-nodes"> Node ids <kbd>N</kbd></label>
           <label><input type="checkbox" id="du-speed-on"> Speed profile, joins' timing <kbd>P</kbd></label>
@@ -1098,7 +1105,9 @@ async function showFont(pid, fid) {
   UPD = f.update || null;
   HAB.saved = normProfile(p.profile); HAB.draft = JSON.parse(JSON.stringify(HAB.saved)); HAB.stale = !!f.stale; HAB.from = p.profileFrom || null;
   await loadSettings();
-  HAND.draft = Object.assign({}, Anulekha.STYLE, unmultiplied(p.handwriting || {})); HAND.preview = null; HAND.hands = (p.hands || []).map(h => ({ name: h.name, settings: unmultiplied(h.settings || {}) })); HAND.defaultHand = null;   // (a project's ★ Default is gone: a page picks its hand)
+  HAND.preview = null; HAND.hands = (p.hands || []).map(h => ({ name: h.name, settings: unmultiplied(h.settings || {}) })); HAND.defaultHand = null;   // (a project's ★ Default is gone: a page picks its hand)
+  HAND.defaults = { traced: unmultiplied((p.defaults || {}).traced || {}), free: unmultiplied((p.defaults || {}).free || {}) };
+  editLoad(p); editKeep(); HAND.draft = draftOf(HAND.edit);
   app.innerHTML = `<div class="fontpage"><section id="handbar" aria-label="Handwriting"><div id="hand"></div></section><div class="fmain"><div class="fhead"><div class="toolbar">
       <span class="ws-popwrap"><button class="btn primary" id="compute"></button> <button class="btn" id="compute-more" aria-haspopup="true" aria-expanded="false" title="How the pen paths are ranked: writing direction, the weights, whether the pen lifts (Indic and Latin presets)">Writing habits ▾</button>
         <div class="ws-pop rank-pop" id="rank-pop" hidden><div id="rank"></div></div></span>
@@ -1171,7 +1180,6 @@ async function showFont(pid, fid) {
   $('q').oninput = () => { QUERY = $('q').value; QSHAPE = null; renderGrid(); queueShape(); };
   loadFontFace();
   LETTER = null; HAND.undo = null; initLetter();
-  { let f0 = null; try { f0 = localStorage.getItem(fromKey()); } catch (e) { } HAND.from = HAND.hands.some(h => h.name === f0) ? f0 : null; }
   renderTabs(); renderCats(); renderChips(); renderGrid(); computeState(f.job || null); renderHabits(); renderHand();
   if (f.job && f.job.running) poll();
   // a font just updated: Compute redoes what changed and carries the fixes over
@@ -1813,7 +1821,7 @@ function openEmbed() {
   const saved = HAND.hands.filter(h => h.name !== 'Default' && h.name !== 'Default freehand');
   $('embed-hand').innerHTML = `<option value="">Default (traced)</option><option value="Default freehand">Default freehand</option>` +
     saved.map(h => `<option value="${esc(h.name)}">${esc(h.name)}${isVariant(h.settings) ? ' (freehand)' : ''}</option>`).join('');
-  if (HAND.from && saved.some(h => h.name === HAND.from)) $('embed-hand').value = HAND.from;   // the hand last taken up
+  $('embed-hand').value = HAND.edit.name && saved.some(h => h.name === HAND.edit.name) ? HAND.edit.name : HAND.edit.free ? 'Default freehand' : '';   // the hand being edited
   // which saved hands go in: all but the ones left out before (kept per project, so a new hand is in by default)
   const offKey = `anulekha.unpublished.${view.pid}`;
   let off = []; try { off = JSON.parse(localStorage.getItem(offKey) || '[]'); } catch (e) { }
@@ -2433,7 +2441,7 @@ function renderComps() {
 // Names, merges and splits are kept in the fixes file's `strokes` section, per level, by a piece of the group ("glyph:2:1"),
 // so a named group keeps its name across thresholds. Also the direction check (pieces running the other way from most
 // like them: STRK.odd, the grid's filter "Stroke direction differs") and the letters read as sequences of groups.
-const STRK = { level: 2, t: 0.3, size: false, view: 'groups', data: {}, busy: {}, err: null, doc: {}, saved: '{}', limit: 40,
+const STRK = { level: 2, t: 0.3, size: false, view: 'groups', data: {}, busy: {}, prog: {}, err: null, doc: {}, saved: '{}', limit: 40,
                merging: null, q: '', odd: {}, oddLv: null, stale: false, more: new Set(), lim: 60, join: 0, across: false };
 const STRK_LEVELS = [['pen strokes', 'Cut only where the pen lifts: each pen stroke whole'],
                      ['turn-backs', 'Also where the pen goes back on itself (a retrace)'],
@@ -2452,7 +2460,7 @@ function strkReset(doc) {
   STRK.saved = JSON.stringify(STRK.doc);
   STRK.level = STRK.doc.level != null ? STRK.doc.level : 2; STRK.t = STRK.doc.threshold != null ? STRK.doc.threshold : 0.3; STRK.size = !!STRK.doc.size;
   STRK.join = STRK.doc.join || 0; STRK.across = !!STRK.doc.joinAcross;
-  STRK.data = {}; STRK.busy = {}; STRK.err = null; STRK.merging = null; STRK.odd = {}; STRK.oddLv = null; STRK.stale = false; STRK.more = new Set();
+  STRK.data = {}; STRK.busy = {}; STRK.prog = {}; STRK.err = null; STRK.merging = null; STRK.odd = {}; STRK.oddLv = null; STRK.stale = false; STRK.more = new Set();
 }
 function strkSet(k, v) { STRK.doc[k] = v; updateSaveAll(); }
 async function loadStrokes(level) {
@@ -2461,7 +2469,16 @@ async function loadStrokes(level) {
   STRK.busy[level] = true; STRK.err = null;
   if (FTAB === 'strk') renderStrokes();
   try {
-    const D = await api(`/${enc(v.pid)}/fonts/${enc(v.fid)}/strokes?level=${level}`);
+    // worked out on the server in the background: ask again until it is ready, showing how far it has got
+    let D = await api(`/${enc(v.pid)}/fonts/${enc(v.fid)}/strokes?level=${level}`);
+    while (D.busy) {
+      if (view !== v) return;
+      STRK.prog[level] = { done: D.done || 0, what: D.what || '' };
+      strkProgShow(level);
+      await new Promise(ok => setTimeout(ok, 200));
+      D = await api(`/${enc(v.pid)}/fonts/${enc(v.fid)}/strokes?level=${level}`);
+    }
+    delete STRK.prog[level];
     if (view !== v) return;
     D.keyIdx = new Map(D.pieces.map((p, i) => [strkKey(p), i]));
     STRK.data[level] = D;
@@ -2471,6 +2488,15 @@ async function loadStrokes(level) {
   STRK.busy[level] = false;
   if ($('ftabs')) renderTabs();
   if (FTAB === 'strk') renderStrokes();
+}
+// the bar while a level is worked out: how far the server has got, and at what
+function strkProgShow(level) {
+  const el = FTAB === 'strk' && level === STRK.level && document.querySelector('#strk .strk-prog');
+  if (!el) return;
+  const p = (STRK.prog || {})[level] || { done: 0, what: 'Starting' }, pc = Math.round(100 * p.done);
+  el.querySelector('i').style.width = pc + '%';
+  el.querySelector('.note').textContent = `${p.what}… ${pc} %`;
+  el.setAttribute('aria-valuenow', pc);
 }
 // the direction check at the saved level (the grid's filter, the workspace's chip): {glyph: [[stroke, piece, other, same]]}
 const strkOddLevel = () => (STRK.doc.level != null ? STRK.doc.level : 2);
@@ -2680,7 +2706,9 @@ function renderStrokes() {
       ${STRK.stale ? '<button type="button" class="btn" id="strk-reload" title="Paths were changed since these pieces were cut">Refresh</button>' : ''}
       ${STRK.merging ? `<span class="note bad">Pick the group to merge ${esc(STRK.merging.label)} into (Esc: cancel). <button type="button" class="linkbtn" id="strk-mcancel">Cancel</button></span>` : ''}</div>`;
   if (!D) {
-    box.innerHTML = head + `<div class="note">${STRK.err ? 'Could not cut the strokes: ' + esc(STRK.err) : 'Cutting the pen paths into pieces and comparing them…'}</div>`;
+    box.innerHTML = head + (STRK.err ? `<div class="note bad">Could not cut the strokes: ${esc(STRK.err)}</div>`
+      : `<div class="strk-prog" role="progressbar" aria-label="Working out the strokes" aria-valuemin="0" aria-valuemax="100"><div class="bar"><i></i></div><span class="note"></span></div>`);
+    strkProgShow(STRK.level);
     strkWire(box, null, []);
     return;
   }
@@ -3093,7 +3121,7 @@ function describe(p) {
   const lf = LIFTS.find(x => x[0] === (p.lift == null ? null : p.lift));
   return `${p.horizontal === 'ltr' ? 'left → right' : 'right → left'}, ${p.vertical === 'ttb' ? 'top → bottom' : 'bottom → top'}, weights ${w}, pen lifts: ${lf ? lf[1].toLowerCase() : 'cost ' + p.lift}` +
     (p.lines != null ? `, lines: ${(LINES.find(x => x[0] === p.lines) || [0, 'spline ' + p.lines])[1].toLowerCase()}` : '') +
-    (p.model ? (isFontModel(p.model) ? `, letters written ${modelName(p.model)}` : `, Latin letters as taught (${modelName(p.model)})`) : '');
+    (p.model ? (isFontModel(p.model) ? `, letters written ${modelName(p.model)}` : `, default Latin ductus (${modelName(p.model)})`) : '');
 }
 const sameProfile = (a, b) => JSON.stringify(Object.assign({}, a, { weights: shares(a.weights).map(v => +v.toFixed(4)) })) ===
                               JSON.stringify(Object.assign({}, b, { weights: shares(b.weights).map(v => +v.toFixed(4)) }));
@@ -3116,7 +3144,7 @@ function renderHabits() {
     <div class="seg" id="h-lift">${LIFTS.map(([v, t, tip]) => `<button type="button" data-lift="${v}" class="${(d.lift == null ? null : d.lift) === v ? 'on' : ''}" title="${tip}">${t}</button>`).join('')}</div>
     <div class="lab" title="The shape of the centreline's lines (the pen follows them; the order of strokes is ranked on them)">Lines</div>
     <div class="seg" id="h-lines">${LINES.map(([v, t, tip]) => `<button type="button" data-lines="${v}" class="${(d.lines == null ? null : d.lines) === v ? 'on' : ''}" title="${tip}">${t}</button>`).join('')}</div>
-    <div class="lab" title="A model for the order of strokes: Latin letters (A–Z, a–z, 0–9 and their accented forms) written as children are taught, or another font's letters as they are written there (any script). That order becomes guess #1 wherever the font's letter allows it; letters it can't be matched to are marked Worth a look.">Letters as taught</div>
+    <div class="lab" title="A model for the order of strokes: Latin letters (A–Z, a–z, 0–9 and their accented forms) written as children are taught, or another font's letters as they are written there (any script). That order becomes guess #1 wherever the font's letter allows it; letters it can't be matched to are marked Worth a look.">Default Latin ductus</div>
     <div class="seg" id="h-model">${MODELS.map(([v, t, tip]) => `<button type="button" data-model="${v}" class="${(d.model || null) === v ? 'on' : ''}" title="${tip}">${t}</button>`).join('')}<button type="button" data-model="font" class="${isFontModel(d.model) ? 'on' : ''}" title="Another font's letters as the model: each letter here with the same character (else glyph name) is written as that font writes it, as far as its lines allow. A font you have checked, or an earlier version of this one">Another font</button></div>
     ${isFontModel(d.model) ? (() => {
       const mp = modelParts(d.model), others = (HAB.projects || []).filter(x => x.id !== view.pid && x.font);
@@ -3133,7 +3161,7 @@ function renderHabits() {
       <button class="btn primary" id="h-apply" ${changed || HAB.stale ? '' : 'disabled'}>Apply & compute</button>
       <button class="btn" id="h-undo" ${changed ? '' : 'disabled'}>Undo changes</button>
       <button class="btn" id="h-preset" title="The thesis's settings for Indic scripts">Indic preset</button>
-      <button class="btn" id="h-preset-latin" title="The same, with the pen lifting readily (crossbars, arms, a stem after its bowl), and Latin letters as taught (ball-and-stick)">Latin preset</button>
+      <button class="btn" id="h-preset-latin" title="The same, with the pen lifting readily (crossbars, arms, a stem after its bowl), and the default Latin ductus (ball-and-stick)">Latin preset</button>
     </div>
     <div class="note" id="hmsg"></div>
     <details class="explain"><summary>How it's calculated</summary>
@@ -3145,7 +3173,7 @@ function renderHabits() {
       <p><b>Turning</b>: the turns at the junctions passed through, summed and divided by π × the number of edges: carrying straight on is cheap, doubling back costly.</p>
       <p><b>Lines</b>: ${d.lines == null ? 'as thinning finds them' : `each line (between two nodes) refitted as a B-spline with as few control points as keep it within ${d.lines} stroke widths, straight where a straight line does; the ranking then sees the turns of the fitted lines, not the wobbles of thinning`}. One line at a time: the Line tool in the workspace.</p>
       <p><b>Pen lifts</b>: ${d.lift == null ? 'never by choice: where the centreline branches the walk goes back over a line' : `each costs ${d.lift}, and the pen's way through the air counts a quarter of its length as extra travel; a lift is made where that is cheaper than going back over a line`}.</p>
-      <p><b>Letters as taught</b>: ${isFontModel(d.model) ? `${modelName(d.model)}: each letter with a letter of the same character there (else of the same glyph name; an accented one: its base letter's) gets that letter's pen strokes laid on it and followed along its centreline (cut where a stroke ends inside a line); that walk, or the guess that draws most like it, is #1, marked "as model". A letter none of its ways comes close to keeps the cost's order and is marked Worth a look` : d.model ? `on (${modelName(d.model)}): for A–Z, a–z, 0–9 and their accented forms, the strokes of that school model are laid on the letter and followed along its centreline (cut where a taught stroke ends inside a line); that walk, or the guess that draws most like it, is #1, marked "as taught". A letter none of its ways comes close to keeps the cost's order and is marked Worth a look` : 'off'}.</p>
+      <p><b>Default Latin ductus</b>: ${isFontModel(d.model) ? `${modelName(d.model)}: each letter with a letter of the same character there (else of the same glyph name; an accented one: its base letter's) gets that letter's pen strokes laid on it and followed along its centreline (cut where a stroke ends inside a line); that walk, or the guess that draws most like it, is #1, marked "as model". A letter none of its ways comes close to keeps the cost's order and is marked Worth a look` : d.model ? `on (${modelName(d.model)}): for A–Z, a–z, 0–9 and their accented forms, the strokes of that school model are laid on the letter and followed along its centreline (cut where a taught stroke ends inside a line); that walk, or the guess that draws most like it, is #1, marked "as taught". A letter none of its ways comes close to keeps the cost's order and is marked Worth a look` : 'off'}.</p>
       <p><b>Direction</b>: half for where the path starts (the ${d.vertical === 'ttb' ? 'top' : 'bottom'}-${d.horizontal === 'ltr' ? 'left' : 'right'} corner is best),
         half for the share of movement ${d.horizontal === 'ltr' ? 'leftward' : 'rightward'} or ${d.vertical === 'ttb' ? 'upward' : 'downward'}, against the writing direction.</p>
       <p>The cheapest walks are the <b>guesses</b>, #1 the automatic choice. These settings are the project's, for every font; applying recomputes this one
@@ -3199,16 +3227,75 @@ async function applyHabits() {
 // ---------------------------------------------------------------- Handwriting: how the pen moves
 // Anulekha.motion's parameters (writer.js STYLE), for the whole project; saved as they change (no
 // recompute: the paths stay). Used by Play, the speed profile and the preview here.
-const HAND = { draft: null, preview: null, saveT: 0, raf: 0, chart: null, from: null, undo: null };    // from: the saved hand last taken up
-// (from: kept in this browser per project, so after a reload "Save to …" still knows where the settings came from;
-// undo: the settings a preset or saved hand just replaced, to take back)
-const fromKey = () => `anulekha.handFrom.${view.pid}`;
-function setFrom(name) { HAND.from = name || null; try { if (HAND.from) localStorage.setItem(fromKey(), HAND.from); else localStorage.removeItem(fromKey()); } catch (e) { } }
-// a preset or saved hand taken up: what it replaces can be taken back (letters' own settings, changes not saved to a hand)
-function handReplace(draft, from, what) {
-  const prev = HAND.draft, n = Object.keys(prev.letters || {}).length;
-  if (JSON.stringify(prev) !== JSON.stringify(draft)) HAND.undo = { draft: prev, from: HAND.from, what, n };
-  HAND.draft = draft; setFrom(from);
+// The panel always edits a hand by name (2026-12-07, the owner: changes should "override the default values"; before,
+// it edited settings nothing published): edit {free, name}, name null = the font's own Default of that kind
+// (defaults {traced, free}: the settings that differ from the library's; packages carry them as "Default" and
+// "Default freehand"), else a saved hand of that kind. draft: its settings over the library's, saved as they change.
+// undo: the settings Start from or Reset just replaced, to take back. lastOf: per kind, the hand last edited
+const HAND = { draft: null, preview: null, saveT: 0, raf: 0, chart: null, undo: null, edit: { free: false, name: null }, defaults: { traced: {}, free: {} }, lastOf: { traced: null, free: null } };
+const kindOf = free => free ? 'free' : 'traced';
+// the name a page knows the hand being edited by
+const pubName = (e = HAND.edit) => e.name || (e.free ? 'Default freehand' : 'Default');
+const editName = () => HAND.edit.name || 'Default';
+const editKey = () => `anulekha.handEdit.${view.pid}`;
+function editLoad(p) {
+  let m = {}; try { m = JSON.parse(localStorage.getItem(editKey()) || '{}'); } catch (e) { }
+  const ok = (n, free) => n && HAND.hands.some(h => h.name === n && isVariant(h.settings) === free) ? n : null;
+  HAND.lastOf = { traced: ok(m.traced, false), free: ok(m.freehand, true) };
+  const free = m.kind ? m.kind === 'free' : !!(p.handwriting || {}).free;
+  HAND.edit = { free, name: HAND.lastOf[kindOf(free)] };
+}
+// kept in this browser; Try it and Teach open in it (their own remembered pick replaced: it was this page's)
+function editKeep() {
+  HAND.lastOf[kindOf(HAND.edit.free)] = HAND.edit.name;
+  try {
+    localStorage.setItem(editKey(), JSON.stringify({ kind: kindOf(HAND.edit.free), traced: HAND.lastOf.traced, freehand: HAND.lastOf.free }));
+    localStorage.setItem('anulekha.hand.try', pubName());
+    const tk = `anulekha-teach.${view.pid}/${view.fid}`, tm = JSON.parse(localStorage.getItem(tk) || '{}');
+    tm.hand = pubName(); localStorage.setItem(tk, JSON.stringify(tm));
+  } catch (e) { }
+}
+// a hand's settings as the panel edits them: over the library's
+function draftOf(e) {
+  const h = e.name && HAND.hands.find(x => x.name === e.name);
+  return Object.assign({}, Anulekha.STYLE, h ? h.settings : HAND.defaults[kindOf(e.free)] || {}, { free: e.free });
+}
+// the hand to edit: what is waiting to be saved goes first (to the hand it was made in)
+async function editSwitch(e) {
+  if (HAND.saveT) await handSaveNow();
+  HAND.edit = { free: !!e.free, name: e.name || null }; HAND.undo = null; editKeep();
+  HAND.draft = draftOf(HAND.edit);
+  renderHand();
+}
+const sameVal = (a, b) => typeof a === 'number' && typeof b === 'number' ? Math.abs(a - b) < 1e-9 : a === b;
+// a Default as stored: only what differs from the library's (so a later library default reaches it), and its letters
+function defaultOf(st) {
+  const free = isVariant(st), out = {};
+  (free ? handKeys() : Anulekha.FONT_FORM).forEach(k => { if (k in st && st[k] !== undefined && !sameVal(st[k], Anulekha.STYLE[k])) out[k] = st[k]; });
+  return Object.assign(out, lettersFor(st, letterKeys(free)));
+}
+// the settings of this kind changed from the library's (the panel's dots and "n changed")
+const CHOICE_KEYS = { 'h-head': 'headline', 'h-flat': 'flat', 'h-resp': 'response' };
+function changedKeys(d = HAND.draft) {
+  const free = !!d.free, keys = handShown(free).map(pr => pr[0]).concat(free ? ['flat', 'response', 'headline'] : ['headline']);
+  return [...new Set(keys)].filter(k => k in Anulekha.STYLE && !sameVal(d[k] === undefined ? Anulekha.STYLE[k] : d[k], Anulekha.STYLE[k]));
+}
+function markChanged(box) {
+  const ch = new Set(changedKeys());
+  box.querySelectorAll('input[type=range][data-h]').forEach(r => { const row = r.closest('.hrow'); if (row) { row.classList.toggle('chg', ch.has(r.getAttribute('data-h'))); } });
+  Object.entries(CHOICE_KEYS).forEach(([id, k]) => { const el = box.querySelector('#' + id), row = el && el.closest('.hrow'); if (row) row.classList.toggle('chg', ch.has(k)); });
+  const c = box.querySelector('#h-changed');
+  if (c) c.innerHTML = ch.size ? `${ch.size} changed from the library's · <button type="button" class="linkbtn" id="h-reset" title="Every setting back to the library's (the letters' own stay; Undo takes it back)">Reset</button>` : 'As the library has it';
+  const rs = box.querySelector('#h-reset');
+  if (rs) rs.onclick = () => handStart({}, 'the library\'s settings');
+}
+// Start from a preset, or Reset (the library's): the hand's settings replaced, its letters' own kept; Undo takes it back
+function handStart(st, what) {
+  const prev = HAND.draft, draft = Object.assign({}, Anulekha.STYLE, st, { free: !!prev.free });
+  delete draft.headline; if (st.headline) draft.headline = st.headline;
+  if (prev.letters) draft.letters = prev.letters;
+  if (JSON.stringify(prev) !== JSON.stringify(draft)) HAND.undo = { draft: prev, what };
+  HAND.draft = draft;
   renderHand(); handSave();
 }
 const pctf = v => Math.round(v * 100) + '%';
@@ -3406,10 +3493,9 @@ const handIs = pr => (pr === HAND_PRESETS.Default || isVariant(pr) === !!HAND.dr
   (!HAND.draft.free || (!!HAND.draft.flat === !!Object.assign({}, Anulekha.STYLE, pr).flat &&
     Object.keys(LINK_OLD).every(dk => oldMult(HAND.draft, dk) === oldMult(pr, dk)))) &&
   lettersKey(HAND.draft) === lettersKey(pr);
-const handPreset = name => Object.assign({}, Anulekha.STYLE, HAND_PRESETS[name], { free: !!HAND.draft.free, response: HAND.draft.response });
 // saved hands: the project's own named settings. A font-form hand keeps only its speed settings; a
 // variant every setting and free: true. Keep the start times is the workbench's, not a hand's
-const handKeys = () => HAND_PARAMS.map(([k]) => k).concat(['flat'], Object.values(LINK_OLD));
+const handKeys = () => HAND_PARAMS.map(([k]) => k).concat(['flat', 'headline', 'response'], Object.values(LINK_OLD));
 // a letter's own settings kept with the hand: those of its kind (font form: speed, lifts, pauses, cuts)
 const lettersFor = (st, keys) => {
   const L = {};
@@ -3419,7 +3505,7 @@ const lettersFor = (st, keys) => {
 const letterKeys = free => free ? handKeys().concat(['moves']) : Anulekha.FONT_FORM;
 const handOf = st => isVariant(st) ? Object.assign(Object.fromEntries(handKeys().map(k => [k, st[k]])), { free: true }, lettersFor(st, letterKeys(true)))
   : Object.assign(Object.fromEntries(Anulekha.FONT_FORM.map(k => [k, st[k]])), lettersFor(st, Anulekha.FONT_FORM));
-const handApply = settings => Object.assign({}, Anulekha.STYLE, settings, { free: isVariant(settings), response: HAND.draft.response });
+const handApply = settings => Object.assign({}, Anulekha.STYLE, settings, { free: isVariant(settings) });
 function handAdvOpen() { try { return localStorage.getItem('anulekha.handAdvanced') === '1'; } catch (e) { return false; } }
 function renderHand() {
   const box = $('hand');
@@ -3428,17 +3514,19 @@ function renderHand() {
   const free = !!d.free, shown = handShown(free);
   const mine = HAND.hands.map((hd, i) => [hd, i]).filter(([hd]) => isVariant(hd.settings) === free);
   const row = param => linkRow(param, d, (p, v, link) => ctlRow(p, v, 'data-h', '', '', link));
-  const using = HAND.hands.find(hd => handIs(hd.settings)) || null, preset = presetsFor(free).find(n => handIs(HAND_PRESETS[n]));
   const nLetters = Object.keys(d.letters || {}).length;
-  const sum = `${free ? 'Freehand' : 'Traced'} · ${using ? esc(using.name) : preset ? preset : 'own settings'}`
+  const sum = `${free ? 'Freehand' : 'Traced'} · ${esc(editName())}`
     + (nLetters ? ` · ${nLetters} letter${nLetters > 1 ? 's' : ''} of its own` : '');
   box.innerHTML = `<div class="hhead"><h2>Handwriting</h2><span class="hsum">${sum}</span><button type="button" class="linkbtn" id="h-fold" title="Fold the handwriting to this line, or open it">${handFolded() ? 'Show' : 'Hide'}</button></div>
     <div class="hcol">
     <div class="seg htabs" role="tablist" aria-label="Kind of hand"><button type="button" role="tab" data-free="0" aria-selected="${!free}" class="${free ? '' : 'on'}" title="Traced: the pen follows the font's own line; a hand of this kind changes only how fast it goes.">Traced</button><button type="button" role="tab" data-free="1" aria-selected="${free}" class="${free ? 'on' : ''}" title="Freehand: a model of a moving hand draws the letter itself; every setting applies and the shape follows (the grey in the preview is the font)">Freehand</button></div>
     <div class="note">${free ? 'The model draws the letter; its shape follows the settings.' : 'Traces the font; only the speed changes.'}</div>
-    <div class="hpresets">${presetsFor(free).map(n => `<button type="button" data-p="${n}" class="${handIs(HAND_PRESETS[n]) ? 'on' : ''}" title="A preset">${n}</button>`).join('')}${mine.map(([hd, i]) => `<button type="button" data-u="${i}" class="mine${handIs(hd.settings) ? ' on' : ''}" title="Your hand: click to use it">${esc(hd.name)}<span class="cx" data-act="rename" title="Rename">✎</span><span class="cx" data-act="delete" title="Delete">×</span></button>`).join('')}<button type="button" class="add" id="h-saveas" title="Keep these settings as a hand of your own (${free ? 'freehand' : 'traced'})">＋ Save as…</button></div>
+    <div class="hpick"><span class="hlab">Editing</span><div class="hpresets"><button type="button" data-e="" class="${HAND.edit.name ? '' : 'on'}" title="This font's own ${free ? 'freehand' : 'traced'} Default: Try it, Teach and pages write in it unless they name another hand">Default</button>${mine.map(([hd, i]) => `<button type="button" data-u="${i}" class="mine${HAND.edit.name === hd.name ? ' on' : ''}" title="Your hand ${esc(hd.name)}: click to edit it">${esc(hd.name)}<span class="cx" data-act="rename" title="Rename">✎</span><span class="cx" data-act="delete" title="Delete">×</span></button>`).join('')}<button type="button" class="add" id="h-new" title="A hand of your own (${free ? 'freehand' : 'traced'}), starting as a copy of ${esc(editName())}">＋ New hand…</button></div></div>
+    <div class="note">${HAND.edit.name ? `Your hand ${esc(HAND.edit.name)}: a page writes in it when it names it (Put on a site › Hand).` : `This font's own Default: Try it, Teach and pages write in it unless they name another hand.`} Changes are kept at once.</div>
+    ${presetsFor(free).filter(n => n !== 'Default').length ? `<div class="hpick"><span class="hlab">Start from</span><div class="hpresets">${presetsFor(free).filter(n => n !== 'Default').map(n => `<button type="button" data-p="${n}" title="${n}'s settings in place of these (the letters' own stay; Undo takes it back)">${n}</button>`).join('')}</div></div>` : ''}
+    <div class="note" id="h-changed"></div>
     <div class="hands-io"><button class="linkbtn" id="h-export" title="Download this project's hands as a file" ${HAND.hands.length ? '' : 'disabled'}>Export hands</button><button class="linkbtn" id="h-import" title="Add hands from a file exported from Anulekha">Import…</button><input type="file" id="h-import-file" accept=".json,application/json" hidden><a class="linkbtn" href="/playground" target="_blank" rel="noopener" title="Simple shapes (a line, a circle, corners, retraces) written with any settings: see what each one does">Playground ↗</a><a class="linkbtn" href="/motion" target="_blank" rel="noopener" title="How the pen moves: the model, the six numbers of each movement, and what every setting does, with live examples">How it works ↗</a></div>
-    <div class="note" id="hand-msg"></div>${HAND.undo ? `<div class="note hundo">Now ${esc(HAND.undo.what)}; your settings before${HAND.undo.n ? `, with ${HAND.undo.n} letter${HAND.undo.n > 1 ? 's' : ''} of their own,` : ''} were replaced. <button type="button" class="linkbtn" id="h-undo">Undo</button></div>` : ''}</div>
+    <div class="note" id="hand-msg"></div>${HAND.undo ? `<div class="note hundo">Now ${esc(HAND.undo.what)}; the settings before were replaced. <button type="button" class="linkbtn" id="h-undo">Undo</button></div>` : ''}</div>
     <div class="hcol">${handGroupsHTML(free, row, k => k === 'flat' && free ? choiceRow('Nib', 'h-flat', [['0', 'Round', 'An even line'], ['1', 'Broad', 'A broad, flat nib: thin along the nib, thick across it']], d.flat ? '1' : '0')
       : k === 'headline' && HLM.on ? choiceRow('Headline', 'h-head', HEAD_CHOICES, String(d.headline || 0))
       : k === 'response' && free ? choiceRow('When strokes slow', 'h-resp', [['1', 'Run into the next', 'As in the model: the next movement starts as planned, so a slower one (Easing, Lag) overlaps it more: rounder joins'], ['0', 'Push later', 'Each movement waits for the one before: Easing and Lag act like a slower speed']], d.response ? '1' : '0') : '', true, d)}</div>`;
@@ -3454,33 +3542,31 @@ function renderHand() {
     if (HAND.undo && final) { HAND.undo = null; const u = box.querySelector('.hundo'); if (u) u.remove(); }
     if (LINK_UP[k]) HAND.draft[LINK_OLD[k]] = 1;
     flowLive(box, 'data-h', HAND.draft, k, v);
-    box.querySelectorAll('.hpresets button[data-p]').forEach(b => b.classList.toggle('on', handIs(HAND_PRESETS[b.dataset.p])));
-    box.querySelectorAll('.hpresets button[data-u]').forEach(b => b.classList.toggle('on', handIs(HAND.hands[+b.dataset.u].settings)));
+    markChanged(box);
     handPreview();
     if (final) { handSave(); renderLetter(); duOwnDraw(); }
   });
-  box.querySelectorAll('.hpresets button[data-p]').forEach(b => b.onclick = () => {
-    handReplace(handPreset(b.dataset.p), null, b.dataset.p);
-  });
+  box.querySelectorAll('.hpresets button[data-p]').forEach(b => b.onclick = () => handStart(HAND_PRESETS[b.dataset.p], b.dataset.p + '\'s settings'));
+  box.querySelectorAll('.hpresets button[data-e]').forEach(b => b.onclick = () => { if (HAND.edit.name) editSwitch({ free, name: null }); });
   box.querySelectorAll('.hpresets button[data-u]').forEach(b => b.onclick = e => {
     const i = +b.dataset.u, act = e.target.dataset && e.target.dataset.act;
     if (act === 'rename') return handRename(i);
     if (act === 'delete') return handDelete(i);
-    handReplace(handApply(HAND.hands[i].settings), HAND.hands[i].name, HAND.hands[i].name);
+    if (HAND.edit.name !== HAND.hands[i].name) editSwitch({ free, name: HAND.hands[i].name });
   });
-  if ($('h-undo')) $('h-undo').onclick = () => { const u = HAND.undo; HAND.undo = null; HAND.draft = u.draft; setFrom(u.from); renderHand(); handSave(); };
-  $('h-saveas').onclick = handSaveAs;
+  if ($('h-undo')) $('h-undo').onclick = () => { const u = HAND.undo; HAND.undo = null; HAND.draft = u.draft; renderHand(); handSave(); };
+  $('h-new').onclick = handNew;
   $('h-export').onclick = handExport;
   $('h-import').onclick = () => $('h-import-file').click();
   $('h-import-file').onchange = () => { const f = $('h-import-file').files[0]; if (f) handImport(f); };
-  box.querySelectorAll('.htabs button').forEach(b => b.onclick = () => { HAND.draft.free = b.dataset.free === '1'; renderHand(); handSave(); });
+  box.querySelectorAll('.htabs button').forEach(b => b.onclick = () => { const f = b.dataset.free === '1'; if (f !== free) editSwitch({ free: f, name: HAND.lastOf[kindOf(f)] }); });
   box.querySelectorAll('#h-resp [data-c]').forEach(b => b.onclick = () => { HAND.draft.response = b.dataset.c === '1'; renderHand(); handSave(); handPreview(); });
   box.querySelectorAll('#h-head [data-c]').forEach(b => b.onclick = () => {
     if (+b.dataset.c) HAND.draft.headline = +b.dataset.c; else delete HAND.draft.headline;
     renderHand(); handSave(); handPreview(true);
   });
   box.querySelectorAll('#h-flat [data-c]').forEach(b => b.onclick = () => { HAND.draft.flat = b.dataset.c === '1'; renderHand(); handSave(); handPreview(); });
-  wireHandTabs(box); turnIcons(box, 'data-h');
+  wireHandTabs(box); turnIcons(box, 'data-h'); markChanged(box);
   box.querySelectorAll('details.hmore').forEach(dt => dt.ontoggle = () => { try { localStorage.setItem('anulekha.handMore.' + dt.dataset.g, dt.open ? '1' : '0'); } catch (e) { } });
   $('h-fold').onclick = () => { const f = !handFolded(); try { localStorage.setItem('anulekha.handFolded', f ? '1' : '0'); } catch (e) { } renderHand(); };
   if ($('handbar')) $('handbar').classList.toggle('folded', handFolded());
@@ -3526,17 +3612,6 @@ function setLetterOwn(n, k, v) {
   if (LINK_UP[k]) delete o[LINK_OLD[k]];
   setLetterRaw(n, o);
 }
-// keep the handwriting as it is now in the saved hand it came from: the button when it has changed, and its click
-const handKeepBtn = n => {
-  const from = HAND.from && HAND.hands.find(h => h.name === HAND.from);
-  return from && !handIs(from.settings) ? `<button class="btn primary" data-a="keep" title="Keep the handwriting as it is now, what is set for ${esc(n)} too, in the saved hand ${esc(from.name)}">Save to ${esc(from.name)}</button>` : '';
-};
-function handKeep() {
-  const i = HAND.hands.findIndex(h => h.name === HAND.from);
-  if (i < 0) return;
-  HAND.hands[i] = { name: HAND.from, settings: handOf(HAND.draft) };
-  handsSave(`Saved the hand ${HAND.from}.`).then(() => { if (duName) duMovesDraw(); });
-}
 function renderLetter() {
   const body = $('lp-body');
   if (!body) return;
@@ -3573,7 +3648,7 @@ function renderLetter() {
 // change is made to each of them
 function renderLetterHand(names, body, redraw) {
   names = [].concat(names);
-  const n = names[0], many = names.length > 1, free = !!HAND.draft.free, from = HAND.from && HAND.hands.find(h => h.name === HAND.from);
+  const n = names[0], many = names.length > 1, free = !!HAND.draft.free;
   const stOf = x => Object.assign({}, HAND.draft, letterOwn(x)), st = stOf(n), STS = names.map(stOf);
   const each = fn => names.forEach(x => fn(x, stOf(x)));
   const lrow = param => linkRow(param, st, (p, v, link) => {
@@ -3588,13 +3663,12 @@ function renderLetterHand(names, body, redraw) {
   const nOwn = many ? names.filter(x => Object.keys(letterOwn(x)).length).length : Object.keys(letterOwn(n)).length;
   const clip = LCLIP.data, canPaste = clip && !(names.length === 1 && clip.from === n && clip.font === view.fid);
   body.innerHTML = `<h4 class="lp-title">Overrides for ${many ? `${names.length} letters` : esc(n)}${nOwn ? ` (${many ? `${nOwn} with their own` : nOwn})` : ''}</h4>
-    <div class="note">How ${free ? 'this freehand hand' : 'this traced hand'}${from ? ` (${esc(from.name)})` : ''} writes ${many ? 'them' : 'it'} alone: an override is bold; ↺ gives it the hand's setting again.${many ? ' ≠: not the same in all of them; a change sets it in all.' : ''}${free ? '' : ' Font form: only the speed, pen lifts, pauses and cuts.'}</div>
+    <div class="note">How ${free ? 'the freehand hand' : 'the traced hand'} ${esc(editName())} writes ${many ? 'them' : 'it'} alone: an override is bold; ↺ gives it the hand's setting again.${many ? ' ≠: not the same in all of them; a change sets it in all.' : ''}${free ? '' : ' Font form: only the speed, pen lifts, pauses and cuts.'}</div>
     ${handGroupsHTML(free, lrow, null, false, st)}
     <div class="row" style="gap:6px;flex-wrap:wrap">${nOwn ? `<button class="btn" data-a="reset" title="Every setting the hand's again, for ${many ? 'these letters' : 'this letter'} (their movements stay)">Clear the overrides</button>` : ''}
       ${many ? '' : `<button class="btn" data-a="copy" title="Copy ${esc(n)}'s own settings and movements in this hand (⌘C on the grid)">Copy</button>`}
       ${canPaste ? `<button class="btn" data-a="paste" title="${esc(clip.from)}'s own settings in place of ${many ? 'theirs' : 'its'}, and its movements where a stroke is the same (⌘V on the grid)">Paste ${esc(clip.from)}'s</button>` : ''}
-      ${LCLIP.undo && names.some(x => (LCLIP.undoOn || []).includes(x)) ? '<button class="btn" data-a="unpaste" title="Every letter\'s settings as they were before the paste">Undo paste</button>' : ''}
-      ${handKeepBtn(many ? `${names.length} letters` : n)}</div>`;
+      ${LCLIP.undo && names.some(x => (LCLIP.undoOn || []).includes(x)) ? '<button class="btn" data-a="unpaste" title="Every letter\'s settings as they were before the paste">Undo paste</button>' : ''}</div>`;
   const again = () => { handSave(); renderHand(); redraw(); renderLetterHand(names, body, redraw); };
   body.querySelectorAll('.lk').forEach(b => b.onclick = () => {
     const dk = b.dataset.link, fk = b.dataset.flow;
@@ -3620,7 +3694,6 @@ function renderLetterHand(names, body, redraw) {
   });
   const act = a => body.querySelector(`[data-a="${a}"]`);
   if (act('reset')) act('reset').onclick = () => { each(x => { const m = letterRaw(x).moves; setLetterRaw(x, m ? { moves: m } : {}); }); again(); };
-  if (act('keep')) act('keep').onclick = handKeep;
   if (act('copy')) act('copy').onclick = () => { letterCopy(n, msg => lhMsg(body, msg)); renderLetterHand(names, body, redraw); };
   if (act('paste')) act('paste').onclick = () => { lhMsg(body, letterPaste(names)); again(); };
   if (act('unpaste')) act('unpaste').onclick = () => { letterUnpaste(); lhMsg(body, 'Back as before the paste.'); again(); };
@@ -3972,17 +4045,29 @@ function hfRefresh() {
     hfPump();
   }, 250);
 }
+// the hand being edited, kept (350 ms after the last change): the font's Default (POST …/defaults: what differs from
+// the library's) or a saved hand (POST …/hands)
 function handSave() {
   clearTimeout(HAND.saveT);
-  HAND.saveT = setTimeout(async () => {
-    try {
-      const sent = JSON.stringify(HAND.draft);
-      const r = await api(`/${enc(view.pid)}/handwriting`, { method: 'POST', body: sent.replace(/^/, '{"handwriting":').replace(/$/, '}') });
-      // the server's tidied copy, unless the hand changed while it was on its way (a later save follows)
-      if (JSON.stringify(HAND.draft) === sent) HAND.draft = Object.assign({}, Anulekha.STYLE, r.handwriting);
-      $('hand-msg').textContent = 'Saved.'; $('hand-msg').className = 'note good';
-    } catch (e) { $('hand-msg').textContent = 'Not saved: ' + e.message; $('hand-msg').className = 'note bad'; }
-  }, 350);
+  HAND.saveT = setTimeout(handSaveNow, 350);
+}
+async function handSaveNow() {
+  clearTimeout(HAND.saveT); HAND.saveT = 0;
+  const e = HAND.edit, st = HAND.draft;
+  try {
+    if (e.name) {
+      const i = HAND.hands.findIndex(h => h.name === e.name);
+      if (i < 0) return;
+      HAND.hands[i] = { name: e.name, settings: handOf(st) };
+      await api(`/${enc(view.pid)}/hands`, { method: 'POST', body: JSON.stringify({ hands: HAND.hands }) });
+    } else {
+      const kind = kindOf(e.free), own = defaultOf(st);
+      HAND.defaults[kind] = own;
+      const r = await api(`/${enc(view.pid)}/defaults`, { method: 'POST', body: JSON.stringify({ defaults: { [kind]: own } }) });
+      HAND.defaults = { traced: unmultiplied(r.defaults.traced || {}), free: unmultiplied(r.defaults.free || {}) };
+    }
+    if ($('hand-msg')) { $('hand-msg').textContent = 'Saved.'; $('hand-msg').className = 'note good'; }
+  } catch (err) { if ($('hand-msg')) { $('hand-msg').textContent = 'Not saved: ' + err.message; $('hand-msg').className = 'note bad'; } }
 }
 async function handsSave(msg) {
   try {
@@ -3996,20 +4081,17 @@ async function handsSave(msg) {
     $('hand-msg').textContent = 'Hands not saved: ' + e.message; $('hand-msg').className = 'note bad';
   }
 }
-const presetName = v => Object.keys(HAND_PRESETS).some(n => n.toLowerCase() === v.toLowerCase());
-async function handSaveAs() {
-  const name = await ask({ title: HAND.draft.free ? 'Save as a freehand hand' : 'Save as a traced hand', text: HAND.draft.free
-      ? 'Every setting, under a name of your own, beside the presets ("When strokes slow" is not part of a hand).'
-      : 'Its tempo, cuts, pen lifts and pauses, under a name of your own, beside the presets. It traces the font. A page writes in it when it names it (Put on a site: Hand).',
-    value: '', ok: 'Save', check: v => presetName(v) ? `${v} is a preset.` : null });
+const presetName = v => Object.keys(HAND_PRESETS).concat(['Default freehand']).some(n => n.toLowerCase() === v.toLowerCase());
+// a hand of one's own, a copy of the one being edited, edited from then on
+async function handNew() {
+  const free = !!HAND.draft.free;
+  const name = await ask({ title: free ? 'New freehand hand' : 'New traced hand', text: `A hand of your own, starting as a copy of ${editName()}; you edit it from then on. A page writes in it when it names it (Put on a site › Hand).`,
+    value: '', ok: 'Make it', check: v => presetName(v) ? `${v} is a preset's name, or the font's Default.` : HAND.hands.some(h => h.name.toLowerCase() === v.toLowerCase()) ? `There is already a hand named ${v}.` : null });
   if (!name) return;
-  const i = HAND.hands.findIndex(h => h.name.toLowerCase() === name.toLowerCase());
-  if (i >= 0) {
-    if (!await ask({ title: `Replace ${HAND.hands[i].name}?`, text: 'A hand of that name exists; it takes these settings.', ok: 'Replace' })) return;
-    HAND.hands[i] = { name: HAND.hands[i].name, settings: handOf(HAND.draft) };
-  } else HAND.hands.push({ name, settings: handOf(HAND.draft) });
-  setFrom(i >= 0 ? HAND.hands[i].name : name);
-  handsSave(`Saved the hand ${name}.`);
+  if (HAND.saveT) await handSaveNow();
+  HAND.hands.push({ name, settings: handOf(HAND.draft) });
+  HAND.edit = { free, name }; HAND.undo = null; editKeep();
+  handsSave(`Now editing ${name}.`);
 }
 async function handRename(i) {
   const old = HAND.hands[i].name;
@@ -4018,12 +4100,16 @@ async function handRename(i) {
   if (!name || name === old) return;
   HAND.hands[i].name = name;
   if (HAND.defaultHand === old) HAND.defaultHand = name;
+  if (HAND.edit.name === old) { HAND.edit.name = name; editKeep(); }
   handsSave(`Renamed to ${name}.`);
 }
 async function handDelete(i) {
   const name = HAND.hands[i].name;
-  if (!await ask({ title: `Delete the hand ${name}?`, text: 'Only the saved hand goes; the settings in use stay as they are.', ok: 'Delete' })) return;
+  if (!await ask({ title: `Delete the hand ${name}?`, text: 'A page that names it writes in Default instead.', ok: 'Delete' })) return;
+  if (HAND.saveT) await handSaveNow();
   HAND.hands.splice(i, 1);
+  if (HAND.edit.name === name) { HAND.edit.name = null; HAND.draft = draftOf(HAND.edit); editKeep(); }
+  ['traced', 'free'].forEach(k => { if (HAND.lastOf[k] === name) HAND.lastOf[k] = null; });
   handsSave(`Deleted ${name}.`);
 }
 function handExport() {
@@ -5593,7 +5679,7 @@ const wsKind = () => (HAND.draft && HAND.draft.free ? 'hand' : 'font');
 const wsTab = () => (WS_MOVES ? 'moves' : wsKind());
 function wsSetTab(t) {
   WS_MOVES = t === 'moves';
-  if (!WS_MOVES && !!HAND.draft.free !== (t === 'hand')) { HAND.draft.free = t === 'hand'; renderHand(); handSave(); handPreview(); }
+  if (!WS_MOVES && !!HAND.draft.free !== (t === 'hand')) editSwitch({ free: t === 'hand', name: HAND.lastOf[kindOf(t === 'hand')] }).then(() => handPreview());
   duWsTabs();
 }
 function duWsTabs() {
@@ -6392,17 +6478,15 @@ function duMovesDraw() {
     const rs = tr.querySelector('.rs');
     if (rs) rs.classList.toggle('off', !Object.keys(r.own).length);
   });
-  const from = HAND.from && HAND.hands.find(h => h.name === HAND.from);
-  $('mv-kind').innerHTML = free ? `How this freehand hand${from ? ` (${esc(from.name)})` : ''} writes ${esc(duName)}: yours in bold. Empty a box for the hand's own value.`
+  $('mv-kind').innerHTML = free ? `How the freehand hand ${esc(editName())} writes ${esc(duName)}: yours in bold. Empty a box for the hand's own value.`
     : 'Traced: the line is the font\'s, so these are only shown. <button type="button" class="linkbtn" data-a="hand">Change them in freehand</button>';
   $('mv-btns').innerHTML = (nOwn ? `<button type="button" class="btn" data-a="clear" title="Every movement of this letter the hand's own again">Clear ${nOwn === 1 ? 'the change' : `all ${nOwn} changes`}</button>` : '') +
     (stale.length ? `<span class="du-note">Changes to ${stale.length} stroke${stale.length > 1 ? 's' : ''} were made when this letter had other movements (its path, timed joins or Retrace loop changed), so they are not used.</span><button type="button" class="btn" data-a="stale">Remove them</button>` : '') +
-    (free && raw.moves ? handKeepBtn(duName) : '');
+    '';
   const on = (a, f) => { const b = box.querySelector(`[data-a="${a}"]`); if (b) b.onclick = f; };
-  on('hand', () => { HAND.draft.free = true; renderHand(); handSave(); duWsTabs(); });
+  on('hand', () => editSwitch({ free: true, name: HAND.lastOf.free }).then(duWsTabs));
   on('clear', () => mvKeep(letterRaw(duName), stale));
   on('stale', () => mvKeep(letterRaw(duName), moves.filter(e => !stale.includes(e))));
-  on('keep', handKeep);
   if (MV.cur >= 0) mvMark(MV.cur);               // (the canvas was drawn again)
 }
 function mvWire(tr, i) {

@@ -344,11 +344,19 @@ body.anulekha-pen-mode anulekha-text[pen] :is(input[type="text"], textarea) { cu
       }
       return this._handsP;
     }
-    // every hand on offer: the library's two defaults (Default traces the font, Default freehand is the plain hand
-    // variant), its presets (presets attribute), the package's and the page's. Which one a page writes in is the page's
-    // choice: the hand attribute (here or on the controls), else Default. (A package's own "default" is not used.)
+    // every hand on offer: the two defaults (Default traces the font, Default freehand is the plain hand variant: the
+    // library's, or the font's own where the package or page has hands of those names), the presets (presets
+    // attribute), the package's and the page's. Which one a page writes in is the page's choice: the hand attribute
+    // (here or on the controls), else Default. (A package's own "default" is not used.)
     get handList() {
-      const own = [{ name: 'Default', settings: {} }, { name: FREE_DEFAULT, settings: { free: true } }];
+      const mine = n => this.hands.find(h => h.name === n);
+      const own = [{ name: 'Default', settings: {} }, { name: FREE_DEFAULT, settings: { free: true } }].map(h => {
+        const m = mine(h.name);
+        if (!m) return h;
+        const settings = Object.assign({}, m.settings);
+        if (h.settings.free) settings.free = true; else delete settings.free;
+        return { name: h.name, settings };
+      });
       const pre = this.hasAttribute('presets') ? Object.entries(A.PRESETS || {}).map(([name, settings]) => ({ name, settings })) : [];
       const seen = new Set(), out = [];
       for (const h of own.concat(pre, this.hands)) if (!seen.has(h.name)) { seen.add(h.name); out.push(h); }   // first of a name wins

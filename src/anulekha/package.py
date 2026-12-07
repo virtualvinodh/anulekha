@@ -9,9 +9,9 @@ An Anulekha package (.anulekha): everything a page needs for one font, in one zi
                     keyed by glyph id in that font file
     hands.json      {"anulekha": "hands", "version": 1, "hands": [{"name", "settings"}, ...]}
 
-"hands" are the ones it offers (beside the library's Default and Default freehand); the page picks the hand it writes
-in (the hand attribute). "default" / "defaultHand" are kept in the manifest for older pages but no longer used: a
-project has no Default of its own (2026-12-04). A page loads it with <anulekha-font package="X.anulekha">
+"hands" are the ones it offers (beside the library's Default and Default freehand; hands of those two names, the font's
+own Defaults as the editor's Handwriting panel set them, take their place); the page picks the hand it writes in (the
+hand attribute). "default" / "defaultHand" are kept in the manifest for older pages but no longer used. A page loads it with <anulekha-font package="X.anulekha">
 (or package="#id" with the zip, base64, inside the page), and the library unzips it itself.
 
     build(font_path, ductus, out_path, hands=(), default=None, name=None, project=None, family=None)
@@ -95,10 +95,35 @@ def build(font_path, ductus, out_path=None, hands=(), default=None, name=None, p
     return manifest
 
 
+# the settings a traced hand applies (writer.js FONT_FORM)
+FONT_FORM = ("tempo", "lift", "pauses", "cutDeg", "split", "headline")
+
+
+def split_defaults(hw):
+    """The font's two Defaults from a project's old panel settings ("handwriting"): traced takes its own kind's keys."""
+    hw = {k: v for k, v in (hw or {}).items() if k != "free"}
+    traced = {k: v for k, v in hw.items() if k in FONT_FORM}
+    L = {n: {k: v for k, v in o.items() if k in FONT_FORM} for n, o in (hw.get("letters") or {}).items()}
+    L = {n: o for n, o in L.items() if o}
+    if L: traced["letters"] = L
+    return dict(traced=traced, free=hw)
+
+
+def own_hands(meta):
+    """The font's own Default hands as a package carries them: "Default" (traced) and "Default freehand", where the
+    project changed them (a page's library puts them in place of its own two)."""
+    d = meta.get("defaults")
+    d = split_defaults(meta.get("handwriting")) if not isinstance(d, dict) else d
+    out = []
+    if d.get("traced"): out.append(dict(name="Default", settings={k: v for k, v in d["traced"].items() if k != "free"}))
+    if d.get("free"): out.append(dict(name="Default freehand", settings=dict(d["free"], free=True)))
+    return out
+
+
 def from_project(project_dir, font_id, out_path=None, hands=None):
     """A package from an editor project: the font's computed pen paths (build/<font>/ductus.json),
-    the project's saved hands (the workbench is not published; a page picks its hand); hands: the names
-    of those to publish (None: all)."""
+    the font's own Defaults (own_hands) and the project's saved hands (a page picks its hand); hands: the names of the
+    saved ones to publish (None: all)."""
     with open(os.path.join(project_dir, "anulekha.json"), encoding="utf-8") as f:
         meta = json.load(f)
     font = next((x for x in meta.get("fonts", []) if x["id"] == font_id), None)
@@ -117,7 +142,7 @@ def from_project(project_dir, font_id, out_path=None, hands=None):
     saved = meta.get("hands", [])
     if hands is not None:
         saved = [h for h in saved if h.get("name") in set(hands)]
-    return build(path, ductus, out_path, hands=saved,
+    return build(path, ductus, out_path, hands=own_hands(meta) + saved,
                  name=font_id, project=meta.get("name"))
 
 
@@ -150,7 +175,7 @@ def mini(font_path, ductus, text, out_path=None, **kw):
 
 def teaser(project_dir, font_id, n=5):
     """(package bytes, text): the first n letters of the font's own script (sitekit.main_script:
-    letters before signs), written in the project's ★ hand, as a mini package."""
+    letters before signs), written in the font's own Default, as a mini package."""
     from .sitekit import main_script
     with open(os.path.join(project_dir, "anulekha.json"), encoding="utf-8") as f:
         meta = json.load(f)
@@ -172,7 +197,7 @@ def teaser(project_dir, font_id, n=5):
     if os.path.isdir(path):
         from .units import compile_ufo
         path = compile_ufo(path, bdir)
-    data = mini(path, ductus, text, None, name=font_id, project=meta.get("name"))
+    data = mini(path, ductus, text, None, name=font_id, project=meta.get("name"), hands=own_hands(meta))
     return data, text
 
 

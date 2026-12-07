@@ -32,7 +32,9 @@ LIFT_COST = 0.04       # (same units) for each pen stroke more or fewer than the
 REACH = 2.0            # stroke widths: a model's stroke may also start at a node this far (its places are rough)
 WAYS = [(None, True), (REACH, True), (None, False), (REACH, False)]   # follow's ways tried (derived.follow: reach, first)
 AGAIN = 0.1            # stroke widths: following a model, going back over a line costs this (it is in the model)
-GOOD = 0.03            # a way this close is taken without trying the others (most letters of a print font)
+GOOD = 0.03            # a guess of the search this close is taken without making paths (most letters of a print font);
+                       # a path made here is not: the next way may make a cleaner one (the first ways can end a
+                       # stroke going back down its last line)
 PREFER = 0.002         # a guess of the search this close to the path made here is taken instead (it has a cost)
 
 
@@ -76,7 +78,11 @@ def _ball():
     M["O"] = [[_arc(.5, .5, .5, .5, 90, 450)]]
     M["P"] = [[_line((0, 1), (0, 0)), _line((0, 1), (.55, 1)) + _arc(.55, .74, .45, .26, 90, -90) + _line((.55, .48), (0, .48))]]
     M["Q"] = [[_arc(.5, .5, .5, .5, 90, 450), _line((.55, .3), (1, 0))]]
-    M["R"] = [[_line((0, 1), (0, 0)), _line((0, 1), (.55, 1)) + _arc(.55, .74, .45, .26, 90, -90) + _line((.55, .48), (0, .48), (1, 0))]]
+    R_bowl = _line((0, 1), (.55, 1)) + _arc(.55, .74, .45, .26, 90, -90)
+    # the leg from the stem, as taught; or, where the font's leg leaves from the bowl's end (Noto, Helvetica): the
+    # bowl back to the stem, then the leg from the bowl's end (followed, the first can't reach that leg)
+    M["R"] = [[_line((0, 1), (0, 0)), R_bowl + _line((.55, .48), (0, .48), (1, 0))],
+              [_line((0, 1), (0, 0)), R_bowl + _line((.55, .48), (0, .48)), _line((.55, .48), (1, 0))]]
     S = _arc(.5, .75, .45, .25, 25, 270) + _arc(.5, .25, .5, .25, 90, -150)
     M["S"] = [[S]]
     M["T"] = [[_line((.5, 1), (.5, 0)), _line((0, 1), (1, 1))]]
@@ -148,7 +154,8 @@ def _continuous(B):
     M["B"] = [[up(B["B"][0][1])]]
     M["D"] = [[up(B["D"][0][1])]]
     M["P"] = [[up(B["P"][0][1])]]
-    M["R"] = [[up(B["R"][0][1])]]
+    # (the leg from the bowl's end: one stroke still, back along the bar to it)
+    M["R"] = [[up(B["R"][0][1])], [up(B["R"][1][1] + _line((0, .48), (.55, .48), (1, 0))[1:])]]
     M["E"] = [[_line((1, 1), (0, 1), (0, 0), (1, 0)), _line((0, .5), (.8, .5))]]
     M["F"] = [[_line((1, 1), (0, 1), (0, 0)), _line((0, .5), (.8, .5))]]
     M["M"] = [[_line((0, 1), (0, 0), (0, 1), (.5, .25), (1, 1), (1, 0))]]
@@ -419,7 +426,7 @@ def _made(res, S, profile, reach=None, first=True):
     path, used = [], set()
     for st in S:
         st = _resample(st, w / 4) if len(st) > 1 else st
-        refs = follow(G, st, w, used, again=AGAIN, reach=reach, first=first)
+        refs = follow(G, st, w, used, again=AGAIN, reach=reach, first=first, tail=False)
         if refs is None: return None
         path.append(refs); used |= {r[:-1] for r in refs}
     ends = lambda r: (E[r[:-1]]["a"], E[r[:-1]]["b"]) if r[-1] == "+" else (E[r[:-1]]["b"], E[r[:-1]]["a"])
@@ -544,6 +551,13 @@ def untaught(cands):
 FIELDS = ("taught", "taughtMiss", "taughtCuts", "taughtParts")
 
 
+def _better(d, p, best):
+    """Whether a path made here (distance d) beats best: closer by PREFER, or as close as another made path and
+    over fewer lines (no back-and-forth on a short line that the distance hardly sees)."""
+    if best is None or d < best[0] - PREFER: return True
+    return best[1] is None and d <= best[0] + PREFER and sum(map(len, p)) < sum(map(len, best[2]))
+
+
 def teach(res, cp, profile, cut=True, name=None):
     """res (an analysis: strokeWidth, nodes, edges, candidates) with the taught order first, if the profile names a
     model and cp has one: a new dict (candidates changed; "taught": {model, letter, off}; or "taughtMiss" when no
@@ -577,11 +591,11 @@ def teach(res, cp, profile, cut=True, name=None):
             except ValueError: continue
             if best is None or d < best[0]: best = (d, i, c["path"], None)
         for reach, first in WAYS:
-            if best is not None and best[0] <= GOOD: break
+            if best is not None and best[0] <= GOOD and best[1] is not None: break
             p = _made(out, S, profile, reach and reach * w, first)
             if p is not None:
                 d = distance(_on(out, p, ids), S, diag)
-                if best is None or d < best[0] - PREFER: best = (d, None, p, None)
+                if _better(d, p, best): best = (d, None, p, None)
         if best is not b0 and best[0] < near[0]: near = (best[0], S)
         if best is not None and best[0] <= MATCH * 0.5: continue
         cuts = _cuts(out, S) if cut else []
@@ -589,11 +603,11 @@ def teach(res, cp, profile, cut=True, name=None):
         cr, parts = _cut(out, cuts)
         cids = {x for k in ids for x in parts.get(k, [k])}
         for reach, first in WAYS:
-            if best is not None and best[0] <= GOOD: break
+            if best is not None and best[0] <= GOOD and best[1] is not None: break
             p = _made(cr, S, profile, reach and reach * w, first)
             if p is not None:
                 d = distance(_on(cr, p, cids), S, diag)
-                if best is None or d < best[0] - PREFER: best = (d, None, p, (cr, cuts, parts))
+                if _better(d, p, best): best = (d, None, p, (cr, cuts, parts))
         if best is not b0 and best[0] < near[0]: near = (best[0], S)
     if best is None or best[0] > MATCH:
         if accented: return out                 # (its base letter says it: a mark joined on, ç, throws the comparison)

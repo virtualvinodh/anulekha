@@ -4,6 +4,54 @@ Changes to how Anulekha behaves: what changed, why, how, and what was measured. 
 Pages carry their own copy of the library (`writer.js`, `elements.js`), so a page gets a change only
 when it is rebuilt or its copy replaced.
 
+## 2026-12-07 · R written as taught where its leg leaves the bowl; "Default Latin ductus"
+
+- **What**: with a Latin model on (Writing habits), R, Ŕ, Ř, Ŗ in Noto-style fonts are now written as taught (stem down;
+  from the top round the bowl back to the stem; the leg) instead of the cost's order (the bar first, round the bowl, down
+  the stem). Strokes that followed the model no longer go out and back at their end (A's crossbar, F, P, M, u, Y and
+  their accented forms). The Writing habits row "Letters as taught" is now **Default Latin ductus**.
+- **Why**: the owner saw R wrong in Noto Sans Devanagari with ball-and-stick on. The models' R has its leg from the
+  stem; Noto's leg starts at the bowl's end, so the model, followed along the letter's lines, could not reach the leg,
+  and no way of writing it came within the limit (off 0.176, limit 0.1). The rename: the models are Latin only.
+- **How**: a second R in each model (ball: stem | bowl back to the stem | the leg from the bowl's end; continuous: one
+  stroke, back along the bar to the leg). Following a model, a stroke whose rest is shorter than half the line it came
+  along stops instead of turning back down it; the four ways of following are all tried unless a guess of the search is
+  already close (the first way could win with a stray turn-back); ties go to the path over fewer lines.
+- **Measured**: every Latin letter of the six projects in both models (984): 109 changed, none further from the model;
+  letters no way came close to 79 -> 63; about 9 % slower. The analysis cache is unchanged: Compute to see it.
+
+## 2026-12-07 · The Strokes tab shows how far it has got
+
+- **What**: while the stroke inventory is worked out, the Strokes tab shows a progress bar with what it is doing
+  ("Cutting the pen paths into pieces: 600 of 1,500 letters", "Grouping 10,858 pieces by shape", "Checking which way
+  each piece runs"). And it is kept while the paths are the same: a save that changes no path (choosing a level, a
+  review, a link) no longer makes it start over. Why: the owner had no progress bar; choosing a level saved it, which
+  rewrote the pen-path file and threw the inventory away halfway (seen while testing: level 3 started over at 58 %).
+- **How**: the server works it out in the background (`Store.strokes_job`); the tab asks every 200 ms. Kept by a
+  fingerprint of every letter's strokes (0.02 s on Ikshu) instead of the file's time. The pieces and groups are as
+  before.
+- **Checked** (scratch copy of Ikshu, browser): levels 2 and 3 from cold with the bar going up through every stage (2.5–7
+  s), the groups shown after; the file rewritten with the same paths: ready again in 0.14 s; no console errors.
+
+## 2026-12-07 · The Handwriting panel edits the font's own Default
+
+- **What**: what you change in the Handwriting panel is now the font's own Default (one for Traced, one for Freehand),
+  and Try it, Teach, the site kit, packages, the start page's cards and pages write in it. Before, the panel edited a
+  copy nothing else used (the workbench), presets stayed "selected" until a slider moved, and a page wrote in the
+  library's Default whatever the panel showed. The panel names the hand being edited (**Editing**: Default, your own
+  hands of that kind, ＋ New hand…), **Start from** the presets (their settings in place, Undo), a dot on each setting
+  changed from the library's and "n changed · Reset". A hand of your own is edited the same way (no more "Save to …").
+  Try it and Teach open in the hand last edited. Why: the owner set "After word" for the headline and Try it did not
+  follow; "the whole overriding thing is confusing".
+- **How**: anulekha.json `defaults` {traced, free}, only what differs from the library's; packages carry them as the
+  hands "Default" and "Default freehand", which the page library puts in place of its own two (an older library keeps
+  its own). Each project's old panel settings were moved into its Defaults, except **Ikshu's** (they had once made its
+  page 75 % slower): its Defaults are the library's until changed. Saved hands now keep the headline order and "When
+  strokes slow" (they were dropped).
+- **Checked** (scratch copies, browser): the panel's Default and a new hand saved as edited (traced and freehand), Start
+  from + Undo, Reset + Undo, the workspace's Font form / Hand tabs, a letter's own setting kept in the Default, reload,
+  the package's hands, Try it opening in the Default with its tempo and headline order; no console errors.
+
 ## 2026-12-07 · The Headline tool stays on
 
 - **What**: in the workspace, the Headline tool (L) stays on after a click, so several lines (a headline cut by the

@@ -262,9 +262,30 @@ keep the rise time); stretching time per segment made speed jump.
   (`from_project`, `teaser`: no default; manifest `default` / `defaultHand` stay for older pages, unused;
   `project_default` kept for Ikshu's compile_test_page), the site kit's Hand menu: Default (traced) / Default freehand /
   saved. The banner names its hands (make_banner `HANDS` Quick + Flowing; the start page `hand="Quick"`; pen paths
-  byte-identical, the font only head.modified). The Handwriting panel's slider settings (`handwriting`) are the
+  byte-identical, the font only head.modified). The Handwriting panel's slider settings (`handwriting`) were the
   **workbench**: saved, never published. (We first published the workbench as the Default, which silently made Ikshu's
   page 75 % slower; that is why ★ existed.)
+- **The font's own Defaults** (2026-12-07; the owner: "can't the changes I make override the default values … the whole
+  overriding thing is confusing", after Try it ignored a headline order set in the panel): the panel always edits a hand
+  by name. `HAND.edit` {free, name}: name null = the font's own **Default** of that kind, else a saved hand of that kind;
+  `HAND.draft` = `draftOf(edit)` (its settings over STYLE), saved as it changes (`handSaveNow`: a Default to POST
+  `…/P/defaults {defaults: {traced?, free?}}` as `defaultOf` (only what differs from STYLE, so a later library default
+  reaches it; letters of its kind), a saved hand to POST …/hands). anulekha.json `defaults` {traced, free}
+  (`Store.defaults`: from the old `handwriting` when missing, `package.split_defaults`; `set_defaults` keeps a traced one
+  to FONT_FORM). Packages (`package.own_hands`, from_project and teaser) carry them as hands named "Default" and
+  "Default freehand"; elements.js `handList` puts those in place of its own two (a library from before ignores them:
+  first of a name wins). So Try it, Teach, the site kit, the start page's cards and pages write in them. Panel: kind
+  tabs, **Editing** Default · saved hands of the kind (✎ ×) · ＋ New hand… (`handNew`: a copy of the one edited), **Start
+  from** the presets of the kind (`handStart`: settings replaced, the letters' own kept, Undo), "n changed from the
+  library's · Reset" and a dot on each changed row (`changedKeys`, `markChanged`); "Save to …" and HAND.from are gone
+  (every change is kept at once). `editSwitch(e)` saves what is waiting first; per kind the hand last edited
+  (`HAND.lastOf`, localStorage `anulekha.handEdit.PID` {kind, traced, freehand}); `editKeep` also writes Try it's
+  remembered pick (`anulekha.hand.try`) and Teach's (`anulekha-teach.P/F`.hand), and both pages set `hand=` from it, so
+  they open in the hand being edited. Saved hands now keep `headline` and `response` (they were dropped: `handKeys`);
+  "Default" / "Default freehand" are refused as saved hands' names. Moved over (2026-12-07, a script, backups kept in the
+  session): each project's old panel settings into its Defaults, what differs from STYLE (Gratha Final freehand ovSmooth
+  0.45; Devanagari headline 2 in both; Tamil freehand 6 settings; Grantha none); **Ikshu's left at the library's**
+  (`defaults` empty: its old panel settings, the ones that slowed its page, are still in `handwriting`, unused).
 
 ## Packages and pages
 
@@ -629,7 +650,7 @@ paper halos under the lines, View `#du-form-on` (localStorage anulekha.wsForm). 
 `links` {kind: [glyphs]}; the package GET sends X-Anulekha-Glyphs / Hands / Letters; `exportPackage(pid, fid)`.
 elements.js teach `fit()` (width of the parent, height left below, ≥ 45 % of the window; again on the parent's resize),
 the bar wraps (≤ 700 px).
-**Latin letters as taught** (batch E item 1, 2026-12-07; the owner chose both models, ball-and-stick the default; CHANGES.md
+**Latin letters as taught**, in the editor **Default Latin ductus** (renamed 2026-12-07, the owner: it is specific to Latin; the row also holds Another font) (batch E item 1, 2026-12-07; the owner chose both models, ball-and-stick the default; CHANGES.md
 has the method and numbers). `taught.py`: `TABLE` {ball, continuous} of forms per character (strokes in the letter's box,
 y up), `model_of(cp, model)` (accented: NFD's base), `teach(res, cp, profile, cut)`: forms laid (`_laid`: box, then
 `derived.fit`), followed (`_made`: `derived.follow(again=AGAIN, reach, first)` over `WAYS`, serifs `_spurs` out then back
@@ -645,12 +666,23 @@ refinalize; finalize: `taughtParts` fallback, no close call on taught #1; compac
 cut nodes are part of the glyph's graph (ids after the analysis's), so the editor, fixes and pages see one graph. A miss carries the closest
 form's strokes (`taughtMiss.strokes`, `_shown`), drawn dashed with numbered dashed rings in the workspace to trace over
 (View › Taught order, `du-taught-on`); Looks right takes a letter off Worth a look (`isCheck` skips REVIEWED).
+**R whose leg leaves the bowl** (2026-12-07; the owner: Noto's R "still the wrong trajectory" with ball-and-stick on): the
+models' R has its leg from the stem; in Noto (and Helvetica-like designs) the leg starts at the bowl's end, so following
+the model back to the stem could not reach the leg, nothing came within MATCH (off 0.176) and the cost's #1 (bar first,
+bowl, stem) stayed. Each model now has a second R: ball, stem | bowl back to the stem | the leg from the bowl's end;
+continuous, one stroke back along the bar to the leg. With it two fixes in following a model: `derived.follow(tail=False)`
+(taught only): a stroke whose rest is under half the line it came along doesn't turn back down it (A's crossbar was
+written out and back, F, P, M, u, Y …: a model laid a little past the line's end); GOOD now skips the made paths only
+when a search guess is that close (a made path took the first way under 0.03 though a later one was cleaner), and
+`_better`: within PREFER the made path over fewer lines. Measured over every Latin letter of the six projects, both
+models (984): 109 changed, none further from the model, misses 79 -> 63 (R, Ŕ, Ř, Ŗ, Ikshu's 5), ~9 % slower. The
+analysis cache is untouched (teach runs at every Compute): recompute to see it.
 **Strokes** (2026-12-07; open item 13, steps 1–4, the owner: "do 1 2 3 4 and font model thingy"): `strokes.py`
 `inventory(glyphs, level)` -> {pieces [[glyph, stroke, piece, rep, flat points every w/2, len/w]], reps, weight, tree
 (scipy linkage over micro-groups: merges n + i), odd {piece: [other, same]}, dots}; levels LEVELS (0 pen strokes, 1
 turn-backs BACK 150°, 2 corners CORNER 75°, 3 up / down = finalize's primitives), SHORT 0.8 w, K 16, MICRO 0.06 (grows
 past MAX_REPS 3000), ODD_NEAR 0.22 / ODD_MIN 4 / ODD_RATIO 3. Server: GET `…/strokes?level=` (`Store.strokes`, kept by
-the parsed ductus.json's id), `&odd=1` only {glyph: [[stroke, piece, other, same]]}; strokes.py is imported when server.py loads (scipy imported lazily by two
+the parsed ductus.json's id), `&odd=1` only {glyph: [[stroke, piece, other, same]]}; in the background with a progress bar (2026-12-07, the owner: "currently I have no progress bar"): the full GET is `Store.strokes_job` (ready: the inventory; else {busy, done 0..1, what}; the editor's `loadStrokes` asks every 200 ms, `strkProgShow`), `inventory(..., progress)` reports cutting (by letters), grouping, comparing, the direction check; one computation per level at a time (a lock; the direction check's call and the tab's share one progress record); kept by `paths_key` (a hash of every letter's strokes, 0.02 s), not ductus.json's time, so a save that changes no path (the tab's own level, a review, a link) keeps it (was: worked out again after every save); strokes.py is imported when server.py loads (scipy imported lazily by two
 request threads at once failed with a circular import); fixes SECTION `strokes` {level,
 threshold, size, levels: {"0".."3": {names {key: name}, merges [[key, key]], splits {key: threshold}}}}, key
 "glyph:stroke:piece" 1-based. Editor: `STRK`, `loadStrokes`, `strkGroups` (the tree cut at t; a split blocks merges above

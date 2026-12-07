@@ -420,7 +420,7 @@ its length, so the pen lifts where that is cheaper than going back), **Lines** (
 centreline refitted as a B-spline with as few control points as stay within 0.15 stroke widths of it, a line that close
 to straight made straight, as the thesis lays a spline over the skeleton: thinning's small wobbles go, curves stay;
 **Spline, loose**: within 0.3; the guesses are ranked on the fitted lines, so near-ties can change; the control points
-are kept, so the Line tool shows exactly those; one glyph: the Line tool's Spline all; one line: the Line tool), **Latin letters as taught** (Off,
+are kept, so the Line tool shows exactly those; one glyph: the Line tool's Spline all; one line: the Line tool), **Default Latin ductus** (Off,
 Ball-and-stick, Continuous: A–Z, a–z, 0–9 and their accented forms written as children are taught, that order of
 strokes made guess #1 and marked "as taught" wherever the font's letter allows it; a letter it can't be matched to keeps
 the cost's order and is marked Worth a look, "not as taught", with its taught order drawn dashed in the workspace to
@@ -428,7 +428,7 @@ trace over; Looks right takes it off the list; **Another font**: another project
 letter here with the same character, else the same glyph name, else an accented letter's base, written as it is written
 there, "as model", in any script; **checked letters only** (the default) takes only its letters marked Looks right or
 fixed by hand: an earlier version of the font, or a font you have checked, carries its ductus over), an Indic and a Latin preset (Latin: lifts
-readily, letters as taught in ball-and-stick), and "How it's calculated" in plain words. The glyph window shows each guess's
+readily, the default Latin ductus ball-and-stick), and "How it's calculated" in plain words. The glyph window shows each guess's
 cost and its three parts, and **Preview with the panel's settings** re-ranks the open glyph before
 anything is applied. **Apply** recomputes the font; a fix naming a guess ("#2") is first kept as
 the path it stands for.
