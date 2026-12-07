@@ -64,6 +64,19 @@ def _script(e):
     return fu.script(chr(e["cp"])) if e.get("cp") is not None else None
 
 
+# characters a ligature lists that are not drawn as parts: joiners, conjoiners, variation selectors (a ligature
+# of one letter and a variation selector is that letter's alternate; ba + conjoiner + ba is a conjunct of two ba)
+UNSEEN = ("VARIATION SELECTOR", "CONJOINER", "INVISIBLE STACKER", "ZERO WIDTH", "JOINER", "COMBINING GRAPHEME")
+
+
+def _unseen(e):
+    cp = e.get("cp") if e else None
+    if cp is None:
+        return False
+    c = chr(cp)
+    return unicodedata.category(c) == "Cf" or any(k in unicodedata.name(c, "") for k in UNSEEN)
+
+
 def _plain(e):
     """A character that is not itself made of others (an accented letter is not a part)."""
     return not unicodedata.decomposition(chr(e["cp"]))
@@ -155,7 +168,12 @@ def find(glyphs, ligatures=None):
         tree, bb = cKDTree(P), boxes[n]
         size = lambda m: (boxes[m][2] - boxes[m][0], boxes[m][3] - boxes[m][1])
         fits = lambda m: size(m)[0] <= bb[2] - bb[0] + 2 * W and size(m)[1] <= bb[3] - bb[1] + 2 * W and len(pts[m]) < 0.95 * len(P)
-        named = [m for m in (ligatures or {}).get(n, []) if m in boxes and m != n and fits(m)]
+        # a ligature: the font says what it is made of; only those are looked for (not what its shape resembles).
+        # Of one drawn character (the rest unseen: a variation selector, a conjoiner): an alternate, not a composite
+        comps = [m for m in (ligatures or {}).get(n, []) if not _unseen(have.get(m) or glyphs.get(m))]
+        if n in (ligatures or {}) and len(comps) < 2: continue
+        named = [m for m in comps if m in boxes and m != n and fits(m)]
+        if n in (ligatures or {}) and not named: continue
         if named:
             got = place_all(P, [pts[m] for m in named], have[n]["strokeWidth"], tol)
             placed = [(m, off, share) for m, (share, off) in zip(named, got) if share >= SIGN]

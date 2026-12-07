@@ -191,7 +191,8 @@ anulekha-teach[compact] .anulekha-teach-result { font-size: 0.75rem; }
 body.anulekha-pen-mode anulekha-text[pen] { cursor: ${PEN_CURSOR}; }
 body.anulekha-pen-mode anulekha-text[pen] :is(button, input, select, textarea, label, summary, a) { cursor: pointer; }
 body.anulekha-pen-mode anulekha-text[pen] :is(input[type="text"], textarea) { cursor: text; }
-@media print { anulekha-controls, .anulekha-menu { display: none !important; } }
+@media print { anulekha-controls, .anulekha-menu, .anulekha-teach-bar, .anulekha-practice-bar, .anulekha-practice-msg, .anulekha-copy-area { display: none !important; }
+  anulekha-teach { break-inside: avoid; overflow: hidden; } }
 `;
   function injectCss() {
     if (document.getElementById('anulekha-elements-css')) return;

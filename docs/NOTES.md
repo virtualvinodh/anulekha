@@ -509,6 +509,23 @@ move, take out, the rest out / in, Done -> saved, Undo, Parts… on a To confirm
 Checked (scratch Noto, browser): 268 rows, ✓ aa
 (saved, followed: dv), ✗, Hide 92 / Show, Other… (suggestions, picked), Confirm all 174 -> Undo -> saved 2, Revert -> Not
 -> Undo; no console errors.
+**UX review, batches A and B** (2026-12-06; three persona reviewers, the owner: "do a and b"; written up in CHANGES.md).
+Strong vs check each in the three link tabs (`strongMini` close && same, `strongComp` gsub || every part ≥ 0.85,
+`strongDerv` `f.kin` && no note; `derived.kin(glyphs, g, b)`: same stem, NFD of g's char starts with b's, Unicode names
+equal but the last word grown from b's (inherent a dropped: `_stem`), else glyph-name parts (`_grows`); the server adds
+`kin` to cached derived replies, not stored), `groupedRows`, `STRONG_WHY`, `elsewhere(n, tab)` (linked / offered in another
+tab), `linksNow` / `linksBack` (one Undo snapshot of all three), miniSet / compSet unlink the others like dervSet.
+composites.find: `_unseen` (Cf, VARIATION SELECTOR, CONJOINER, INVISIBLE STACKER, ZERO WIDTH, JOINER) out of ligature
+parts; a ligature with < 2 seen parts, or none placeable, skipped (no shape guess); cache key 4 → 5. Looks right:
+`duJustMarked` (button → Next: NAME ›, Enter goes on, Undo in the status). Saving: `AS.work` (linked glyphs this save
+redoes), label "Saving… redoing n" / "Saved ✓ · n linked redone". Print: writer.js keeps `.ikd-planview` in print,
+elements.js hides the teach bars, teach.html print CSS + Print…. Defaults: `add_font` sets the first font's habits by
+`sitekit.main_script` (Latin → LATIN) when the profile is untouched, `profileFrom` {preset, script} (cleared by
+set_profile); the editor: `HAB.from`, `habName`, the compute message (habits, "your n fixes and n links kept"),
+**Writing habits ▾** button, Esc closes pops (capture), Compute closes them; GOPT handForms default false; Try it and the
+site kit dialog speed 2×. Checked (scratch copies, browser): Noto 49 / 158 / 53 strong, none of the reviewer's wrong
+pairs, no glyph with two links, Undo; Ikshu 445 composites; a new Latin font → Latin habits; the printed sheet; no
+console errors. Not done: batches C (words), D (publishing), E.
 **How the pen moves** (2026-12-02; the owner: "a real page with live samples in the app", not a .md): `app/motion.html` at
 `/motion` (server route; links: start page, Handwriting panel "How it works ↗", playground header). Shares `app/pen-demo.js`
 with the playground (served at `/lib/pen-demo.js`; static: beside the page): the shapes (`ROWS`, `shape(id)`), `ownGraph`,

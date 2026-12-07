@@ -61,7 +61,7 @@ your own. Open the page from a web server (`python3 -m http.server` in its folde
 consonant, a small form), found from the shapes alone (`anulekha.minis`: the centrelines normalised to their
 boxes and compared both ways; names and components are not used, so redrawn miniatures with their own stroke
 weight are found too). Each pair: the bigger glyph and the smaller, scale, how close, whether the skeleton
-matches edge for edge; ✓ Miniature / ✗ Not, Confirm all; saved with the fixes (`miniatures`: {small: big},
+matches edge for edge; ✓ Miniature / ✗ Not, **Confirm the n strong** (see below); saved with the fixes (`miniatures`: {small: big},
 `notMiniatures`). A pair the search missed: **Miniature of…** in the glyph workspace (under its name), or
 **+ Add a pair** in the tab: a picker with the glyphs most like it and bigger first, then a search by name or
 character; such pairs are listed as "added by hand". A confirmed miniature with no fix of its own **follows** the
@@ -85,7 +85,7 @@ minute): where the font's ligature rules (GSUB) name a glyph's parts, those, if 
 without a character or with a private-use one (precomposed syllables), a letter of the font's script whose
 centreline lies in it, moved but not scaled, with the rest matched to the font's marks (what no mark explains is
 "the rest", written last with its own guess). Each: the glyph with its pen path now = its parts with theirs, each
-stroke numbered where it starts; ✓ Composite / ✗ Not, Confirm all, **⇄** another order (a sign that lies before
+stroke numbered where it starts; ✓ Composite / ✗ Not, **Confirm the n strong**, **⇄** another order, **Parts…** (change a part, add, take out, reorder, with a preview) (a sign that lies before
 the consonant comes first: change it if it is written after). A confirmed composite with no fix of its own is
 **written part by part**: its lines parted where one part meets another (a Split point, ◆), each part's lines
 written as that glyph's own pen path draws (of their guesses, the one most like it, in order and direction), the
@@ -114,8 +114,18 @@ background after Compute, about a minute on a large font). Each row shows the gl
 and the base it comes from (the numbers mark where each stroke starts). **✓ Derived** links it, **✗ Not** turns it
 down (not offered again), **Other…** picks another base. Rows that would change the path come first; **Hide the n
 written as now** leaves out those whose path would stay as it is (linking them still makes them follow their base).
-**Confirm all** / **Unconfirm all** have an Undo button beside them. Glyphs already linked as miniatures or composites
-are left out; a row also offered as a composite says so (a glyph has one link: pick one). The search only suggests
+**Confirm the n strong** / **Unconfirm all** have an Undo button beside them. Glyphs already linked as miniatures or composites
+are left out; a row also offered as a composite says so (a glyph has one link: pick one).
+
+**What Confirm takes, in all three tabs.** Shapes alone can match different letters (thi in yi, gha in pa), so each tab
+lists its suggestions in two groups: **Strong**, where more than the shapes says so, and **Check each**, to look at one
+by one. Strong: a miniature that matches closely with the same skeleton; a composite whose parts the font's own ligature
+rules name, or whose every part fits at least 85 %; a derived glyph named as its base with more (aa from a, khii from
+kha, Ï from I, ha.flat from ha) and written closely as it. **✓ Confirm the n strong** takes those, not linked
+otherwise. A glyph has one link: a row says when it is linked in another tab ("✓ here replaces it") or offered there,
+and confirming takes the other link away. Every tab has Undo after Confirm and Unconfirm all. Composites are not looked
+for in a font's alternates (a ligature of one letter and a variation selector), and joiners, conjoiners and variation
+selectors are never parts. The search only suggests
 bases drawn nearly the same size (within 1.2× each way); for a base redrawn more, use **Derived from…** (`notDerived`
 in the fixes file lists the ones turned down).
 
@@ -275,8 +285,8 @@ there after a guess is picked, as "(before)", a click bringing it back, until th
 (always the path the canvas shows, a hovered guess dimmed: `e1- e5- e5+ e1+ | e4+ e2+`, the lines in the order written,
 `+` along a line, `-` against it, `|` a pen lift; type over it: the line ids show on the canvas, the one at the caret
 marked, what is typed is checked and drawn as you go, Enter or leaving the box applies it as the glyph's fix, one undo step;
-Esc puts it back), Revert to Auto, **✓ Looks right** (Enter: marks the glyph reviewed and goes
-to the next; the grid's "To check" lists those worth checking that are neither reviewed nor fixed,
+Esc puts it back), Revert to Auto, **✓ Looks right** (Enter: marks the glyph reviewed and stays;
+the button turns into **Next: NAME ›**, and Enter again goes on; Undo in the status line unmarks it; the grid's "To check" lists those worth checking that are neither reviewed nor fixed,
 "Reviewed ✓" the others; saved with the fixes as `reviewed`) and the save status (Saved ✓; ⌘S saves at once). Keys: T S V M X C tools (Shift keeps
 one), Space play, Esc (back to Trace, drop an unfinished trace, then to the grid), ⌘Z / ⇧⌘Z.
 **Skeleton** (the Move, Merge, Delete tools; each acts once, then it is Trace again, unless kept;
@@ -326,7 +336,8 @@ font). Saved at once in `categories/<font>.json`.
 <project>/build/<font>/        glyphs.json (the grid), ductus.json (the paths), cache.json
 ```
 
-**Writing habits** (the panel beside the grid, for the whole project): writing direction (left →
+**Writing habits** (the button beside Compute, for the whole project; a new project's habits follow its font's script:
+Latin lifts the pen readily, other scripts never by choice, and the message after Compute names them): writing direction (left →
 right or right → left, top → bottom or bottom → top), the three weights of the cost, how many
 guesses to keep, **Lift the pen** (Never, the thesis's walk, which goes back over a line where the centreline
 branches; Rarely, Sometimes, Readily: a lift costs 0.16, 0.12, 0.08, and the pen's way through the air a quarter of

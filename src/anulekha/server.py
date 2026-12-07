@@ -50,7 +50,7 @@ from .build import check_fix, composers, compute, derivers, edited, followers, r
 from .paths import finalize
 from .compact import compact, compact_units, entry as compact_entry
 from .fontfile import read_glyphs
-from .profile import INDIC, Profile
+from .profile import INDIC, LATIN, Profile
 
 # the handwriting settings' limits (hard, the slider's span, step, why): one table for this check and the editor
 SETTINGS = json.loads(resources.files(__package__).joinpath("settings.json").read_text(encoding="utf-8"))
@@ -342,6 +342,7 @@ class Store:
                 self.save_doc(pid, f["id"], doc)
         m = self.meta(pid)
         m["profile"] = self.profile_json(pr)
+        m.pop("profileFrom", None)           # (chosen now, not by the font's script)
         self.save_meta(pid, m)
         return pr, frozen
 
@@ -696,7 +697,18 @@ class Store:
         os.makedirs(bd, exist_ok=True)
         with open(os.path.join(bd, "glyphs.json"), "w", encoding="utf-8") as f:
             json.dump(glyphs, f, ensure_ascii=False, separators=(",", ":"))
+        first = not m.get("fonts")
         m.setdefault("fonts", []).append(dict(id=fid, file=rel, name=name, added=time.strftime("%Y-%m-%d %H:%M")))
+        # a new project's writing habits by its script: a Latin font lifts the pen readily (t, f, x, A, E: the
+        # crossbar and stems apart), others keep the Indic preset (never by choice); the editor says which
+        try: untouched = self.profile_json(self.to_profile(m.get("profile"))) == self.profile_json(INDIC)
+        except ValueError: untouched = False
+        if first and untouched:
+            from .sitekit import main_script
+            letters = [chr(u) for g in glyphs for u in g["unicodes"] if not g["empty"]]
+            script, _ = main_script(letters, name)
+            m["profile"] = self.profile_json(LATIN if script == "Latin" else INDIC)
+            m["profileFrom"] = dict(preset="latin" if script == "Latin" else "indic", script=script or "")
         self.save_meta(pid, m)
         return fid
 
@@ -957,7 +969,7 @@ def make_handler(store):
                     return self.send_json({"name": store.rename(pid, json.loads(self.body() or b"{}").get("name"))})
                 if len(parts) == 1 and method == "GET":
                     m = store.meta(pid)
-                    return self.send_json(dict(id=pid, name=m.get("name", pid), profile=m.get("profile"), handwriting=m.get("handwriting", {}), hands=m.get("hands", []), defaultHand=m.get("defaultHand"),
+                    return self.send_json(dict(id=pid, name=m.get("name", pid), profile=m.get("profile"), profileFrom=m.get("profileFrom"), handwriting=m.get("handwriting", {}), hands=m.get("hands", []), defaultHand=m.get("defaultHand"),
                                                fonts=[store.font_info(pid, f) for f in m.get("fonts", [])]))
                 if parts[1:] == ["teaser"] and method == "GET":
                     t = store.teaser(pid)
@@ -1117,7 +1129,12 @@ def make_handler(store):
                         cp = os.path.join(bd, "derived.json")
                         if os.path.exists(cp):
                             with open(cp, encoding="utf-8") as fh: got = json.load(fh)
-                            if got.get("key") == key: return self.send_json(dict(found=got["found"], computed=True, **links))
+                            if got.get("key") == key:
+                                # (kin: named as its base with more, aa from a: Confirm all takes only those)
+                                from .derived import kin
+                                G = store.ductus_read(pid, fid)["glyphs"]
+                                found = [dict(f, kin=kin(G, f["glyph"], f["base"])) for f in got["found"]]
+                                return self.send_json(dict(found=found, computed=True, **links))
                         job = store._dervs.get((pid, fid))
                         if not job or job["key"] != key:
                             prof = store.profile(pid)
@@ -1172,7 +1189,7 @@ def make_handler(store):
                         # (from the centrelines as found: they change only when Compute analyses again, so keyed
                         # by its cache, not by ductus.json, which every saved fix rewrites)
                         kp = os.path.join(bd, "cache.json") if os.path.exists(os.path.join(bd, "cache.json")) else p
-                        key = [os.path.getmtime(kp), os.path.getsize(kp), 4]          # (the last: what find is; bump when it changes)
+                        key = [os.path.getmtime(kp), os.path.getsize(kp), 5]          # (the last: what find is; bump when it changes)
                         cp = os.path.join(bd, "composites.json")
                         if os.path.exists(cp):
                             with open(cp, encoding="utf-8") as fh: got = json.load(fh)

@@ -4,6 +4,35 @@ Changes to how Anulekha behaves: what changed, why, how, and what was measured. 
 Pages carry their own copy of the library (`writer.js`, `elements.js`), so a page gets a change only
 when it is rebuilt or its copy replaced.
 
+## 2026-12-06 · After a review by three personas: trust in the link tabs, and better defaults
+
+Three reviewers (a type designer animating a Latin font, a scholar teaching Tulu-Tigalari, a type engineer checking a
+whole Grantha font) used the app in a browser. What they hit first is changed here.
+
+- **Confirm all took look-alikes.** Miniatures' Confirm all linked different letters (thi in yi), Derived's took ta from
+  na, and the score did not tell them apart (aa ← a and gha ← pa both 0.68). Now each tab has **Strong** and **Check
+  each** groups and **Confirm the n strong**: miniatures close with the same skeleton (Noto Sans Grantha: 49 of 85, none
+  of the five wrong pairs the reviewer found); composites named by the font's ligature rules or every part fitting ≥ 85 %
+  (Noto 158 of 158); derived glyphs named as their base with more (`derived.kin`: the same glyph's forms, a character
+  decomposing to the base's, a name growing out of the base's; Noto 53 of 271, none of the seven wrong ones). Undo on
+  every tab (Miniatures had none).
+- **The tabs overrode each other.** Confirming now takes the glyph's other link away, and rows say when the glyph is
+  linked or offered in another tab.
+- **Composites in Ikshu split an independent vowel and used the conjoiner as a part.** A ligature of one drawn character
+  (the rest a variation selector or conjoiner) is an alternate, not a composite; joiners, conjoiners and variation
+  selectors are never parts; a ligature the search cannot place is skipped, not guessed by shape. Ikshu 578 → 445
+  (aatutg.alt3 and 159 others gone, ba_ba = ba + ba); Noto Sans Grantha and the PUA Grantha unchanged (158, 307).
+- **Looks right jumped to the next glyph unannounced** (a reviewer typed into the wrong one). It now stays; the button
+  becomes Next: NAME › and Enter goes on.
+- **Saves seemed stuck.** While saving: "Saving… redoing n linked glyphs"; after: "Saved ✓ · n linked redone" (this
+  save's, the kinds in its title), shorter, so the toolbar moves less.
+- **Printed worksheets were blank** (the plan's layer was hidden in print). Teach › Sheet has Print…; printed: the
+  letters and their numbered strokes, no buttons, dark on white.
+- **Defaults.** A new project's writing habits follow its font's script (Latin: the pen lifts readily; before, A, E, t, x
+  came out as one stroke going back over lines); **Writing habits** is a labelled button (it was a ▾), Esc closes it;
+  the message after Compute names the habits and says the fixes and links were kept; the grid shows the font's letters,
+  not hand forms, unless turned on (Grid ▾); Try it and the site kit open at 2×.
+
 ## 2026-12-06 · Derived: a glyph written as another, then what is added
 
 **Before.** A glyph that is another with more written on (Grantha aa from a; a ligature whose last stroke runs on round)

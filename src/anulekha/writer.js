@@ -89,7 +89,7 @@
   border: 1px solid var(--ikd-line, var(--paper-line, #ccc)); background: var(--ikd-bg, var(--paper, #fff)); color: var(--ikd-fg, var(--ink, #222));
   box-shadow: 0 1px 4px rgba(0,0,0,0.18); }
 .ikd-hover:hover { background: var(--ikd-fg, var(--ink, #222)); color: var(--ikd-bg, var(--paper, #fff)); }
-@media print { .ikd-hover, .ikd-pop, .ikd-bar, .ikd-layer { display: none !important; } }
+@media print { .ikd-hover, .ikd-pop, .ikd-bar, .ikd-layer:not(.ikd-planview) { display: none !important; } }
 .ikd-learn { transition: opacity 0.4s; }
 .ikd-learn .mk { opacity: 0.45; transition: opacity 0.25s; }
 .ikd-learn.all .mk { opacity: 0.75; }

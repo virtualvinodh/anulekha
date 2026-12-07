@@ -19,6 +19,8 @@ with suggestions from `suggest`); it is then written by `derive`:
 
 The result is a fix ({graph?, path}), checked to be a walk that covers every line; else the guess that,
 with the added ink left out, draws most like the base (a note says so)."""
+import unicodedata
+
 import numpy as np
 from scipy.spatial import cKDTree
 
@@ -489,3 +491,44 @@ def proposal(glyphs, f, profile):
     except Exception as ex:
         return dict(out, strokes=None, same=False, note=f"not derived: {type(ex).__name__}: {ex}")
     return dict(out, strokes=S, same=same_path(S, out["now"], w), **({"note": note} if note else {}))
+
+
+# ---------------------------------------------------------------- related by name: what Confirm all may take
+def _cp(glyphs, n):
+    e = glyphs.get(n) or glyphs.get(n.split(".")[0]) or {}
+    return e.get("cp")
+
+
+def _stem(word):
+    """A letter's name without its inherent vowel (kha -> kh, DDHA -> DDH; a stays a)."""
+    w = word.lower()
+    return w[:-1] if len(w) > 1 and w.endswith("a") else w
+
+
+def kin(glyphs, g, b):
+    """Is g named as b with more (shapes aside)? The same glyph's forms (ha.flat, ha), a character made of b's and a
+    mark (Ï, I), or a name that grows out of b's (aa from a, khii from kha, DDHA from DDA). Shapes alone can match
+    different letters (gha in pa); a person should look at those one by one."""
+    gs, bs = g.split(".")[0], b.split(".")[0]
+    if gs == bs:
+        return True
+    cg, cb = _cp(glyphs, g), _cp(glyphs, b)
+    if cg is not None and cb is not None:
+        dec = unicodedata.normalize("NFD", chr(cg))
+        if len(dec) > 1 and dec.startswith(unicodedata.normalize("NFD", chr(cb))):
+            return True
+        ng, nb = unicodedata.name(chr(cg), "").split(), unicodedata.name(chr(cb), "").split()
+        if ng and nb and ng[:-1] == nb[:-1]:
+            return ng[-1] != nb[-1] and ng[-1].lower().startswith(_stem(nb[-1]))
+    return _grows(gs.split("_"), bs.split("_"))
+
+
+def _grows(tg, tb):
+    """Name parts (a_b_gran): b's, then more (sha_virama from sha), or the same but the last grown (khii from kha,
+    k_t_vii from k_t_va); a shared ending (the script's tag) left out."""
+    while len(tg) > 1 and len(tb) > 1 and tg[-1] == tb[-1]:
+        tg, tb = tg[:-1], tb[:-1]
+    if len(tb) < len(tg):
+        return tg[:len(tb)] == tb
+    return (len(tg) == len(tb) and tg[:-1] == tb[:-1] and tg[-1] != tb[-1]
+            and tg[-1].lower().startswith(_stem(tb[-1])))

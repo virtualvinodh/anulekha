@@ -19,6 +19,13 @@
   :root[data-theme="dark"] { color-scheme: dark; --paper: #121212; --card: #1b1b1b; --line: #2e2e2e; --ink: #ececec; --dim: #8e8e8e; --accent: #ececec; --accent-ink: #121212; --hover: #242424; }
   * { box-sizing: border-box; }
   [hidden] { display: none !important; }
+  /* printed: the letters and their plans only, dark on white */
+  @media print {
+    :root:root:root { color-scheme: light; --paper: #fff; --card: #fff; --line: #ccc; --ink: #000; --dim: #666; --accent: #000; --accent-ink: #fff; --hover: #fff; }
+    header, #page > .opts, #sheetview > .opts, #sheetview > .note, #help, #letters, #status, .stage .step { display: none !important; }
+    main { max-width: none; padding: 0; }
+    .stage { border: 0 !important; box-shadow: none !important; }
+  }
   body { margin: 0; background: var(--paper); color: var(--ink); font: 15px/1.5 system-ui, -apple-system, sans-serif; }
   header { display: flex; align-items: center; gap: 14px; padding: 12px 20px; border-bottom: 1px solid var(--line); background: var(--card); flex-wrap: wrap; }
   header h1 { font-size: 1.15rem; margin: 0; }
@@ -98,7 +105,8 @@
     </div>
     <div id="sheetview" hidden>
       <div class="opts"><label class="opt sheetlist">Letters <input type="text" id="sheet-letters" spellcheck="false" title="The letters of the sheet, apart by spaces (syllables too); a click on a letter below adds or removes it"></label>
-        <button type="button" class="btn" id="sheet-script" title="Every letter of this script">All of the script</button></div>
+        <button type="button" class="btn" id="sheet-script" title="Every letter of this script">All of the script</button>
+        <button type="button" class="btn" id="sheet-print" title="A worksheet on paper: the letters with their numbered strokes, without the buttons">Print…</button></div>
       <anulekha-sheet id="sheet" font="teach"></anulekha-sheet>
       <p class="note">On a page of your own: <code id="sheet-code"></code> <button type="button" class="btn" id="sheet-copy">Copy</button></p>
     </div>
@@ -293,6 +301,7 @@
     $('v-sheet').onclick = () => setView('sheet');
     $('sheet-letters').addEventListener('change', () => setSheet(sheetList()));
     $('sheet-script').onclick = () => setSheet(scriptLetters(sheetList()[0] || text));
+    $('sheet-print').onclick = () => window.print();
     $('sheet-copy').onclick = () => { navigator.clipboard && navigator.clipboard.writeText($('sheet-code').textContent); $('sheet-copy').textContent = 'Copied'; setTimeout(() => { $('sheet-copy').textContent = 'Copy'; }, 1200); };
     $('custom').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); show($('custom').value); } });
     // a setting changed: the same letter again

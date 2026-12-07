@@ -130,7 +130,7 @@
   .splitbtn { display: inline-flex; }
   .splitbtn .btn:first-child { border-radius: 7px 0 0 7px; }
   .splitbtn .btn + .btn { border-radius: 0 7px 7px 0; border-left: 1px solid color-mix(in srgb, var(--accent-ink) 35%, transparent); padding: 6px 9px; }
-  .splitbtn .btn.changed::after { content: " •"; }
+  .splitbtn .btn.changed::after, #compute-more.changed::after { content: " •"; }
   .rank-pop { width: 330px; max-height: calc(100vh - 160px); overflow-y: auto; padding: 14px 16px; font-size: 0.85rem; }
   a.btn { color: var(--ink); text-decoration: none; }
   .cats { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
@@ -336,6 +336,11 @@
   #comp .mpair .mg { flex: 1 1 0; min-width: 0; }
   #derv .mpair .mg { flex: 1 1 0; min-width: 0; }
   #derv .mini-list { grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); }
+  .mgroup { grid-column: 1 / -1; font-size: 0.78rem; color: var(--dim); margin: 6px 0 -2px; }
+  .mgroup b { color: var(--ink); font-weight: 600; }
+  .mrow .bad { color: var(--warn); }
+  .mpair .mg { transition: transform 0.12s; transform-origin: center; position: relative; }
+  .mpair .mg:hover { transform: scale(2.4); z-index: 5; background: var(--card); border-radius: 8px; box-shadow: 0 2px 12px rgba(0,0,0,0.25); }
   .mrow .tag { font-size: 0.7rem; color: var(--dim); border: 1px solid var(--line); border-radius: 999px; padding: 0 7px; }
   #comp .mg.rest { display: flex; align-items: center; justify-content: center; color: var(--dim); font-size: 1.4rem; }
   .mnames { font: 0.74rem ui-monospace, Menlo, monospace; word-break: break-all; }
@@ -560,7 +565,7 @@
   <div class="embed-opts">
     <label>Opens in <select id="embed-hand"></select></label>
     <label>Outline <select id="embed-outline"><option value="auto">As the hand (auto)</option><option value="font">The font's form</option><option value="hand">The hand's own line</option><option value="off">None</option></select></label>
-    <label>Speed <select id="embed-speed"><option value="0.5">½×</option><option value="1" selected>1×</option><option value="2">2×</option><option value="3">3×</option><option value="4">4×</option></select></label>
+    <label>Speed <select id="embed-speed"><option value="0.5">½×</option><option value="1">1×</option><option value="2" selected>2×</option><option value="3">3×</option><option value="4">4×</option></select></label>
   </div>
   <div class="row" style="gap:8px;margin:10px 0"><a class="btn primary" id="embed-zip">Download the site kit (.zip)</a><a class="btn" id="embed-try" target="_blank" rel="noopener">Try it ↗</a></div>
   <div class="lab">The snippet <button type="button" class="linkbtn" id="embed-copy">Copy</button> <span class="note" id="embed-msg"></span></div>
@@ -609,7 +614,7 @@
           </dl>
           <p>Move, Merge, Delete, Corner, Node and Split act once, then it is Trace again; Shift-click a tool (or Shift with its key) to keep it. Where an edit leaves two edges meeting at a turn, the node stays, a corner. A skeleton edit takes a traced or picked path back to guess #1 (it named the old edges); split points stay.</p>
           <h4>Guesses</h4>
-          <p>Every way to walk the centreline, ranked by cost = w₁·extra travel + w₂·turning + w₃·direction (the weights: Writing habits, under ▾ beside Compute). Click one, or press 1–5.</p>
+          <p>Every way to walk the centreline, ranked by cost = w₁·extra travel + w₂·turning + w₃·direction (the weights: Writing habits, beside Compute). Click one, or press 1–5.</p>
           <h4>Path as text</h4>
           <p>Under the guesses, the path shown, as text: the lines in the order written, <code>+</code> along a line, <code>-</code> against it, <code>|</code> where the pen lifts (<code>e1- e5- e5+ e1+ | e4+ e2+</code>). Type over it: the line ids show on the canvas, the one at the caret marked; what is typed is checked and drawn as you go. <kbd>Enter</kbd> (or leaving the box) applies it, <kbd>Esc</kbd> puts it back.</p>
           <h4>Timing</h4>
@@ -617,7 +622,7 @@
           <h4>Movements</h4>
           <p>The Movements tab lists the model's six values for each movement: t₀ when it starts (ms from its stroke's start), D its length, μ and σ its pulse, θs and θe its directions at the start and end (θe − θs is how far it turns). In a freehand hand, type over one, or step it with ↑ ↓ (Shift: ×10). It is kept for this letter in this hand. Empty the box, or press ↺, for the hand's own value. Only that number changes, except that later movements without a t₀ of their own move along. Traced only shows them, as the line is the font's.</p>
           <h4>Reviewing</h4>
-          <p>✓ Looks right (<kbd>Enter</kbd>) marks a glyph reviewed and goes to the next; the grid's "To check" lists the ones worth checking that are neither reviewed nor fixed. Saved with the fixes.</p>
+          <p>✓ Looks right (<kbd>Enter</kbd>) marks a glyph reviewed; <kbd>Enter</kbd> again goes to the next; the grid's "To check" lists the ones worth checking that are neither reviewed nor fixed. Saved with the fixes.</p>
           <h4>Keys</h4>
           <p><kbd>Space</kbd> play · <kbd>←</kbd> <kbd>→</kbd> previous / next · <kbd>⌘Z</kbd> <kbd>⇧⌘Z</kbd> undo / redo · <kbd>⌘S</kbd> save · <kbd>H</kbd> the hand · <kbd>Esc</kbd> back to Trace, drop an unfinished trace, then back to the grid</p>
         </div></span>
@@ -643,7 +648,7 @@
       <div id="du-tab-ductus"><div class="lab ws-sec">Ductus</div>
       <div>
         <div id="du-guesses" role="listbox" aria-label="Guesses"></div>
-        <div class="du-row"><button type="button" id="du-preview" title="Rank this glyph with the Writing habits (▾ beside Compute) as they are now, without applying them">Rank with the panel's settings</button></div>
+        <div class="du-row"><button type="button" id="du-preview" title="Rank this glyph with the Writing habits (beside Compute) as they are now, without applying them">Rank with the panel's settings</button></div>
         <div id="du-preview-box" hidden>
           <div class="du-note" id="du-preview-note"></div>
           <table class="gtable" id="du-preview-table"></table>
@@ -658,7 +663,7 @@
       <div class="seg ws-tabs" role="tablist" aria-label="Kind of hand"><button type="button" role="tab" data-wt="font" title="Traced: the font's own shape, written at this speed (the canvas shows it so)">Traced</button><button type="button" role="tab" data-wt="hand" title="Freehand: the model draws the letter (the canvas shows it so)">Freehand</button><button type="button" role="tab" data-wt="moves" title="This letter's movements, one by one: the model's six values of each (t₀, D, μ, σ, θs, θe), to change in freehand">Movements</button></div>
       <div id="du-tab-moves" hidden><div id="du-moves"></div></div>
       <div id="du-tab-hand"><div id="du-hand-slot"></div><details id="du-own"><summary>This letter only</summary><div id="du-own-body"></div></details></div>
-      <div class="ws-foot"><button type="button" id="du-looks" class="looks" aria-pressed="false" title="This glyph is right as it is: mark it reviewed and go to the next (Enter)">✓ Looks right</button>
+      <div class="ws-foot"><button type="button" id="du-looks" class="looks" aria-pressed="false" title="This glyph is right as it is: mark it reviewed (Enter; Enter again: the next)">✓ Looks right</button>
         <button type="button" id="du-save" class="saved" title="Your fixes save by themselves (⌘S: at once)">Saved ✓</button><div class="du-note as-note" id="du-as-note" hidden></div><div class="du-note" id="du-save-status"></div></div>
     </aside>
   </div>
@@ -716,7 +721,7 @@ function ask({ title, text = '', value, ok = 'OK', cancel = 'Cancel', check, alt
     if (value !== undefined) { inp.focus(); inp.select(); } else $('dlg-ok').focus();
   });
 }
-const dlgOpen = () => $('dlg').open || $('pick').open;
+const dlgOpen = () => $('dlg').open || $('pick').open || $('parts').open;
 // a small menu under a button: items [[label, count, fn], ...]
 function popMenu(btn, items) {
   closeMenus();
@@ -764,7 +769,7 @@ async function route() {
     const ok = await saveNow();
     if (!ok && duUnsavedCount() && !await ask({ title: 'Leave without saving?', text: `Your latest fixes could not be saved: ${AS.err || 'no answer from the server'}.`, ok: 'Leave' })) return;
     duFixes = JSON.parse(JSON.stringify(duSaved)); REVIEWED = new Set(REVIEWED_SAVED);
-    MINI.confirmed = JSON.parse(MINI.savedC || '{}'); MINI.rejected = new Set(MINI.savedR);
+    MINI.confirmed = JSON.parse(MINI.savedC || '{}'); MINI.rejected = new Set(MINI.savedR); MINI.undo = null;
     COMP.confirmed = JSON.parse(COMP.savedC || '{}'); COMP.rejected = new Set(COMP.savedR); COMP.undo = null;
     DERV.links = JSON.parse(DERV.saved || '{}'); DERV.rejected = new Set(DERV.savedR); DERV.undo = null;
     history.replaceState(null, '', to);
@@ -1010,11 +1015,11 @@ async function showFont(pid, fid) {
   crumbs(others.length ? [[`#/p/${enc(pid)}/f/${enc(fid)}`, p.name], [`#/p/${enc(pid)}/f/${enc(fid)}`, fid]] : [[`#/p/${enc(pid)}/f/${enc(fid)}`, p.name]],
     others.length ? ` <span class="note">· also in this project: ${others.map(x => `<a href="#/p/${enc(pid)}/f/${enc(x.id)}">${esc(x.id)}</a>`).join(', ')}</span>` : '');
   UPD = f.update || null;
-  HAB.saved = normProfile(p.profile); HAB.draft = JSON.parse(JSON.stringify(HAB.saved)); HAB.stale = !!f.stale;
+  HAB.saved = normProfile(p.profile); HAB.draft = JSON.parse(JSON.stringify(HAB.saved)); HAB.stale = !!f.stale; HAB.from = p.profileFrom || null;
   await loadSettings();
   HAND.draft = Object.assign({}, Anulekha.STYLE, unmultiplied(p.handwriting || {})); HAND.preview = null; HAND.hands = (p.hands || []).map(h => ({ name: h.name, settings: unmultiplied(h.settings || {}) })); HAND.defaultHand = null;   // (a project's ★ Default is gone: a page picks its hand)
   app.innerHTML = `<div class="fontpage"><section id="handbar" aria-label="Handwriting"><div id="hand"></div></section><div class="fmain"><div class="fhead"><div class="toolbar">
-      <span class="ws-popwrap"><span class="splitbtn"><button class="btn primary" id="compute"></button><button class="btn primary" id="compute-more" aria-haspopup="true" aria-expanded="false" title="How the pen paths are ranked (writing direction, weights)">▾</button></span>
+      <span class="ws-popwrap"><button class="btn primary" id="compute"></button> <button class="btn" id="compute-more" aria-haspopup="true" aria-expanded="false" title="How the pen paths are ranked: writing direction, the weights, whether the pen lifts (Indic and Latin presets)">Writing habits ▾</button>
         <div class="ws-pop rank-pop" id="rank-pop" hidden><div id="rank"></div></div></span>
       <div id="progress" hidden><div class="bar"><i></i></div><span class="note" id="ptext"></span><button class="btn" id="pcancel">Cancel</button></div>
       <span class="note" id="cmsg"></span>
@@ -1635,7 +1640,7 @@ function renderUnitGrid() {
 const MINI = { found: [], confirmed: {}, rejected: new Set(), savedC: '{}', savedR: new Set(), loaded: false, view: 'todo' };
 async function loadMinis() {
   const v = view;
-  MINI.found = []; MINI.loaded = false;
+  MINI.found = []; MINI.loaded = false; MINI.undo = null;
   try {
     const r = await api(`/${enc(v.pid)}/fonts/${enc(v.fid)}/miniatures`);
     if (view !== v) return;
@@ -1889,7 +1894,7 @@ function miniSet(f, st) {
   const k = miniKey(f);
   if (MINI.confirmed[f.mini] === f.base) delete MINI.confirmed[f.mini];
   MINI.rejected.delete(k);
-  if (st === 'yes') MINI.confirmed[f.mini] = f.base;
+  if (st === 'yes') { unlinkOthers(f.mini, 'mini'); MINI.confirmed[f.mini] = f.base; }
   if (st === 'no') MINI.rejected.add(k);
 }
 // ---- composites: glyphs drawn as one piece but written as two or more glyphs of the font (a consonant and its
@@ -1916,6 +1921,37 @@ function unlinkOthers(n, keep) {
   if (keep !== 'mini') delete MINI.confirmed[n];
   if (keep !== 'comp') delete COMP.confirmed[n];
   if (keep !== 'derv') delete DERV.links[n];
+}
+// ---- the three link tabs alike. Strong: what Confirm all takes, where more than the shapes say so (shapes alone
+// match different letters: thi in yi, gha in pa); the others are listed apart, to look at one by one.
+const linksNow = what => ({ what, mini: Object.assign({}, MINI.confirmed), miniR: new Set(MINI.rejected), comp: JSON.parse(JSON.stringify(COMP.confirmed)), compR: new Set(COMP.rejected), derv: Object.assign({}, DERV.links), dervR: new Set(DERV.rejected) });
+const linksBack = u => { MINI.confirmed = u.mini; MINI.rejected = u.miniR; COMP.confirmed = u.comp; COMP.rejected = u.compR; DERV.links = u.derv; DERV.rejected = u.dervR; };
+const partsText = parts => parts.map(p => p === '*' ? 'the rest' : p).join(' + ');
+const strongMini = f => !!(f.close && f.same);
+const strongComp = f => !!f.gsub || Math.min(...Object.values(f.scores || { x: 0 })) >= 0.85;
+const strongDerv = f => !!f.kin && !f.note;
+const STRONG_WHY = {
+  mini: 'a close match with the same skeleton',
+  comp: 'its parts named by the font\'s ligature rules, or each part fitting closely',
+  derv: 'named as its base with more (aa from a, khii from kha, Ï from I) and written closely as it',
+};
+// what a glyph is linked as in another tab (confirming here replaces it), or offered as there
+function elsewhere(n, tab) {
+  const lk = tab !== 'mini' && MINI.confirmed[n] ? `a miniature of ${MINI.confirmed[n]}` : tab !== 'comp' && COMP.confirmed[n] ? `made of ${partsText(COMP.confirmed[n])}`
+    : tab !== 'derv' && DERV.links[n] ? `derived from ${DERV.links[n]}` : '';
+  if (lk) return `<span class="bad" title="A glyph has one link: confirming it here takes that one away">now ${esc(lk)}: ✓ here replaces it</span>`;
+  const out = [];
+  if (tab !== 'comp') { const c = COMP.found.find(x => x.glyph === n); if (c && !COMP.rejected.has(n)) out.push(`a composite (${partsText(c.parts)})`); }
+  if (tab !== 'derv') { const d = DERV.found.find(x => x.glyph === n); if (d && !DERV.rejected.has(n)) out.push(`derived from ${d.base}`); }
+  if (tab !== 'mini') { const m = MINI.found.find(x => x.mini === n); if (m && !MINI.rejected.has(miniKey(m))) out.push(`a miniature of ${m.base}`); }
+  return out.length ? `<span title="A glyph has one link: the one confirmed last wins">also offered as ${esc(out.join('; '))}</span>` : '';
+}
+// rows, the strong ones first under their heading, the others under theirs (To confirm and All)
+function groupedRows(list, strong, row, tab, grouped, whole = list) {
+  if (!grouped) return list.map(row).join('');
+  const a = list.filter(strong), b = list.filter(f => !strong(f)), na = whole.filter(strong).length, nb = whole.length - na;
+  return (a.length ? `<div class="mgroup"><b>Strong (${na})</b>: ${STRONG_WHY[tab]}. Confirm all takes these.</div>` + a.map(row).join('') : '')
+    + (b.length ? `<div class="mgroup"><b>Check each (${nb})</b>: only the shapes are alike; different letters can be too.</div>` + b.map(row).join('') : '');
 }
 async function loadComps() {
   const v = view;
@@ -1945,7 +1981,7 @@ function compUnsaved() {
 function compSet(f, st) {
   const parts = compPartsOf(f);
   delete COMP.confirmed[f.glyph]; COMP.rejected.delete(f.glyph);
-  if (st === 'yes') COMP.confirmed[f.glyph] = parts.slice();
+  if (st === 'yes') { unlinkOthers(f.glyph, 'comp'); COMP.confirmed[f.glyph] = parts.slice(); }
   if (st === 'no') COMP.rejected.add(f.glyph);
 }
 // a glyph with its pen path: each stroke numbered where it starts (the order is what a composite changes)
@@ -2051,29 +2087,30 @@ function renderDervs() {
   const same = f => { const p = dervState(f.glyph) !== 'yes' && dervProp(f); return !!(p && p.same); };
   const inView = all.filter(f => DERV.view === 'all' || dervState(f.glyph) === DERV.view);
   const nSame = inView.filter(same).length;
-  // those that would change the path first, best matches first
-  const list = inView.filter(f => !(DERV.hideSame && same(f))).sort((a, b) => (same(a) - same(b)) || ((b.score || 0) - (a.score || 0)));
+  // the strong first (To confirm, All); then those that would change the path, best matches first
+  const grouped = DERV.view === 'todo' || DERV.view === 'all';
+  const list = inView.filter(f => !(DERV.hideSame && same(f))).sort((a, b) => (grouped ? strongDerv(b) - strongDerv(a) : 0) || (same(a) - same(b)) || ((b.score || 0) - (a.score || 0)));
   const rows = list.slice(0, DERV.limit || 60);
   shown = list.map(f => f.glyph).filter(n => DU[n]);
-  const todo = list.filter(f => dervState(f.glyph) === 'todo');
+  const take = list.filter(f => dervState(f.glyph) === 'todo' && strongDerv(f) && !f.hand);
   box.innerHTML = `<div class="mini-bar"><div class="seg">${views.map(([id, t, n]) => `<button type="button" data-v="${id}" class="${DERV.view === id ? 'on' : ''}">${t} <span class="n">${n}</span></button>`).join('')}</div>
-      ${DERV.view === 'todo' && todo.length ? `<button type="button" class="btn" id="derv-all" title="Confirm every one in this list">✓ Confirm all ${todo.length}</button>` : ''}
+      ${DERV.view === 'todo' && take.length ? `<button type="button" class="btn" id="derv-all" title="Confirm the strong ones (${STRONG_WHY.derv}); the others one by one">✓ Confirm the ${take.length} strong</button>` : ''}
       ${DERV.view === 'yes' && cnt.yes ? `<button type="button" class="btn" id="derv-none" title="Back to To confirm, every one in this list: each is written by its own guess again (its own fix, if any, stays)">Unconfirm all ${cnt.yes}</button>` : ''}
       ${DERV.undo ? `<button type="button" class="btn" id="derv-undo" title="${esc(DERV.undo.what)}: back as it was">Undo</button>` : ''}
       ${nSame ? `<button type="button" class="btn" id="derv-same" aria-pressed="${!!DERV.hideSame}" title="Glyphs whose path would stay as it is (confirming them still makes them follow their base when it changes)">${DERV.hideSame ? 'Show' : 'Hide'} the ${nSame} written as now</button>` : ''}
       <span class="note">Glyphs that are another glyph with more written on (aa from a), found from the shapes: each with its path now → what it would be, from its base. A confirmed one is written as its base is, then what is added where it joins, and follows its base when that changes.${DERV.err ? ' Could not look: ' + esc(DERV.err) : ''}</span></div>
-    <div class="mini-list">${rows.map(f => {
+    <div class="mini-list">${groupedRows(rows, strongDerv, f => {
       const st = dervState(f.glyph), b = dervBase(f), p = st === 'yes' ? null : dervProp(f);
       const after = st === 'yes' ? `<div class="mg" title="${esc(f.glyph)}: written as ${esc(b)}, then what is added">${pathSVG(f.glyph)}</div>`
         : !p ? '<div class="mg rest" title="Working it out…">…</div>'
         : p.strokes ? `<div class="mg" title="${esc(f.glyph)} derived from ${esc(b)}: how it would be written">${strokesSVG(f.glyph, p.strokes)}</div>`
         : `<div class="mg rest" title="${esc(p.note || '')}">?</div>`;
       const notes = [];
-      if (f.share != null && b === f.base) notes.push(`${Math.round(100 * f.share)} % of ${esc(b)} in it · +${Math.round(100 * f.extra)} %`);
+      if (f.share != null && b === f.base) notes.push(`${Math.round(100 * f.share)} % of ${esc(b)} in it · +${Math.round(100 * f.extra)} % · match ${Math.round(100 * (f.score || 0))} %`);
       if (b !== f.base && !f.hand) notes.push(`found: ${esc(f.base)}`);
       if (p && p.note) notes.push(esc(p.note));
-      const cf = st !== 'yes' && COMP.found.find(c => c.glyph === f.glyph);
-      if (cf) notes.push(`also offered as a composite: ${esc(cf.parts.map(x => x === '*' ? 'the rest' : x).join(' + '))}`);
+      const oth = st !== 'yes' && elsewhere(f.glyph, 'derv');
+      if (oth) notes.push(oth);
       return `<div class="mrow ${st}" data-g="${esc(f.glyph)}">
         <div class="mpair">${st === 'yes' ? '' : `<div class="mg" title="${esc(f.glyph)}: its pen path now">${pathSVG(f.glyph)}</div><span class="marr">→</span>`}${after}<span class="marr">from</span><div class="mg" title="${esc(b)}: its pen path">${pathSVG(b)}</div></div>
         <div class="mnames"><button type="button" class="linkbtn" data-open="${esc(f.glyph)}">${esc(f.glyph)}</button> ← <button type="button" class="linkbtn" data-open="${esc(b)}">${esc(b)}</button></div>
@@ -2081,13 +2118,13 @@ function renderDervs() {
         ${f.hand || (p && p.same) ? `<div>${f.hand ? '<span class="hand">added by hand</span> ' : ''}${p && p.same ? '<span class="tag" title="Its path would draw as it does now">written as now</span>' : ''}</div>` : ''}
         <div class="mbtns"><button type="button" class="btn" data-a="yes" aria-pressed="${st === 'yes'}" title="Yes: written as ${esc(b)}, then what is added">✓ Derived</button><button type="button" class="btn" data-a="no" aria-pressed="${st === 'no'}" title="No: written by its own guess">✗ Not</button><button type="button" class="btn" data-a="other" title="Derived from another glyph: pick it">Other…</button></div>
       </div>`;
-    }).join('') || `<div class="note">${DERV.found.length ? 'Nothing in this list.' : 'No derived glyphs found in this font.'}</div>`}</div>
+    }, 'derv', grouped, list) || `<div class="note">${DERV.found.length ? 'Nothing in this list.' : 'No derived glyphs found in this font.'}</div>`}</div>
     ${list.length > rows.length ? `<div class="mini-bar"><button type="button" class="btn" id="derv-more">Show ${Math.min(60, list.length - rows.length)} more (${list.length - rows.length} not shown)</button></div>` : ''}`;
   box.querySelectorAll('.mini-bar .seg button').forEach(b => b.onclick = () => { DERV.view = b.dataset.v; DERV.limit = 60; renderDervs(); });
-  const keep = what => { DERV.undo = { what, links: Object.assign({}, DERV.links), rejected: new Set(DERV.rejected) }; };
-  if ($('derv-all')) $('derv-all').onclick = () => { keep(`Confirm all ${todo.length}`); todo.forEach(f => dervSet(f, 'yes')); renderDervs(); updateSaveAll(); };
+  const keep = what => { DERV.undo = linksNow(what); };
+  if ($('derv-all')) $('derv-all').onclick = () => { keep(`Confirm ${take.length}`); take.forEach(f => dervSet(f, 'yes')); renderDervs(); updateSaveAll(); };
   if ($('derv-none')) $('derv-none').onclick = () => { keep(`Unconfirm all ${cnt.yes}`); list.filter(f => dervState(f.glyph) === 'yes').forEach(f => dervSet(f, 'todo')); renderDervs(); updateSaveAll(); };
-  if ($('derv-undo')) $('derv-undo').onclick = () => { DERV.links = DERV.undo.links; DERV.rejected = DERV.undo.rejected; DERV.undo = null; renderDervs(); updateSaveAll(); };
+  if ($('derv-undo')) $('derv-undo').onclick = () => { linksBack(DERV.undo); DERV.undo = null; renderDervs(); updateSaveAll(); };
   if ($('derv-same')) $('derv-same').onclick = () => { DERV.hideSame = !DERV.hideSame; renderDervs(); };
   if ($('derv-more')) $('derv-more').onclick = () => { DERV.limit = (DERV.limit || 60) + 60; renderDervs(); };
   box.querySelectorAll('.mrow').forEach(row => {
@@ -2118,30 +2155,32 @@ function renderComps() {
   const cnt = { todo: 0, yes: 0, no: 0 };
   all.forEach(f => cnt[compState(f.glyph)]++);
   const views = [['todo', 'To confirm', cnt.todo], ['yes', 'Composites ✓', cnt.yes], ['no', 'Not ✗', cnt.no], ['all', 'All', all.length]];
-  const list = all.filter(f => COMP.view === 'all' || compState(f.glyph) === COMP.view);
+  const grouped = COMP.view === 'todo' || COMP.view === 'all';
+  const list = all.filter(f => COMP.view === 'all' || compState(f.glyph) === COMP.view).sort((a, b) => grouped ? strongComp(b) - strongComp(a) : 0);
+  const take = all.filter(f => compState(f.glyph) === 'todo' && strongComp(f) && !linked(f.glyph));
   shown = list.map(f => f.glyph).filter(n => DU[n]);
   const label = p => p === '*' ? '<span class="note">the rest</span>' : `<button type="button" class="linkbtn" data-open="${esc(p)}">${esc(p)}</button>`;
   box.innerHTML = `<div class="mini-bar"><div class="seg">${views.map(([id, t, n]) => `<button type="button" data-v="${id}" class="${COMP.view === id ? 'on' : ''}">${t} <span class="n">${n}</span></button>`).join('')}</div>
-      ${COMP.view === 'todo' && cnt.todo ? `<button type="button" class="btn" id="comp-all" title="Confirm every one in this list">✓ Confirm all ${cnt.todo}</button>` : ''}
+      ${COMP.view === 'todo' && take.length ? `<button type="button" class="btn" id="comp-all" title="Confirm the strong ones (${STRONG_WHY.comp}) not linked otherwise; the others one by one">✓ Confirm the ${take.length} strong</button>` : ''}
       ${COMP.view === 'yes' && cnt.yes ? `<button type="button" class="btn" id="comp-none" title="Back to To confirm, every one in this list: each is written as one again (its own fix, if any, stays)">Unconfirm all ${cnt.yes}</button>` : ''}
       ${COMP.undo ? `<button type="button" class="btn" id="comp-undo" title="${esc(COMP.undo.what)}: back as it was">Undo</button>` : ''}
       <span class="note">Glyphs drawn as one piece but written as two or more of the font's glyphs (a consonant and its sign touching), found from the shapes. A confirmed composite is written part by part, each part as its own glyph is, the pen lifted in between; ⇄ changes the order.${COMP.err ? ' Could not look: ' + esc(COMP.err) : ''}</span></div>
-    <div class="mini-list">${list.map(f => {
-      const st = compState(f.glyph), parts = compPartsOf(f);
+    <div class="mini-list">${groupedRows(list, strongComp, f => {
+      const st = compState(f.glyph), parts = compPartsOf(f), oth = elsewhere(f.glyph, 'comp'), lo = Math.min(...Object.values(f.scores || { x: 1 }));
       return `<div class="mrow ${st}" data-g="${esc(f.glyph)}">
         <div class="mpair"><div class="mg" title="${esc(f.glyph)}: its pen path now">${pathSVG(f.glyph)}</div><span class="marr">=</span>${parts.map(p => p === '*' ? '<div class="mg rest" title="The rest: written last, with its own guess">＊</div>' : `<div class="mg" title="${esc(p)}">${pathSVG(p)}</div>`).join('<span class="marr">+</span>')}</div>
         <div class="mnames"><button type="button" class="linkbtn" data-open="${esc(f.glyph)}">${esc(f.glyph)}</button> = ${parts.map(label).join(' + ')}</div>
-        <div class="note">${f.touching ? 'one piece (touching)' : 'apart'}${f.gsub ? ' · from the font\'s ligatures' : ''}${f.cover ? ` · ${Math.round(100 * f.cover)} % of ${esc(parts.find(p => p !== '*') || '')} in it` : ''}</div>
+        <div class="note">${f.touching ? 'one piece (touching)' : 'apart'}${f.gsub ? ' · from the font\'s ligatures' : ''}${f.scores ? ` · the parts fit ${Math.round(100 * lo)} % or better` : ''}${oth ? ' · ' + oth : ''}</div>
         ${f.hand ? '<span class="hand">added by hand</span>' : ''}
         <div class="mbtns"><button type="button" class="btn" data-a="yes" aria-pressed="${st === 'yes'}" title="Yes: written as these, in this order">✓ Composite</button><button type="button" class="btn" data-a="no" aria-pressed="${st === 'no'}" title="No: written as one">✗ Not</button>${parts.length > 1 ? '<button type="button" class="btn" data-a="order" title="Another order: the last part first">⇄</button>' : ''}<button type="button" class="btn" data-lk="comp" title="Change a part, add or take one out, another order">Parts…</button></div>
       </div>`;
-    }).join('') || `<div class="note">${COMP.found.length ? 'Nothing in this list.' : 'No composites found in this font.'}</div>`}</div>`;
+    }, 'comp', grouped) || `<div class="note">${COMP.found.length ? 'Nothing in this list.' : 'No composites found in this font.'}</div>`}</div>`;
   box.querySelectorAll('.mini-bar .seg button').forEach(b => b.onclick = () => { COMP.view = b.dataset.v; renderComps(); });
   // Confirm all / Unconfirm all keep what was before for one Undo (the button, until the next change of the list)
-  const keep = what => { COMP.undo = { what, confirmed: JSON.parse(JSON.stringify(COMP.confirmed)), rejected: new Set(COMP.rejected) }; };
-  if ($('comp-all')) $('comp-all').onclick = () => { keep(`Confirm all ${cnt.todo}`); COMP.found.filter(f => compState(f.glyph) === 'todo').forEach(f => compSet(f, 'yes')); renderComps(); updateSaveAll(); };
+  const keep = what => { COMP.undo = linksNow(what); };
+  if ($('comp-all')) $('comp-all').onclick = () => { keep(`Confirm ${take.length}`); take.forEach(f => compSet(f, 'yes')); renderComps(); updateSaveAll(); };
   if ($('comp-none')) $('comp-none').onclick = () => { keep(`Unconfirm all ${cnt.yes}`); list.forEach(f => compSet(f, 'todo')); renderComps(); updateSaveAll(); };
-  if ($('comp-undo')) $('comp-undo').onclick = () => { COMP.confirmed = COMP.undo.confirmed; COMP.rejected = COMP.undo.rejected; COMP.undo = null; renderComps(); updateSaveAll(); };
+  if ($('comp-undo')) $('comp-undo').onclick = () => { linksBack(COMP.undo); COMP.undo = null; renderComps(); updateSaveAll(); };
   box.querySelectorAll('.mrow').forEach(row => {
     const f = all.find(x => x.glyph === row.dataset.g);
     row.querySelectorAll('[data-a]').forEach(b => b.onclick = () => {
@@ -2183,24 +2222,31 @@ function renderMinis() {
   const cnt = { todo: 0, yes: 0, no: 0 };
   all.forEach(f => cnt[miniState(f)]++);
   const views = [['todo', 'To confirm', cnt.todo], ['yes', 'Miniatures ✓', cnt.yes], ['no', 'Not ✗', cnt.no], ['all', 'All', all.length]];
-  const list = all.filter(f => MINI.view === 'all' || miniState(f) === MINI.view);
+  const grouped = MINI.view === 'todo' || MINI.view === 'all';
+  const list = all.filter(f => MINI.view === 'all' || miniState(f) === MINI.view).sort((a, b) => grouped ? strongMini(b) - strongMini(a) : 0);
+  const take = all.filter(f => miniState(f) === 'todo' && strongMini(f) && !linked(f.mini));
   shown = [...new Set(list.flatMap(f => [f.base, f.mini]))].filter(n => DU[n]);     // the workspace walks them in pairs
   box.innerHTML = `<div class="mini-bar"><div class="seg">${views.map(([id, t, n]) => `<button type="button" data-v="${id}" class="${MINI.view === id ? 'on' : ''}">${t} <span class="n">${n}</span></button>`).join('')}</div>
-      ${MINI.view === 'todo' && cnt.todo ? `<button type="button" class="btn" id="mini-all" title="Confirm every pair in this list">✓ Confirm all ${cnt.todo}</button>` : ''}
+      ${MINI.view === 'todo' && take.length ? `<button type="button" class="btn" id="mini-all" title="Confirm the strong ones (${STRONG_WHY.mini}) not linked otherwise; the others one by one">✓ Confirm the ${take.length} strong</button>` : ''}
+      ${MINI.view === 'yes' && cnt.yes ? `<button type="button" class="btn" id="mini-none" title="Back to To confirm, every one in this list: each is written by its own guess again (its own fix, if any, stays)">Unconfirm all ${cnt.yes}</button>` : ''}
+      ${MINI.undo ? `<button type="button" class="btn" id="mini-undo" title="${esc(MINI.undo.what)}: back as it was">Undo</button>` : ''}
       <button type="button" class="btn add" id="mini-add" title="A pair the search missed: pick the smaller glyph, then the bigger">+ Add a pair</button>
       <span class="note">Glyphs whose centreline is another's, smaller, found from the shapes. Confirm the real ones; a confirmed miniature will follow the bigger glyph's path.</span></div>
-    <div class="mini-list">${list.map(f => {
-      const st = miniState(f), sc = !f.scale[0] ? '' : f.scale[0] === f.scale[1] || Math.abs(f.scale[0] - f.scale[1]) < 0.01 ? `×${f.scale[0].toFixed(2)}` : `×${f.scale[0].toFixed(2)} across, ×${f.scale[1].toFixed(2)} up`;
+    <div class="mini-list">${groupedRows(list, strongMini, f => {
+      const st = miniState(f), oth = elsewhere(f.mini, 'mini'), sc = !f.scale[0] ? '' : f.scale[0] === f.scale[1] || Math.abs(f.scale[0] - f.scale[1]) < 0.01 ? `×${f.scale[0].toFixed(2)}` : `×${f.scale[0].toFixed(2)} across, ×${f.scale[1].toFixed(2)} up`;
       return `<div class="mrow ${st}" data-k="${esc(miniKey(f))}">
         <div class="mpair"><div class="mg" title="${esc(f.base)}">${miniSVG(f.base)}</div><span class="marr">→</span><div class="mg" title="${esc(f.mini)}">${miniSVG(f.mini)}</div></div>
         <div class="mnames"><button type="button" class="linkbtn" data-open="${esc(f.base)}">${esc(f.base)}</button> → <button type="button" class="linkbtn" data-open="${esc(f.mini)}">${esc(f.mini)}</button></div>
-        <div class="note">${sc ? sc + ' · ' : ''}${f.close ? 'close match' : f.d < 0.035 ? 'looser match' : 'shapes differ'}${f.same ? ' · same skeleton' : ''}</div>
+        <div class="note">${sc ? sc + ' · ' : ''}${f.close ? 'close match' : f.d < 0.035 ? 'looser match' : 'shapes differ'}${f.same ? ' · same skeleton' : ' · skeletons differ: its path may not carry'}${oth ? ' · ' + oth : ''}</div>
         ${f.hand ? '<span class="hand">added by hand</span>' : ''}
         <div class="mbtns"><button type="button" class="btn" data-a="yes" aria-pressed="${st === 'yes'}" title="Yes: a miniature of it">✓ Miniature</button><button type="button" class="btn" data-a="no" aria-pressed="${st === 'no'}" title="No: only looks alike">✗ Not</button></div>
       </div>`;
-    }).join('') || `<div class="note">${MINI.found.length ? 'Nothing in this list.' : 'No miniatures found in this font.'}</div>`}</div>`;
+    }, 'mini', grouped) || `<div class="note">${MINI.found.length ? 'Nothing in this list.' : 'No miniatures found in this font.'}</div>`}</div>`;
   box.querySelectorAll('.mini-bar .seg button').forEach(b => b.onclick = () => { MINI.view = b.dataset.v; renderMinis(); });
-  if ($('mini-all')) $('mini-all').onclick = () => { MINI.found.filter(f => miniState(f) === 'todo').forEach(f => miniSet(f, 'yes')); renderMinis(); updateSaveAll(); };
+  const keep = what => { MINI.undo = linksNow(what); };
+  if ($('mini-all')) $('mini-all').onclick = () => { keep(`Confirm ${take.length}`); take.forEach(f => miniSet(f, 'yes')); renderMinis(); updateSaveAll(); };
+  if ($('mini-none')) $('mini-none').onclick = () => { keep(`Unconfirm all ${cnt.yes}`); list.forEach(f => { if (miniState(f) === 'yes') miniSet(f, 'todo'); }); renderMinis(); updateSaveAll(); };
+  if ($('mini-undo')) $('mini-undo').onclick = () => { linksBack(MINI.undo); MINI.undo = null; renderMinis(); updateSaveAll(); };
   $('mini-add').onclick = async () => {
     const small = await pickGlyph({ title: 'Add a pair: the smaller glyph', text: 'The miniature: a smaller form of another glyph.' });
     if (!small) return;
@@ -2210,7 +2256,7 @@ function renderMinis() {
   };
   box.querySelectorAll('.mrow').forEach(row => {
     const f = all.find(x => miniKey(x) === row.dataset.k);
-    row.querySelectorAll('[data-a]').forEach(b => b.onclick = () => { miniSet(f, miniState(f) === b.dataset.a ? 'todo' : b.dataset.a); renderMinis(); updateSaveAll(); });
+    row.querySelectorAll('[data-a]').forEach(b => b.onclick = () => { miniSet(f, miniState(f) === b.dataset.a ? 'todo' : b.dataset.a); MINI.undo = null; renderMinis(); updateSaveAll(); });
   });
   box.querySelectorAll('[data-open]').forEach(b => b.onclick = () => { if (DU[b.dataset.open]) openWin(b.dataset.open); });
   updateSaveAll();
@@ -2373,6 +2419,7 @@ const HAB = { saved: null, draft: null, stale: false };
 const normProfile = p => Object.assign({}, PRESET, p || {}, { weights: ((p && p.weights) || PRESET.weights).slice() });
 const shares = w => { const t = w.reduce((a, b) => a + b, 0) || 1; return w.map(v => v / t); };
 const pct = v => Math.round(100 * v);
+const habName = p => sameProfile(p, normProfile({})) ? 'Indic' : sameProfile(p, normProfile(PRESETS_RANK.Latin)) ? 'Latin' : 'Own';
 function describe(p) {
   const w = shares(p.weights).map(pct).join(' / ');
   const lf = LIFTS.find(x => x[0] === (p.lift == null ? null : p.lift));
@@ -2446,7 +2493,7 @@ async function applyHabits() {
   if (HAB.draft.weights.every(v => !v)) { $('hmsg').textContent = 'The weights cannot all be 0.'; $('hmsg').className = 'note bad'; return; }
   try {
     const r = await api(`/${enc(view.pid)}/profile`, { method: 'POST', body: JSON.stringify({ profile: HAB.draft }) });
-    HAB.saved = normProfile(r.profile); HAB.draft = JSON.parse(JSON.stringify(HAB.saved)); HAB.stale = true;
+    HAB.saved = normProfile(r.profile); HAB.draft = JSON.parse(JSON.stringify(HAB.saved)); HAB.stale = true; HAB.from = null;
     if (r.frozen) await loadDuctus();
     renderHabits();
     $('hmsg').textContent = r.frozen ? `Kept ${r.frozen} "guess #n" fix(es) as the paths they stood for.` : ''; $('hmsg').className = 'note';
@@ -3110,7 +3157,7 @@ const GRID_OPTS = [
   { group: 'On hover', key: 'hoverLoop', label: 'Keep playing', kind: 'check', def: false, tip: 'Again and again while the pointer stays on the card.' },
   { group: 'On hover', key: 'hoverMarks', label: 'Arrows and start dots', kind: 'check', def: true, tip: 'Which way the pen goes on every edge, and where each stroke starts (numbered).' },
   { group: 'Cards', key: 'cardPath', label: 'Pen path', kind: 'check', def: true, tip: 'Traced: each card shows its pen path and where it starts.', redraw: true },
-  { group: 'Cards', key: 'handForms', label: 'Hand forms (freehand)', kind: 'check', def: true, tip: 'Freehand: each card shows the letter as that hand draws it, drawn again when a setting changes.', redraw: true },
+  { group: 'Cards', key: 'handForms', label: 'Hand forms (freehand)', kind: 'check', def: false, tip: 'Freehand: each card shows the letter as that hand draws it, drawn again when a setting changes.', redraw: true },
 ];
 const GOPT = (() => {
   const o = Object.fromEntries(GRID_OPTS.map(x => [x.key, x.def]));
@@ -3376,9 +3423,16 @@ function computeState(job) {
   }
   if (!running && job && job.result && !job.result.cancelled) {
     const r = job.result;
-    $('cmsg').innerHTML = `Computed ${r.glyphs} pen paths in ${job.seconds} s (${r.analysed} analysed, the rest from the cache)` +
+    // which writing habits, and that the fixes and links stay (a Recompute never drops them)
+    const nf = Object.keys(duSaved || {}).length, nl = Object.keys(MINI.confirmed).length + Object.keys(COMP.confirmed).length + Object.keys(DERV.links).length;
+    const kept = [nf && (nf === 1 ? '1 fix' : `${nf} fixes`), nl && plural(nl, 'link')].filter(Boolean).join(' and ');
+    const hab = habName(HAB.saved), why = HAB.from && hab.toLowerCase() === HAB.from.preset ? ` (for a ${HAB.from.script || 'font of that'} font)` : '';
+    $('cmsg').innerHTML = `Computed ${r.glyphs} pen paths in ${job.seconds} s` + (r.analysed < r.glyphs ? ` (${r.analysed} new)` : '') +
+      ` · <button type="button" class="linkbtn" id="cmsg-hab" title="${esc(describe(HAB.saved))}${HAB.from ? `\nChosen when the font was added, by its script (${esc(HAB.from.script || '?')}).` : ''}\nClick to change them.">${esc(hab)} habits${esc(why)}</button>` +
+      (kept ? ` · <span title="A Recompute keeps every fix and link; a fix whose lines changed is listed under To check">your ${kept} kept</span>` : '') +
       (r.noPath && r.noPath.length ? ` · ${r.noPath.length} without a centreline` : '') +
       (Object.keys(r.errors || {}).length ? ` · <span class="bad">${Object.keys(r.errors).length} failed</span>` : '');
+    $('cmsg-hab').onclick = () => { const b = $('compute-more'); if ($('rank-pop').hidden) togglePop(b, $('rank-pop')); b.focus(); };
   } else if (!running && job && job.result && job.result.cancelled) $('cmsg').textContent = 'Cancelled.';
   else if (!running && job && job.error) { $('cmsg').textContent = 'Stopped: ' + job.error; $('cmsg').className = 'note bad'; }
   else if (!view.computed && !running) $('cmsg').textContent = 'Press Compute to find the pen paths (about a minute for a large font; later runs only redo what changed).';
@@ -3394,7 +3448,7 @@ function computeLabel() {
 async function startCompute(quiet) {
   if ((duUnsavedCount() || AS.busy) && !await saveNow() &&
       !await ask({ title: 'Compute anyway?', text: `Your latest fixes could not be saved (${AS.err}); Compute uses the saved ones.`, ok: 'Compute' })) return;
-  $('cmsg').textContent = ''; $('cmsg').className = 'note';
+  $('cmsg').textContent = ''; $('cmsg').className = 'note'; closePops();
   const job = await api(`/${enc(view.pid)}/fonts/${enc(view.fid)}/compute`, { method: 'POST' });
   computeState(job); poll();
 }
@@ -4190,7 +4244,9 @@ function duInfo() {
   if (isReviewed(duName)) chips.push(['Reviewed ✓', '']);
   const lk = $('du-looks'), rev = isReviewed(duName);
   lk.hidden = !!g.pt; lk.setAttribute('aria-pressed', String(rev));
-  lk.textContent = rev ? '✓ Reviewed (click to unmark)' : '✓ Looks right';
+  // just marked here: the button goes on to the next (Enter on it too); marked before: a click unmarks
+  const nx = shown[shown.indexOf(duName) + 1];
+  lk.textContent = rev && duJustMarked === duName ? (nx && shown.indexOf(duName) >= 0 ? `Next: ${nx} ›` : '✓ Reviewed (the last)') : rev ? '✓ Reviewed (click to unmark)' : '✓ Looks right';
   (g.f || []).filter(f => !/^\d+ pen strokes?$/.test(f)).forEach(f => chips.push([f, 'dim']));
   if (g.x) chips.push(['⚠ saved fix not applied', 'dash', g.x]);
   if (DU[duName].gx) chips.push(['⚠ skeleton', 'dash', DU[duName].gx.join('; ')]);
@@ -4409,16 +4465,25 @@ async function duRevert() {
   } catch (e) { duMsg('Not reverted: ' + e.message, 'bad'); }
 }
 $('du-revert').onclick = duRevert;
-// looks right: mark it reviewed and go on to the next in the list (marked already: unmark, stay)
+// looks right: mark it reviewed and stay, the button turning into Next: NAME › (a reviewer once typed into the next
+// glyph, moved to without a word); Enter (or the button) again goes on, Undo in the status unmarks. On a glyph marked
+// before: the button unmarks it, Enter goes on
+let duJustMarked = null;
 function duLooksRight(toggle) {
   if (!duName || (DU[duName] && DU[duName].pt)) return;
-  const name = duName;
-  if (REVIEWED.has(name)) { if (toggle) { REVIEWED.delete(name); duMsg('No longer marked reviewed.'); duInfo(); refreshCard(name); updateSaveAll(); return; } }
-  else REVIEWED.add(name);
-  refreshCard(name); updateSaveAll(); duReviewTouched = true;
-  const i = shown.indexOf(name);
-  if (i >= 0 && i < shown.length - 1) { stepWin(1); duMsg(`${name}: reviewed ✓`, 'good'); }
-  else { duInfo(); duMsg(`${name}: reviewed ✓ (the last in this list).`, 'good'); }
+  const name = duName, i = shown.indexOf(name), next = i >= 0 && i < shown.length - 1 ? shown[i + 1] : null;
+  if (REVIEWED.has(name)) {
+    if (toggle && duJustMarked !== name) { REVIEWED.delete(name); duReviewTouched = true; duMsg('No longer marked reviewed.'); duInfo(); refreshCard(name); updateSaveAll(); return; }
+    if (next) { stepWin(1); $('du-looks').focus(); }
+    return;
+  }
+  REVIEWED.add(name); duJustMarked = name;
+  refreshCard(name); updateSaveAll(); duReviewTouched = true; duInfo();
+  duMsg(`${name}: reviewed ✓.` + (next ? ' Enter: the next.' : ' The last in this list.'), 'good');
+  const u = document.createElement('button');
+  u.type = 'button'; u.className = 'linkbtn'; u.textContent = 'Undo'; u.title = 'Not reviewed after all';
+  u.onclick = () => { REVIEWED.delete(name); duJustMarked = null; duMsg('No longer marked reviewed.'); duInfo(); refreshCard(name); updateSaveAll(); };
+  $('du-status').append(' ', u);
 }
 let duReviewTouched = false;
 $('du-looks').onclick = () => duLooksRight(true);
@@ -5217,6 +5282,13 @@ function togglePop(btn, pop) { const open = pop.hidden; closePops(); pop.hidden 
 $('du-view').onclick = () => togglePop($('du-view'), $('du-view-pop'));
 $('du-help').onclick = () => togglePop($('du-help'), $('du-help-pop'));
 document.addEventListener('mousedown', e => { if (!e.target.closest('.ws-popwrap')) closePops(); });
+document.addEventListener('keydown', e => {
+  if (e.key !== 'Escape' || dlgOpen()) return;
+  const open = [...document.querySelectorAll('.ws-pop')].find(p => !p.hidden);
+  if (!open) return;
+  e.preventDefault(); e.stopImmediatePropagation(); closePops();
+  const b = open.closest('.ws-popwrap') && open.closest('.ws-popwrap').querySelector('button[aria-haspopup]'); if (b) b.focus();
+}, true);
 const duToggle = id => { const b = $(id); b.checked = !b.checked; b.dispatchEvent(new Event('change')); };
 // keys (not while typing in a field)
 document.addEventListener('keydown', e => {
@@ -5271,8 +5343,13 @@ async function duSave(status) {
   const v = view, body = JSON.stringify(savePayload()), sent = JSON.parse(body);
   const sentFixes = Object.assign({}, sent.ductus, sent.paths), was = duSaved;
   const changed = [...new Set([...Object.keys(sentFixes), ...Object.keys(was)])].filter(k => JSON.stringify(sentFixes[k] || null) !== JSON.stringify(was[k] || null));
+  // the linked glyphs this save writes again (their big glyph, parts or base changed, or their link): said while it works
+  const S = new Set(changed);
+  AS.work = Object.keys(DU).filter(n => linked(n) && !S.has(n) && [...miniChain(n), ...compParts(n).flatMap(p => [p, ...miniChain(p)])].some(x => S.has(x))).length
+    + miniUnsaved() + compUnsaved() + dervUnsaved();
   AS.busy = (async () => {
     try {
+      saveShow();
       const r = await api(`/${enc(v.pid)}/fonts/${enc(v.fid)}/fixes`, { method: 'POST', body });
       if (view !== v) return false;
       duSaved = JSON.parse(JSON.stringify(sentFixes));
@@ -5356,13 +5433,16 @@ async function openHistory() {
 // the status, in the grid's bar and the workspace: Saving… / Saved ✓ / Not saved · Retry; and the miniatures note
 function saveShow() {
   const n = duUnsavedCount(), err = AS.err, busy = !!AS.busy || (n > 0 && !err);
-  const lab = err ? 'Not saved · Retry' : busy ? 'Saving…' : 'Saved ✓' + (AS.followed ? ` · ${plural(AS.followed, 'miniature')} followed` : '') + (AS.composed ? ` · ${plural(AS.composed, 'composite')} written part by part` : '') + (AS.derived ? ` · ${plural(AS.derived, 'derived letter')} written as their base` : '');
+  // (after a save: how many linked glyphs it wrote again, this save's, not the font's total; the kinds in the title)
+  const redone = (AS.followed || 0) + (AS.composed || 0) + (AS.derived || 0);
+  const kinds = [AS.followed && plural(AS.followed, 'miniature') + ' following its big glyph', AS.composed && plural(AS.composed, 'composite') + ' written part by part', AS.derived && plural(AS.derived, 'derived glyph') + ' written as its base'].filter(Boolean).join(', ');
+  const lab = err ? 'Not saved · Retry' : busy ? (AS.work > 2 ? `Saving… redoing ${plural(AS.work, 'linked glyph')}` : 'Saving…') : 'Saved ✓' + (redone ? ` · ${redone} linked redone` : '');
   ['saveall', 'du-save'].forEach(id => {
     const b = $(id);
     if (!b) return;
     b.hidden = false; b.textContent = lab; b.disabled = !err && !n;
     b.className = id === 'du-save' ? (err ? 'primary' : 'saved') : 'btn' + (err ? ' primary' : ' saved');
-    b.title = err ? `Not saved: ${err}. Click to try again.` : 'Your fixes save by themselves a moment after each change; the project keeps earlier versions (fixes/history). ⌘S saves at once.';
+    b.title = err ? `Not saved: ${err}. Click to try again.` : (redone && !busy ? `This save wrote again the glyphs linked to what changed: ${kinds}.\n` : '') + 'Your fixes save by themselves a moment after each change; the project keeps earlier versions (fixes/history). ⌘S saves at once.';
   });
   AS.own = AS.own.filter(([k]) => duFixes[k] && MINI.confirmed[k]);
   ['as-note', 'du-as-note'].forEach(id => {
