@@ -4,6 +4,45 @@ Changes to how Anulekha behaves: what changed, why, how, and what was measured. 
 Pages carry their own copy of the library (`writer.js`, `elements.js`), so a page gets a change only
 when it is rebuilt or its copy replaced.
 
+## 2026-12-07 · Pieces of ink side by side are written in the writing direction (ALGO 12)
+
+- **What**: a letter made of separate pieces of ink side by side is written left to right (in a right-to-left habit,
+  right to left): Grantha ai and au, Tamil ொ ோ ௌ (the left part first), Tigalari letters of two parts, quotes,
+  guillemets, ™, digit ligatures. A piece over or under another (a mark, a dot) still comes after it: ï is the stem,
+  then the dots; ij is i, its dot, j, its dot; a colon and visarga top dot first. The old order is guess #2, same cost.
+  Why: the owner asked why Grantha ai was written in the wrong order: the order between pieces was not searched but
+  fixed, longer first, so the long right part of ai came first and no guess offered otherwise.
+- **How**: `paths.side_by_side` after the old sort (lower build level first, then longer). Pieces of one level are
+  grouped when one is over or under another: their ink (the centreline ± half a stroke, a dot's radius) overlaps across
+  more than SIDE 25 % of the narrower, or one lies above / below the other within its width, or a piece left alone
+  lies above / below longer ones (then: the nearest; ï's dots in a thin font are off the stem's width). Groups go in
+  the writing direction; within one, strokes longer first, then dots as read (rows from the top, each in the writing
+  direction). The dotted circle is still written round from the top. The old order is added as a guess right after #1
+  where it differs; a runner-up that is only #1's strokes in another order is not a close call.
+- **Measured** (guess #1 against the old rule, every glyph): Grantha (478 glyphs) 6 change, Noto Sans Tamil Thin
+  (531) 12, Noto Sans Devanagari Thin (1,090) 29, Ikshu (1,513) 23, the banner none; close calls unchanged in all.
+  Three of the owner's hand fixes are exactly the new #1 (Grantha ai, au; Ikshu u113D5) and a fourth (Grantha ii)
+  has its order. Every changed letter looked at, old beside new: all read left to right or keep their marks after;
+  dotted squares (Ikshu's dotted-circle forms, their dots short dashes, not dots) were in no clear order before and
+  still are. Saved fixes on changed letters are all paths, not guess numbers, so none moves. Ikshu's own ductus.json
+  will change in these 23 glyphs when it is next generated (not done).
+
+## 2026-12-07 · The Flow tab starts with Easing and Lag; a round nib shows no angle
+
+- **What**: the Flow tab now opens with **Easing and lag** ("Easing: how gently a movement comes to a stop. Lag: how
+  long it takes"), with When strokes slow beside them, then **Flow** ("how much one movement runs into the next"). With
+  a round nib, the Pen tab no longer shows Nib angle and Hairline (they only change a broad nib). The same in the
+  playground and in a letter's overrides. Why: the owner asked for both.
+- **The playground's controls are the editor's** (the owner asked whether their different look was meant: it was not;
+  the playground had its own copy). Both now use one module, `app/controls.js` (`AnulekhaControls`, served at
+  `/lib/controls.js`, beside the page when opened from disk): the row (label, slider, typed value, unit), typed values
+  and arrow keys, the hard limits, the choices (Nib, When strokes slow), the up / down link button, the turn icons, the
+  tabs with their headings and Advanced, and their CSS. So the playground now has the tabs, typed values and the up /
+  down links as the editor does; its own settings (tab, Advanced open) are kept with its others. The up-stroke row,
+  when the link is broken, reads "Easing, upward" (was "Easing"). Checked: the editor's Handwriting panel, the
+  workspace and a letter's overrides as before (typed values, links, tabs kept); the playground's rows typed and linked,
+  the nib rows; the motion page; no console errors. The playground opened from disk was not checked.
+
 ## 2026-12-07 · Glyphs left out of the tracing
 
 - **What**: a glyph can be left out: not analysed, not traced, not published, not linked. In the letter panel **Leave

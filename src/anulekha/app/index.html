@@ -197,20 +197,8 @@
   #handbar #hand { display: grid; grid-template-columns: minmax(230px, 290px) minmax(0, 1fr); gap: 10px 26px; align-items: start; }
   #handbar #hand .hhead { grid-column: 1 / -1; }
   #handbar .hsliders { display: grid; grid-template-columns: repeat(auto-fill, minmax(270px, 1fr)); gap: 6px 22px; }
-  .hgroups { display: flex; flex-direction: column; gap: 8px; }
-  .htabset { display: flex; flex-wrap: wrap; gap: 0; }
-  .htabset button { font-size: 0.8rem; padding: 4px 9px; }
-  .hrow svg.turn { width: 18px; height: 14px; margin-left: 5px; vertical-align: -2px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; opacity: 0.7; }
-  .hchoice .seg button { font-size: 0.78rem; padding: 3px 8px; }
-  .hrow.hchoice.wide, #handbar .hrow.hchoice.wide, #du-hand-slot .hrow.hchoice.wide { grid-template-columns: 1fr; gap: 4px; }
-  .hrow.hchoice.wide .seg, #handbar .hrow.hchoice.wide .seg { display: grid; grid-template-columns: repeat(4, 1fr); }
-  .hrow.hchoice.wide .seg button { padding: 3px 2px; white-space: nowrap; }
-  .hgroup { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
-  .hgroup h4 { margin: 0 0 2px; font-size: 0.72rem; letter-spacing: 0.06em; text-transform: uppercase; color: var(--ink); }
-  .hgroup h4 span { text-transform: none; letter-spacing: 0; font-weight: 400; color: var(--dim); margin-left: 4px; }
-  .hgroup .hsl { display: flex; flex-direction: column; gap: 6px; }
-  .hgroup .hmore > summary { cursor: pointer; color: var(--dim); font-size: 0.8rem; }
-  .hgroup .hmore[open] > summary { margin-bottom: 6px; }
+  #handbar .hrow.hchoice.wide, #du-hand-slot .hrow.hchoice.wide { grid-template-columns: 1fr; gap: 4px; }      /* (the rest: controls.js) */
+  #handbar .hrow.hchoice.wide .seg { display: grid; grid-template-columns: repeat(4, 1fr); }
   .hgroup .hbox { font-size: 0.82rem; gap: 6px; }
   #letter .hgroups { grid-template-columns: 1fr; gap: 10px; }
   #handbar.folded #hand .hcol { display: none; }
@@ -234,14 +222,6 @@
   .lp-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
   .lp-head h3 { margin: 0; font: 600 1rem/1.3 ui-monospace, "SF Mono", Menlo, monospace; word-break: break-all; }
   .lp-head .ch { font-family: var(--projfont, inherit); font-size: 1.3rem; margin-right: 4px; }
-  .hrow.own > span:first-child { font-weight: 700; }
-  .hrow .rs { border: none; background: none; color: var(--dim); cursor: pointer; padding: 0 0 0 4px; font-size: 0.85rem; }
-  .hrow .rs:hover { color: var(--ink); }
-  .hrow .mx { color: var(--warn); margin-left: 4px; font-weight: 700; cursor: help; }
-  .hrow .lk { border: none; background: none; color: var(--dim); cursor: pointer; padding: 1px 2px; margin-left: 3px; border-radius: 4px; line-height: 0; vertical-align: middle; }
-  .hrow .lk svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
-  .hrow .lk:hover, .hrow .lk[aria-pressed="false"] { color: var(--ink); }
-  .hrow:has(.lk[data-flow][aria-pressed="true"]) :is(input[type=range], .vf) { opacity: 0.5; }
   .hrow.lrow { grid-template-columns: 104px 1fr 78px 16px; }
   #lp-chips { display: flex; flex-wrap: wrap; gap: 4px; }
   .gcard .cm { pointer-events: none; }
@@ -251,15 +231,6 @@
   .lp-many button { width: 46px; height: 52px; padding: 2px; border: 1px solid var(--line); border-radius: 6px; background: var(--card); cursor: pointer; }
   .lp-many button.on, .lp-many button:hover { border-color: var(--accent); }
   .lp-many svg { width: 100%; height: 100%; }
-  .hrow { display: grid; grid-template-columns: 104px 1fr 78px; gap: 8px; align-items: center; }
-  .hrow .vf { display: inline-flex; align-items: baseline; justify-content: flex-end; gap: 2px; font-size: 0.8rem; font-variant-numeric: tabular-nums; }
-  .hrow .hval { width: 3.6em; border: 1px solid transparent; border-radius: 4px; background: transparent; color: var(--ink); font: inherit; text-align: right; padding: 1px 3px; }
-  .hrow .hval:hover { border-color: var(--line); }
-  .hrow .hval:focus { border-color: var(--ink); outline: none; background: var(--card); }
-  .hrow .hval.bad { border-color: var(--ink); border-style: dashed; }
-  .hrow .vf .u, .hrow .vf .w { color: var(--dim); font-size: 0.74rem; }
-  .hrow input[type=range].beyond { opacity: 0.55; }
-  .hrow input { width: 100%; accent-color: var(--accent); }
   .hrow .val { text-align: right; font-variant-numeric: tabular-nums; font-size: 0.8rem; }
   .hpresets { display: flex; flex-wrap: wrap; gap: 5px; }
   .hpresets button { padding: 3px 9px; border-radius: 999px; border: 1px solid var(--line); background: var(--card); cursor: pointer; font-size: 0.78rem; }
@@ -746,6 +717,7 @@
 
 <script src="/lib/writer.js"></script>
 <script src="/lib/elements.js"></script>
+<script src="/lib/controls.js"></script>
 <script>
 'use strict';
 const $ = id => document.getElementById(id);
@@ -3289,16 +3261,22 @@ const handShown = free => HAND_PARAMS.filter(([k]) => free ? !HAND_PINNED_ONLY.i
 // by what a setting acts on; a Traced hand has only Speed. more: under the tab's Advanced
 const HAND_GROUPS = [
   { id: 'speed', title: 'Speed', cap: 'how fast; the letters stay as they are', main: ['tempo', 'pauses', 'lift', 'sizeLaw', 'cutDeg', 'split', 'headline'], more: [] },
-  { id: 'flow', title: 'Flow', cap: 'how one movement runs into the next, and how each ends', main: ['ovSmooth', 'ovSharp', 'ovCusp', 'ovJunction', 'ovBend', 'sigma', 'sigmaDown', 'peak', 'peakDown', 'response'], more: [] },
+  { id: 'flow', title: 'Flow', cap: 'how each movement goes, and runs into the next', main: [
+    '#Easing and lag|Easing: how gently a movement comes to a stop. Lag: how long it takes',
+    'sigma', 'sigmaDown', 'peak', 'peakDown', 'response',
+    '#Flow|how much one movement runs into the next',
+    'ovSmooth', 'ovSharp', 'ovCusp', 'ovJunction', 'ovBend'], more: [] },
   { id: 'form', title: 'Form', cap: 'the letter\'s shape', main: ['slant', 'tilt', 'curve', 'cornerDeg', 'loop', 'loopSide', 'hooks'], more: ['joinSmooth'] },
   { id: 'irregular', title: 'Irregularity', cap: 'no two letters alike', main: ['variation', 'shake', 'landing'], more: [] },
   { id: 'pen', title: 'Pen', cap: 'what the line is drawn with', main: ['flat', 'penWidth', 'nibAngle', 'nibThin'], more: [] },
 ];
+// (an entry '#Title|words': a heading within the tab; nibAngle / nibThin only with a broad nib: NIB_ONLY)
+const NIB_ONLY = ['nibAngle', 'nibThin'];
 // the tab open (kept across letters and visits)
 const handTab = () => { try { return localStorage.getItem('anulekha.handTab') || 'speed'; } catch (e) { return 'speed'; } };
 // a turn drawn (for the angle settings): the line coming in, turning by deg
-const turnIcon = deg => { const t = Math.min(180, deg) * Math.PI / 180, x2 = 9 + 7 * Math.cos(t), y2 = 9 - 7 * Math.sin(t);
-  return `<svg class="turn" viewBox="0 0 18 14" aria-hidden="true"><path d="M1 9H9L${x2.toFixed(1)} ${y2.toFixed(1)}"/></svg>`; };
+const UI = AnulekhaControls;                     // the controls' markup and styles, shared with the playground (controls.js)
+const turnIcon = UI.turnIcon;
 const TURN_KEYS = ['cutDeg', 'cornerDeg'];
 // σ and μ, each linked or not: linked, up- and down-strokes share it (the down one is 0); not linked, the
 // up-strokes' (sigma / peak) and the down-strokes' (sigmaDown / peakDown) are each their own. Before, a
@@ -3330,20 +3308,19 @@ function unmultiplied(settings) {
 }
 // σ's or μ's row(s) for the values st (the hand's, or a letter's on top of them): up with its link, down when
 // not linked; another setting's row as it is. make(param, value, link button) -> html
-const LINK_ICON = { true: '<path d="M6.5 9.5l3-3M7.5 4.8l1.3-1.3a2.6 2.6 0 0 1 3.7 3.7l-1.3 1.3M8.5 11.2l-1.3 1.3a2.6 2.6 0 0 1-3.7-3.7l1.3-1.3"/>',
-  false: '<path d="M8.6 3.7l.2-.2a2.6 2.6 0 0 1 3.7 3.7l-.2.2M7.4 12.3l-.2.2a2.6 2.6 0 0 1-3.7-3.7l.2-.2M5 2.5v2M2.5 5h2M11 13.5v-2M13.5 11h-2"/>' };
+const LINK_ICON = UI.ICON;
 const flowTip = (k, on) => { const as = HAND_PARAMS.find(p => p[0] === FLOW_AS[k])[1]; return on ? `Linked: as ${as}. Click, or move the slider, to set it apart` : `Not linked. Click to make it as ${as} again`; };
 function linkRow(param, st, make) {
   const k = param[0], dk = LINK_DOWN[k];
   if (FLOW_AS[k]) {
     const on = !(st[k] >= 0);
-    return make(param, on ? st[FLOW_AS[k]] : st[k], `<button type="button" class="lk" data-flow="${k}" aria-pressed="${on}" aria-label="${param[1]}: linked" title="${flowTip(k, on)}"><svg viewBox="0 0 16 16" aria-hidden="true">${LINK_ICON[on]}</svg></button>`);
+    return make(param, on ? st[FLOW_AS[k]] : st[k], UI.linkBtn({ data: 'data-flow', key: k, on, label: `${param[1]}: linked`, title: flowTip(k, on) }));
   }
   if (LINK_UP[k]) return isLinked(st, k) ? '' : make(param, downVal(st, k), '');
   if (!dk || !st.free) return make(param, st[k], '');
   const on = isLinked(st, dk), s = k === 'sigma' ? 'σ' : 'μ';
-  const btn = `<button type="button" class="lk" data-link="${dk}" aria-pressed="${on}" aria-label="${s}: up- and down-strokes linked" title="${on ? `Linked: up- and down-strokes share ${s}. Click to set them apart` : `Not linked: up- and down-strokes each have their own ${s}. Click to link them (both take the up-strokes')`}"><svg viewBox="0 0 16 16" aria-hidden="true">${LINK_ICON[on]}</svg></button>`;
-  return make(on ? param : Object.assign(param.slice(), { 1: `${s} ↑ up` }), st[k], btn);
+  const btn = UI.linkBtn({ data: 'data-link', key: dk, on, label: `${s}: up- and down-strokes linked`, title: on ? `Linked: up- and down-strokes share ${s}. Click to set them apart` : `Not linked: up- and down-strokes each have their own ${s}. Click to link them (both take the up-strokes')` });
+  return make(on ? param : Object.assign(param.slice(), { 1: `${param[1]}, upward` }), st[k], btn);
 }
 // while a Flow slider moves: one set apart by its own slider, one linked to it following
 function flowLive(box, attr, st, k, v) {
@@ -3371,56 +3348,15 @@ function setDef(k, lo, hi, step) {
   return { hard: s.hard || [lo, hi], span: s.span || [lo, hi], step: s.step || step, log: !!s.log, scale: s.scale || 1,
            unit: s.unit || '', prefix: s.prefix || '', words: s.words || {}, why: s.why || '' };
 }
-const stepRound = (v, st) => +(Math.round(v / st) * st).toFixed(Math.max(0, Math.ceil(-Math.log10(st)) + 1));
-function ctlPos(D, v) {
-  const [a, b] = D.span, c = Math.min(b, Math.max(a, v));
-  return D.log ? Math.round(1000 * Math.log(c / a) / Math.log(b / a)) : c;
-}
-const ctlVal = (D, pos) => D.log ? stepRound(D.span[0] * Math.pow(D.span[1] / D.span[0], pos / 1000), D.step) : +pos;
-const ctlShow = (D, v) => String(+(v * D.scale).toFixed(4));
-const ctlBeyond = (D, v) => v < D.span[0] - 1e-9 || v > D.span[1] + 1e-9;
+const stepRound = UI.stepRound, ctlPos = UI.pos, ctlVal = UI.val, ctlShow = UI.typed, ctlBeyond = UI.beyond;
 // a row: label, slider, typed value (+ unit, + a word for a special value); attr: the data attribute naming it
 function ctlRow(param, v, attr, cls = '', extra = '', link = '') {
-  const [k, label, lo, hi, step, , tip] = param, D = setDef(k, lo, hi, step), [a, b] = D.span;
-  const word = D.words[String(v)] || '';
-  return `<div class="hrow ${cls}" title="${esc(tip)}${D.why ? '\n\nRange: ' + esc(D.why) : ''}"><span>${label}${link}</span>
-    <input type="range" ${D.log ? 'min="0" max="1000" step="1"' : `min="${a}" max="${b}" step="${D.step}"`} value="${ctlPos(D, v)}" ${attr}="${k}" class="${ctlBeyond(D, v) ? 'beyond' : ''}" aria-label="${esc(label)}">
-    <span class="vf">${D.prefix ? `<span class="u">${D.prefix}</span>` : ''}<input type="text" inputmode="decimal" class="hval" ${attr}-v="${k}" value="${ctlShow(D, v)}" aria-label="${esc(label)}, typed"><span class="u"${word ? ' hidden' : ''}>${D.unit}</span><span class="w">${word}</span></span>${extra}</div>`;
+  const [k, label, lo, hi, step, , tip] = param;
+  return UI.row({ k, label, tip, D: setDef(k, lo, hi, step), v, attr, cls, extra, link });
 }
 // wire the rows in box: apply(k, v, final) sets the value (final: on release / Enter: save)
 function ctlWire(box, attr, apply) {
-  box.querySelectorAll(`input[type=range][${attr}]`).forEach(r => {
-    const k = r.getAttribute(attr), P = HAND_PARAMS.find(x => x[0] === k), D = setDef(k, P[2], P[3], P[4]);
-    const f = box.querySelector(`input[${attr}-v="${k}"]`), w = f.parentElement.querySelector('.w'), u = f.parentElement.querySelectorAll('.u');
-    const show = v => { f.value = ctlShow(D, v); const wd = D.words[String(v)] || ''; w.textContent = wd; if (D.unit && u.length) u[u.length - 1].hidden = !!wd;
-                        r.classList.toggle('beyond', ctlBeyond(D, v)); f.classList.remove('bad'); };
-    r.oninput = () => { const v = ctlVal(D, +r.value); show(v); apply(k, v, false); };
-    r.onchange = () => apply(k, ctlVal(D, +r.value), true);
-    let was = f.value;
-    f.onfocus = () => { was = f.value; f.select(); };
-    const commit = () => {
-      const x = parseFloat(f.value.replace(',', '.'));
-      if (!isFinite(x)) { f.value = was; return; }
-      let v = stepRound(x / D.scale, D.step / 10);   // typed: kept (to a tenth of the slider's step)
-      if (v < D.hard[0] - 1e-9 || v > D.hard[1] + 1e-9) {
-        f.classList.add('bad'); f.title = `${P[1]}: ${ctlShow(D, D.hard[0])} to ${ctlShow(D, D.hard[1])}${D.unit ? ' ' + D.unit : ''}`;
-        f.value = was; setTimeout(() => f.classList.remove('bad'), 1600); return;
-      }
-      r.value = ctlPos(D, v); show(v); was = f.value; apply(k, v, true);
-    };
-    f.onchange = commit;
-    f.onkeydown = e => {
-      e.stopPropagation();                         // typing here is not a shortcut
-      if (e.key === 'Enter') { e.preventDefault(); commit(); f.blur(); }
-      else if (e.key === 'Escape') { e.preventDefault(); f.value = was; f.blur(); }
-      else if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
-        e.preventDefault();
-        const cur = parseFloat(f.value) / D.scale, d = (e.key === 'ArrowUp' ? 1 : -1) * D.step * (e.shiftKey ? 10 : 1);
-        const v = Math.min(D.hard[1], Math.max(D.hard[0], stepRound(cur + d, D.step)));
-        r.value = ctlPos(D, v); show(v); was = f.value; apply(k, v, true);
-      }
-    };
-  });
+  UI.wire(box, attr, k => { const P = HAND_PARAMS.find(x => x[0] === k); return { D: setDef(k, P[2], P[3], P[4]), label: P[1] }; }, apply);
 }
 // when a hand writes the headline (a font with one: anulekha.headline, writer.js headlineOrder)
 const HEAD_CHOICES = [['0', 'With letter', 'With each letter, as its path goes'],
@@ -3428,22 +3364,14 @@ const HEAD_CHOICES = [['0', 'With letter', 'With each letter, as its path goes']
   ['2', 'After word', 'After each word: the letters, then the word\'s headline in one stroke, then what lies above it'],
   ['3', 'Before word', 'Before each word: the headline first, the letters hung from it']];
 // a choice of two or three, as buttons (in place of a checkbox): id, [[value, label, tip]], the value now
-const choiceRow = (label, id, opts, cur) => `<div class="hrow hchoice${opts.length > 3 ? ' wide' : ''}"><span>${label}</span><span class="seg" id="${id}" role="radiogroup" aria-label="${esc(label)}">${opts.map(([v, l, t]) =>
-  `<button type="button" data-c="${v}" role="radio" aria-checked="${v === cur}" class="${v === cur ? 'on' : ''}" title="${esc(t)}">${l}</button>`).join('')}</span></div>`;
+const choiceRow = UI.choice;
 const handMoreOpen = id => { try { return localStorage.getItem('anulekha.handMore.' + id) === '1'; } catch (e) { return false; } };
 // the settings for this kind of hand, in tabs (a Traced hand: Speed only, no tabs): row(param) -> html;
 // extra(key) -> html for a non-slider (a choice)
-function handGroupsHTML(free, row, extra, withMore = true) {
-  const shown = new Map(handShown(free).map(pr => [pr[0], pr]));
-  const part = keys => keys.map(k => shown.has(k) ? row(shown.get(k)) : extra ? extra(k) : '').join('');
-  const groups = HAND_GROUPS.map(gr => ({ gr, main: part(gr.main), more: part(gr.more) })).filter(x => x.main || x.more);
-  const tab = groups.some(x => x.gr.id === handTab()) ? handTab() : groups[0] && groups[0].gr.id;
-  const bar = groups.length > 1 ? `<div class="seg htabset" role="tablist" aria-label="Settings">${groups.map(({ gr }) =>
-    `<button type="button" role="tab" data-ht="${gr.id}" aria-selected="${gr.id === tab}" class="${gr.id === tab ? 'on' : ''}">${gr.title}</button>`).join('')}</div>` : '';
-  return `<div class="hgroups">${bar}${groups.map(({ gr, main, more }) =>
-    `<section class="hgroup" data-g="${gr.id}" role="tabpanel"${groups.length > 1 && gr.id !== tab ? ' hidden' : ''}><h4>${gr.title} <span>${free || gr.id !== 'speed' ? gr.cap : 'how fast; the letters are the font\'s'}</span></h4>
-      <div class="hsl">${main}${withMore ? '' : more}</div>
-      ${withMore && more ? `<details class="hmore" data-g="${gr.id}"${handMoreOpen(gr.id) ? ' open' : ''}><summary>Advanced</summary><div class="hsl">${more}</div></details>` : ''}</section>`).join('')}</div>`;
+function handGroupsHTML(free, row, extra, withMore = true, st = null) {
+  const shown = new Map(handShown(free).filter(pr => !(st && !st.flat && NIB_ONLY.includes(pr[0]))).map(pr => [pr[0], pr]));
+  return UI.groups(HAND_GROUPS.map(gr => free || gr.id !== 'speed' ? gr : Object.assign({}, gr, { cap: 'how fast; the letters are the font\'s' })), {
+    item: k => shown.has(k) ? row(shown.get(k)) : extra ? extra(k) : '', tab: handTab(), withMore, moreOpen: handMoreOpen });
 }
 // the tab bars in box: a click shows that tab (in every panel: the hand's and a letter's keep the same tab)
 function wireHandTabs(box) {
@@ -3513,7 +3441,7 @@ function renderHand() {
     <div class="note" id="hand-msg"></div>${HAND.undo ? `<div class="note hundo">Now ${esc(HAND.undo.what)}; your settings before${HAND.undo.n ? `, with ${HAND.undo.n} letter${HAND.undo.n > 1 ? 's' : ''} of their own,` : ''} were replaced. <button type="button" class="linkbtn" id="h-undo">Undo</button></div>` : ''}</div>
     <div class="hcol">${handGroupsHTML(free, row, k => k === 'flat' && free ? choiceRow('Nib', 'h-flat', [['0', 'Round', 'An even line'], ['1', 'Broad', 'A broad, flat nib: thin along the nib, thick across it']], d.flat ? '1' : '0')
       : k === 'headline' && HLM.on ? choiceRow('Headline', 'h-head', HEAD_CHOICES, String(d.headline || 0))
-      : k === 'response' && free ? choiceRow('When strokes slow', 'h-resp', [['1', 'Run into the next', 'As in the model: the next movement starts as planned, so a slower one (Easing, Lag) overlaps it more: rounder joins'], ['0', 'Push later', 'Each movement waits for the one before: Easing and Lag act like a slower speed']], d.response ? '1' : '0') : '')}</div>`;
+      : k === 'response' && free ? choiceRow('When strokes slow', 'h-resp', [['1', 'Run into the next', 'As in the model: the next movement starts as planned, so a slower one (Easing, Lag) overlaps it more: rounder joins'], ['0', 'Push later', 'Each movement waits for the one before: Easing and Lag act like a slower speed']], d.response ? '1' : '0') : '', true, d)}</div>`;
   box.querySelectorAll('.lk').forEach(b => b.onclick = () => {
     const dk = b.dataset.link, fk = b.dataset.flow;
     if (fk) HAND.draft[fk] = HAND.draft[fk] >= 0 ? -1 : HAND.draft[FLOW_AS[fk]];
@@ -3661,7 +3589,7 @@ function renderLetterHand(names, body, redraw) {
   const clip = LCLIP.data, canPaste = clip && !(names.length === 1 && clip.from === n && clip.font === view.fid);
   body.innerHTML = `<h4 class="lp-title">Overrides for ${many ? `${names.length} letters` : esc(n)}${nOwn ? ` (${many ? `${nOwn} with their own` : nOwn})` : ''}</h4>
     <div class="note">How ${free ? 'this freehand hand' : 'this traced hand'}${from ? ` (${esc(from.name)})` : ''} writes ${many ? 'them' : 'it'} alone: an override is bold; ↺ gives it the hand's setting again.${many ? ' ≠: not the same in all of them; a change sets it in all.' : ''}${free ? '' : ' Font form: only the speed, pen lifts, pauses and cuts.'}</div>
-    ${handGroupsHTML(free, lrow, null, false)}
+    ${handGroupsHTML(free, lrow, null, false, st)}
     <div class="row" style="gap:6px;flex-wrap:wrap">${nOwn ? `<button class="btn" data-a="reset" title="Every setting the hand's again, for ${many ? 'these letters' : 'this letter'} (their movements stay)">Clear the overrides</button>` : ''}
       ${many ? '' : `<button class="btn" data-a="copy" title="Copy ${esc(n)}'s own settings and movements in this hand (⌘C on the grid)">Copy</button>`}
       ${canPaste ? `<button class="btn" data-a="paste" title="${esc(clip.from)}'s own settings in place of ${many ? 'theirs' : 'its'}, and its movements where a stroke is the same (⌘V on the grid)">Paste ${esc(clip.from)}'s</button>` : ''}

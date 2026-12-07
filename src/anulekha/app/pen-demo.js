@@ -211,11 +211,17 @@ const PARAMS = {
 };
 const GROUPS = [
   { id: 'speed', title: 'Speed', cap: 'how fast; the shapes stay as they are', main: ['tempo', 'lift', 'sizeLaw', 'cutDeg', 'split'], more: [] },
-  { id: 'flow', title: 'Flow', cap: 'how one movement runs into the next, and how each ends', main: ['ovSmooth', 'ovSharp', 'ovCusp', 'ovJunction', 'ovBend', 'sigma', 'sigmaDown', 'peak', 'peakDown', 'response'], more: [] },
+  { id: 'flow', title: 'Flow', cap: 'how each movement goes, and runs into the next', main: [
+    '#Easing and lag|Easing: how gently a movement comes to a stop. Lag: how long it takes',
+    'sigma', 'sigmaDown', 'peak', 'peakDown', 'response',
+    '#Flow|how much one movement runs into the next',
+    'ovSmooth', 'ovSharp', 'ovCusp', 'ovJunction', 'ovBend'], more: [] },
   { id: 'form', title: 'Form', cap: 'the shape', main: ['slant', 'tilt', 'curve', 'cornerDeg', 'loop', 'loopSide', 'hooks'], more: ['joinSmooth'] },
   { id: 'irregular', title: 'Irregularity', cap: 'no two alike', main: ['variation', 'shake', 'landing'], more: [] },
   { id: 'pen', title: 'Pen', cap: 'what the line is drawn with', main: ['flat', 'penWidth', 'nibAngle', 'nibThin'], more: [] },
 ];
+// ('#Title|words': a heading within a group; nibAngle / nibThin only with a broad nib)
+const NIB_ONLY = ['nibAngle', 'nibThin'];
 const PINNED_ONLY = ['cutDeg', 'split'];
 // the ranges as settings.json had them when this page was made: used when it can't be read (a page opened from disk)
 const SET_COPY = {"tempo":{"hard":[30,3000],"span":[100,1000],"step":10,"log":true,"unit":"ms"},"sizeLaw":{"hard":[0,1.5],"span":[0,1],"step":0.05},"ovSmooth":{"hard":[0,0.95],"span":[0,0.9],"step":0.05,"scale":100,"unit":"%"},"ovSharp":{"hard":[0,0.95],"span":[0,0.9],"step":0.05,"scale":100,"unit":"%"},"ovCusp":{"linked":"ovSharp","unset":-1,"hard":[0,0.95],"span":[0,0.9],"step":0.05,"scale":100,"unit":"%"},"ovJunction":{"linked":"ovSmooth","unset":-1,"hard":[0,0.95],"span":[0,0.9],"step":0.05,"scale":100,"unit":"%"},"ovBend":{"linked":"ovSmooth","unset":-1,"hard":[0,0.95],"span":[0,0.8],"step":0.05,"scale":100,"unit":"%"},"sigma":{"hard":[0.05,1.0],"span":[0.1,0.8],"step":0.01},"peak":{"hard":[0.1,1.5],"span":[0.2,1.0],"step":0.01,"log":true,"prefix":"ln"},"cutDeg":{"hard":[10,180],"span":[20,180],"step":5,"unit":"°","words":{"180":"off"}},"split":{"hard":[1,6],"span":[1,4],"step":1,"prefix":"×"},"lift":{"hard":[0.1,6],"span":[0.25,4],"step":0.05,"log":true,"unit":"×"},"pauses":{"hard":[0,6],"span":[0,3],"step":0.1,"unit":"×"},"variation":{"hard":[0,1.5],"span":[0,1],"step":0.05,"scale":100,"unit":"%"},"shake":{"hard":[0,1.5],"span":[0,1],"step":0.05,"scale":100,"unit":"%"},"joinSmooth":{"hard":[0,1],"span":[0,1],"step":0.05,"scale":100,"unit":"%"},"cornerDeg":{"hard":[10,180],"span":[30,180],"step":5,"unit":"°","words":{"180":"none"}},"tilt":{"hard":[-45,45],"span":[-30,30],"step":1,"unit":"°"},"slant":{"hard":[-45,45],"span":[-30,30],"step":1,"unit":"°"},"sigmaDown":{"linked":"sigma","hard":[0.01,1.6],"span":[0.1,0.8],"step":0.01},"peakDown":{"linked":"peak","hard":[0.02,6],"span":[0.2,1.0],"step":0.01,"log":true,"prefix":"ln"},"downSigma":{"hard":[0.2,2.5],"span":[0.5,2],"step":0.05,"log":true,"unit":"×"},"downMu":{"hard":[0.2,4],"span":[0.5,2],"step":0.05,"log":true,"unit":"×"},"landing":{"hard":[0,0.5],"span":[0,0.3],"step":0.01,"scale":100,"unit":"%","words":{"0":"off"}},"hooks":{"hard":[0,1.5],"span":[0,1],"step":0.05,"words":{"0":"off"}},"loop":{"hard":[0,5],"span":[0,3],"step":0.1,"unit":"widths","words":{"0":"off"}},"loopSide":{"hard":[-1,1],"span":[-1,1],"step":2,"words":{"1":"crossed","-1":"open"}},"curve":{"hard":[0,3],"span":[0.5,2],"step":0.05,"log":true,"unit":"×"},"penWidth":{"hard":[0.2,4],"span":[0.4,2.5],"step":0.05,"log":true,"unit":"×"},"nibAngle":{"hard":[-90,90],"span":[-90,90],"step":1,"unit":"°"},"nibThin":{"hard":[0,1],"span":[0,0.6],"step":0.01,"scale":100,"unit":"%"}};
@@ -333,6 +339,6 @@ function strayOf(tl) {
 
 const shape = id => { for (const r of ROWS) for (const s of r.shapes) if (s.id === id) return s.g(); return null; };
 global.PenDemo = { W, pts, arc, turnAt, poly, graph, dotEdge, vee, spiral, trochoid, sCurve, ROWS, shape, ownGraph, smooth, resample, simplify,
-                   PARAMS, GROUPS, PINNED_ONLY, SET_COPY, LINK, def, toPos, fromPos, show,
+                   PARAMS, GROUPS, PINNED_ONLY, NIB_ONLY, SET_COPY, LINK, def, toPos, fromPos, show,
                    timeline, penAt, alongIdeal, idealUpTo, inkOf, strayOf };
 })(typeof window !== 'undefined' ? window : globalThis);

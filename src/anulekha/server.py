@@ -16,7 +16,7 @@ anulekha serve: the editor as a local app. Projects are folders under one direct
 API (JSON): GET/POST /api/projects; GET /api/projects/P; POST /api/projects/P/fonts (the file as
 the body, its name in X-Filename: a .ttf / .otf, or a .zip holding a .ufo); DELETE …/fonts/F;
 GET …/fonts/F/glyphs; POST / GET / DELETE …/fonts/F/compute (start, progress, cancel);
-GET /playground: simple shapes written with the hand's settings (app/playground.html); GET /motion: how the pen moves, explained with live examples (app/motion.html; both use /lib/pen-demo.js); GET /try?project=ID&font=ID: a sample page for a font (its package, written by the library); GET /teach?project=ID&font=ID[&text=…]: a copybook, one letter large in <anulekha-teach> (app/teach.html); GET …/fonts/F/ductus; POST …/fonts/F/fixes {ductus, paths, joins, together, apart}; POST …/profile;
+GET /playground: simple shapes written with the hand's settings (app/playground.html); GET /motion: how the pen moves, explained with live examples (app/motion.html; both use /lib/pen-demo.js; the playground and the editor /lib/controls.js); GET /try?project=ID&font=ID: a sample page for a font (its package, written by the library); GET /teach?project=ID&font=ID[&text=…]: a copybook, one letter large in <anulekha-teach> (app/teach.html); GET …/fonts/F/ductus; POST …/fonts/F/fixes {ductus, paths, joins, together, apart}; POST …/profile;
 GET …/fonts/F/miniatures: glyphs whose centreline is another's, smaller (minis.find), with the links
 confirmed and turned down; GET …/fonts/F/composites: glyphs drawn as one piece but made of others (a consonant and
 its sign touching; composites.find, run in the background and kept in build/F/composites.json while ductus.json is
@@ -1071,6 +1071,8 @@ def make_handler(store):
                 return self.send_file(app_dir.joinpath("motion.html").read_bytes(), "text/html; charset=utf-8")
             if method == "GET" and path == "/lib/pen-demo.js":
                 return self.send_file(app_dir.joinpath("pen-demo.js").read_bytes(), "text/javascript; charset=utf-8")
+            if method == "GET" and path == "/lib/controls.js":
+                return self.send_file(app_dir.joinpath("controls.js").read_bytes(), "text/javascript; charset=utf-8")
             if method == "GET" and path in ("/try", "/try/"):
                 return self.send_file(app_dir.joinpath("try.html").read_bytes(), "text/html; charset=utf-8")
             if method == "GET" and path == "/lib/unicode-names":      # {character: its Unicode name} (the Teach page's order)

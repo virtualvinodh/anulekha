@@ -294,6 +294,60 @@ def analyse(glyphset, gname, chain, hint, profile=INDIC):
     return rank(g, hint, profile=profile)
 
 
+SIDE = 0.25        # pieces overlapping across less than this share of the narrower one sit side by side
+
+
+def side_by_side(comps, w, horizontal='ltr'):
+    """Pieces of ink in writing order: within a build level, pieces that sit side by side go in the
+    writing direction; a piece over or under another (overlapping across SIDE of the narrower one, or
+    above / below it and within its width, or alone and above / below longer ones: a mark, a dot)
+    goes after it, longer first, dots last as read (rows from the top, each in the writing direction). comps: already sorted by (level, longer first)."""
+    if len(comps) < 2: return comps
+    lvl = [min(e['level'] for e in c['edges']) for c in comps]
+    dot = [all(e.get('dot') for e in c['edges']) for c in comps]
+    box = []
+    for c in comps:                                     # the ink's extent: half a stroke round the centreline, a dot's radius
+        r = [max(w / 2, e.get('dot') or 0) for e in c['edges']]
+        box.append([min(float(e['pts'][:, k].min()) - q for e, q in zip(c['edges'], r)) for k in (0, 1)] +
+                   [max(float(e['pts'][:, k].max()) + q for e, q in zip(c['edges'], r)) for k in (0, 1)])
+    parent = list(range(len(comps)))
+    def find(i):
+        while parent[i] != i: parent[i] = parent[parent[i]]; i = parent[i]
+        return i
+    for i in range(len(comps)):
+        for j in range(i + 1, len(comps)):
+            if lvl[i] != lvl[j]: continue
+            (ax0, ay0, ax1, ay1), (bx0, by0, bx1, by1) = box[i], box[j]
+            over = min(ax1, bx1) - max(ax0, bx0)
+            stacked = min(ay1, by1) - max(ay0, by0) <= 0
+            if over > SIDE * min(ax1 - ax0, bx1 - bx0) or (over > 0 and stacked): parent[find(i)] = find(j)
+    # a piece left alone above or below longer ones (ï's dots in a thin font, off the stem's width) is
+    # a mark of the nearest of them
+    size = [sum(e['len'] for e in c['edges']) for c in comps]
+    alone = [i for i in range(len(comps)) if sum(find(j) == find(i) for j in range(len(comps))) == 1]
+    for i in alone:
+        cx = (box[i][0] + box[i][2]) / 2
+        under = [j for j in range(len(comps)) if j != i and lvl[j] == lvl[i] and size[j] > size[i]
+                 and min(box[i][3], box[j][3]) - max(box[i][1], box[j][1]) <= 0]
+        if under:
+            j = min(under, key=lambda j: max(box[j][0] - cx, cx - box[j][2], 0))
+            parent[find(i)] = find(j)
+    cols = {}
+    for i in range(len(comps)): cols.setdefault(find(i), []).append(i)
+    sgn = 1 if horizontal == 'ltr' else -1
+    x = lambda i: sgn * (box[i][0] if sgn > 0 else box[i][2])   # where a piece starts, in the writing direction
+    order = sorted(cols.values(), key=lambda ix: (lvl[ix[0]], min(x(i) for i in ix)))
+    def in_order(ix):                                  # strokes longer first, then the dots as read: rows from the top
+        dots = sorted((i for i in ix if dot[i]), key=lambda i: -(box[i][1] + box[i][3]))
+        rows = []
+        for i in dots:
+            yc = (box[i][1] + box[i][3]) / 2
+            if rows and rows[-1][0] - yc < w: rows[-1][1].append(i)
+            else: rows.append((yc, [i]))
+        return [i for i in ix if not dot[i]] + [i for _, r in rows for i in sorted(r, key=x)]
+    return [comps[i] for ix in order for i in in_order(ix)]
+
+
 def rank(g, hint, ordered=True, profile=INDIC):
     """Ranked guesses for a centreline graph (a glyph's, or a joined unit's with ordered=False:
     its glyphs may be written in any order)."""
@@ -304,18 +358,25 @@ def rank(g, hint, ordered=True, profile=INDIC):
     # lower build level first (ka before the sign), then the longer piece (thesis); dots come last
     # of their level, so after the strokes they sit on (i, !, a nukta)
     comps.sort(key=lambda c: (min(e['level'] for e in c['edges']), -sum(e['len'] for e in c['edges'])))
+    longer_first = list(comps)
+    comps = side_by_side(comps, g['width'], profile.horizontal)
     # dots set round a common centre (a dotted circle) are written going round it, from the top
-    dots = [c for c in comps if all(e.get('dot') for e in c['edges'])]
-    if len(dots) >= 4:
-        ctr = [(c['edges'][0]['pts'][0] + c['edges'][0]['pts'][-1]) / 2 for c in dots]
-        mid = np.mean(ctr, 0)
-        rad = [float(np.linalg.norm(p - mid)) for p in ctr]
-        if np.mean(rad) > 0 and np.std(rad) < 0.2 * np.mean(rad):
-            order = sorted(range(len(dots)), key=lambda i: (math.atan2(ctr[i][0] - mid[0], ctr[i][1] - mid[1]) + 2 * math.pi) % (2 * math.pi))
-            ring = [dots[i] for i in order]
-            it = iter(ring)
-            ids = {id(c) for c in dots}
-            comps = [next(it) if id(c) in ids else c for c in comps]
+    def ringed(comps):
+        dots = [c for c in comps if all(e.get('dot') for e in c['edges'])]
+        if len(dots) >= 4:
+            ctr = [(c['edges'][0]['pts'][0] + c['edges'][0]['pts'][-1]) / 2 for c in dots]
+            mid = np.mean(ctr, 0)
+            rad = [float(np.linalg.norm(p - mid)) for p in ctr]
+            if np.mean(rad) > 0 and np.std(rad) < 0.2 * np.mean(rad):
+                order = sorted(range(len(dots)), key=lambda i: (math.atan2(ctr[i][0] - mid[0], ctr[i][1] - mid[1]) + 2 * math.pi) % (2 * math.pi))
+                it = iter([dots[i] for i in order])
+                ids = {id(c) for c in dots}
+                comps = [next(it) if id(c) in ids else c for c in comps]
+        return comps
+    comps, longer_first = ringed(comps), ringed(longer_first)
+    # the pieces the other way: longer first, offered as a guess when it differs
+    other = [next(k for k, c in enumerate(comps) if c is d) for d in longer_first]
+    if other == list(range(len(comps))): other = None
     flags = []
     per_comp = []
     for k, c in enumerate(comps):
@@ -352,8 +413,11 @@ def rank(g, hint, ordered=True, profile=INDIC):
     for _, k, j in alts[:profile.top_n - 1]:
         picks.append(tuple(j if i == k else 0 for i in range(len(per_comp))))
     combos = []
-    for pick in picks:
+    orders = [(pick, None) for pick in picks]
+    if other: orders.insert(1, (picks[0], other))      # same cost as #1: kept right after it
+    for pick, seq in orders:
         rs = [per_comp[k][j] for k, j in enumerate(pick)]
+        if seq: rs = [rs[k] for k in seq]
         combos.append(dict(cost=round(sum(r['cost'] for r in rs) / len(rs), 4),
                            path=[s for r in rs for s in r['paths']],
                            length=round(sum(r['len'] for r in rs) / len(rs), 3),
@@ -495,9 +559,12 @@ def finalize(res, fix, profile=INDIC):
     flags = list(res['searchFlags'])
     # a close call only matters when the runner-up starts somewhere else or the other way
     # round; two walks differing only in where a retrace goes are not worth a look
-    if len(cands) > 1 and not cands[0].get('taught') and cands[1]['cost'] - cands[0]['cost'] < profile.close:
+    # (the same strokes in another order, the pieces of ink longer first, is not one either)
+    strokes_of = lambda c: sorted(map(tuple, c['path']))
+    runner = next((c for c in cands[1:] if strokes_of(c) != strokes_of(cands[0])), None) if cands else None
+    if runner and not cands[0].get('taught') and runner['cost'] - cands[0]['cost'] < profile.close:
         starts = lambda c: [st[0] for st in c['path']]
-        if starts(cands[0]) != starts(cands[1]): flags.insert(0, 'close call')
+        if starts(cands[0]) != starts(runner): flags.insert(0, 'close call')
     if res.get('taughtMiss') and source == 'auto': flags.append('not as taught')
     if len(ids) > len(set(ids)): flags.append('retrace')
     if len(chosen) > 1: flags.append(f'{len(chosen)} pen strokes')

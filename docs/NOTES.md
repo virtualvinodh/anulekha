@@ -70,6 +70,7 @@ src/anulekha/
   server.py     anulekha serve: projects, fonts, fixes, texts, hands, package, API
   cli.py        anulekha serve | anulekha package
   app/index.html  the editor (one file)
+  app/controls.js the setting controls (rows, sliders, choices, links, tabs), shared by the editor and the playground
   writer.js     the page writer: layout with HarfBuzz, reveal, players, motion model
   elements.js   <anulekha-font>, <anulekha-text>, <anulekha-controls>
   vendor/harfbuzzjs/  HarfBuzz for Try it, the site kit and the demo (shipped with the package)
@@ -79,7 +80,7 @@ scripts/        make_banner.py (the start page's banner: app/banner.anulekha + b
 banner/         the banner's internal project (Banner: the font cut down to the word, fixes, habits; OFL.txt)
 ```
 
-`ALGO` (in `__init__.py` and `build.py`, now **11**) must be bumped whenever the analysis output
+`ALGO` (in `__init__.py` and `build.py`, now **12**) must be bumped whenever the analysis output
 changes, so caches recompute.
 
 ## The method (analysis)
@@ -88,7 +89,9 @@ Outline -> nonzero raster -> skeleton -> graph (nodes, edges, stroke width) -> e
 covers every edge (Euler + retraces) ranked by **cost = w1·extra travel + w2·turning +
 w3·direction** (thesis eq. 3.3; Indic weights 0.4 / 0.4 / 0.2). Direction: half for the start
 corner, half for movement against the writing direction. Paths are cut into **primitives** where
-the vertical movement reverses (up / down strokes). Pieces: lower build level first, then longer.
+the vertical movement reverses (up / down strokes). Pieces: lower build level first; within a level, side by side in the
+writing direction, a piece over or under another after it (longer first, dots as read) (`side_by_side`, ALGO 12,
+2026-12-07; the owner: Grantha ai written right part first). Before: longer first, which stays as guess #2.
 
 **Dots** (ALGO 9): a piece of ink with no centreline, or one shorter than DOT (1.0) × stroke
 width, with radius ≥ SPECK (0.3 × width) and filling ≥ ROUND (60 %) of its bounding box, becomes a
@@ -1025,9 +1028,13 @@ Hesitation), Flow (ovSmooth/ovSharp/ovCusp/ovJunction/ovBend Flow at curves/corn
 Easing, peak Lag, their downward, response as a choice "When strokes slow: Run into the next / Push later"), Form (slant,
 tilt Rotate, curve Roundness, cornerDeg Sharp corners at turns over, loop Retrace loops, loopSide Loop style crossed /
 open, hooks; Advanced: joinSmooth Smooth joins (fit)), Irregularity (variation, shake Shakiness, landing Landing error),
-Pen (flat as a choice Nib: Round / Broad, penWidth Nib width, nibAngle, nibThin Hairline). `choiceRow` for the two choices;
+Pen (flat as a choice Nib: Round / Broad, penWidth Nib width, nibAngle, nibThin Hairline; the last two only with Broad:
+`NIB_ONLY`, 2026-12-07). Flow tab (2026-12-07, the owner): Easing and Lag first, under headings within the tab (a
+`'#Title|words'` entry in HAND_GROUPS / pen-demo GROUPS, shown only where rows follow it). `choiceRow` for the two choices;
 `turnIcon` draws the turn beside the two angle settings. pen-demo's PARAMS / GROUPS (playground, motion page) the same;
-the motion page's maths tab keeps σ, μ, Tempo in its formulas. Page controls: the hand menu's headings Traced / Freehand,
+the motion page's maths tab keeps σ, μ, Tempo in its formulas. The rows, tabs and their CSS are `app/controls.js`
+(`AnulekhaControls`: row, wire, choice, linkBtn, turnIcon, groups, wireTabs; `/lib/controls.js`), used by the editor
+(ctlRow, ctlWire, handGroupsHTML) and the playground's renderPanel alike: change the look there, not in either page. Page controls: the hand menu's headings Traced / Freehand,
 the outline menu Font / Hand / None. Not done (the writing-systems reviewer's ideas): delayed strokes (dots, marks,
 headstroke after the word), teaching playback, right-to-left, other instruments, stroke-order variants, a headline guide.
 **Learn → Teach** (2026-12-03 / 04). Learn (from the writing-systems reviewer's "teaching playback"; the owner named it)

@@ -100,6 +100,7 @@ collects these measurements.
 | Retraces | When the graph needs them (more than two odd nodes), the cheapest pairing of the odd nodes is retraced along shortest routes (exact pairing up to 14 odd nodes) |
 | Corners | Folded away for the search (`fold_corners`): a corner offers no choice and turns the same in every walk, so the guesses are those of the centreline without them; paths are given back over the cut edges |
 | Build order | Lower levels are written first; if one stroke cannot do that, the pen lifts between levels (flag "pen lift between parts") or the order is given up ("build order not kept") |
+| Pieces of ink | Within a build level, pieces side by side are written in the writing direction (ai, au: the left part first); a piece over or under another (across > 25 % of the narrower, or above / below it within its width, or alone above / below longer ones) goes after it, strokes longer first, then dots as read (rows from the top). The old order (longer first) is guess #2 where it differs, at the same cost, and not a close call (ALGO 12, `side_by_side`) |
 | Primitives | A path is cut into up / down strokes where the vertical movement reverses by more than 0.5 w (resampled every 8 units) |
 
 ## 9. By hand (graph.py, the editor's Skeleton tools)
@@ -137,3 +138,4 @@ stroke widths together; the other's edge is cut there and the node becomes a jun
 | 9 | before 2026-11-26 | Dots |
 | 10 | 2026-11-26 | Corners: sharp turns as nodes, pointed apexes as one corner |
 | 11 | 2026-11-26 | Junctions: lines run straight into them, the junction where they meet |
+| 12 | 2026-12-07 | Pieces of ink side by side in the writing direction, not longer first |

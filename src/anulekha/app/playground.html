@@ -43,17 +43,8 @@
   .presets { display: flex; flex-wrap: wrap; gap: 5px; margin: 6px 0 10px; }
   .presets button { padding: 3px 10px; border-radius: 999px; border: 1px solid var(--line); background: var(--card); color: var(--ink); font: inherit; font-size: 0.8rem; cursor: pointer; }
   .presets button.on { background: var(--ink); color: var(--paper); border-color: var(--ink); }
-  .group { border-top: 1px solid var(--line); padding-top: 8px; margin-top: 8px; }
-  .group h3 { margin: 0 0 4px; font-size: 0.78rem; font-weight: 650; }
-  .group h3 span { color: var(--dim); font-weight: 400; }
-  .row { display: grid; grid-template-columns: 112px 1fr 64px; gap: 8px; align-items: center; margin: 3px 0; font-size: 0.82rem; }
-  .row.changed > span:first-child { font-weight: 700; }
-  .row input[type=range] { width: 100%; accent-color: var(--ink); }
-  .row input[type=range]:disabled { opacity: 0.35; }
-  .row .v { text-align: right; font-variant-numeric: tabular-nums; font-size: 0.8rem; }
-  .row .lk { display: block; font-size: 0.72rem; color: var(--dim); font-weight: 400; cursor: pointer; }
-  .row .lk input { margin: 0 3px 0 0; vertical-align: -2px; }
-  details.more summary { cursor: pointer; font-size: 0.78rem; color: var(--dim); margin: 4px 0; }
+  #panel .hgroups { margin-top: 10px; font-size: 0.86rem; }
+  #panel .hrow { grid-template-columns: 100px 1fr 74px; gap: 6px; }
   .panel-foot { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 12px; }
   section.srow { margin-bottom: 18px; }
   section.srow h2 { margin: 0; font-size: 0.95rem; }
@@ -101,50 +92,65 @@ const store = { get(k, d) { try { const v = localStorage.getItem('anulekha.playg
                 set(k, v) { try { localStorage.setItem('anulekha.playground.' + k, JSON.stringify(v)); } catch (e) { } } };
 
 // the shapes, the settings table and the writing: pen-demo.js (shared with the motion explainer)
-let W, pts, ROWS, ownGraph, PARAMS, GROUPS, PINNED_ONLY, SET_COPY, LINK, toPos, fromPos, show, timeline, penAt, alongIdeal, inkOf, strayOf;
+let W, pts, ROWS, ownGraph, PARAMS, GROUPS, PINNED_ONLY, NIB_ONLY, SET_COPY, LINK, toPos, fromPos, show, timeline, penAt, alongIdeal, inkOf, strayOf;
 // ---------------------------------------------------------------- the settings
 let A = null, SET = {}, HAND = null;
 const shown = k => HAND.free ? !PINNED_ONLY.includes(k) : A.FONT_FORM.includes(k);
 const def = k => PenDemo.def(k, SET);
 const isLinked = k => LINK[k] && (k.startsWith('ov') ? !(HAND[k] >= 0) : !(HAND[k] > 0));
 
+// the panel: the same controls as the editor's Handwriting (controls.js): tabs, sliders with a typed value, links
 function renderPanel() {
-  const free = !!HAND.free, presets = ['Default'].concat(Object.keys(A.PRESETS).filter(n => !!A.PRESETS[n].free === free));
-  const row = k => {
-    if (k === 'flat' || k === 'response') {
-      if (!free) return '';
-      const [label, tip] = k === 'flat' ? ['Broad nib', 'A broad, flat nib: the line thin along the nib, thick across it (unticked: round, an even line)'] : ['Slowed strokes run into the next', 'Ticked, as in the model: the next movement starts as planned, so a slower one (Easing, Lag) overlaps it more; unticked, each movement waits for the one before, so Easing and Lag act like a slower speed'];
-      return `<div class="row"><label class="ck" title="${esc(tip)}" style="grid-column:1/-1"><input type="checkbox" data-b="${k}" ${HAND[k] ? 'checked' : ''}> ${label}</label></div>`;
+  const C = AnulekhaControls, free = !!HAND.free, presets = ['Default'].concat(Object.keys(A.PRESETS).filter(n => !!A.PRESETS[n].free === free));
+  const Dof = k => Object.assign({ why: (SET[k] || {}).why || '' }, def(k));
+  const DOWN = { sigma: 'sigmaDown', peak: 'peakDown' };
+  const flowTip = (k, on) => { const as = PARAMS[LINK[k][0]][0]; return on ? `Linked: as ${as}. Click, or move the slider, to set it apart` : `Not linked. Click to make it as ${as} again`; };
+  const item = k => {
+    if (k === 'flat') return free ? C.choice('Nib', 'p-flat', [['0', 'Round', 'An even line'], ['1', 'Broad', 'A broad, flat nib: thin along the nib, thick across it']], HAND.flat ? '1' : '0') : '';
+    if (k === 'response') return free ? C.choice('When strokes slow', 'p-resp', [['1', 'Run into the next', 'As in the model: the next movement starts as planned, so a slower one (Easing, Lag) overlaps it more: rounder joins'], ['0', 'Push later', 'Each movement waits for the one before: Easing and Lag act like a slower speed']], HAND.response ? '1' : '0') : '';
+    if (!PARAMS[k] || !shown(k) || (NIB_ONLY.includes(k) && !HAND.flat)) return '';
+    const [label, tip] = PARAMS[k], D = Dof(k);
+    if (LINK[k] && !k.startsWith('ov')) return isLinked(k) ? '' : C.row({ k, label, tip, D, v: HAND[k], attr: 'data-k', cls: Math.abs(HAND[k] - HAND[LINK[k][0]]) > 1e-9 ? 'own' : '' });
+    let v = HAND[k], link = '';
+    if (DOWN[k] && free) {
+      const on = isLinked(DOWN[k]);
+      link = C.linkBtn({ data: 'data-link', key: DOWN[k], on, label: `${label}: up- and downward movements linked`,
+        title: on ? `Linked: downward movements have the same ${label}. Click to set them apart` : `Not linked: downward movements have their own ${label}. Click to link them (both take this one)` });
     }
-    if (!shown(k)) return '';
-    const D = def(k), linked = isLinked(k), v = linked ? HAND[LINK[k][0]] : HAND[k], changed = !linked && Math.abs(v - A.STYLE[k]) > 1e-9;
-    const [a, b] = D.span;
-    return `<div class="row${changed ? ' changed' : ''}" title="${esc(PARAMS[k][1])}"><span>${PARAMS[k][0]}${LINK[k] ? `<label class="lk"><input type="checkbox" data-link="${k}" ${linked ? 'checked' : ''}>${LINK[k][1]}</label>` : ''}</span>
-      <input type="range" data-k="${k}" ${D.log ? 'min="0" max="1000" step="1"' : `min="${a}" max="${b}" step="${D.step}"`} value="${toPos(D, v)}" ${linked ? 'disabled' : ''} aria-label="${esc(PARAMS[k][0])}">
-      <span class="v" data-vk="${k}">${esc(show(D, v))}</span></div>`;
+    if (LINK[k] && k.startsWith('ov')) {
+      const on = isLinked(k);
+      if (on) v = HAND[LINK[k][0]];
+      link = C.linkBtn({ data: 'data-flow', key: k, on, label: `${label}: linked`, title: flowTip(k, on) });
+    }
+    const own = !(LINK[k] && isLinked(k)) && Math.abs(v - A.STYLE[k]) > 1e-9;
+    return C.row({ k, label: DOWN[k] && free && !isLinked(DOWN[k]) ? `${label}, upward` : label, tip, D, v, attr: 'data-k', cls: own ? 'own' : '', link });
   };
   const isPreset = n => { const p = Object.assign({}, A.STYLE, A.PRESETS[n] || {}, { free }); return Object.keys(PARAMS).concat(['flat']).every(k => (p[k] === undefined || HAND[k] === undefined) ? true : Math.abs((+HAND[k]) - (+p[k])) < 1e-9); };
-  $('panel').innerHTML = `<h2>The hand</h2>
+  const box = $('panel');
+  box.innerHTML = `<h2>The hand</h2>
     <div class="seg kind"><button type="button" data-kind="0" class="${free ? '' : 'on'}" title="The pen traces the ideal line; only the speed changes">Traced</button><button type="button" data-kind="1" class="${free ? 'on' : ''}" title="Freehand: the model draws the line itself; its shape follows the settings">Freehand</button></div>
     <div class="note">${free ? 'The model draws each shape: it was fitted to the ideal line in the default timing (Flow at inflections in its own), and every setting here moves it.' : 'The pen traces the ideal line exactly: only how fast changes.'}</div>
     <div class="presets">${presets.map(n => `<button type="button" data-p="${esc(n)}" class="${isPreset(n) ? 'on' : ''}">${esc(n)}</button>`).join('')}</div>
-    ${GROUPS.map(gr => {
-      const main = gr.main.map(row).join(''), more = gr.more.map(row).join('');
-      if (!main && !more) return '';
-      return `<div class="group"><h3>${gr.title} <span>${gr.cap}</span></h3>${main}${more ? `<details class="more"${store.get('more.' + gr.id, false) ? ' open' : ''} data-g="${gr.id}"><summary>More</summary>${more}</details>` : ''}</div>`;
-    }).join('')}
+    ${C.groups(GROUPS, { item, tab: store.get('tab', 'speed'), moreOpen: id => store.get('more.' + id, false) })}
     <div class="panel-foot"><button class="btn" id="reset" title="Every setting as the default hand">Reset</button>
       <button class="btn" id="save-hand" title="A hands file: the editor's Handwriting › Import… adds it to a project">Save as a hand file</button></div>`;
-  $('panel').querySelectorAll('[data-kind]').forEach(b => b.onclick = () => { HAND.free = b.dataset.kind === '1'; changed(true); });
-  $('panel').querySelectorAll('[data-p]').forEach(b => b.onclick = () => { HAND = Object.assign({}, A.STYLE, A.PRESETS[b.dataset.p] || {}, { free: !!HAND.free, response: HAND.response }); changed(true); });
-  $('panel').querySelectorAll('input[type=range][data-k]').forEach(r => {
-    const k = r.dataset.k, D = def(k);
-    r.oninput = () => { HAND[k] = fromPos(D, +r.value); $('panel').querySelector(`[data-vk="${k}"]`).textContent = show(D, HAND[k]); r.closest('.row').classList.toggle('changed', Math.abs(HAND[k] - A.STYLE[k]) > 1e-9); changed(false); };
-    r.onchange = () => changed(true);
+  box.querySelectorAll('[data-kind]').forEach(b => b.onclick = () => { HAND.free = b.dataset.kind === '1'; changed(true); });
+  box.querySelectorAll('[data-p]').forEach(b => b.onclick = () => { HAND = Object.assign({}, A.STYLE, A.PRESETS[b.dataset.p] || {}, { free: !!HAND.free, response: HAND.response }); changed(true); });
+  C.wire(box, 'data-k', k => ({ D: Dof(k), label: PARAMS[k][0] }), (k, v, final) => {
+    HAND[k] = v;                                   // (a Flow linked and moved: set apart)
+    const fb = box.querySelector(`.lk[data-flow="${k}"]`);
+    if (fb) { fb.setAttribute('aria-pressed', 'false'); fb.title = flowTip(k, false); fb.firstElementChild.innerHTML = C.ICON.false; }
+    Object.keys(LINK).forEach(fk => { if (fk.startsWith('ov') && LINK[fk][0] === k && isLinked(fk)) C.set(box, 'data-k', fk, Dof(fk), v); });
+    const r = box.querySelector(`input[type=range][data-k="${k}"]`);
+    if (r) r.closest('.hrow').classList.toggle('own', Math.abs(v - A.STYLE[k]) > 1e-9);
+    changed(final);
   });
-  $('panel').querySelectorAll('[data-link]').forEach(c => c.onchange = () => { const k = c.dataset.link, D = def(k); HAND[k] = c.checked ? D.unset : HAND[LINK[k][0]]; changed(true); });
-  $('panel').querySelectorAll('[data-b]').forEach(c => c.onchange = () => { HAND[c.dataset.b] = c.checked; changed(true); });
-  $('panel').querySelectorAll('details.more').forEach(d => d.ontoggle = () => store.set('more.' + d.dataset.g, d.open));
+  box.querySelectorAll('.lk[data-link]').forEach(b => b.onclick = () => { const k = b.dataset.link; HAND[k] = isLinked(k) ? HAND[LINK[k][0]] : 0; changed(true); });
+  box.querySelectorAll('.lk[data-flow]').forEach(b => b.onclick = () => { const k = b.dataset.flow; HAND[k] = isLinked(k) ? HAND[LINK[k][0]] : -1; changed(true); });
+  box.querySelectorAll('#p-flat [data-c]').forEach(b => b.onclick = () => { HAND.flat = b.dataset.c === '1'; changed(true); });
+  box.querySelectorAll('#p-resp [data-c]').forEach(b => b.onclick = () => { HAND.response = b.dataset.c === '1'; changed(true); });
+  C.wireTabs(box, id => store.set('tab', id));
+  box.querySelectorAll('details.hmore').forEach(d => d.ontoggle = () => store.set('more.' + d.dataset.g, d.open));
   $('reset').onclick = () => { HAND = Object.assign({}, A.STYLE, { free: !!HAND.free }); changed(true); };
   $('save-hand').onclick = saveHand;
 }
@@ -316,7 +322,7 @@ function speeds() {
 }
 async function start() {
   A = window.Anulekha;
-  ({ W, pts, ROWS, ownGraph, PARAMS, GROUPS, PINNED_ONLY, SET_COPY, LINK, toPos, fromPos, show, timeline, penAt, alongIdeal, inkOf, strayOf } = PenDemo);
+  ({ W, pts, ROWS, ownGraph, PARAMS, GROUPS, PINNED_ONLY, NIB_ONLY, SET_COPY, LINK, toPos, fromPos, show, timeline, penAt, alongIdeal, inkOf, strayOf } = PenDemo);
   try { SET = await (await fetch(LIB + 'settings.json')).json(); } catch (e) { SET = PenDemo.SET_COPY; }
   HAND = Object.assign({}, A.STYLE, store.get('hand', {}));
   if (!location.pathname.startsWith('/playground')) { $('home').removeAttribute('href'); $('to-motion').setAttribute('href', 'motion.html'); }
@@ -336,7 +342,11 @@ async function start() {
 const DEMO = location.pathname.startsWith('/playground') ? '/lib/' : './';
 const s = document.createElement('script');
 s.src = LIB + 'writer.js';
-s.onload = () => { const d = document.createElement('script'); d.src = DEMO + 'pen-demo.js'; d.onload = start; d.onerror = s.onerror; document.head.appendChild(d); };
+s.onload = () => {                             // then the controls (shared with the editor), then the shapes
+  const c = document.createElement('script'); c.src = DEMO + 'controls.js'; c.onerror = s.onerror;
+  c.onload = () => { const d = document.createElement('script'); d.src = DEMO + 'pen-demo.js'; d.onload = start; d.onerror = s.onerror; document.head.appendChild(d); };
+  document.head.appendChild(c);
+};
 s.onerror = () => { document.body.insertAdjacentHTML('afterbegin', '<p style="padding:20px">The library (writer.js) was not found beside this page.</p>'); };
 document.head.appendChild(s);
 </script>
