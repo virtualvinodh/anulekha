@@ -455,7 +455,7 @@ def finalize(res, fix, profile=INDIC):
     cands = res['candidates']
     chosen, source, err, edges, splits = cands[0]['path'], 'auto', None, res['edges'], None
     timing = (fix or {}).get('timing')
-    fix = {k: v for k, v in (fix or {}).items() if k not in ('graph', 'timing')}
+    fix = {k: v for k, v in (fix or {}).items() if k not in ('graph', 'timing', 'headline')}   # (headline: headline.apply)
     if fix:
         try:
             lifts = []
@@ -470,11 +470,11 @@ def finalize(res, fix, profile=INDIC):
                 chosen = lift_breaks(rewrite(cands[0]['path'], parts), edges, lifts)
             elif 'path' in fix:
                 chosen = fix['path']
-                if (res.get('cornerParts') or res.get('taughtParts')) and not splits:
+                if (res.get('cornerParts') or res.get('taughtParts') or res.get('headParts')) and not splits:
                     try: path_geometry(edges, chosen)
                     except ValueError:              # a path saved before corners were nodes, or before the
-                        for parts in (res.get('taughtParts'), res.get('cornerParts')):   # lines were cut for the
-                            if not parts: continue  # letter as taught: its edges as they were then
+                        for parts in (res.get('headParts'), res.get('taughtParts'), res.get('cornerParts')):   # lines were cut for the
+                            if not parts: continue  # letter as taught or at the headline: its edges as they were then
                             old = rewrite(chosen, parts)
                             if parts is res.get('cornerParts') and res.get('taughtParts'): old = rewrite(old, res['taughtParts'])
                             try: path_geometry(edges, old); chosen = old; break

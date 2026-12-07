@@ -20,6 +20,8 @@ Computing a font's pen paths (the editor's Compute button) and applying hand fix
                          and "timing": [{"at": [x, y], "dir": degrees, "nth": k, "flow": f}], how the letter
                          times some of its joins in every hand (writer.js timedJoins; alone: the
                          automatic path; a unit's empty list: none, not its glyphs')
+    check_marks(list)  -> raises ValueError unless a glyph's headline marks (the fixes file's "headline" section:
+                         [{"at": [x, y], "on": bool}], lines marked as the headline or not; anulekha.headline)
 
 A glyph whose fix edits its centreline keeps the analysis as found in its entry's "base" (nodes,
 edges, candidates, searchFlags), so the edits are always applied to the original, never to an
@@ -44,6 +46,7 @@ from .graph import edit, lift_breaks, rewrite, split
 from .paths import analyse, as_graph, finalize, path_geometry, rank
 from .profile import INDIC
 from .taught import teach, FIELDS
+from . import headline as HL
 
 ALGO = 11         # same as anulekha.ALGO
 
@@ -83,7 +86,8 @@ def _write(p, data, compact=True):
 
 
 BASE = ("nodes", "edges", "candidates", "searchFlags")
-TAUGHT = FIELDS                # the letter as taught (taught.teach): what it matched, or that nothing did; the cuts made for it
+TAUGHT = FIELDS + HL.FIELDS    # the letter as taught (taught.teach): what it matched, or that nothing did; the cuts made for it;
+                               # the cuts where lines leave the headline (headline.cut)
 # an entry's fields from links and edits, taken off before it is worked out again
 LINKED = ("base", "graphEdits", "graphProblems", "follows", "followFix", "followNote", "composedOf", "derivedFrom")
 
@@ -93,7 +97,13 @@ def edited(base, fix, profile=INDIC, cp=None, name=None):
     centreline edits applied and ranked again: a new dict with base (the original's BASE fields),
     graphEdits and graphProblems; base itself when the fix has no edits. Then, if the profile names a
     model and the character (cp, else base's) has one, the letter as taught put first (taught.teach; name: the
-    glyph's, for a font model, else base's)."""
+    glyph's, for a font model, else base's). Then, in a font with a headline (profile.head), its lines cut where
+    they leave the headline (headline.cut)."""
+    res = _edited(base, fix, profile, cp, name)
+    return HL.cut(res, profile.head) if profile.head else res
+
+
+def _edited(base, fix, profile=INDIC, cp=None, name=None):
     cp = base.get("cp") if cp is None else cp
     name = base.get("glyph") if name is None else name
     ops = (fix or {}).get("graph")
@@ -163,6 +173,21 @@ def compute(font_path, glyphs, out_dir, doc, profile=INDIC, progress=None, cance
         _write(cache_p, cache)
     if cancelled and cancelled():
         return dict(cancelled=True, done=done, total=total)
+    # a font with a headline: its band, so its lines along it are cut (edited) and each letter's path is kept in
+    # three parts (headline.apply below)
+    head, auto = None, []
+    try:
+        scripts = HL.scripts_of(font_path, out_dir)
+        if scripts is not None:
+            cps = {g["name"]: (g["unicodes"] or [None])[0] for g in work}
+            found = {n: dict(r, cp=cps.get(n)) for n, r in results.items() if r}
+            head = HL.band(found, scripts)
+            auto = HL.eligible(found, scripts)
+    except Exception as e:                           # (no headline rather than no pen paths)
+        errors["(headline)"] = f"{type(e).__name__}: {e}"
+    if head:
+        import dataclasses
+        profile = dataclasses.replace(profile, head=head)
     out = {}
     for g in work:
         res = results.get(g["name"])
@@ -181,6 +206,14 @@ def compute(font_path, glyphs, out_dir, doc, profile=INDIC, progress=None, cance
         if g in out and all(p == "*" or p in out for p in parts):
             _apply_compose(out[g], [(p, out.get(p)) for p in parts], profile); composed.add(g)
     if composed: derive(composed)                   # (derived from a composite: again, now it is written)
+    hcache_p = os.path.join(out_dir, "headline_cache.json")
+    if head or doc.get("headline"):
+        hcache = HL.read_cache(hcache_p)
+        workers = workers or max(1, (os.cpu_count() or 2) - 1)
+        with concurrent.futures.ProcessPoolExecutor(max_workers=workers) as pool:
+            HL.apply_all(out, head, doc.get("headline") or {}, profile, hcache, auto, pool=pool,
+                         progress=(lambda i, n: progress(i, n, None, [], "headline")) if progress else None)
+        HL.write_cache(hcache_p, hcache)
     # written as one: only when there is text to look in, or syllables listed by hand
     units, report, skipped, problems, note = {}, {}, {}, [], None
     if texts or doc.get("together") or doc.get("paths"):
@@ -203,7 +236,8 @@ def compute(font_path, glyphs, out_dir, doc, profile=INDIC, progress=None, cance
         note = "Add text to the project (Written as one › Texts): only the syllables in it are checked."
     _write(os.path.join(out_dir, "ductus.json"), dict(version=1, profile=profile.key(), glyphs=out, units=units,
                                                       joinReport=report, apart=sorted(doc.get("apart", [])),
-                                                      unitsSkipped=skipped, unitsProblems=problems, unitsNote=note))
+                                                      unitsSkipped=skipped, unitsProblems=problems, unitsNote=note,
+                                                      **({"headline": dict(head, glyphs=auto)} if head else {})))
     return dict(glyphs=len(out), analysed=len(todo), errors=errors,
                 noPath=[g["name"] for g in work if not results.get(g["name"]) and g["name"] not in errors],
                 fixed=sum(1 for e in out.values() if e["chosen"]["source"] == "fix"),
@@ -224,6 +258,12 @@ def refinalize_in(d, doc, names, profile=INDIC):
     """refinalize on a ductus.json already read (d, changed in place; nothing written): the entries
     changed, by name. d may hold only some glyphs (the follow preview: those it needs)."""
     changed = {}
+    head = d.get("headline")
+    if head:
+        import dataclasses
+        profile = dataclasses.replace(profile, head={k: head[k] for k in ("y", "tol", "w")})
+    hcache = {e["headline"]["key"]: e["headline"]["body"] + e["headline"]["above"]
+              for e in d["glyphs"].values() if e.get("headline", {}).get("key")}
     for n in names:
         e = d["glyphs"].get(n)
         if e:
@@ -273,6 +313,12 @@ def refinalize_in(d, doc, names, profile=INDIC):
         _apply_compose(e, [(p, d["glyphs"].get(p)) for p in parts], profile)
         changed[g] = e; composed.add(g)
     if composed: derive(composed)
+    # each letter's path in three parts (headline.apply), for the glyphs changed
+    marks = doc.get("headline") or {}
+    hn = [n for n in changed if n in d["glyphs"]]
+    if head or any(marks.get(n) for n in hn):
+        HL.apply_all(d["glyphs"], head and {k: head[k] for k in ("y", "tol", "w")}, marks, profile, hcache,
+                     (head or {}).get("glyphs", ()), hn)
     # the units changed, and those with one of these glyphs in them: their glyphs' timing
     from .units import apply_parts_timing
     for n, u in d.get("units", {}).items():
@@ -388,6 +434,7 @@ def _apply_follow(e, big, big_fix, profile):
     fix, note = follow(e, big, big_fix, profile)
     res = edited(dict(e), fix, profile)
     e.update({k: res[k] for k in BASE})
+    e.update({k: res[k] for k in HL.FIELDS if k in res})
     for k in ("base", "graphEdits", "graphProblems"): e.pop(k, None)
     if "base" in res:
         e.update(base=res["base"], graphEdits=res["graphEdits"], graphProblems=res["graphProblems"])
@@ -397,10 +444,16 @@ def _apply_follow(e, big, big_fix, profile):
     if note: e["followNote"] = note
 
 
+def own_fixes(doc):
+    """The glyphs with a fix of their own (for links: those are not written as another)."""
+    return set(doc.get("ductus") or {})
+
+
 def followers(doc, names=None):
     """The confirmed miniatures with no fix of their own, bigs before their smalls (a chain: a
     miniature of a miniature), as [(small, big)]; names: only those touching these glyphs."""
-    links = {s: b for s, b in (doc.get("miniatures") or {}).items() if s not in (doc.get("ductus") or {})}
+    own = own_fixes(doc)
+    links = {s: b for s, b in (doc.get("miniatures") or {}).items() if s not in own}
     order, seen = [], set()
     def depth(s, k=0):
         return depth(links[s], k + 1) if s in links and k < 20 else k
@@ -434,6 +487,7 @@ def _apply_compose(e, parts, profile):
         note = f"not composed: {note}"
     res = edited(dict(e), fix, profile) if fix else e
     e.update({k: res[k] for k in BASE})
+    e.update({k: res[k] for k in HL.FIELDS if k in res})
     if "base" in res:
         e.update(base=res["base"], graphEdits=res["graphEdits"], graphProblems=res["graphProblems"])
     chosen, strokes, flags = finalize(e, fix, profile=profile)
@@ -445,7 +499,7 @@ def _apply_compose(e, parts, profile):
 def composers(doc, names=None):
     """The confirmed composites with no fix of their own (and not followed miniatures), those made of
     composites after them, as [(glyph, parts)]; names: only those made of these glyphs or these glyphs."""
-    own, minis = doc.get("ductus") or {}, doc.get("miniatures") or {}
+    own, minis = own_fixes(doc), doc.get("miniatures") or {}
     links = {g: list(p) for g, p in (doc.get("composites") or {}).items() if g not in own and g not in minis}
     def depth(g, k=0):
         return max([depth(p, k + 1) for p in links.get(g, []) if p in links and k < 10] or [k])
@@ -477,6 +531,7 @@ def _apply_derive(e, b, profile):
         note = f"not derived: {note}"
     res = edited(dict(e), fix, profile) if fix else e
     e.update({k: res[k] for k in BASE})
+    e.update({k: res[k] for k in HL.FIELDS if k in res})
     if "base" in res:
         e.update(base=res["base"], graphEdits=res["graphEdits"], graphProblems=res["graphProblems"])
     chosen, strokes, flags = finalize(e, fix, profile=profile)
@@ -488,7 +543,7 @@ def _apply_derive(e, b, profile):
 def derivers(doc, names=None):
     """The derived glyphs with no fix of their own (not followed miniatures, not confirmed composites), bases
     before what is derived from them, as [(glyph, base)]; names: only those touching these glyphs."""
-    own, minis, comps = doc.get("ductus") or {}, doc.get("miniatures") or {}, doc.get("composites") or {}
+    own, minis, comps = own_fixes(doc), doc.get("miniatures") or {}, doc.get("composites") or {}
     links = {g: b for g, b in (doc.get("derived") or {}).items() if g not in own and g not in minis and g not in comps}
     def depth(g, k=0):
         return depth(links[g], k + 1) if g in links and k < 20 else k
@@ -586,3 +641,11 @@ def check_fix(e):
             if not need <= set(op) <= {"op", "at"} | need | may or not all(pt(op[k]) for k in set(op) - {"op"}):
                 raise ValueError(f'{op["op"]}: {{"op", "at"' + "".join(f', "{k}"' for k in need) + "}, points as [x, y]")
     return e
+
+
+def check_marks(h):
+    ok = lambda m: (isinstance(m, dict) and set(m) == {"at", "on"} and isinstance(m["on"], bool) and isinstance(m["at"], list)
+                    and len(m["at"]) == 2 and all(isinstance(v, (int, float)) and not isinstance(v, bool) and math.isfinite(v) for v in m["at"]))
+    if not isinstance(h, list) or not h or len(h) > 200 or not all(map(ok, h)):
+        raise ValueError('headline marks are a list of {"at": [x, y], "on": true | false} (a line marked as headline, or not)')
+    return h

@@ -22,7 +22,7 @@ LATIN: the same, the pen lifts where that saves going back over a line, and lett
 Planned, not yet in the ranking: the order of pen strokes beyond where each starts, the direction
 of closed loops.
 """
-from dataclasses import dataclass, astuple
+from dataclasses import dataclass, astuple, field
 
 
 @dataclass(frozen=True)
@@ -37,6 +37,8 @@ class Profile:
     max_lifts: int = 3
     model: str = None          # Latin letters as taught: "ball" (ball-and-stick) or "continuous" (taught.py); another font's
                                # letters: "font:PROJECT/FONT" (its checked letters) or "…:all"; None: the cost alone
+    head: dict = field(default=None, compare=False, hash=False)   # the font's headline band (headline.band: {y, tol, w}),
+                               # not a habit: set while a font is computed, so its lines along the headline are cut; no key
 
     def __post_init__(self):
         if self.horizontal not in ("ltr", "rtl"): raise ValueError("horizontal is 'ltr' or 'rtl'")

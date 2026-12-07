@@ -4,6 +4,51 @@ Changes to how Anulekha behaves: what changed, why, how, and what was measured. 
 Pages carry their own copy of the library (`writer.js`, `elements.js`), so a page gets a change only
 when it is rebuilt or its copy replaced.
 
+## 2026-12-07 · Strokes: small pieces joined into the strokes a script repeats
+
+- **What**: the Strokes tab's **Join** slider. Pieces cut fine (up / down) are joined bottom-up into longer strokes:
+  the pair of groups that most often follows one another in a pen stroke, counted in letters, becomes one stroke (S1,
+  S2…), then the next pair, while a pair comes in at least the slider's number of letters (off, 200 … 3). **across
+  corners** also joins across sharp corners and turn-backs (off: smooth turns only). Why: the owner: up / down pieces
+  are very small; "if need be, by granularity, get more fluent strokes".
+- **How**: like byte-pair encoding over each pen stroke's sequence of groups (`strkJoin` in the editor, from the groups
+  at the current Alike, so it regroups at once: 24 ms on Ikshu's 10,858 pieces). The server now tells why each piece
+  starts where it does (a pen stroke's start, a turn-back, a corner, up / down: the pieces' 7th field); pieces, groups
+  and the direction check are otherwise unchanged (checked at all four levels on Ikshu). Saved: the fixes file's
+  `strokes` `join` (letters, 0 off) and `joinAcross`.
+- **Measured** (Ikshu, up / down, Alike 0.3, smooth turns only): at 100+ letters 11 joined strokes hold 3,840 of the
+  10,858 pieces; 50+: 24 / 5,518; 20+: 60 / 6,932; 5+: 195 / 8,483; 3+: 282 / 8,850. Commonest: #9 + #1 in 294
+  letters; S3 = #9 + #1 + #3 + #6 (loop then arch) in 154 letters.
+- **Not yet**: names on joined strokes (they follow from the pieces' groups, so name those).
+
+Checked (scratch Ikshu, browser): every step of the slider, across corners, Letters by joined strokes with hover, the
+printed chart, reload keeps the setting, level "pen strokes" disables it; no console errors.
+
+## 2026-12-07 · The headline written apart (Devanagari, Bengali, Gurmukhi…)
+
+- **What**: a hand can write the headline (shirorekha) with each letter as before, **after each letter**, **after each
+  word** (the letters, then one stroke along the word's headline, then what sits above it: e and ai signs, anusvara,
+  reph) or **before each word** (the line first, the letters hung from it). Handwriting › Speed › Headline, both kinds of
+  hand. Why: the owner asked whether the headstroke could be written at word level; many hands do.
+- **How** (`headline.py`): the font's headline height is found from its letters (the commonest height of their nearly
+  horizontal lines); lines lying along it are each letter's head, and a line that runs along it and then curves away
+  (अ's head into its bowl) is cut where it leaves. Each letter's path is kept in three parts: the body (your own path
+  with the headline taken out; else the rest of the letter planned on its own, which walks less ink twice), the head
+  (left to right) and what lies above. The page writer reorders the strokes; a word's headline is one stroke across all
+  its letters, uncovering each letter's outline as it passes.
+- **By hand**: the workspace shades the headline's lines; the **Headline** tool (L) makes a line headline or not (kept in
+  the fixes file's `headline`, apart from the letter's path, so it never unlinks a letter). Chips **Headline to check**
+  (found short or not at all) and **Headline marked**.
+- **Measured**: ITF Devanagari: the band within 0.05 stroke widths, 77 of 80 letters with a headline (not ऽ ॽ ॐ), 849 of
+  917 glyphs of the script; the share of a letter's ink walked twice drops when the head is written apart (mean 0.26 →
+  0.23, क 0.51 → 0.26); Kohinoor Bangla 0.22 → 0.15; Gurmukhi Sangam 0.14 → 0.12. Compute: the bodies ranked in
+  parallel, 6 s cold for ITF, 1 s after. Fonts without a headline script are untouched: Ikshu (1,500 glyphs) and the
+  banner recompute byte-identical.
+- **Not yet**: syllables written as one (units) keep their path whole; marking a whole Strokes group as headline.
+
+Checked (scratch ITF Devanagari project): Try it's writer in the four orders, traced and freehand, no console errors; the
+editor: shading, the tool on ध, saved, recomputed, undo / redo, the hand's choice, the chips.
+
 ## 2026-12-07 · A stroke inventory (the Strokes tab), and another font's letters as the model
 
 - **The Strokes tab** (new): every letter's pen path cut into pieces, the pieces grouped by shape, so a script's kinds of

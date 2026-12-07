@@ -184,6 +184,10 @@
   //             the pen goes next, crossing over to it, as in a cursive l (0: back over the same line)
   //   loopSide  free hand: 1, the loop crosses (as above); -1, it opens: the way back on the side the pen goes to next,
   //             a hairpin opening into what follows
+  //   headline  a font with a headline (Devanagari, Bengali, Gurmukhi…; the data's hd): 0, written with each letter, as
+  //             the letter's path goes; 1, after each letter (its body, then its headline, then what lies above it);
+  //             2, after each word (the word's letters, then its headline in one stroke, then what lies above); 3,
+  //             before the word (its headline first, the letters hung from it). Both kinds of hand (headlineOrder)
   //   letters   { glyph name: { setting: value } }: this hand's own settings for single letters, on
   //             top of the rest (a font-form hand: only its FONT_FORM ones apply); letterStyle().
   //             A letter may also carry moves (hand variants only): its movements' own t₀, D, μ, σ, θs,
@@ -193,14 +197,15 @@
                                 cutDeg: 50, split: 1, lift: 1, pauses: 1, variation: 0, free: false, curve: 1,
                                 joinSmooth: 0.3, cornerDeg: 100, shake: 0, response: true,
                                 penWidth: 1.15, flat: false, nibAngle: 30, nibThin: 0.15,
-                                ovCusp: -1, ovJunction: -1, ovBend: -1, sigmaDown: 0, peakDown: 0, downSigma: 1, downMu: 1, tilt: 0, slant: 0, loop: 0, loopSide: 1, landing: 0, hooks: 0 });
+                                ovCusp: -1, ovJunction: -1, ovBend: -1, sigmaDown: 0, peakDown: 0, downSigma: 1, downMu: 1, tilt: 0, slant: 0, loop: 0, loopSide: 1, landing: 0, hooks: 0,
+                                headline: 0 });
   const styleOf = st => (st && st !== STYLE ? Object.assign({}, STYLE, st) : STYLE);
   // Two kinds of hand. A font-form hand (free not set) traces the font: only the settings that
   // change the speed and never the shape apply (FONT_FORM; the measured shift of the free-hand line
   // is 0 for these), everything else stays at STYLE, the hand the free hand is fitted to, so the pen
   // keeps the speed of a pen that writes the outline. A hand variant (free: true) uses every setting
   // and the model draws the letter.
-  const FONT_FORM = Object.freeze(['tempo', 'lift', 'pauses', 'cutDeg', 'split']);
+  const FONT_FORM = Object.freeze(['tempo', 'lift', 'pauses', 'cutDeg', 'split', 'headline']);
   function handStyle(st) {
     const s = styleOf(st);
     if (s.free || s === STYLE) return s;
@@ -1345,18 +1350,103 @@
     // Free hand (hand.free): the model draws each glyph itself, as a pen line the glyph's stroke
     // width wide, over the font's faint outline (opts.ghost) if asked: within a glyph each stroke starts
     // where the pen got to plus the font's move to it (turned by the tilt); the slant leans it.
+    // ---- the headline written apart (the hand's headline; data's hd, headline.py) ----
+    // placements -> placements: each letter's strokes in parts, every part pointing to its letter (host: drawn into
+    // its group, its outline and mask made once); a word's headline one placement of its own (heads: per stroke,
+    // the letters it runs over), its pieces joined left to right where they meet (HEAD_JOIN widths)
+    const HEAD_JOIN = 1.5;
+    const hdCache = new Map();
+    function hdOf(pl) {
+      if (pl.unit || !pl.strokes) return null;
+      const g = data.glyphs[pl.key];
+      if (!g || !g.hd) return null;
+      if (!hdCache.has(pl.key)) hdCache.set(pl.key, g.hd.map(list => list.length ? strokesFor(g, list) : []));
+      return hdCache.get(pl.key);
+    }
+    function headOf(word) {
+      const pieces = [];
+      word.forEach(pl => {
+        const g = !pl.unit && pl.strokes && data.glyphs[pl.key];
+        if (!g || !g.hd || !g.hd[1].length) return;
+        g.hd[1].forEach(st => pieces.push({ pl, w: g.w, P: strokePoints(g, st).map(([x, y]) => [pl.gx + x, pl.gy - y]) }));   // page units
+      });
+      if (!pieces.length) return null;
+      pieces.sort((a, b) => a.P[0][0] - b.P[0][0]);
+      const H = pieces[0].pl, w = pieces[0].w, lines = [];
+      let cur = null;
+      pieces.forEach(pc => {
+        if (cur) {
+          const end = cur.P[cur.P.length - 1], k = pc.P.findIndex(p => p[0] > end[0]);
+          if (k < 0) { cur.hosts.add(pc.pl); return; }                    // within the line so far
+          if (pc.P[k][0] - end[0] <= HEAD_JOIN * w && Math.abs(pc.P[k][1] - end[1]) <= HEAD_JOIN * w) {
+            cur.P.push(...pc.P.slice(k)); cur.hosts.add(pc.pl); return;
+          }
+        }
+        cur = { P: pc.P.slice(), hosts: new Set([pc.pl]) };
+        lines.push(cur);
+      });
+      const local = P => P.map(([x, y]) => [x - H.gx, H.gy - y]);
+      return { key: H.key, d: H.d, gx: H.gx, gy: H.gy, host: H, gap: GAP.glyph, head: true,
+               strokes: lines.map(l => segmentStroke(local(l.P), w)), heads: lines.map(l => [...l.hosts]) };
+    }
+    function headlineOrder(pls, mode) {
+      mode = Math.round(mode || 0);
+      if (mode <= 0 || !pls.some(hdOf)) return pls;
+      const part = (pl, strokes, gap) => Object.assign({}, pl, { strokes, host: pl, gap });
+      if (mode === 1) return pls.map(pl => { const h = hdOf(pl); return h ? part(pl, [...h[0], ...h[1], ...h[2]], pl.gap) : pl; });
+      const words = [];
+      pls.forEach(pl => { if (!words.length || (pl.gap || 0) >= GAP.space) words.push([]); words[words.length - 1].push(pl); });
+      const out = [];
+      words.forEach(word => {
+        const head = headOf(word);
+        let first = true;
+        const gapOf = pl => { const g = first ? pl.gap : Math.min(pl.gap || 0, GAP.cluster); first = false; return g; };
+        if (head && mode === 3) { head.gap = word[0].gap; first = false; out.push(head); }
+        word.forEach(pl => {
+          const h = hdOf(pl);
+          if (!h) { out.push(Object.assign({}, pl, { gap: gapOf(pl) })); return; }
+          const strokes = mode === 3 ? [...h[0], ...h[2]] : h[0];
+          if (strokes.length) out.push(part(pl, strokes, gapOf(pl)));
+        });
+        if (mode === 2) {
+          if (head) out.push(head);
+          word.forEach(pl => { const h = hdOf(pl); if (h && h[2].length) out.push(part(pl, h[2], 0)); });
+        }
+      });
+      return out;
+    }
+
     function reveal(parent, placements, opts = {}) {
       const strokes = [], fades = [], prims = [], groups = [], airs = [];
       const free = hand.free === true;
+      placements = headlineOrder(placements, hand.headline);
       let t = 0, penAt = null;                 // where the pen last left the paper (this svg's units)
       let carry = null;                        // a hand variant's move to this letter from the last one (Hooks), begun there
+      // each letter's group (its ghost; font form: its outline under a mask the strokes uncover), made when one of
+      // its parts first comes (the headline written apart: a letter's parts are several placements, see headlineOrder)
+      const made = new Map();
+      const groupOf = h => {
+        if (made.has(h)) return made.get(h);
+        const grp = el('g', { transform: `translate(${h.gx},${h.gy}) scale(1,-1)` }, parent);
+        if (opts.ghost) outlineInto(grp, h, opts.ghostClass || 'ikd-ghost');
+        let mask = null;
+        if (!free && h.strokes) {
+          const id = 'ikd-mask-' + (++maskSeq);
+          mask = el('mask', { id }, grp);
+          const ink = outlineInto(grp, h, opts.inkClass || 'ikd-ink');
+          ink.setAttribute('mask', `url(#${id})`);
+          groups.push({ mask, ink });
+        }
+        const x = { grp, mask };
+        made.set(h, x);
+        return x;
+      };
       placements.forEach((pl, pi) => {
         // this letter's hand: the hand's own settings for it, if it has any (letters)
         const name = pl.unit ? pl.unit.n : (data.glyphs[pl.key] || {}).n, lh = handStyle(letterStyle(hand, name));
         const tilt = (lh.tilt || 0) * Math.PI / 180, slant = lh.slant || 0;
         let pending = (pl.gap || 0) * lh.pauses;
-        const grp = el('g', { transform: `translate(${pl.gx},${pl.gy}) scale(1,-1)` }, parent);
-        if (opts.ghost) outlineInto(grp, pl, opts.ghostClass || 'ikd-ghost');
+        const { grp, mask } = groupOf(pl.host || pl);
         if (!pl.strokes) {
           const ink = el('path', { d: pl.d, class: opts.inkClass || 'ikd-ink', opacity: 0 }, grp);
           t += pending;
@@ -1365,7 +1455,6 @@
           return;
         }
         const w = pl.unit ? pl.unit.w : data.glyphs[pl.key].w;
-        let mask = null;
         // a hand variant: each stroke's line first, placed where its pen landed (airPlan: the font's move from the
         // last stroke's end, turned by tilt, plus Landing; a letter's first stroke at the font's start), then Hooks
         // between strokes, and on to the next letter of the word (the move begun here, ended there: carry)
@@ -1409,13 +1498,6 @@
             }
             x.hooked = true;
           });
-        }
-        if (!free) {
-          const id = 'ikd-mask-' + (++maskSeq);
-          mask = el('mask', { id }, grp);
-          const ink = outlineInto(grp, pl, opts.inkClass || 'ikd-ink');
-          ink.setAttribute('mask', `url(#${id})`);
-          groups.push({ mask, ink });
         }
         pl.strokes.forEach((primList, si) => {
           if (primList.length === 1 && primList[0].dot) {       // a dot: a tap, a disc growing at its centre
@@ -1485,8 +1567,18 @@
                                'stroke-linecap': 'round', 'stroke-linejoin': 'round', visibility: 'hidden' }, mask);
           // font form passing a junction: the line above narrow over the whole stroke, and wide pieces
           // between the junctions (each grows as the pen passes it; its round ends = the pen there)
+          // the word's headline (headlineOrder): the same line in the mask of every other letter it runs over
+          let copies = null;
+          if (!free && pl.heads) {
+            copies = [];
+            pl.heads[si].forEach(h => {
+              const m = h !== pl.host && groupOf(h).mask;
+              if (m) copies.push(el('polyline', { points: ptsAttr(P), transform: `translate(${pl.gx - h.gx},${h.gy - pl.gy})`, fill: 'none', stroke: '#fff',
+                                                  'stroke-width': MASK_W * w, 'stroke-linecap': 'round', 'stroke-linejoin': 'round', visibility: 'hidden' }, m));
+            });
+          }
           let wide = null;
-          if (!free) {
+          if (!free && !pl.heads) {
             const near = nearJunctions(P, c, junctionsOf(pl.unit || data.glyphs[pl.key]), JUNCTION_R * w);
             if (near.length) {
               line.setAttribute('stroke-width', MASK_NARROW * w);
@@ -1545,9 +1637,26 @@
               caps.push({ s: c[bi], el: el('polyline', { points: ptsAttr([P[bi], tipPt]), fill: 'none', stroke: '#fff', 'stroke-width': MASK_W * w,
                                                          'stroke-linecap': 'round', visibility: 'hidden' }, mask) });
             }
+            // the word's headline: the free ends of the other letters it runs over, each in its letter's mask
+            if (pl.heads) pl.heads[si].forEach(h => {
+              if (h === pl.host || !groupOf(h).mask) return;
+              const ox = h.gx - pl.gx, oy = pl.gy - h.gy;
+              for (const e of endsOf(data.glyphs[h.key]).ends) {
+                const ex = e[0] + ox, ey = e[1] + oy;
+                let bi = -1, bd = Infinity;
+                for (let i = 0; i < P.length; i++) { const d = Math.hypot(P[i][0] - ex, P[i][1] - ey); if (d < bd) { bd = d; bi = i; } }
+                if (bd > 0.5 * w) continue;
+                const back = bi > 0 ? -1 : 1;
+                let k = bi; while (k + back >= 0 && k + back < P.length && Math.hypot(P[k][0] - P[bi][0], P[k][1] - P[bi][1]) < 0.3 * w) k += back;
+                const dx = P[bi][0] - P[k][0], dy = P[bi][1] - P[k][1], n = Math.hypot(dx, dy);
+                if (n < 1e-6) continue;
+                caps.push({ s: c[bi], el: el('polyline', { points: ptsAttr([e, [e[0] + dx / n * END_CAP * w, e[1] + dy / n * END_CAP * w]]), fill: 'none', stroke: '#fff',
+                                                           'stroke-width': MASK_W * w, 'stroke-linecap': 'round', visibility: 'hidden' }, groupOf(h).mask) });
+              }
+            });
             if (!caps.length) caps = null;
           }
-          const item = { line, wide, nib, caps, P: Q, c, total, parts, m, t0: t, t1: end, gx: pl.gx, gy: pl.gy, w, shown: 0,
+          const item = { line, copies, wide, nib, caps, P: Q, c, total, parts, m, t0: t, t1: end, gx: pl.gx, gy: pl.gy, w, shown: 0,
                          free: !!F, own: F ? m.at(m.T) : 0, fontTotal: s0, byTime: x && x.hooked && x.raw !== null && lh.hooks > 0 ? mFree.free.dt : 0, name };
           strokes.push(item);
           parts.forEach((pa, k) => prims.push({ item, k, down: pa.down }));
@@ -1574,6 +1683,10 @@
         if (q === it.shown) return;
         const vis = it.nib ? it.nib.g : it.line;
         if (it.caps) it.caps.forEach(cp => cp.el.setAttribute('visibility', q > 0 && q >= Math.min(cp.s, it.total - 0.5) ? 'visible' : 'hidden'));   // each free end as the pen gets there
+        if (it.copies) it.copies.forEach(cp => {
+          cp.setAttribute('visibility', q > 0 ? 'visible' : 'hidden');
+          if (q > 0) cp.setAttribute('stroke-dasharray', q >= it.total - 0.5 ? 'none' : `${q} ${it.total + 1}`);
+        });
         if (q <= 0) {
           vis.setAttribute('visibility', 'hidden');
           if (it.wide) it.wide.forEach(pc => { if (pc.shown > 0) { pc.el.setAttribute('visibility', 'hidden'); pc.shown = 0; } });

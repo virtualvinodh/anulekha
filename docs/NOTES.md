@@ -56,6 +56,8 @@ src/anulekha/
   composites.py composites: one piece of ink written as several of the font's glyphs (a consonant + its sign touching)
   derived.py    derived glyphs: another glyph with more written on (aa from a), written as it, then what is added
   taught.py     Latin letters as taught (ball-and-stick, continuous print): the school order made guess #1
+  headline.py   the headline (shirorekha): its band, lines cut where they leave it, each letter's body / head / above
+  strokes.py    the stroke inventory: pieces of every letter's path, grouped by shape (the Strokes tab)
   graph.py      split points, join (a mark's centreline onto its base), rewrite, edit (skeleton edits)
   profile.py    writing habits (Profile: weights, direction, top_n, close, step_budget)
   compact.py    ductus.json -> the compact page format; page_data(font, d)
@@ -602,7 +604,14 @@ owner: a head at the end hid the strokes), `strkSelect` (SEL + FILTER 'selected'
 `savePayload.strokes`; after a save that changed paths: `STRK.stale` (Refresh) and the odd list again
 (`loadStrokeOdd(true)`); FILTER `oddstroke`, chips in the workspace and letter panel. Not done (step 4's rest): hand
 settings per kind of stroke (Select letters + the letter panel covers it), carrying paths across fonts by strokes (the
-font model below carries whole letters).
+font model below carries whole letters). **Join** (2026-12-07, the owner: up / down pieces are tiny, "get more fluent
+strokes" by granularity): pieces carry why they start (`why`, element 6: 0 stroke start, 1 turn-back, 2 corner, 3 up /
+down; `cuts(..., kinds=True)`, found twice: the sharper); `strkJoin(D, groups, min, across)` BPE over each pen stroke's
+group ids (pair counted once per letter, joined left to right, ≤ STRK_JOIN_MAX 400; a boundary joins only if its
+piece starts at kind 3, or 1 / 2 with `across`), `strkJoined` -> groups of units (arrays of pieces; S1… by letters,
+`parts` / `partsLabel`), `strkSeqCard`, `strkPts` / `strkLetterSVG` take a unit, `STRK.units` for the Letters view's
+hover; slider `STRK_JOIN` [0, 200, 100, 50, 30, 20, 12, 8, 5, 3], saved `join` / `joinAcross` (server check_doc).
+Ikshu at 20+: 60 joined strokes, 6,932 / 10,858 pieces; pieces, tree and odd identical to before at all levels.
 **Another font as the model** (2026-12-07, same request): `taught.FONTS` {model: {cps, names}}, `font_forms(glyphs,
 only)` (pen strokes in the letter's centreline box, points w/2 apart, a dot one point), `is_font`, `font_model`;
 `model_of(cp, model, name)` -> (forms, letter, accented) (`_base`: NFD with only Mn marks, or a singleton);
@@ -612,6 +621,40 @@ font's ductus.json and fixes); `set_profile` refuses its own project and a font 
 reaches this one at its next Compute or refinalize (not live). Editor: `isFontModel`, `modelParts`, `modelName`, the
 Another font button with a project select and "checked letters only" (`HAB.projects` from GET /api/projects), "as
 model" on guesses.
+**The headline** (2026-12-07; the owner: Devanagari's headstroke "written at a word level?", then "a mark as headline for the
+tricky bits", then "do it", with "before the word" too). `headline.py`: `band(entries, scripts)` from the letters of a
+headline script (HEAD: Devanagari, Bengali, Gurmukhi, Tirhuta, Syloti Nagri, Takri, Dogra, Sharada, Nandinagari, Siddham;
+`scripts_of` reads `scripts.cached_info`, the editor's glyphinfo.json; < MIN_LETTERS 8 such letters: nothing looked for,
+so Ikshu / Latin cost nothing): horizontal bits (≤ FLAT 15°) weighted by length, the commonest height in w/4 bins,
+refined; tol max(TOL 0.75 w, 3 × spread); kept if ≥ SHARE 50 % of the letters run 1.5 w along it. `cut(res, head)` in
+`build.edited` (via `Profile.head`, a field the keys ignore: compute sets it after the analyses, `refinalize_in` from
+ductus.json's `headline`, the server's previews by `Store.font_profile`): a line flat along the band for CUT_RUN 2 w
+(straight within STRAIGHT 0.4 w) then away is cut there (kind "head"; `headCuts`, `headParts`, read by finalize like
+taughtParts; HL.FIELDS are in build.TAUGHT). `apply(e, ...)` after links (compute: after composites; refinalize_in: the
+changed glyphs): head lines (in the band, across ≥ 0.5 w and ≥ 1.5 × up, short bridges between two), then the marks
+(fixes SECTION `headline` {glyph: [{at, on}]}, nearest line within HIT 1 w; kept out of the glyph's fix on purpose: the
+editor writes fixes in ~18 places and links follow "no own fix"); body = the own path minus head lines when
+chosen.source is "fix" (traced, picked, followed, composed, derived), else the rest ranked alone (`rank_rest`, a process
+pool in compute; cached in build/F/headline_cache.json and in the entries' `key`); above = body strokes never below
+Y − tol rising above Y + tol. Entry `headline` {edges, auto, body, head, above, marked?, key?}; ductus.json `headline`
+{y, tol, w, glyphs (eligible)}; compact `hd` [body, head, above], `ha` (auto lines, when marked). writer.js: STYLE /
+FONT_FORM `headline` 0–3 (settings.json), `headlineOrder` at the start of `reveal`: 1 a letter's strokes reordered; 2 / 3
+per word (a new word at gap ≥ GAP.space) the letters' bodies, the word's head (`headOf`: pieces in page units sorted by
+x, joined where within HEAD_JOIN 1.5 w, overlaps trimmed; one placement with `heads`: in font form its line is copied
+into every letter's mask it runs over, translated, plus their free ends' caps; no junction narrowing), then the above
+parts (2), or the head first (3). Parts carry `host`; `reveal` makes each letter's group and mask once (`groupOf`, lazy,
+so a part may come before its letter). Editor: `HLM` {marks, saved, on}, `headLines(n)` (the server's auto set with the
+page's marks), tool Headline (key L, `hlmToggle`, a mark only where it differs from the automatic), shading (`--hl`, 40 px
+band), `duState` keeps `hl` (undo), save payload `headline`, FILTERS `hlcheck` (`hlDoubt`: a letter of HL_SCRIPTS with
+head lines under 60 % of its width or none) and `hlmarked`, the hand's choice `HEAD_CHOICES` (Speed tab; `choiceRow`
+gets `wide` for four), the letter preview's `timeline` takes the parts when the path is the computed one. Measured
+(2026-12-07): ITF Devanagari 917 glyphs of the script, 849 with head lines, 30 only above, 24 cut; the band's spread 0.05 w;
+line walked twice per letter (share of ink) mean 0.26 → 0.23 (क 0.51 → 0.26); Kohinoor Bangla 424 with head, 0.22 →
+0.15; Gurmukhi Sangam 167, 0.14 → 0.12; the bodies ranked cold in 6 s (one process: 43 s). Ikshu and the banner
+recomputed byte-identical. Checked in the browser (scratch ITF project, Try it's writer and the editor): the four orders
+traced and freehand (कमल नमस्ते), ध's notch unmarked, saved, recomputed, undo / redo, the choice; no console errors. Not
+done: units (written as one) keep their path whole; the Strokes tab's "mark a group as headline"; carrying marks to
+miniatures (they find their own).
 **How the pen moves** (2026-12-02; the owner: "a real page with live samples in the app", not a .md): `app/motion.html` at
 `/motion` (server route; links: start page, Handwriting panel "How it works ↗", playground header). Shares `app/pen-demo.js`
 with the playground (served at `/lib/pen-demo.js`; static: beside the page): the shapes (`ROWS`, `shape(id)`), `ownGraph`,

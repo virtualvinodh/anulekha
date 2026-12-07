@@ -10,24 +10,25 @@
   :root {
     color-scheme: light;
     --paper: #f7f7f7; --card: #ffffff; --line: #e2e2e2; --ink: #111111; --dim: #8a8a8a; --hover: #f1f1f1;
-    --accent: #111111; --accent-ink: #ffffff; --warn: #111111; --good: #5e5e5e; --trace: #9a9a9a;
+    --accent: #111111; --accent-ink: #ffffff; --warn: #111111; --good: #5e5e5e; --trace: #9a9a9a; --hl: #9c9c9c;
     --glyph: #111111; --shadow: 0 4px 18px rgba(0, 0, 0, 0.10); --backdrop: rgba(0, 0, 0, 0.35);
   }
   @media (prefers-color-scheme: dark) {
     :root:not([data-theme="light"]) {
       color-scheme: dark;
       --paper: #121212; --card: #1b1b1b; --line: #2e2e2e; --ink: #ececec; --dim: #8e8e8e; --hover: #242424;
-      --accent: #ececec; --accent-ink: #121212; --warn: #ececec; --good: #b4b4b4; --trace: #6e6e6e;
+      --accent: #ececec; --accent-ink: #121212; --warn: #ececec; --good: #b4b4b4; --trace: #6e6e6e; --hl: #7a7a7a;
       --glyph: #ececec; --shadow: 0 4px 18px rgba(0, 0, 0, 0.5); --backdrop: rgba(0, 0, 0, 0.6);
     }
   }
   :root[data-theme="dark"] {
     color-scheme: dark;
     --paper: #121212; --card: #1b1b1b; --line: #2e2e2e; --ink: #ececec; --dim: #8e8e8e; --hover: #242424;
-    --accent: #ececec; --accent-ink: #121212; --warn: #ececec; --good: #b4b4b4; --trace: #6e6e6e;
+    --accent: #ececec; --accent-ink: #121212; --warn: #ececec; --good: #b4b4b4; --trace: #6e6e6e; --hl: #7a7a7a;
     --glyph: #ececec; --shadow: 0 4px 18px rgba(0, 0, 0, 0.5); --backdrop: rgba(0, 0, 0, 0.6);
   }
   * { box-sizing: border-box; }
+  body:not(.has-hl) .hl-only { display: none !important; }
   body { margin: 0; background: var(--paper); color: var(--ink); font: 14px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; }
   button { font: inherit; color: inherit; }
   header { display: flex; align-items: center; gap: 14px; padding: 12px 20px; border-bottom: 1px solid var(--line); position: sticky; top: 0; background: var(--paper); z-index: 5; flex-wrap: wrap; }
@@ -198,6 +199,9 @@
   .htabset button { font-size: 0.8rem; padding: 4px 9px; }
   .hrow svg.turn { width: 18px; height: 14px; margin-left: 5px; vertical-align: -2px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; opacity: 0.7; }
   .hchoice .seg button { font-size: 0.78rem; padding: 3px 8px; }
+  .hrow.hchoice.wide, #handbar .hrow.hchoice.wide, #du-hand-slot .hrow.hchoice.wide { grid-template-columns: 1fr; gap: 4px; }
+  .hrow.hchoice.wide .seg, #handbar .hrow.hchoice.wide .seg { display: grid; grid-template-columns: repeat(4, 1fr); }
+  .hrow.hchoice.wide .seg button { padding: 3px 2px; white-space: nowrap; }
   .hgroup { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
   .hgroup h4 { margin: 0 0 2px; font-size: 0.72rem; letter-spacing: 0.06em; text-transform: uppercase; color: var(--ink); }
   .hgroup h4 span { text-transform: none; letter-spacing: 0; font-weight: 400; color: var(--dim); margin-left: 4px; }
@@ -361,7 +365,8 @@
   .strk-letters { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 6px; }
   .strk-let { display: flex; gap: 8px; align-items: center; background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 4px 8px; }
   .strk-let .nm { font-size: 0.75rem; color: var(--dim); } .strk-let .seq { display: flex; flex-wrap: wrap; gap: 3px; align-items: center; font-size: 0.8rem; }
-  .strk-let .sq { border: 1px solid var(--line); border-radius: 999px; padding: 0 6px; cursor: default; } .strk-let .sq.named { border-color: var(--ink); }
+  .strk-let .sq { border: 1px solid var(--line); border-radius: 999px; padding: 0 6px; cursor: default; } .strk-let .sq.named { border-color: var(--ink); } .strk-let .sq.joined { background: var(--paper); font-weight: 600; }
+  .strk-joins span { white-space: nowrap; } .strk-joins i { font-style: normal; color: var(--dim); font-variant-numeric: tabular-nums; } .sgrp.joined { border-style: solid; border-color: var(--ink); }
   .strk-let .lift { color: var(--accent); font-weight: 700; } .strk-let .plus { color: var(--dim); }
   .mgroup { grid-column: 1 / -1; font-size: 0.78rem; color: var(--dim); margin: 6px 0 -2px; }
   .mgroup b { color: var(--ink); font-weight: 600; }
@@ -667,6 +672,7 @@
             <dt>Move <kbd>V</kbd></dt><dd>Drag a node; its edges bend near it. Drop it on another node to merge the two there.</dd>
             <dt>Merge <kbd>M</kbd></dt><dd>Click two nodes: a crossing found as two junctions (halfway), an end with its junction (the corner goes to the end), a gap between two ends.</dd>
             <dt>Delete <kbd>X</kbd></dt><dd>Click a node: an end takes its spur, a junction all its edges, a dot the dot.</dd>
+            <dt class="hl-only">Headline <kbd>L</kbd></dt><dd class="hl-only">Fonts with a headline (Devanagari, Bengali, Gurmukhi…): the lines found as the headline are shaded. Click a line to make it headline, or not. Where the headline ends partway along a line, put a Node there first. A hand can write the headline with each letter, after it, after the whole word or before it (Handwriting › Speed).</dd>
             <dt>Node <kbd>O</kbd></dt><dd>Click the line: a node (◎) there, where the pen may start, end or turn back and go over the line again (a retrace), with no pen lift. The guesses start strokes at the ends, so to use it, trace the letter through it. A corner: it becomes such a place too. Click a node again to take it away.</dd>
             <dt>Corner <kbd>C</kbd></dt><dd>Click the line, or a node between two edges, where it should turn sharply: a corner (□) is made there and the line runs straight into it; a movement of the hand ends there and the free hand keeps it sharp. A junction: every line runs straight into it (also curved ones, which the analysis leaves alone) and it is marked sharp. A corner (also one the analysis found): undone, the turn rounded again; a sharp junction: no longer sharp.</dd>
           </dl>
@@ -694,6 +700,7 @@
       <button type="button" data-tool="delete" title="Delete a node (X)" aria-pressed="false"><span class="ic">✕</span><kbd>X</kbd></button>
       <button type="button" data-tool="corner" title="Corner: make a turn sharp, or click a corner to undo it (C)" aria-pressed="false"><span class="ic">∠</span><kbd>C</kbd></button>
       <button type="button" data-tool="node" title="Node: a place on the line where the pen may start, end or turn back (a retrace); click it again to take it away (O)" aria-pressed="false"><span class="ic">◎</span><kbd>O</kbd></button>
+      <button type="button" data-tool="headline" class="hl-only" title="Headline: click a line to mark it as part of the headline, or not (L). A hand may write the headline after the letter or the word" aria-pressed="false"><span class="ic">▔</span><kbd>L</kbd></button>
     </div>
     <div id="du-canvas-wrap" tabindex="-1">
       <button type="button" id="du-skel-banner" hidden title="Back to Trace (Esc)"></button>
@@ -862,7 +869,7 @@ async function route() {
     MINI.confirmed = JSON.parse(MINI.savedC || '{}'); MINI.rejected = new Set(MINI.savedR); MINI.undo = null;
     COMP.confirmed = JSON.parse(COMP.savedC || '{}'); COMP.rejected = new Set(COMP.savedR); COMP.undo = null;
     DERV.links = JSON.parse(DERV.saved || '{}'); DERV.rejected = new Set(DERV.savedR); DERV.undo = null;
-    STRK.doc = JSON.parse(STRK.saved || '{}');
+    STRK.doc = JSON.parse(STRK.saved || '{}'); HLM.marks = JSON.parse(HLM.saved || '{}');
     history.replaceState(null, '', to);
   }
   lastHash = location.hash;
@@ -1204,7 +1211,7 @@ async function loadDuctus() {
   DERV.rejected = new Set(d.doc.notDerived || []); DERV.savedR = new Set(DERV.rejected);
   miniSigReset();
   clearTimeout(AS.t); AS.err = null; AS.own = []; AS.kept = new Set(); AS.followed = 0; AS.composed = 0; AS.derived = 0;
-  strkReset(d.doc.strokes); loadMinis(); loadComps(); loadDervs(); loadStrokeOdd();
+  strkReset(d.doc.strokes); hlmReset(d.doc.headline); loadMinis(); loadComps(); loadDervs(); loadStrokeOdd();
   WAO = { joins: d.doc.joins || {}, together: d.doc.together || [], apart: d.doc.apart || [] }; WAO_SAVED = JSON.parse(JSON.stringify(WAO));
   JR = d.joinReport || {}; WAO_INFO = { skipped: d.unitsSkipped || {}, problems: d.unitsProblems || [], note: d.unitsNote };
   view.computed = d.computed;
@@ -1242,6 +1249,8 @@ const FILTERS = [
   ['updcheck', 'Update: to check', g => !!UPD && (UPD.check || []).includes(g.name)],
   ['empty', 'Empty', g => g.empty],
   ['oddstroke', 'Stroke direction differs', g => !!STRK.odd[g.name], 'A piece of its path runs the other way from most pieces shaped like it (the Strokes tab, at its saved level): worth a look, not always wrong'],
+  ['hlcheck', 'Headline to check', g => hlDoubt(g.name), 'Letters of a headline script (Devanagari, Bengali, Gurmukhi…) whose headline was found only in part, or not at all, until marked Looks right: mark its lines with the Headline tool (L) in the workspace'],
+  ['hlmarked', 'Headline marked ▔', g => !!HLM.marks[g.name], 'Letters whose headline lines were marked by hand'],
   ['selected', 'Selected', g => SEL.has(g.name), 'The letters selected (⌘ / Shift-click, or a group\'s Select letters in the Strokes tab)'],
 ];
 function renderChips() {
@@ -2430,7 +2439,7 @@ function renderComps() {
 // so a named group keeps its name across thresholds. Also the direction check (pieces running the other way from most
 // like them: STRK.odd, the grid's filter "Stroke direction differs") and the letters read as sequences of groups.
 const STRK = { level: 2, t: 0.3, size: false, view: 'groups', data: {}, busy: {}, err: null, doc: {}, saved: '{}', limit: 40,
-               merging: null, q: '', odd: {}, oddLv: null, stale: false, more: new Set(), lim: 60 };
+               merging: null, q: '', odd: {}, oddLv: null, stale: false, more: new Set(), lim: 60, join: 0, across: false };
 const STRK_LEVELS = [['pen strokes', 'Cut only where the pen lifts: each pen stroke whole'],
                      ['turn-backs', 'Also where the pen goes back on itself (a retrace)'],
                      ['corners', 'Also at sharp corners (75° or more over a stroke width)'],
@@ -2447,6 +2456,7 @@ function strkReset(doc) {
   STRK.doc = JSON.parse(JSON.stringify(doc || {}));
   STRK.saved = JSON.stringify(STRK.doc);
   STRK.level = STRK.doc.level != null ? STRK.doc.level : 2; STRK.t = STRK.doc.threshold != null ? STRK.doc.threshold : 0.3; STRK.size = !!STRK.doc.size;
+  STRK.join = STRK.doc.join || 0; STRK.across = !!STRK.doc.joinAcross;
   STRK.data = {}; STRK.busy = {}; STRK.err = null; STRK.merging = null; STRK.odd = {}; STRK.oddLv = null; STRK.stale = false; STRK.more = new Set();
 }
 function strkSet(k, v) { STRK.doc[k] = v; updateSaveAll(); }
@@ -2542,7 +2552,85 @@ function strkGroups(D) {
 }
 // a piece drawn: points (font units, y up) as a line with a dot where it starts and a chevron halfway along, the way it
 // goes (as the ductus view marks it: an open chevron hides less of the line than a head)
-const strkPts = (D, i) => { const f = D.pieces[i][4], P = []; for (let k = 0; k < f.length; k += 2) P.push([f[k], f[k + 1]]); return P; };
+const strkPts = (D, i) => {
+  if (Array.isArray(i)) return i.flatMap((j, k) => strkPts(D, j).slice(k ? 1 : 0));   // a unit of pieces in a row (each starts where the one before ends)
+  const f = D.pieces[i][4], P = []; for (let k = 0; k < f.length; k += 2) P.push([f[k], f[k + 1]]); return P;
+};
+const strkFirst = i => Array.isArray(i) ? i[0] : i;
+// Recurring sequences: pieces in a row in a pen stroke joined bottom-up, the commonest pair of groups first (counted in
+// letters, so one letter repeating a pair counts once), again while a pair comes in `min` letters or more; across a corner
+// or a turn-back only with `across` (else only where the cut is a smooth up / down turn). From the groups at the
+// threshold, so Alike changes what is joined. -> {strokes: [{g, s, u: [{m: [pieces], s: symbol}]}], joins: [{a, b, sym,
+// n}], made: {sym: [a, b]}}; symbols: the groups' ids, joined ones 'j0', 'j1'… in the order made.
+const STRK_JOIN = [0, 200, 100, 50, 30, 20, 12, 8, 5, 3];
+const STRK_JOIN_MAX = 400;
+function strkJoin(D, groups, min, across) {
+  const gOf = new Map(); groups.forEach(G => G.m.forEach(i => gOf.set(i, G.id)));
+  const strokes = []; let cur = null;
+  D.pieces.forEach((p, i) => {
+    if (!cur || p[0] !== cur.g || p[1] !== cur.s) strokes.push(cur = { g: p[0], s: p[1], u: [] });
+    cur.u.push({ m: [i], s: gOf.get(i) });
+  });
+  const ok = u => { const k = D.pieces[u.m[0]][6]; return k === 3 || (across && (k === 1 || k === 2)); };
+  const joins = [], made = new Map(), SEP = '\u0001';
+  for (let it = 0; min > 0 && it < STRK_JOIN_MAX; it++) {
+    const cnt = new Map();
+    strokes.forEach(S => { for (let k = 1; k < S.u.length; k++) {
+      if (!ok(S.u[k])) continue;
+      const key = S.u[k - 1].s + SEP + S.u[k].s, c = cnt.get(key);
+      if (!c) cnt.set(key, [1, S.g]); else if (c[1] !== S.g) { c[0]++; c[1] = S.g; }
+    } });
+    let best = null, bn = 0;
+    cnt.forEach((c, key) => { if (c[0] > bn) { bn = c[0]; best = key; } });
+    if (!best || bn < min) break;
+    const [a, b] = best.split(SEP), sym = 'j' + joins.length;
+    made.set(sym, [a, b]); joins.push({ a, b, sym, n: bn });
+    strokes.forEach(S => {
+      const out = [];
+      for (let k = 0; k < S.u.length; k++) {
+        const u = S.u[k], v = S.u[k + 1];
+        if (v && u.s === a && v.s === b && ok(v)) { out.push({ m: u.m.concat(v.m), s: sym }); k++; } else out.push(u);
+      }
+      S.u = out;
+    });
+  }
+  return { strokes, joins, made };
+}
+// the units after joining, as groups: {id: symbol, m: [units], ex, label, parts (the groups it is made of, in order),
+// joined, letters}; joined ones numbered S1, S2… by how many letters have them; groups left as pieces keep their label
+function strkJoined(D, groups) {
+  const J = strkJoin(D, groups, STRK.join, STRK.across), byId = new Map(groups.map(G => [G.id, G]));
+  const by = new Map();
+  J.strokes.forEach(S => S.u.forEach(u => (by.get(u.s) || by.set(u.s, []).get(u.s)).push(u.m.length > 1 ? u.m : u.m[0])));
+  const parts = sym => J.made.has(sym) ? J.made.get(sym).flatMap(parts) : [sym];
+  let out = [...by.entries()].map(([sym, m]) => {
+    const G = byId.get(sym), letters = [...new Set(m.map(x => D.pieces[strkFirst(x)][0]))];
+    return { id: sym, m, ex: G ? (m.includes(G.ex) ? G.ex : m[0]) : m[0], joined: !G, base: G, dots: G && G.dots, parts: parts(sym), letters, name: G ? G.name : '' };
+  });
+  out.sort((a, b) => b.joined - a.joined || b.letters.length - a.letters.length || b.m.length - a.m.length);
+  let k = 0;
+  out.forEach(G => { G.label = G.joined ? 'S' + ++k : G.base.label; });
+  const lab = new Map(groups.map(G => [G.id, G.label]));
+  out.forEach(G => { G.partsLabel = G.parts.map(x => lab.get(x) || '?').join(' + '); });
+  const symLab = new Map(out.map(G => [G.id, G.label])), any = sym => symLab.get(sym) || (J.made.has(sym) ? '(' + parts(sym).map(x => lab.get(x)).join(' + ') + ')' : lab.get(sym));
+  J.joins.forEach(j => { j.text = any(j.a) + ' + ' + any(j.b); j.label = symLab.get(j.sym) || ''; });
+  const inJoined = out.filter(G => G.joined).reduce((a, G) => a + G.m.length, 0);
+  return { groups: out, joins: J.joins, strokes: J.strokes, inJoined, pieces: out.filter(G => G.joined).reduce((a, G) => a + G.m.reduce((b, u) => b + u.length, 0), 0) };
+}
+// a joined sequence's card: its shape (every occurrence laid over each other), what it is made of, its letters
+function strkSeqCard(D, G) {
+  const many = STRK.more.has(G.id), lets = G.letters, showL = many ? lets : lets.slice(0, 12);
+  const ex = new Map(); G.m.forEach(u => { const n = D.pieces[strkFirst(u)][0]; if (!ex.has(n)) ex.set(n, u); });
+  const len = G.m.reduce((a, u) => a + (Array.isArray(u) ? u : [u]).reduce((b, i) => b + D.pieces[i][5], 0), 0) / G.m.length;
+  return `<div class="sgrp${G.joined ? ' joined' : ''}" data-id="${esc(G.id)}">
+    <div class="shead">${strkShapeSVG(D, G)}<div class="sinfo">
+      <b>${esc(G.label)}</b>${G.joined ? ` <span class="note">= ${esc(G.partsLabel)}</span>` : ' <span class="note">(a piece, not joined)</span>'}
+      <div class="note">${G.m.length} time${G.m.length > 1 ? 's' : ''} in ${lets.length} letter${lets.length > 1 ? 's' : ''}${G.dots ? '' : ` · about ${len.toFixed(1)} stroke widths long`}</div>
+      <div class="mbtns"><button type="button" class="btn" data-a="sel" title="Select these ${lets.length} letters in the grid">Select letters</button></div>
+    </div></div>
+    <div class="smem">${showL.map(n => `<button type="button" class="mg" data-open="${esc(n)}" title="${esc(charName(n) || n)} (${esc(n)})">${strkLetterSVG(D, ex.get(n))}</button>`).join('')}${lets.length > 12 ? `<button type="button" class="linkbtn" data-a="more">${many ? 'fewer' : `+${lets.length - 12} more`}</button>` : ''}</div>
+  </div>`;
+}
 function strkLine(P, w, cls, h = 1.6 * w) {
   if (P.length < 2) return `<circle cx="${P[0][0]}" cy="${P[0][1]}" r="${0.7 * w}" class="${cls}"/>`;
   const L = [0];
@@ -2569,14 +2657,14 @@ function strkShapeSVG(D, G) {
 }
 // a letter with one of its pieces marked
 function strkLetterSVG(D, i, cls = 'spc', all) {
-  const n = D.pieces[i][0], g = GLYPH[n];
+  const n = D.pieces[strkFirst(i)][0], g = GLYPH[n];
   if (!g) return '';
   const rest = all ? all.filter(j => j !== i) : [];
   // in the glyph's own box (the grid's shared frame leaves a small letter tiny at this size)
   const [bx0, by0, bx1, by1] = g.bounds || [0, 0, 500, 700], m = 0.12 * Math.max(bx1 - bx0, by1 - by0, 1);
   const x0 = bx0 - m, y0 = by0 - m, W = bx1 - bx0 + 2 * m, H = by1 - by0 + 2 * m, S = Math.max(W, H);
   const w = Math.max(0.6 * (DU[n] ? DU[n].w : 20), 0.035 * S);
-  return `<svg viewBox="${x0 - (S - W) / 2} ${-(y0 + H) - (S - H) / 2} ${S} ${S}" xmlns="http://www.w3.org/2000/svg"><g transform="scale(1,-1)"><path d="${g.d}" fill="var(--glyph)" fill-opacity="0.15"/>${rest.map(j => strkLine(strkPts(D, j), 0.6 * w, 'spr', 2 * w)).join('')}${i >= 0 ? strkLine(strkPts(D, i), w, cls, 2.4 * w) : ''}</g></svg>`;
+  return `<svg viewBox="${x0 - (S - W) / 2} ${-(y0 + H) - (S - H) / 2} ${S} ${S}" xmlns="http://www.w3.org/2000/svg"><g transform="scale(1,-1)"><path d="${g.d}" fill="var(--glyph)" fill-opacity="0.15"/>${rest.map(j => strkLine(strkPts(D, j), 0.6 * w, 'spr', 2 * w)).join('')}${Array.isArray(i) || i >= 0 ? strkLine(strkPts(D, i), w, cls, 2.4 * w) : ''}</g></svg>`;
 }
 function renderStrokes() {
   const box = $('strk');
@@ -2589,7 +2677,10 @@ function renderStrokes() {
   const viewSeg = `<div class="seg" id="strk-view">${views.map(([k, t]) => `<button type="button" data-v="${k}" class="${STRK.view === k ? 'on' : ''}">${t}${k === 'odd' && D ? ` <span class="n">${Object.keys(D.odd).length}</span>` : ''}</button>`).join('')}</div>`;
   const slider = `<label class="strk-t" title="How alike two pieces must be to share a group: their shapes compared with where they are and how big left out, which way they go kept. Left: only near-identical pieces together; right: broad kinds">Alike <input type="range" id="strk-t" min="0.02" max="1" step="0.01" value="${STRK.t}"> <span id="strk-tv">${STRK.t.toFixed(2)}</span></label>`;
   const size = `<label class="strk-size" title="Pieces of very different lengths apart, even when they are the same shape"><input type="checkbox" id="strk-size" ${STRK.size ? 'checked' : ''}> keep size</label>`;
-  const head = `<div class="mini-bar">${lvSeg}${viewSeg}${STRK.view === 'odd' ? '' : slider + size}
+  const jk = Math.max(0, STRK_JOIN.indexOf(STRK.join)), noJoin = STRK.level === 0;
+  const join = `<label class="strk-t" title="${noJoin ? 'Pen strokes are not cut at this level: nothing to join' : 'Pieces in a row joined into longer strokes, bottom-up: the pair of groups that comes together in the most letters first, then again, while a pair comes in at least this many letters. Left: off (the pieces as cut)'}">Join <input type="range" id="strk-j" min="0" max="${STRK_JOIN.length - 1}" step="1" value="${jk}" ${noJoin ? 'disabled' : ''}> <span id="strk-jv">${STRK.join && !noJoin ? 'in ' + STRK.join + '+ letters' : 'off'}</span></label>
+    <label class="strk-size" title="Also join across sharp corners and turn-backs (off: only where the cut is a smooth turn from up to down)"><input type="checkbox" id="strk-across" ${STRK.across ? 'checked' : ''} ${noJoin ? 'disabled' : ''}> across corners</label>`;
+  const head = `<div class="mini-bar">${lvSeg}${viewSeg}${STRK.view === 'odd' ? '' : slider + size + join}
       <button type="button" class="btn" id="strk-print" title="The groups as a chart to print: each kind of stroke, its name and letters">Print chart…</button>
       ${STRK.stale ? '<button type="button" class="btn" id="strk-reload" title="Paths were changed since these pieces were cut">Refresh</button>' : ''}
       ${STRK.merging ? `<span class="note bad">Pick the group to merge ${esc(STRK.merging.label)} into (Esc: cancel). <button type="button" class="linkbtn" id="strk-mcancel">Cancel</button></span>` : ''}</div>`;
@@ -2599,8 +2690,17 @@ function renderStrokes() {
     return;
   }
   const groups = strkGroups(D);
+  const J = STRK.join && STRK.level > 0 ? strkJoined(D, groups) : null;
   let body = '';
-  if (STRK.view === 'groups') {
+  if (STRK.view === 'groups' && J) {
+    const seqs = J.groups.filter(G => G.joined), show = J.groups.slice(0, STRK.limit);
+    const top = J.joins.slice(0, STRK.more.has('joins') ? J.joins.length : 10);
+    body = `<div class="note">${J.joins.length ? `${J.joins.length} join${J.joins.length > 1 ? 's' : ''} made: ${J.pieces} of ${D.pieces.length} pieces now in ${seqs.length} joined strokes (S1, S2…, the commonest first); the rest stay pieces, in their groups.` : `No pair of groups comes together in ${STRK.join} letters or more${STRK.level === 2 && !STRK.across ? ' (at this level every cut is a corner or a turn-back: tick across corners)' : ''}.`}${J.joins.length >= STRK_JOIN_MAX ? ` (stopped at ${STRK_JOIN_MAX} joins)` : ''}</div>
+      ${J.joins.length ? `<div class="strk-joins note">Joined, in order (in how many letters): ${top.map(j => `<span title="Together in ${j.n} letters when joined${j.label ? '' : '; all of them joined further since'}">${esc(j.text)} <i>(${j.n})</i>${j.label ? ' → ' + esc(j.label) : ''}</span>`).join(' · ')}${J.joins.length > 10 ? ` <button type="button" class="linkbtn" data-a="joins">${STRK.more.has('joins') ? 'fewer' : `all ${J.joins.length}`}</button>` : ''}</div>` : ''}
+      <div class="strk-list">${show.map(G => strkSeqCard(D, G)).join('')}</div>
+      ${J.groups.length > show.length ? `<div class="mini-bar"><button type="button" class="btn" id="strk-more">Show ${Math.min(40, J.groups.length - show.length)} more (${J.groups.length - show.length} not shown)</button></div>` : ''}`;
+    shown = [];
+  } else if (STRK.view === 'groups') {
     const many = groups.filter(G => G.m.length > 1), single = groups.length - many.length;
     const show = groups.slice(0, STRK.limit);
     body = `<div class="note">${D.pieces.length} pieces in ${groups.length} groups (${many.length} with two pieces or more, ${single} alone). Most common first; named ones on top.</div>
@@ -2620,28 +2720,33 @@ function renderStrokes() {
       }).join('') || '<div class="note">None: every piece runs the way most like it do.</div>'}</div>`;
   } else {
     const G = new Map(); groups.forEach(g => g.m.forEach(i => G.set(i, g)));
-    const by = new Map();
-    D.pieces.forEach((p, i) => { (by.get(p[0]) || by.set(p[0], []).get(p[0])).push(i); });
+    const by = new Map(), unitOf = new Map();
+    if (J) J.groups.forEach(g => g.m.forEach(u => unitOf.set(u, g)));
+    if (J) J.strokes.forEach(S => S.u.forEach(u => { const x = u.m.length > 1 ? u.m : u.m[0]; (by.get(S.g) || by.set(S.g, []).get(S.g)).push(x); }));
+    else D.pieces.forEach((p, i) => { (by.get(p[0]) || by.set(p[0], []).get(p[0])).push(i); });
+    STRK.units = [];
     const q = STRK.q.trim().toLowerCase();
     const names = gridOrder([...by.keys()].filter(n => DU[n] && GLYPH[n])).filter(n => !q || n.toLowerCase().includes(q) || (charName(n) || '').toLowerCase().includes(q) || chars(GLYPH[n]) === STRK.q.trim());
     shown = names;
     const lim = names.slice(0, STRK.lim);
-    body = `<div class="mini-bar"><input type="search" id="strk-q" placeholder="Letter, name" value="${esc(STRK.q)}" size="18"><span class="note">Each letter as its pieces, in the order written; | where the pen lifts. A group's name, else its number in Groups.</span></div>
+    body = `<div class="mini-bar"><input type="search" id="strk-q" placeholder="Letter, name" value="${esc(STRK.q)}" size="18"><span class="note">Each letter as its pieces, in the order written; | where the pen lifts. A group's name, else its number in Groups${J ? '; S1, S2…: joined strokes' : ''}.</span></div>
       <div class="strk-letters">${lim.map(n => {
         const ps = by.get(n);
         let seq = '';
-        ps.forEach((i, k) => {
-          if (k && D.pieces[i][1] !== D.pieces[ps[k - 1]][1]) seq += '<span class="lift">|</span>';
+        ps.forEach((x, k) => {
+          const i = strkFirst(x);
+          if (k && D.pieces[i][1] !== D.pieces[strkFirst(ps[k - 1])][1]) seq += '<span class="lift">|</span>';
           else if (k) seq += '<span class="plus">+</span>';
-          const g = G.get(i);
-          seq += `<span class="sq${g && g.name ? ' named' : ''}" data-i="${i}" title="Stroke ${D.pieces[i][1] + 1}, piece ${D.pieces[i][2] + 1}: group ${esc(g ? g.label : '?')} (${g ? g.m.length : 0} pieces)">${esc(g ? g.label : '?')}</span>`;
+          const g = J ? unitOf.get(x) : G.get(i), u = STRK.units.push(x) - 1;
+          const what = Array.isArray(x) ? `pieces ${D.pieces[i][2] + 1}–${D.pieces[x[x.length - 1]][2] + 1}: ${esc(g ? g.label + ' = ' + g.partsLabel : '?')}` : `piece ${D.pieces[i][2] + 1}: group ${esc(g ? g.label : '?')}`;
+          seq += `<span class="sq${g && g.name ? ' named' : ''}${Array.isArray(x) ? ' joined' : ''}" data-u="${u}" title="Stroke ${D.pieces[i][1] + 1}, ${what} (${g ? g.m.length : 0} in all)">${esc(g ? g.label : '?')}</span>`;
         });
         return `<div class="strk-let" data-g="${esc(n)}"><button type="button" class="mg" data-open="${esc(n)}" title="${esc(n)}: open">${strkLetterSVG(D, ps[0], 'spr', ps)}</button><div><div class="nm">${esc(charName(n) || n)}</div><div class="seq">${seq}</div></div></div>`;
       }).join('')}</div>
       ${names.length > lim.length ? `<div class="mini-bar"><button type="button" class="btn" id="strk-lmore">Show more (${names.length - lim.length} not shown)</button></div>` : ''}`;
   }
   box.innerHTML = head + body;
-  strkWire(box, D, groups);
+  strkWire(box, D, J ? J.groups : groups);
 }
 function strkCard(D, G) {
   const many = STRK.more.has(G.id), lets = G.letters, showL = many ? lets : lets.slice(0, 12);
@@ -2668,6 +2773,15 @@ function strkWire(box, D, groups) {
     t.onchange = () => strkSet('threshold', STRK.t);
   }
   if ($('strk-size')) $('strk-size').onchange = () => { STRK.size = $('strk-size').checked; strkSet('size', STRK.size); renderStrokes(); };
+  const j = $('strk-j');
+  if (j) {
+    let raf = 0;
+    j.oninput = () => { STRK.join = STRK_JOIN[+j.value]; $('strk-jv').textContent = STRK.join ? 'in ' + STRK.join + '+ letters' : 'off'; cancelAnimationFrame(raf); raf = requestAnimationFrame(() => { STRK.limit = 40; renderStrokes(); const n = $('strk-j'); if (n) n.focus(); }); };
+    j.onchange = () => strkSet('join', STRK.join);
+  }
+  if ($('strk-across')) $('strk-across').onchange = () => { STRK.across = $('strk-across').checked; strkSet('joinAcross', STRK.across); renderStrokes(); };
+  const jm = box.querySelector('.strk-joins [data-a="joins"]');
+  if (jm) jm.onclick = () => { STRK.more.has('joins') ? STRK.more.delete('joins') : STRK.more.add('joins'); renderStrokes(); };
   if ($('strk-print')) $('strk-print').onclick = () => D && strkPrint(D, groups);
   if ($('strk-reload')) $('strk-reload').onclick = () => { STRK.data = {}; STRK.stale = false; renderStrokes(); };
   if ($('strk-mcancel')) $('strk-mcancel').onclick = () => { STRK.merging = null; renderStrokes(); };
@@ -2680,6 +2794,13 @@ function strkWire(box, D, groups) {
   box.querySelectorAll('.sgrp').forEach(card => {
     const G = groups.find(g => g.id === card.dataset.id);
     if (!G) return;
+    if (G.parts) {                                 // a card of the joined view: letters only
+      card.querySelectorAll('[data-a]').forEach(b => b.onclick = () => {
+        if (b.dataset.a === 'sel') return strkSelect(G.letters);
+        STRK.more.has(G.id) ? STRK.more.delete(G.id) : STRK.more.add(G.id); renderStrokes();
+      });
+      return;
+    }
     const exKey = strkKey(D.pieces[G.ex]);
     const inp = card.querySelector('.sname');
     if (inp) inp.onchange = () => {
@@ -2702,7 +2823,7 @@ function strkWire(box, D, groups) {
     });
   });
   box.querySelectorAll('.seq .sq').forEach(s => {
-    const i = +s.dataset.i, mg = s.closest('.strk-let').querySelector('.mg'), ps = [...s.parentNode.querySelectorAll('.sq')].map(x => +x.dataset.i);
+    const i = STRK.units[+s.dataset.u], mg = s.closest('.strk-let').querySelector('.mg'), ps = [...s.parentNode.querySelectorAll('.sq')].map(x => STRK.units[+x.dataset.u]);
     s.onmouseenter = () => { mg.dataset.was = mg.innerHTML; mg.innerHTML = strkLetterSVG(D, i, 'spc', ps); };
     s.onmouseleave = () => { if (mg.dataset.was) mg.innerHTML = mg.dataset.was; };
   });
@@ -2735,7 +2856,7 @@ function strkPrint(D, groups) {
     .sp { stroke: #bbb; } .sp.ex { stroke: #111; } .sp.st { fill: #fff; stroke: #111; stroke-width: 0.05; }
     .t span, .l i { color: #777; font: 11px system-ui, sans-serif; } .l { font-family: ProjFont, system-ui; font-size: 18px; line-height: 1.3; color: #333; word-break: break-all; }
     @media print { body { margin: 0; } }
-  </style></head><body><h1>Kinds of stroke in ${esc(font)}</h1><p>Level: ${STRK_LEVELS[STRK.level][0]} · alike within ${STRK.t.toFixed(2)} · ${gs.length} groups, most common first. The dot is where the pen starts, the chevron the way it goes.</p><div class="g">${cards}</div>
+  </style></head><body><h1>Kinds of stroke in ${esc(font)}</h1><p>Level: ${STRK_LEVELS[STRK.level][0]} · alike within ${STRK.t.toFixed(2)}${STRK.join && STRK.level ? ` · pieces joined where a pair comes in ${STRK.join}+ letters${STRK.across ? ', across corners too' : ''} (S1, S2…)` : ''} · ${gs.length} groups, most common first. The dot is where the pen starts, the chevron the way it goes.</p><div class="g">${cards}</div>
   <script>document.fonts.ready.then(() => setTimeout(() => print(), 300));<\/script></body></html>`);
   w.document.close();
 }
@@ -3135,7 +3256,7 @@ const handShown = free => HAND_PARAMS.filter(([k]) => free ? !HAND_PINNED_ONLY.i
 // (2026-12-03, the owner with three reviewers: a type designer, a typographer, a writing-systems enthusiast) five tabs,
 // by what a setting acts on; a Traced hand has only Speed. more: under the tab's Advanced
 const HAND_GROUPS = [
-  { id: 'speed', title: 'Speed', cap: 'how fast; the letters stay as they are', main: ['tempo', 'pauses', 'lift', 'sizeLaw', 'cutDeg', 'split'], more: [] },
+  { id: 'speed', title: 'Speed', cap: 'how fast; the letters stay as they are', main: ['tempo', 'pauses', 'lift', 'sizeLaw', 'cutDeg', 'split', 'headline'], more: [] },
   { id: 'flow', title: 'Flow', cap: 'how one movement runs into the next, and how each ends', main: ['ovSmooth', 'ovSharp', 'ovCusp', 'ovJunction', 'ovBend', 'sigma', 'sigmaDown', 'peak', 'peakDown', 'response'], more: [] },
   { id: 'form', title: 'Form', cap: 'the letter\'s shape', main: ['slant', 'tilt', 'curve', 'cornerDeg', 'loop', 'loopSide', 'hooks'], more: ['joinSmooth'] },
   { id: 'irregular', title: 'Irregularity', cap: 'no two letters alike', main: ['variation', 'shake', 'landing'], more: [] },
@@ -3269,8 +3390,13 @@ function ctlWire(box, attr, apply) {
     };
   });
 }
+// when a hand writes the headline (a font with one: anulekha.headline, writer.js headlineOrder)
+const HEAD_CHOICES = [['0', 'With letter', 'With each letter, as its path goes'],
+  ['1', 'After letter', 'After each letter: its body, then its headline, then what lies above (e and ai signs, anusvara…)'],
+  ['2', 'After word', 'After each word: the letters, then the word\'s headline in one stroke, then what lies above it'],
+  ['3', 'Before word', 'Before each word: the headline first, the letters hung from it']];
 // a choice of two or three, as buttons (in place of a checkbox): id, [[value, label, tip]], the value now
-const choiceRow = (label, id, opts, cur) => `<div class="hrow hchoice"><span>${label}</span><span class="seg" id="${id}" role="radiogroup" aria-label="${esc(label)}">${opts.map(([v, l, t]) =>
+const choiceRow = (label, id, opts, cur) => `<div class="hrow hchoice${opts.length > 3 ? ' wide' : ''}"><span>${label}</span><span class="seg" id="${id}" role="radiogroup" aria-label="${esc(label)}">${opts.map(([v, l, t]) =>
   `<button type="button" data-c="${v}" role="radio" aria-checked="${v === cur}" class="${v === cur ? 'on' : ''}" title="${esc(t)}">${l}</button>`).join('')}</span></div>`;
 const handMoreOpen = id => { try { return localStorage.getItem('anulekha.handMore.' + id) === '1'; } catch (e) { return false; } };
 // the settings for this kind of hand, in tabs (a Traced hand: Speed only, no tabs): row(param) -> html;
@@ -3354,6 +3480,7 @@ function renderHand() {
     <div class="hands-io"><button class="linkbtn" id="h-export" title="Download this project's hands as a file" ${HAND.hands.length ? '' : 'disabled'}>Export hands</button><button class="linkbtn" id="h-import" title="Add hands from a file exported from Anulekha">Import…</button><input type="file" id="h-import-file" accept=".json,application/json" hidden><a class="linkbtn" href="/playground" target="_blank" rel="noopener" title="Simple shapes (a line, a circle, corners, retraces) written with any settings: see what each one does">Playground ↗</a><a class="linkbtn" href="/motion" target="_blank" rel="noopener" title="How the pen moves: the model, the six numbers of each movement, and what every setting does, with live examples">How it works ↗</a></div>
     <div class="note" id="hand-msg"></div>${HAND.undo ? `<div class="note hundo">Now ${esc(HAND.undo.what)}; your settings before${HAND.undo.n ? `, with ${HAND.undo.n} letter${HAND.undo.n > 1 ? 's' : ''} of their own,` : ''} were replaced. <button type="button" class="linkbtn" id="h-undo">Undo</button></div>` : ''}</div>
     <div class="hcol">${handGroupsHTML(free, row, k => k === 'flat' && free ? choiceRow('Nib', 'h-flat', [['0', 'Round', 'An even line'], ['1', 'Broad', 'A broad, flat nib: thin along the nib, thick across it']], d.flat ? '1' : '0')
+      : k === 'headline' && HLM.on ? choiceRow('Headline', 'h-head', HEAD_CHOICES, String(d.headline || 0))
       : k === 'response' && free ? choiceRow('When strokes slow', 'h-resp', [['1', 'Run into the next', 'As in the model: the next movement starts as planned, so a slower one (Easing, Lag) overlaps it more: rounder joins'], ['0', 'Push later', 'Each movement waits for the one before: Easing and Lag act like a slower speed']], d.response ? '1' : '0') : '')}</div>`;
   box.querySelectorAll('.lk').forEach(b => b.onclick = () => {
     const dk = b.dataset.link, fk = b.dataset.flow;
@@ -3388,6 +3515,10 @@ function renderHand() {
   $('h-import-file').onchange = () => { const f = $('h-import-file').files[0]; if (f) handImport(f); };
   box.querySelectorAll('.htabs button').forEach(b => b.onclick = () => { HAND.draft.free = b.dataset.free === '1'; renderHand(); handSave(); });
   box.querySelectorAll('#h-resp [data-c]').forEach(b => b.onclick = () => { HAND.draft.response = b.dataset.c === '1'; renderHand(); handSave(); handPreview(); });
+  box.querySelectorAll('#h-head [data-c]').forEach(b => b.onclick = () => {
+    if (+b.dataset.c) HAND.draft.headline = +b.dataset.c; else delete HAND.draft.headline;
+    renderHand(); handSave(); handPreview(true);
+  });
   box.querySelectorAll('#h-flat [data-c]').forEach(b => b.onclick = () => { HAND.draft.flat = b.dataset.c === '1'; renderHand(); handSave(); handPreview(); });
   wireHandTabs(box); turnIcons(box, 'data-h');
   box.querySelectorAll('details.hmore').forEach(dt => dt.ontoggle = () => { try { localStorage.setItem('anulekha.handMore.' + dt.dataset.g, dt.open ? '1' : '0'); } catch (e) { } });
@@ -4459,6 +4590,64 @@ function duSnap(g) {
 // ---- the skeleton: the centreline edited by hand (the fix's "graph", applied by the server:
 // anulekha.graph.edit, then ranked again). A node is named by where it is.
 const SK = { mode: null, first: null, drag: null, live: null, undo: {}, busy: false };
+// ---- the headline (anulekha.headline): a font with one (Devanagari, Bengali, Gurmukhi…) has each letter's path in three
+// parts (DU[n].hd: body, head, above), so a hand can write the headline apart. Lines marked as headline by hand, or not:
+// HLM.marks {glyph: [{at, on}]} (the fixes file's "headline", apart from the glyph's fix: a mark never unlinks a letter
+// or takes it off its automatic path); on: the font has a headline (the tool, the shading, the hand's choice show)
+const HLM = { marks: {}, saved: '{}', on: false };
+const hlmUnsaved = () => JSON.stringify(HLM.marks) !== HLM.saved ? 1 : 0;
+function hlmReset(m) {
+  HLM.marks = JSON.parse(JSON.stringify(m || {})); HLM.saved = JSON.stringify(HLM.marks);
+  const was = HLM.on;
+  HLM.on = Object.values(DU).some(g => g && g.hd) || Object.keys(HLM.marks).length > 0;
+  document.body.classList.toggle('has-hl', HLM.on);
+  if (was !== HLM.on && $('hand')) renderHand();
+}
+// the nearest line to p: { d, id, q } (q: the nearest point on it)
+function duNearestEdge(g, p) {
+  let best = null;
+  Object.entries(duEdges(g)).forEach(([id, e]) => {
+    if (e.dot) return;
+    const P = e.points;
+    for (let i = 1; i < P.length; i++) {
+      const a = P[i - 1], b = P[i], vx = b[0] - a[0], vy = b[1] - a[1], L2 = vx * vx + vy * vy;
+      const u = L2 ? Math.max(0, Math.min(1, ((p[0] - a[0]) * vx + (p[1] - a[1]) * vy) / L2)) : 0, q = [a[0] + u * vx, a[1] + u * vy];
+      const d = Math.hypot(p[0] - q[0], p[1] - q[1]);
+      if (!best || d < best.d) best = { d, id, q };
+    }
+  });
+  return best;
+}
+// the head lines as found by themselves (the server's: ha when it had marks, else hd's head), and as they are now
+// with the page's marks (each mark to the line nearest it, within a stroke width, as the server does)
+const hlAuto = g => new Set(g.ha || (g.hd ? g.hd[1].flat().map(r => r.slice(0, -1)) : []));
+function headLines(n, g = DU[n]) {
+  if (!g) return new Set();
+  const ids = hlAuto(g);
+  (HLM.marks[n] || []).forEach(m => { const q = duNearestEdge(g, m.at); if (q && q.d <= g.w) { if (m.on) ids.add(q.id); else ids.delete(q.id); } });
+  return ids;
+}
+// a letter (a character of a headline script) whose headline came out short (less than 60 % of its width) or none,
+// not marked Looks right: one to check
+const HL_SCRIPTS = new Set(['Devanagari', 'Bengali', 'Gurmukhi', 'Tirhuta', 'Syloti Nagri', 'Takri', 'Dogra', 'Sharada', 'Nandinagari', 'Siddham']);
+function hlDoubt(n) {
+  const g = DU[n], gl = GLYPH[n];
+  if (!HLM.on || !g || !gl || isReviewed(n) || gl.unicodes.length !== 1 || !/\p{L}/u.test(String.fromCodePoint(gl.unicodes[0]))) return false;
+  if (!INFO || !(INFO.scripts[n] || []).some(x => HL_SCRIPTS.has(x))) return false;
+  const ids = headLines(n);
+  if (!ids.size) return true;
+  const E = duEdges(g), xs = [...ids].flatMap(id => E[id] ? E[id].points.map(p => p[0]) : []);
+  return xs.length > 0 && Math.max(...xs) - Math.min(...xs) + g.w < 0.6 * (g.b[2] - g.b[0]);
+}
+function hlmToggle(n, q) {
+  const g = DU[n], now = headLines(n).has(q.id);
+  duRecord(n);
+  const keep = (HLM.marks[n] || []).filter(m => { const x = duNearestEdge(g, m.at); return !(x && x.id === q.id); });
+  if (hlAuto(g).has(q.id) === now) keep.push({ at: [duRnd(q.q[0]), duRnd(q.q[1])], on: !now });   // (back as found: no mark)
+  if (keep.length) HLM.marks[n] = keep; else delete HLM.marks[n];
+  duDraw(); duInfo(); refreshCard(n); updateSaveAll();
+  duMsg(now ? `${q.id}: no longer headline.` : `${q.id}: part of the headline.`, 'good');
+}
 const duOps = (name = duName) => ((duEff(name) || {}).graph) || [];
 // the fix in effect: the glyph's own, else (a confirmed miniature) the one it follows from its big
 // glyph (the server's build.follow; DU[n].ff). Editing it makes it its own (the edit starts from it)
@@ -4536,6 +4725,13 @@ function duSkelDown(ev) {
   ev.preventDefault();
   if (SK.busy) return;
   const p = duToFont(ev), hit = duNodeAt(p);
+  if (SK.mode === 'headline') {                 // a line made headline, or not (anulekha.headline: the fixes file's "headline")
+    const g = DU[duName], q = duNearestEdge(g, p);
+    if (!q || q.d > g.w) { duMsg('Click one of the thin lines: it becomes part of the headline, or no longer.', 'bad'); return; }
+    hlmToggle(duName, q);
+    duToolDone();
+    return;
+  }
   if (SK.mode === 'node') {                     // a place on the line where the pen may turn back (anulekha.graph: the node edit)
     const g = DU[duName], sn = g.sn || [];
     let at = hit && hit.xy.slice();
@@ -4632,12 +4828,13 @@ let TOOL = 'trace', TOOL_KEEP = false;
 const TOOL_HINT = { split: 'Split: click where the pen lifts (on a line, a dot, or a line by a junction)', move: 'Move: drag a node (drop it on another to merge)',
                     merge: 'Merge: click a node, then the other', delete: 'Delete: click a node',
                     corner: 'Corner: click where the line turns sharply (a corner again: undo)',
-                    node: 'Node: click the line where the pen may turn back (a node again: take it away)' };
+                    node: 'Node: click the line where the pen may turn back (a node again: take it away)',
+                    headline: 'Headline: click a line to make it headline, or not' };
 function setTool(t, keep) {
   t = t || 'trace';
   if (t !== 'trace' && duName && DU[duName] && DU[duName].pt) t = 'trace';     // a unit's centreline is its glyphs'
   TOOL = t; TOOL_KEEP = t !== 'trace' && !!keep;
-  SK.mode = ['move', 'merge', 'delete', 'corner', 'node'].includes(t) ? t : null;
+  SK.mode = ['move', 'merge', 'delete', 'corner', 'node', 'headline'].includes(t) ? t : null;
   SK.first = null; SK.drag = null; SK.live = null; SK.dropOn = null;
   document.querySelectorAll('#ws-tools [data-tool]').forEach(b => { const on = b.dataset.tool === t; b.setAttribute('aria-pressed', String(on)); b.classList.toggle('locked', on && TOOL_KEEP); });
   const ban = $('du-skel-banner');
@@ -4705,6 +4902,11 @@ function duDraw() {
       t.textContent = i + 1;
       duEl('title', {}, t).textContent = `${isFontModel(g.tx.model) ? 'The model\'s' : 'Taught'} stroke ${i + 1} (${modelName(g.tx.model)})`;
     });
+  }
+  if (HLM.on) {                                // the headline's lines, shaded (anulekha.headline; the Headline tool)
+    const hl = headLines(duName, g);
+    Object.entries(E).forEach(([id, e]) => { if (hl.has(id)) duEl('polyline', { points: duPts(e.points), fill: 'none', stroke: 'var(--hl)', 'stroke-opacity': 0.4, 'stroke-width': 40,
+      'vector-effect': 'non-scaling-stroke', 'stroke-linecap': 'round', 'stroke-linejoin': 'round', class: 'du-hl' }, flip); });
   }
   Object.values(E).forEach(e => duEl('polyline', { points: duPts(e.points), fill: 'none', stroke: 'var(--ink)', 'stroke-opacity': 0.6, 'stroke-width': 1.2,
                                                    'vector-effect': 'non-scaling-stroke', 'stroke-linejoin': 'round' }, flip));
@@ -5095,7 +5297,7 @@ function duUnsavedCount() {
   let n = 0;
   new Set([...Object.keys(duFixes), ...Object.keys(duSaved)]).forEach(k => { if (JSON.stringify(duFixes[k]) !== JSON.stringify(duSaved[k])) n++; });
   if (WAO_SAVED) ['joins', 'together', 'apart'].forEach(k => { if (JSON.stringify(WAO[k]) !== JSON.stringify(WAO_SAVED[k])) n++; });
-  n += miniUnsaved() + compUnsaved() + dervUnsaved() + strkUnsaved();
+  n += miniUnsaved() + compUnsaved() + dervUnsaved() + strkUnsaved() + hlmUnsaved();
   new Set([...REVIEWED, ...REVIEWED_SAVED]).forEach(k => { if (REVIEWED.has(k) !== REVIEWED_SAVED.has(k)) n++; });
   return n;
 }
@@ -5108,7 +5310,8 @@ const hist = (n = duName) => HIST[n] || (HIST[n] = { u: [], r: [] });
 const linkStateIn = (S, n) => ({ mini: S.mini[n] || null, notMini: [...S.miniR].filter(k => k.startsWith(n + '>')),
   comp: S.comp[n] ? S.comp[n].slice() : null, notComp: S.compR.has(n), derv: S.derv[n] || null, notDerv: S.dervR.has(n) });
 const linkState = n => linkStateIn({ mini: MINI.confirmed, miniR: MINI.rejected, comp: COMP.confirmed, compR: COMP.rejected, derv: DERV.links, dervR: DERV.rejected }, n);
-const duState = (n, link) => Object.assign({ fix: duFixes[n] ? JSON.parse(JSON.stringify(duFixes[n])) : null, entry: DU[n] },
+const duState = (n, link) => Object.assign({ fix: duFixes[n] ? JSON.parse(JSON.stringify(duFixes[n])) : null, entry: DU[n],
+  hl: HLM.marks[n] ? JSON.parse(JSON.stringify(HLM.marks[n])) : null },
   link ? { link: linkState(n) } : {});
 function duRecord(n = duName, link = false) {
   const h = hist(n), st = duState(n, link); h.u.push(st); h.r = [];
@@ -5117,6 +5320,7 @@ function duRecord(n = duName, link = false) {
 }
 function duRestore(st, n = duName) {
   DU[n] = st.entry; if (st.fix) duFixes[n] = st.fix; else delete duFixes[n];
+  if ('hl' in st) { if (st.hl) HLM.marks[n] = st.hl; else delete HLM.marks[n]; }
   if (st.link) setLinkState(n, st.link);
   if (FTAB === 'comp') renderComps(); else if (FTAB === 'mini') renderMinis(); else if (FTAB === 'derv') renderDervs();
 }
@@ -5155,7 +5359,8 @@ function undoTake() {
   const on = [...REVIEWED].filter(n => !UNDO.rev.has(n)), off = [...UNDO.rev].filter(n => !REVIEWED.has(n));
   // a glyph step that changed nothing yet (recorded, its change still on its way from the server, or left as it was)
   // waits for the next step
-  const moved = ({ n, st }) => st.entry !== DU[n] || JSON.stringify(st.fix) !== JSON.stringify(duFixes[n] || null) || (st.link && ln.includes(n));
+  const moved = ({ n, st }) => st.entry !== DU[n] || JSON.stringify(st.fix) !== JSON.stringify(duFixes[n] || null) || (st.link && ln.includes(n))
+    || JSON.stringify(st.hl || null) !== JSON.stringify(HLM.marks[n] || null);
   const glyphs = UNDO.pending.filter(moved), wait = UNDO.pending.filter(x => !moved(x)).slice(-50);
   if (!glyphs.length && !ln.length && !on.length && !off.length) return;
   const fixedNow = [...new Set(glyphs.map(x => x.n))].filter(n => duFixes[n] && kinOf(n).length);
@@ -5483,6 +5688,9 @@ const hashStr = s => { let h = 2166136261; for (const ch of String(s)) h = Math.
 // Tilt turns the pen-up moves as it turns every stroke; slant leans the drawn letter (a shear).
 function timeline(g, path, style, seed) {
   style = Anulekha.letterStyle(style, g.n);                // this letter's own settings in this hand, if any
+  // a hand that writes the headline apart: the letter's body, its headline, what lies above (its path as computed only;
+  // a path just traced or picked, not saved yet, has no parts yet)
+  if (style && style.headline >= 1 && g.hd && JSON.stringify(path) === JSON.stringify(g.p)) path = [...g.hd[0], ...g.hd[1], ...g.hd[2]];
   const items = [];
   const tilt = ((style && style.free && style.tilt) || 0) * Math.PI / 180, slant = (style && style.free && style.slant) || 0;
   const turn = ([x, y]) => [x * Math.cos(tilt) - y * Math.sin(tilt), x * Math.sin(tilt) + y * Math.cos(tilt)];
@@ -6128,7 +6336,7 @@ document.addEventListener('keydown', e => {
   if (k === '?') { e.preventDefault(); togglePop($('du-help'), $('du-help-pop')); return; }
   if (k.toLowerCase() === 'h') { e.preventDefault(); wsSetTab(wsKind() === 'hand' ? 'font' : 'hand'); return; }
   if (k === 'Enter' && !(e.target.closest && e.target.closest('button, a, input, select, textarea'))) { e.preventDefault(); duLooksRight(false); return; }
-  const tool = { t: 'trace', s: 'split', v: 'move', m: 'merge', x: 'delete', c: 'corner', o: 'node' }[k.toLowerCase()];
+  const tool = { t: 'trace', s: 'split', v: 'move', m: 'merge', x: 'delete', c: 'corner', o: 'node', l: HLM.on ? 'headline' : null }[k.toLowerCase()];
   if (tool) { e.preventDefault(); setTool(tool === TOOL && !e.shiftKey ? 'trace' : tool, e.shiftKey); return; }
   if (/^[1-9]$/.test(k)) { e.preventDefault(); duPickGuess(+k - 1); return; }
   const v = { e: 'du-edges', n: 'du-nodes', p: 'du-speed-on' }[k.toLowerCase()];
@@ -6145,7 +6353,7 @@ function savePayload() {
   const ductus = {}, paths = {};
   Object.entries(duFixes).forEach(([k, v]) => { ((DU[k] && DU[k].kd === 'syllable') || (!GLYPH[k] && !DU[k]) ? paths : ductus)[k] = v; });
   return { ductus, paths, joins: WAO.joins, together: WAO.together, apart: WAO.apart, reviewed: [...REVIEWED],
-           miniatures: MINI.confirmed, notMiniatures: [...MINI.rejected], composites: COMP.confirmed, notComposites: [...COMP.rejected], derived: DERV.links, notDerived: [...DERV.rejected], strokes: STRK.doc };
+           miniatures: MINI.confirmed, notMiniatures: [...MINI.rejected], composites: COMP.confirmed, notComposites: [...COMP.rejected], derived: DERV.links, notDerived: [...DERV.rejected], strokes: STRK.doc, headline: HLM.marks };
 }
 function autoSave() {
   clearTimeout(AS.t);
@@ -6173,10 +6381,11 @@ async function duSave(status) {
       WAO_SAVED = JSON.parse(JSON.stringify({ joins: sent.joins, together: sent.together, apart: sent.apart }));
       REVIEWED_SAVED = new Set(sent.reviewed); MINI.savedC = JSON.stringify(sent.miniatures); MINI.savedR = new Set(sent.notMiniatures);
       COMP.savedC = JSON.stringify(sent.composites); COMP.savedR = new Set(sent.notComposites); DERV.saved = JSON.stringify(sent.derived); DERV.savedR = new Set(sent.notDerived);
-      STRK.saved = JSON.stringify(sent.strokes);
+      STRK.saved = JSON.stringify(sent.strokes); HLM.saved = JSON.stringify(sent.headline);
       if (changed.length && (Object.keys(STRK.data).length || STRK.oddLv != null)) { STRK.stale = true; loadStrokeOdd(true); if (FTAB === 'strk') renderStrokes(); }
       // the server's entries, for letters (and their big glyphs) not changed since
-      const same = k => [k, ...miniChain(k), ...compParts(k)].every(x => JSON.stringify(duFixes[x] || null) === JSON.stringify(sentFixes[x] || null));
+      const same = k => [k, ...miniChain(k), ...compParts(k)].every(x => JSON.stringify(duFixes[x] || null) === JSON.stringify(sentFixes[x] || null))
+        && JSON.stringify(HLM.marks[k] || null) === JSON.stringify(sent.headline[k] || null);
       const upd = Object.keys(r.glyphs).concat(Object.keys(r.units)).filter(same);
       upd.forEach(k => { DU[k] = r.glyphs[k] || r.units[k]; });
       AS.followed = Object.keys(r.glyphs).filter(k => r.glyphs[k].fo && !r.glyphs[k].co && !r.glyphs[k].dv && !changed.includes(k)).length;

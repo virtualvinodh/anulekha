@@ -46,7 +46,7 @@ from importlib import resources
 from urllib.parse import parse_qs, unquote, urlparse
 from pathlib import Path
 
-from .build import check_fix, composers, compute, derivers, edited, followers, refinalize, refinalize_in
+from .build import check_fix, check_marks, composers, compute, derivers, edited, followers, refinalize, refinalize_in
 from .paths import finalize
 from .compact import compact, compact_units, entry as compact_entry
 from .fontfile import read_glyphs
@@ -313,7 +313,7 @@ class Store:
                 continue
             lo, hi = cls.HANDWRITING[k]
             if not isinstance(v, (int, float)) or isinstance(v, bool) or not lo <= v <= hi: raise ValueError(f"{k}: {lo} to {hi}")
-            out[k] = round(v) if k == "split" else v
+            out[k] = round(v) if k in ("split", "headline") else v
         return out
 
     def set_handwriting(self, pid, h):
@@ -447,9 +447,12 @@ class Store:
     # its path could not be carried over, or it is no longer in the font
     SECTIONS = {"ductus": dict, "joins": dict, "together": list, "apart": list, "paths": dict, "reviewed": list,
                 "miniatures": dict, "notMiniatures": list, "composites": dict, "notComposites": list, "derived": dict, "notDerived": list, "updateKept": dict,
-                "strokes": dict}
-    # strokes: the stroke inventory's settings (strokes.py): {level, threshold, size (keep size), levels: {"0".."3": {names: {piece key:
-    # name}, merges: [[key, key]], splits: {key: threshold}}}}; a piece key is "glyph:stroke:piece" (1-based)
+                "strokes": dict, "headline": dict}
+    # strokes: the stroke inventory's settings (strokes.py): {level, threshold, size (keep size), join (letters, 0 off),
+    # joinAcross, levels: {"0".."3": {names: {piece key: name}, merges: [[key, key]], splits: {key: threshold}}}}; a piece
+    # key is "glyph:stroke:piece" (1-based)
+    # headline: {glyph: [{"at": [x, y], "on": true | false}]}, lines marked as the headline or not (headline.py; kept
+    # apart from the glyph's fix, so a mark never takes a letter off its link or its automatic path)
 
     def doc(self, pid, fid):
         """The font's fixes file, every section present."""
@@ -469,6 +472,7 @@ class Store:
         changed += [n for n in set(old["miniatures"]) | set(doc["miniatures"]) if old["miniatures"].get(n) != doc["miniatures"].get(n) and n not in changed]
         changed += [n for n in set(old["composites"]) | set(doc["composites"]) if old["composites"].get(n) != doc["composites"].get(n) and n not in changed]
         changed += [n for n in set(old["derived"]) | set(doc["derived"]) if old["derived"].get(n) != doc["derived"].get(n) and n not in changed]
+        changed += [n for n in set(old["headline"]) | set(doc["headline"]) if old["headline"].get(n) != doc["headline"].get(n) and n not in changed]
         upd = refinalize(self.bdir(pid, fid), doc, changed, self.profile(pid))
         g_upd = {n: e for n, e in upd.items() if "kind" not in e}
         u_upd = {n: e for n, e in upd.items() if "kind" in e}
@@ -503,7 +507,8 @@ class Store:
             d = {k: d.get(k, t()) for k, t in self.SECTIONS.items()}
             fx, fn = dict(d["ductus"], **d["paths"]), dict(now["ductus"], **now["paths"])
             out.append(dict(name=n, time=os.path.getmtime(os.path.join(hd, n)), fixes=len(fx),
-                            differ=sorted(k for k in set(fx) | set(fn) if fx.get(k) != fn.get(k)),
+                            differ=sorted({k for k in set(fx) | set(fn) if fx.get(k) != fn.get(k)}
+                                          | {k for k in set(d["headline"]) | set(now["headline"]) if d["headline"].get(k) != now["headline"].get(k)}),
                             reviewed=len(d["reviewed"]), reviewedDiffer=len(set(d["reviewed"]) ^ set(now["reviewed"])),
                             miniatures=len(d["miniatures"]), miniaturesDiffer=sum(1 for k in set(d["miniatures"]) | set(now["miniatures"]) if d["miniatures"].get(k) != now["miniatures"].get(k)),
                             composites=len(d["composites"]), derived=len(d["derived"]),
@@ -564,10 +569,26 @@ class Store:
         with open(p, encoding="utf-8") as f:
             e = json.load(f)["glyphs"].get(name)
         if not e: raise KeyError(f"{name}: no pen path")
-        e = dict(e, **e["base"]) if "base" in e else dict(e)
+        if "base" in e:
+            from .headline import FIELDS
+            e = {k: v for k, v in dict(e, **e["base"]).items() if k not in FIELDS}   # (the edited lines' headline cuts)
+        else: e = dict(e)
         from .build import LINKED
         for k in LINKED: e.pop(k, None)
+        e.pop("headline", None)
         return e
+
+    def head_of(self, pid, fid):
+        """The font's headline band and its glyphs of a headline script (ductus.json's "headline"), or None."""
+        try: return self.ductus_read(pid, fid).get("headline")
+        except (ValueError, OSError): return None
+
+    def font_profile(self, pid, fid, pr=None):
+        """The project's writing habits (or pr) with the font's headline band (headline.cut uses it), and the band."""
+        import dataclasses
+        pr = pr or self.profile(pid)
+        hd = self.head_of(pid, fid)
+        return (dataclasses.replace(pr, head={k: hd[k] for k in ("y", "tol", "w")}) if hd else pr), hd
 
     def fixes(self, pid, fid):
         return self.doc(pid, fid)["ductus"]
@@ -623,7 +644,8 @@ class Store:
         need |= {g for g, _ in comp} | {p for _, ps in comp for p in ps}
         dv2 = derivers(doc, {g for g, _ in comp})               # derived from those composites
         need |= {x for pair in dv2 for x in pair}
-        part = {"glyphs": {n: copy.deepcopy(d["glyphs"][n]) for n in need if n in d["glyphs"]}, "units": {}}
+        part = {"glyphs": {n: copy.deepcopy(d["glyphs"][n]) for n in need if n in d["glyphs"]}, "units": {},
+                **({"headline": d["headline"]} if d.get("headline") else {})}
         refinalize_in(part, doc, sorted(want), self.profile(pid))
         back = set(names) | {s for s, _ in follow} | {g for g, _ in comp} | {g for g, _ in dv} | {g for g, _ in dv2}
         return {n: part["glyphs"][n] for n in back if n in part["glyphs"]}
@@ -664,11 +686,18 @@ class Store:
         if not all(isinstance(k, str) and k and isinstance(v, str) and v and k != v for k, v in out["derived"].items()):
             raise ValueError("derived: {glyph: the glyph it is derived from}")
         if not all(isinstance(t, str) and t for t in out["notDerived"]): raise ValueError("notDerived: a list of glyph names")
+        for n, h in out["headline"].items():
+            if not isinstance(n, str) or not n: raise ValueError("headline: {glyph: [marks]}")
+            try: check_marks(h)
+            except ValueError as e: raise ValueError(f"headline: {n}: {e}")
         st = out["strokes"]
         num = lambda v, lo, hi: isinstance(v, (int, float)) and not isinstance(v, bool) and lo <= v <= hi
         if ("level" in st and not (isinstance(st["level"], int) and 0 <= st["level"] <= 3)) or ("threshold" in st and not num(st["threshold"], 0, 2)):
             raise ValueError("strokes: level 0 to 3, threshold 0 to 2")
         if "size" in st and not isinstance(st["size"], bool): raise ValueError("strokes: size is true or false")
+        if "join" in st and not (isinstance(st["join"], int) and not isinstance(st["join"], bool) and 0 <= st["join"] <= 100000):
+            raise ValueError("strokes: join is a number of letters (0: off)")
+        if "joinAcross" in st and not isinstance(st["joinAcross"], bool): raise ValueError("strokes: joinAcross is true or false")
         for lv, x in (st.get("levels") or {}).items():
             if lv not in ("0", "1", "2", "3") or not isinstance(x, dict): raise ValueError("strokes: levels are \"0\" to \"3\"")
             if not all(isinstance(k, str) and isinstance(v, str) and len(v) <= 60 for k, v in (x.get("names") or {}).items()):
@@ -1094,20 +1123,13 @@ def make_handler(store):
                     if rest == ["glyphinfo"] and method == "GET":
                         # each glyph's scripts and its characters' Unicode names (scripts.py), for the grid's
                         # script groups and search; kept in build/<font>/glyphinfo.json while the font is the same
-                        from .scripts import glyph_info
+                        from .scripts import cached_info
                         from .fontfile import is_ufo
                         p = store.fpath(pid, fid)
                         if is_ufo(p):
                             from .units import compile_ufo
                             os.makedirs(bd, exist_ok=True); p = compile_ufo(p, bd)
-                        gi, key = os.path.join(bd, "glyphinfo.json"), [1, os.path.getmtime(p), os.path.getsize(p)]
-                        if os.path.exists(gi):
-                            with open(gi, encoding="utf-8") as fh: old = json.load(fh)
-                            if old.get("key") == key: return self.send_json(old)
-                        info = dict(glyph_info(p), key=key)
-                        with open(gi + ".tmp", "w", encoding="utf-8") as fh: json.dump(info, fh, ensure_ascii=False, separators=(",", ":"))
-                        os.replace(gi + ".tmp", gi)
-                        return self.send_json(info)
+                        return self.send_json(cached_info(p, bd))
                     if rest == ["teaser.anulekha"] and method == "GET":
                         t = store.teaser(pid, fid)
                         if not t: return self.send_json({"error": "pen paths not computed yet"}, 404)
@@ -1338,13 +1360,19 @@ def make_handler(store):
                         name, ops = req.get("glyph"), req.get("graph") or []
                         if ops: check_fix({"graph": ops})
                         base = store.base_entry(pid, fid, name)
-                        res = edited(base, {"graph": ops}, store.profile(pid))
-                        chosen, strokes, flags = finalize(res, None, profile=store.profile(pid))
+                        pr, hd = store.font_profile(pid, fid)
+                        res = edited(base, {"graph": ops}, pr)
+                        chosen, strokes, flags = finalize(res, None, profile=pr)
                         e = dict(res, chosen=chosen, strokes=strokes, flags=flags)
+                        marks = req["headline"] if "headline" in req else store.doc(pid, fid)["headline"].get(name)
+                        if marks: check_marks(marks)
+                        if hd or marks:
+                            from .headline import apply as head_apply
+                            head_apply(e, pr.head, marks, pr, None, bool(hd) and name in hd.get("glyphs", ()))
                         return self.send_json(dict(entry=compact_entry(name, e, cut=False), problems=res.get("graphProblems", [])))
                     if rest == ["preview"] and method == "POST":
                         req = json.loads(self.body() or b"{}")
-                        pr = store.to_profile(req.get("profile"))
+                        pr = store.font_profile(pid, fid, store.to_profile(req.get("profile")))[0]
                         name = req.get("glyph")
                         from .geometry import IDENT
                         from .paths import analyse
@@ -1354,6 +1382,9 @@ def make_handler(store):
                             res = edited(store.base_entry(pid, fid, name), {"graph": req["graph"]}, pr)
                         else:
                             res = analyse(store.glyphset(pid, fid), name, [(name, IDENT)], None, profile=pr)
+                            if res and pr.head:        # (its lines cut at the headline, as the font's are)
+                                from .headline import cut as head_cut
+                                res = head_cut(res, pr.head)
                         if not res:
                             raise ValueError(f"{name}: no centreline")
                         k = [[c["cost"], c["path"], c["length"], c["turning_deg"], c["direction"]] for c in res["candidates"]]

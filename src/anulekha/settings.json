@@ -54,6 +54,8 @@
                  "why": "the loop's width (stroke widths); skipped where a leg is too short, so the letter never strays" },
   "loopSide":  { "hard": [-1, 1], "span": [-1, 1], "step": 2, "words": { "1": "crossed", "-1": "open" },
                  "why": "which side the Retrace loop comes back on: crossing (1) as in a cursive l, or open (-1), a hairpin opening into what follows; only where Retrace loop is on" },
+  "headline":  { "hard": [0, 3], "span": [0, 3], "step": 1, "words": { "0": "with each letter", "1": "after each letter", "2": "after each word", "3": "before the word" },
+                 "why": "a font with a headline (Devanagari, Bengali, Gurmukhi…): when it is written. Order only: every letter keeps its shape, both kinds of hand" },
   "curve":     { "hard": [0, 3], "span": [0.5, 2], "step": 0.05, "log": true, "unit": "×",
                  "why": "1 keeps the font's bends; 0.5: 1.59 widths, 2: 2.0; 0 straightens them (4.2 widths: hardly a letter), kept allowed as the old slider's end" },
   "penWidth":  { "hard": [0.2, 4], "span": [0.4, 2.5], "step": 0.05, "log": true, "unit": "×",

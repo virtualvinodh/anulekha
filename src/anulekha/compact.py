@@ -17,7 +17,10 @@ a miniature follows, the fix it was given, why its path was not carried; a compo
 the parts as a list), ge (how many
 hand edits of the centreline the entry has), gx (those edits' problems), cn (the nodes that are
 corners, or junctions marked sharp: the line turns sharply there, a movement of the hand ends), tg / tx (the letter
-written as taught, or a model none of its ways came close to: taught.py).
+written as taught, or a model none of its ways came close to: taught.py), hd (a font with a headline: the path in three
+parts, [body, head, above]: the letter without its headline, the headline left to right, what lies above it; writer.js
+writes them apart in a hand that says so; headline.py) and ha (the lines found as headline by themselves, when some were
+marked on or off by hand: hd's head is the lines as marked).
 """
 from .graph import split, rewrite
 
@@ -60,6 +63,10 @@ def entry(name, g, cut=True):
         if g.get("derivedFrom"): out["dv"] = g["derivedFrom"]   # derived: the glyph it is written as, then more
     cn = [nid for nid, nd in g["nodes"].items() if nd.get("kind") == "corner" or nd.get("sharp")]
     if cn: out["cn"] = cn
+    h = g.get("headline")
+    if h:
+        out["hd"] = [h["body"], h["head"], h["above"]]
+        if h.get("marked"): out["ha"] = h["auto"]
     sn = [nid for nid, nd in g["nodes"].items() if nd.get("stop")]         # nodes made by hand where the pen may turn (graph._node)
     if sn: out["sn"] = sn
     return out

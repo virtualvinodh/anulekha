@@ -6,10 +6,13 @@ features). Digits and punctuation: "Common"; a glyph no character reaches: "Inte
 
     glyph_info(font_path) -> {"scripts": {glyph: [script, ...]}, "names": {glyph: [Unicode name, ...]},
                               "groups": [[script, count], ...]}   (largest first, Common and Internal last)
+    cached_info(font_path, out_dir) -> the same, kept in out_dir/glyphinfo.json while the font file is the same
 """
 import collections
 import io
+import json
 import logging
+import os
 import unicodedata
 
 from fontTools import subset
@@ -69,3 +72,20 @@ def glyph_info(font_path):
         try: names.setdefault(g, []).append(unicodedata.name(chr(cp)))
         except ValueError: pass
     return dict(scripts=scripts, names=names, groups=[[k, size[k]] for k in sorted(size, key=key)])
+
+
+def cached_info(font_path, out_dir):
+    """glyph_info, kept in out_dir/glyphinfo.json (with "key": the font file's mtime and size) while the font is the
+    same (a compiled font for a UFO: compile it first)."""
+    gi, key = os.path.join(out_dir, "glyphinfo.json"), [1, os.path.getmtime(font_path), os.path.getsize(font_path)]
+    if os.path.exists(gi):
+        try:
+            with open(gi, encoding="utf-8") as fh: old = json.load(fh)
+            if old.get("key") == key: return old
+        except ValueError:
+            pass
+    info = dict(glyph_info(font_path), key=key)
+    os.makedirs(out_dir, exist_ok=True)
+    with open(gi + ".tmp", "w", encoding="utf-8") as fh: json.dump(info, fh, ensure_ascii=False, separators=(",", ":"))
+    os.replace(gi + ".tmp", gi)
+    return info

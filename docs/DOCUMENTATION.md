@@ -140,7 +140,7 @@ both yours: the **level**, where strokes are cut (pen strokes: only where the pe
 back on itself; corners: also at sharp turns, the default; up / down: also where it turns from going up to down, the
 thesis's primitives), and **Alike**, how alike pieces must be to share a group (left: near-identical; right: broad
 kinds; it regroups at once). **keep size** keeps pieces of very different lengths apart. Each group shows its pieces
-laid on each other (the dot where the pen starts, the head where it ends), how many, and its letters with the piece
+laid on each other (the dot where the pen starts, a chevron halfway the way it goes), how many, and its letters with the piece
 marked (a click opens the letter). Name a group in its title (the name stays with it as Alike changes); **Split** parts
 it where its pieces are least alike (**Join back** undoes); **Merge…** then **Merge here** puts two together
 (**Unmerge**); **Select letters** selects its letters in the grid, so their hand settings can be set together in the
@@ -148,6 +148,25 @@ letter panel. **Direction** lists the pieces that run the other way from most pi
 other way, three times as many as run their way): worth a look, not always wrong; the grid's chip **Stroke direction
 differs** lists those letters (at the saved level), and the letter's chips say "stroke 2 runs the other way".
 **Letters** reads each letter as its groups in order (| where the pen lifts): A = #113 + #52 + #31, or by your names.
+**Join** builds longer strokes from the pieces, bottom up: the two groups that most often come one after the other
+in a pen stroke (counted in letters) are joined into one stroke, then the next pair (a joined stroke can be joined
+again), while a pair comes in at least as many letters as the slider says (off, 200, 100 … 3 letters). Cut fine (up /
+down), then join: the small pieces become the longer, fluent strokes the script repeats (Ikshu at 20+ letters: 60 joined
+strokes, such as S3 = #9 + #1 + #3 + #6, a loop and an arch in 154 letters). By default only pieces meeting at a smooth
+turn are joined; **across corners** joins across sharp corners and turn-backs too. Groups then shows the joined
+strokes first (S1, S2…, each with what it is made of, how often, its letters), then the pieces left as they were, and
+the joins in the order made; Letters reads each letter by them. Names, merges and splits are made on the pieces (Join
+off); the joins follow from them and from Alike.
+
+**The headline** (fonts of Devanagari, Bengali, Gurmukhi and other scripts written from a headline): Compute finds the
+font's headline height and, in each letter of such a script, the lines lying along it; each letter's path is then kept in
+three parts, its **body** (the letter without its headline: your own path with the headline lines taken out, else the rest
+of the letter planned on its own), its **head** (left to right) and what lies **above** it (e and ai signs, anusvara,
+reph). In the workspace the headline's lines are shaded; the **Headline** tool (▔, key L) makes a line headline, or not,
+with a click. Where the headline ends partway along a line, put a **Node** there first. The marks are kept apart from the
+letter's path (the fixes file's `headline`), so marking never unlinks a letter or replaces its path. The chip **Headline to
+check** lists the letters whose headline was found short (under 60 % of their width) or not at all, until Looks right;
+**Headline marked ▔** the ones marked by hand. When the headline is written is the hand's choice, below.
 **Print chart…** opens the groups as a chart to print. Saved with the fixes (`strokes`: the level, Alike, keep size, and
 per level the names, merges and splits, each kept by a piece of the group, "glyph:stroke:piece").
 
@@ -211,6 +230,7 @@ Esc, ↑ / ↓ a step, Shift ten), past the slider's range up to what is accepte
 | | Pauses · Air time | between letters, syllables, words and lines · the pen lifted, moving to the next stroke |
 | | Extra time for long strokes | how much more time a long stroke gets (0: all the same time; 1: the same speed) |
 | | Slow down at turns over · Hesitation | Traced only: where the pen slows and starts a new movement (the drawing shows the turn) · each movement broken into pieces |
+| | Headline | fonts with a headline only: written with each letter (as its path goes), after each letter (body, headline, then what lies above), after each word (the letters, then the word's headline in one stroke across them, then what lies above), or before each word (the headline first, the letters hung from it). Traced and Freehand |
 | **Flow** | Flow at curves / corners / reversals / junctions / inflections | how early the next movement starts at each kind of join: high, the pen carries through and joins round; low, it slows, nearly stopping at corners (reversals, junctions and inflections follow curves or corners until set apart) |
 | | Easing (σ) · Lag (μ) | how each movement ends (snappy ↔ gentle) · how long it lingers past its planned time; each can be set apart for the downward movements (the link) |
 | | When strokes slow | run into the next (as in the model: slower strokes overlap more, joins round) or push later (they only slow the writing) |

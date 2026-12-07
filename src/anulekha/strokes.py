@@ -89,20 +89,25 @@ def _turn_cuts(P, w, deg):
     return out
 
 
-def cuts(P, updown, w, level):
-    """Where a pen stroke is cut at a level (arc lengths, sorted; pieces shorter than SHORT·w joined)."""
+def cuts(P, updown, w, level, kinds=False):
+    """Where a pen stroke is cut at a level (arc lengths, sorted; pieces shorter than SHORT·w joined). kinds: also why
+    each cut is there, as [(s, kind)]: 1 a turn-back, 2 a corner, 3 up / down only (a smooth turn); found twice: the
+    sharper."""
     L = float(np.hypot(*np.diff(P, axis=0).T).sum()) if len(P) > 1 else 0.0
     cs = []
-    if level >= 1: cs += _turn_cuts(P, w, BACK)
-    if level >= 2: cs += _turn_cuts(P, w, CORNER)
-    if level >= 3: cs += updown
-    cs = sorted(c for c in cs if 0 < c < L)
+    if level >= 1: cs += [(c, 1) for c in _turn_cuts(P, w, BACK)]
+    if level >= 2: cs += [(c, 2) for c in _turn_cuts(P, w, CORNER)]
+    if level >= 3: cs += [(c, 3) for c in updown]
+    cs = sorted((c, k) for c, k in cs if 0 < c < L)
     out = []
-    for c in cs:                                   # (the same place found twice; pieces too short)
-        if (out and c - out[-1] < SHORT * w) or c < SHORT * w: continue
-        out.append(c)
-    if out and L - out[-1] < SHORT * w: out.pop()
-    return out
+    for c, k in cs:                                # (the same place found twice; pieces too short)
+        if c < SHORT * w: continue
+        if out and c - out[-1][0] < SHORT * w:
+            out[-1][1] = min(out[-1][1], k)
+            continue
+        out.append([c, k])
+    if out and L - out[-1][0] < SHORT * w: out.pop()
+    return [tuple(x) for x in out] if kinds else [c for c, _ in out]
 
 
 def _piece(P, a, b):
@@ -132,20 +137,22 @@ def pieces(glyphs, level):
         for si, (P, ud) in enumerate(_strokes_of(e)):
             L = float(np.hypot(*np.diff(P, axis=0).T).sum()) if len(P) > 1 else 0.0
             if L < SHORT * w:                         # a dot (or a speck)
-                out.append(dict(g=name, s=si, k=0, pts=[[int(round(P[0][0])), int(round(P[0][1]))]], len=0, w=w, v=None))
+                out.append(dict(g=name, s=si, k=0, pts=[[int(round(P[0][0])), int(round(P[0][1]))]], len=0, w=w, v=None, why=0))
                 continue
-            cs = [0.0] + cuts(P, ud, w, level) + [L]
+            ck = cuts(P, ud, w, level, kinds=True)
+            cs, why = [0.0] + [c for c, _ in ck] + [L], [0] + [k for _, k in ck]
             for k, (a, b) in enumerate(zip(cs, cs[1:])):
                 Q = _piece(P, a, b)
                 R, _ = _resample(Q, w / 2)
                 out.append(dict(g=name, s=si, k=k, pts=[[int(round(x)), int(round(y))] for x, y in R], len=round(b - a), w=w,
-                                v=shape(Q)))
+                                v=shape(Q), why=why[k]))
     return out
 
 
 def inventory(glyphs, level, progress=None):
     """The inventory at a level: {level, pieces: [[glyph, stroke, piece, rep, [x, y, ...] (every half stroke width),
-    length / stroke width]], reps: [the piece standing for each micro-group], weight: [pieces in each], tree: [[a, b,
+    length / stroke width, why it starts there: 0 a pen stroke's start, 1 a turn-back, 2 a corner, 3 up / down]],
+    reps: [the piece standing for each micro-group], weight: [pieces in each], tree: [[a, b,
     distance]] (scipy's linkage over the micro-groups: a and b index micro-groups < n, merges n + i), odd: {piece index:
     [pieces like it running the other way, running its way]}, dots: [piece indices], micro}."""
     ps = pieces(glyphs, level)
@@ -184,7 +191,7 @@ def inventory(glyphs, level, progress=None):
     flat = lambda p: [c for xy in p["pts"] for c in xy]
     rep_index = {shapes[i]: int(rep_of[i]) for i in range(len(shapes))}
     return dict(level=level, levels=list(LEVELS), micro=round(micro, 3),
-                pieces=[[p["g"], p["s"], p["k"], rep_index.get(i, -1), flat(p), round(p["len"] / p["w"], 1)] for i, p in enumerate(ps)],
+                pieces=[[p["g"], p["s"], p["k"], rep_index.get(i, -1), flat(p), round(p["len"] / p["w"], 1), p["why"]] for i, p in enumerate(ps)],
                 reps=[shapes[i] for i in reps], weight=[int(x) for x in weight],
                 tree=[[int(a), int(b), round(float(d), 4)] for a, b, d, _ in Z],
                 odd={str(k): v for k, v in odd.items()}, dots=dots)
