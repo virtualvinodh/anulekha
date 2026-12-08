@@ -90,7 +90,11 @@
          the reader picked one before, remembered), outline (auto: Font form in font form, Hand in a
          variant; or font | hand | off), speed (½ … 8). Script: .hand, .outline (for the kind of hand
          in use), .speed. (The old free attribute is no longer needed.)
-         Keys: W writes / stops, E toggles the pen, on the controls that are visible (not while
+         hide: the parts not shown, by name: hand, outline, surface (on ▾ and the background box),
+         ink (with ▾, the pen colour box, the tool checkbox), colors (both boxes), tool, speed, pen; or
+         settings: all but Write (hide="settings": a Write button alone). What the page set still
+         applies; the reader just can't change it.
+         Keys: W writes / stops, E toggles the pen (not when the pen is hidden), on the controls that are visible (not while
          typing); Esc turns the pen off. Theme: --anulekha-controls-bg, --anulekha-controls-fg,
          --anulekha-controls-font, --anulekha-radius. Placement and margins are the page's.
 
@@ -225,7 +229,7 @@ anulekha-teach[compact] .anulekha-teach-result { font-size: 0.75rem; }
 .anulekha-group { position: relative; }
 .anulekha-group .anulekha-busy { position: absolute; left: 0; right: 0; bottom: 0; height: 3px; background: color-mix(in srgb, ${FG} 22%, transparent); pointer-events: none; }
 .anulekha-group .anulekha-busy > span { display: block; height: 100%; width: 0; background: ${FG}; transition: width 0.15s linear; }
-.anulekha-group [hidden] { display: none !important; }
+.anulekha-group [hidden], .anulekha-group [data-off] { display: none !important; }
 .anulekha-group :is(.anulekha-swatch, .anulekha-toolshow) { display: inline-flex; align-items: center; gap: 6px; padding: 0 10px; cursor: pointer;
   border-left: 1px solid color-mix(in srgb, ${FG} 28%, transparent); font-weight: 500; }
 .anulekha-group :is(.anulekha-swatch, .anulekha-toolshow):hover { background: color-mix(in srgb, ${FG} 16%, transparent); }
@@ -460,14 +464,14 @@ body.anulekha-pen-mode anulekha-text[pen] :is(input[type="text"], textarea) { cu
     get fontEl() { return fontFor(this); }
     // autoplay: written once the font is ready and the text in view; loop: again after a pause
     connectedCallback() {
-      if (['surface', 'tint', 'ink', 'ink-color'].some(a => this.hasAttribute(a)) && !this._sfInit) { this._sfInit = true; this.applySurface(); }
+      if (['surface', 'tint', 'ink', 'ink-color'].some(a => this.hasAttribute(a)) && !this._sfInit) { this._sfInit = true; this._sfP = this.applySurface(); }
       if (!this.hasAttribute('autoplay') || this._autoInit) return;
       this._autoInit = true;
       if (global.matchMedia && global.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
       const go = async () => {
         const f = this.fontEl;
         if (!f || !this.isConnected) return;
-        try { await (f.writer ? Promise.resolve(f.writer) : f.ready()); } catch (e) { return; }
+        try { await (f.writer ? Promise.resolve(f.writer) : f.ready()); await this._sfP; } catch (e) { return; }   // (the surface first: putting it on stops a writing)
         if (!state.playing) write(this);
       };
       this.addEventListener('anulekha-end', e => {
@@ -694,8 +698,12 @@ body.anulekha-pen-mode anulekha-text[pen] :is(input[type="text"], textarea) { cu
     const c = [...allControls()].find(x => x.getClientRects().length && !x.hidden);
     if (!c) return;
     e.preventDefault();
-    if (key === 'w') write(c.textEl); else setPen(!state.pen);
+    if (key === 'w') write(c.textEl); else if (!c.hides('pen')) setPen(!state.pen);
   });
+  // the parts of the controls a page can hide (hide="surface ink …"; settings: all but Write)
+  const HIDE_PARTS = { hand: ['.anulekha-hand'], outline: ['.anulekha-guide'], surface: ['.anulekha-surface', '.anulekha-bgcolor'],
+                       ink: ['.anulekha-ink', '.anulekha-inkcolor', '.anulekha-toolshow'], colors: ['.anulekha-bgcolor', '.anulekha-inkcolor'],
+                       tool: ['.anulekha-toolshow'], speed: ['.anulekha-speed'], pen: ['.anulekha-pen'] };
 
   // the outlines (the writer's guide): [value, on the button, in the menu]
   const GUIDES = [['font', 'Font', 'Font: the font\'s own letters, faint'], ['hand', 'Hand', 'Hand: the hand\'s own letters, faint'], ['off', 'None', 'None']];
@@ -848,6 +856,7 @@ body.anulekha-pen-mode anulekha-text[pen] :is(input[type="text"], textarea) { cu
       const t0 = this.textEl, gd = this.getAttribute('outline') || this.getAttribute('guide');
       if (t0 && gd && !t0.hasAttribute('outline') && !t0.hasAttribute('guide') && gd !== 'auto') t0.setAttribute('outline', gd);
       if (this.hasAttribute('speed')) this.speed = this.getAttribute('speed');
+      this.applyHide();
       // the font's hands, once known (a change of hand redraws the texts: anulekha-font); the
       // reader's last pick, else the page's hand attribute
       const f = this.fontEl;
@@ -884,6 +893,20 @@ body.anulekha-pen-mode anulekha-text[pen] :is(input[type="text"], textarea) { cu
       return id ? document.getElementById(id) : this.closest('anulekha-text');
     }
     get label() { return this.getAttribute('label') || 'Write'; }
+    // hide: the parts not shown (hand outline surface ink colors tool speed pen, or settings: all of them, Write stays); what
+    // the page set still applies, the reader just can't change it
+    static get observedAttributes() { return ['hide']; }
+    attributeChangedCallback(name) { if (name === 'hide' && this._built) this.applyHide(); }
+    hides(part) {
+      const h = (this.getAttribute('hide') || '').toLowerCase().split(/[\s,]+/);
+      return h.includes('settings') || h.includes('all') || h.includes(part);
+    }
+    applyHide() {
+      const off = new Set();
+      for (const [part, sels] of Object.entries(HIDE_PARTS)) if (this.hides(part)) sels.forEach(x => off.add(x));
+      for (const sels of Object.values(HIDE_PARTS)) sels.forEach(x => { const el = this.querySelector(x); if (el) el.toggleAttribute('data-off', off.has(x)); });
+      if (this.hides('pen') && state.pen) setPen(false);
+    }
     refresh(pct) {
       const play = this.querySelector('.anulekha-play');
       if (!play) return;

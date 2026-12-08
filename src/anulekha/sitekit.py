@@ -3,8 +3,9 @@ A site kit: everything a web page needs to write a font's text with its pen path
 works as it is (the editor's "Put on a site"). A designer uploads the folder, or copies the snippet
 into a page of their own.
 
-    build(package_bytes, manifest, hand=None, outline="auto", speed=1, sample=None, title=None) -> zip bytes
-    snippet(name, hand=None, outline="auto", speed=1)                                           -> the HTML to paste
+    build(package_bytes, manifest, hand=None, outline="auto", speed=1, sample=None, title=None, look=None) -> zip bytes
+    snippet(name, hand=None, outline="auto", speed=1, look=None)                                -> the HTML to paste
+    check_look(query)                                                                            -> look (surface, ink, controls…)
     sample_text(letters, texts, name)                                                           -> a line to show
 
 The kit (folder NAME-site/): index.html (a page: a heading, the controls, a line of text, every letter),
@@ -69,21 +70,79 @@ def sample_text(letters, texts=(), name=""):
 
 
 def _attrs(**kw):
-    return "".join(f' {k}="{html.escape(str(v))}"' for k, v in kw.items() if v not in (None, "", False))
+    return "".join(f' {k}' if v is True else f' {k}="{html.escape(str(v))}"' for k, v in kw.items() if v is not False and v not in (None, ""))
 
 
-def snippet(name, family, hand=None, outline="auto", speed=1, text="…"):
+# how the page looks and behaves (the Put on a site dialog): what it is written on and with, which controls show, whether it
+# writes by itself. None: as before (all the controls, the page's own text, written when Write is pressed)
+SURFACE_NAMES = ("paper", "ruled", "palm", "papyrus", "vellum", "stone")
+HIDE_NAMES = ("hand", "outline", "surface", "ink", "colors", "tool", "speed", "pen", "settings")
+CONTROLS = ("all", "write", "none")
+
+
+def check_look(q):
+    """A look from a query or JSON (strings): {surface, tint, ink, ink-color, tool, controls, hide, autoplay, loop}, checked
+    (ValueError), empty values left out."""
+    word = re.compile(r"^#?[A-Za-z0-9-]{1,32}$")
+    out = {}
+    for k in ("surface", "tint", "ink", "ink-color"):
+        v = (q.get(k) or "").strip()
+        if not v: continue
+        if not word.match(v): raise ValueError(f"{k}: a name or a #rrggbb colour")
+        if k == "surface" and v not in SURFACE_NAMES: raise ValueError(f"surface: one of {', '.join(SURFACE_NAMES)}")
+        out[k] = v
+    if out.get("surface") == "paper": del out["surface"]
+    if (q.get("tool") or "") not in ("", "auto", "dot"): raise ValueError("tool: auto or dot")
+    if q.get("tool") == "dot": out["tool"] = "dot"
+    c = q.get("controls") or "all"
+    if c not in CONTROLS: raise ValueError("controls: all, write or none")
+    hide = [x for x in re.split(r"[\s,]+", q.get("hide") or "") if x]
+    if any(x not in HIDE_NAMES for x in hide): raise ValueError(f"hide: from {', '.join(HIDE_NAMES)}")
+    if c == "write": hide = ["settings"]
+    if c != "all": out["controls"] = c
+    if hide and c != "none": out["hide"] = " ".join(hide)
+    on = lambda v: str(v).lower() in ("1", "true", "on", "yes")
+    if on(q.get("autoplay") or "") or c == "none": out["autoplay"] = True   # (no controls: nothing else would write it)
+    lp = q.get("loop")
+    if lp not in (None, "", "0", 0, False):
+        try: lp = int(float(lp)); assert 0 < lp <= 60000
+        except (ValueError, AssertionError, TypeError): raise ValueError("loop: a pause of 1 to 60000 ms")
+        out["loop"] = lp
+        out["autoplay"] = True
+    return out
+
+
+def _text_attrs(look, speed, outline="auto"):
+    """The look's attributes on <anulekha-text> (speed and outline too when there are no controls to carry them)."""
+    L = look or {}
+    none = L.get("controls") == "none"
+    return _attrs(outline=outline if none and outline != "auto" else None, surface=L.get("surface"), tint=L.get("tint"), ink=L.get("ink"), **{"ink-color": L.get("ink-color")}, tool=L.get("tool"),
+                  autoplay=True if L.get("autoplay") else None, loop=L.get("loop"),
+                  speed=speed if none and float(speed) != 1 else None)
+
+
+def _controls(hand, outline, speed, look, indent=""):
+    if (look or {}).get("controls") == "none": return ""
+    return (f'{indent}<anulekha-controls for="anulekha-text"{_attrs(hand=hand, outline=None if outline == "auto" else outline, speed=None if float(speed) == 1 else speed, hide=(look or {}).get("hide"))}>'
+            f'</anulekha-controls>')
+
+
+def snippet(name, family, hand=None, outline="auto", speed=1, text="…", look=None):
+    L = look or {}
+    none = L.get("controls") == "none"
+    font_hand = _attrs(hand=hand) if none else ""     # (no controls to carry the hand: the font says it)
     return (f'<!-- in <head> or anywhere before the text: the font, its pen paths and hands -->\n'
             f'<anulekha-font name="{html.escape(name)}" package="{html.escape(name)}.anulekha" register="{html.escape(family)}" '
-            f'family="{html.escape(family)}" harfbuzz="harfbuzz/index.mjs"></anulekha-font>\n\n'
-            f'<!-- the Write button, speed, hand, outline and pen -->\n'
-            f'<anulekha-controls for="anulekha-text"{_attrs(hand=hand, outline=None if outline == "auto" else outline, speed=None if float(speed) == 1 else speed)}></anulekha-controls>\n\n'
-            f'<!-- the text to write: anything inside, in the font -->\n'
-            f'<anulekha-text id="anulekha-text" pen style="font-family: \'{html.escape(family)}\'">\n'
+            f'family="{html.escape(family)}" harfbuzz="harfbuzz/index.mjs"{font_hand}></anulekha-font>\n\n'
+            + ('' if none else
+               f'<!-- {"the Write button" if L.get("hide") == "settings" else "the Write button, speed, hand, outline, surface, ink and pen"} -->\n'
+               f'{_controls(hand, outline, speed, L)}\n\n')
+            + f'<!-- the text to write: anything inside, in the font -->\n'
+            f'<anulekha-text id="anulekha-text" pen{_text_attrs(L, speed, outline)} style="font-family: \'{html.escape(family)}\'">\n'
             f'  <p>{html.escape(text)}</p>\n'
             f'</anulekha-text>\n\n'
-            f'<!-- no buttons wanted? leave out <anulekha-controls> and add autoplay (and loop) to <anulekha-text> -->\n\n'
-            f'<!-- the library, once, at the end of <body> -->\n'
+            + ('' if none or L.get("autoplay") else '<!-- no buttons wanted? leave out <anulekha-controls> and add autoplay (and loop) to <anulekha-text> -->\n\n')
+            + f'<!-- the library, once, at the end of <body> -->\n'
             f'<script src="anulekha/writer.js"></script>\n'
             f'<script src="anulekha/elements.js"></script>')
 
@@ -118,12 +177,12 @@ PAGE = """<!doctype html>
 {font}
   <h1>{title}</h1>
 {controls}
-  <anulekha-text id="anulekha-text" pen write=".line" pen-exclude="h2, .letters, .note" style="font-family: '{family}'">
+  <anulekha-text id="anulekha-text" pen write=".line" pen-exclude="h2, .letters, .note"{text_attrs} style="font-family: '{family}'">
     <p class="line">{text}</p>
   </anulekha-text>
   <p class="note">Every letter of the font: click one to see it written large, each stroke numbered. <a href="learn.html">All the letters on one page, to learn and print</a>.</p>
 {letters}
-  <footer>Written with Anulekha: press Write, click a letter to see how it is written, or turn on the pen (✎) and click a word.</footer>
+  <footer>{footer}</footer>
 </main>
 <script src="anulekha/writer.js"></script>
 <script src="anulekha/elements.js"></script>
@@ -211,7 +270,11 @@ On a page of your own
   Other settings on <anulekha-controls>: speed="2" (½ to 8), outline="font" | "hand" | "off",
   surface="ruled" | "palm" | "papyrus" | "vellum" | "stone" (what it is written on; the reader can change it).
   On <anulekha-text>: tint (the surface's colour: cream, aged, purple…), ink (on paper: pencil, ballpoint,
-  fountain, felt, dip) and ink-color (black, blue, red, gold…, or any CSS colour).
+  fountain, felt, dip) and ink-color (black, blue, red, gold…, or any CSS colour); tool="dot" shows a dot
+  writing in place of the pencil, pen, quill or chisel.
+  Fewer controls: hide="settings" on <anulekha-controls> keeps only the Write button; or name the parts to
+  hide: hand, outline, surface, ink, colors, tool, speed, pen (hide="surface ink colors"). What the page sets
+  still applies; readers just can't change it.
   One letter, large, with numbered strokes:  <anulekha-teach size="12rem">LETTER</anulekha-teach>
   (lines="off": no ruled lines; autoplay: writes it at once). Several:  <anulekha-sheet letters="A B C">
 
@@ -251,7 +314,7 @@ def groups(letters):
     return sorted(by.items(), key=lambda kv: (kv[0] in ("Common", "Combining marks", "Other (private use)"), -len(kv[1])))
 
 
-def build(package_bytes, manifest, hand=None, outline="auto", speed=1, texts=(), title=None):
+def build(package_bytes, manifest, hand=None, outline="auto", speed=1, texts=(), title=None, look=None):
     """The kit as zip bytes. hand: the name the page opens in (a saved hand of the package, or None:
     its Default)."""
     if not (HARFBUZZ / "index.mjs").is_file():
@@ -260,19 +323,23 @@ def build(package_bytes, manifest, hand=None, outline="auto", speed=1, texts=(),
     letters = manifest.get("letters", "")
     text = sample_text(letters, texts, name)
     _, own = main_script(letters, name)
+    L = look or {}
     font = (f'  <anulekha-font name="{html.escape(name)}" package="{html.escape(name)}.anulekha" register="{html.escape(family)}" '
-            f'family="{html.escape(family)}" harfbuzz="harfbuzz/index.mjs"></anulekha-font>')
-    controls = f'  <anulekha-controls for="anulekha-text"{_attrs(hand=hand, outline=None if outline == "auto" else outline, speed=None if float(speed) == 1 else speed)}></anulekha-controls>'
+            f'family="{html.escape(family)}" harfbuzz="harfbuzz/index.mjs"{_attrs(hand=hand) if L.get("controls") == "none" else ""}></anulekha-font>')
+    controls = _controls(hand, outline, speed, L, "  ")
+    pen = not (L.get("controls") == "none" or L.get("hide") and any(x in L["hide"].split() for x in ("pen", "settings", "all")))
+    footer = ("Written with Anulekha: " + ("press Write, " if L.get("controls") != "none" else "")
+              + "click a letter to see how it is written" + (", or turn on the pen (✎) and click a word." if pen else "."))
     def cell(c):
         nm = unicodedata.name(c, "") or f"U+{ord(c):04X}"
         return f'<button type="button" data-ch="{html.escape(c)}" title="{html.escape(nm)}" aria-label="{html.escape(nm.lower())}">{html.escape(c)}</button>'
     every = "\n".join(f'  <h2>{html.escape(k)} · {len(chs)}</h2>\n  <div class="letters">{"".join(cell(c) for c in chs)}</div>' for k, chs in groups(letters))
     page = PAGE.format(title=html.escape(title or family), font=font, controls=controls, family=html.escape(family),
-                       text=html.escape(text), letters=every)
+                       text=html.escape(text), letters=every, text_attrs=_text_attrs(L, speed, outline), footer=html.escape(footer))
     to_learn = [c for c in own if unicodedata.category(c).startswith("L")] or list(own)
     learn = LEARN.format(title=html.escape(title or family), font=font, family=html.escape(family), letters=html.escape(" ".join(to_learn)))
     hands = manifest.get("hands") or []
-    readme = README.format(name=name, pkg=f"{name}.anulekha".ljust(19), family=family, rule="=" * (len(name) + 31), snippet="\n".join("    " + l for l in snippet(name, family, hand, outline, speed, text).split("\n")),
+    readme = README.format(name=name, pkg=f"{name}.anulekha".ljust(19), family=family, rule="=" * (len(name) + 31), snippet="\n".join("    " + l for l in snippet(name, family, hand, outline, speed, text, L).split("\n")),
                            hand=f'the hand "{hand}"' if hand else "the library's Default (traced)",
                            hands=f" Readers can pick from: {', '.join(hands)}, and the library's Default and Default freehand." if hands else "")
     buf = io.BytesIO()

@@ -59,7 +59,11 @@ people who don't program: put the folder on any web host (GitHub Pages, Netlify)
 own, write without buttons (`autoplay`, `loop`, `speed`, below), the licences. Pick the hand it opens in (a hand variant
 too; the hand last taken up in the editor at first), its outline and speed, and **the hands readers can pick**: every
 saved hand is ticked at first, untick test hands (remembered per project in the browser; the one it opens in always goes
-in). The dialog also shows the snippet. A page opened by double-clicking can't load its package: it says so on the page;
+in). **Looks**: what it is written on, its colour, the ink, the ink's colour (the library's names, or a colour of your
+own) and whether the tool is shown writing. **On the page**: the controls (all the settings; only the Write button, as
+`hide="settings"`; or none, so it writes by itself), Writes by itself (`autoplay`: once the font is loaded and the text is
+on screen) and Again (`loop`: after 2, 5 or 10 s). Your picks are remembered per project in the browser; Try it ↗ opens
+with the same look. The dialog also shows the snippet. A page opened by double-clicking can't load its package: it says so on the page;
 open it from a web server.
 
 **Miniatures** (a tab beside Glyphs): glyphs whose centreline is another's, smaller (a subjoined
@@ -547,7 +551,9 @@ In a page:
 
 Write writes the text where it stands (click a word to jump there); with the ✎ pen, a click on a
 syllable opens a card with it large, written at once at half speed with its plan (as `<anulekha-teach>` below; Esc or a click
-outside closes it). Beside the on and with menus, two colour boxes take any colour: the background (the surface's tint)
+outside closes it). `hide` on the controls leaves parts out: `hide="settings"` shows only Write; or name them, from hand,
+outline, surface, ink, colors, tool, speed, pen (`hide="surface ink colors"`); what the page set on the text still applies.
+Beside the on and with menus, two colour boxes take any colour: the background (the surface's tint)
 and the pen (the ink's colour; on the page's own ink the text's colour); the **tool** checkbox shows the ink's tool writing
 (ticked by default) or a dot. Keys W and E; theme with `--anulekha-controls-bg` / `-fg` (the card: `--anulekha-card-bg` / `-fg`).
 `write=".line"` on `<anulekha-text>`: Write writes only what the selector picks (the site kit's sample line).

@@ -1468,12 +1468,14 @@ def make_handler(store):
                         return self.send_json(dict(syllables=out))
                     if rest == ["sitekit"] and method in ("GET", "POST"):
                         # a site kit (sitekit.py): the package, a page, the library and HarfBuzz in one zip;
-                        # GET ?hand=&outline=&speed=&publish= : the zip; POST {hand, outline, speed, publish}: the snippet and the sample
+                        # GET ?hand=&outline=&speed=&publish= : the zip; POST {hand, outline, speed, publish}: the snippet and the sample;
+                        # both take the look too (sitekit.check_look: surface, tint, ink, ink-color, tool, controls, hide, autoplay, loop)
                         from . import sitekit
                         from .package import from_project
                         q = {k: v[0] for k, v in parse_qs(urlparse(self.path).query).items()} if method == "GET" else json.loads(self.body() or b"{}")
                         hand, outline, speed = q.get("hand") or None, q.get("outline") or "auto", q.get("speed") or 1
                         if outline not in ("auto", "font", "hand", "off"): raise ValueError("outline: auto, font, hand or off")
+                        look = sitekit.check_look({k: (v if isinstance(v, (str, int, float)) else "") for k, v in q.items()})
                         try: speed = float(speed); assert 0.5 <= speed <= 8
                         except (ValueError, AssertionError, TypeError): raise ValueError("speed: 0.5 to 8")
                         speed = int(speed) if speed == int(speed) else speed
@@ -1492,8 +1494,8 @@ def make_handler(store):
                         texts = [t["text"] for t in store.texts(pid)]
                         if method == "POST":
                             text = sitekit.sample_text(manifest.get("letters", ""), texts, manifest.get("name", ""))
-                            return self.send_json(dict(snippet=sitekit.snippet(manifest["name"], manifest.get("family") or manifest["name"], hand, outline, speed, text)))
-                        z = sitekit.build(data, manifest, hand, outline, speed, texts)
+                            return self.send_json(dict(snippet=sitekit.snippet(manifest["name"], manifest.get("family") or manifest["name"], hand, outline, speed, text, look)))
+                        z = sitekit.build(data, manifest, hand, outline, speed, texts, look=look)
                         self.send_response(200)
                         self.send_header("Content-Type", "application/zip")
                         self.send_header("Content-Disposition", f'attachment; filename="{fid}-site.zip"')

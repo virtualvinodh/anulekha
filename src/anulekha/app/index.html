@@ -396,6 +396,7 @@
   #embed h3 { margin: 0; font-size: 1rem; }
   .embed-opts { display: flex; flex-wrap: wrap; gap: 10px 18px; font-size: 0.85rem; }
   .embed-opts label { display: inline-flex; align-items: center; gap: 6px; }
+  .embed-look { margin-top: 10px; } .embed-look .lab { min-width: 6.5em; } .embed-look input[type=color] { width: 2.2em; height: 1.6em; padding: 0; border: 0; background: none; }
   body:not(.adv) .adv-only { display: none !important; }
   #kin-bar { position: fixed; left: 50%; bottom: 18px; transform: translateX(-50%); z-index: 50; max-width: min(720px, 94vw); padding: 12px 16px;
     background: var(--card); color: var(--ink); border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 10px 34px rgba(0,0,0,0.22); font-size: 0.86rem; }
@@ -632,6 +633,18 @@
     <label>Opens in <select id="embed-hand"></select></label>
     <label>Outline <select id="embed-outline"><option value="auto">As the hand (auto)</option><option value="font">The font's form</option><option value="hand">The hand's own line</option><option value="off">None</option></select></label>
     <label>Speed <select id="embed-speed"><option value="0.5">½×</option><option value="1">1×</option><option value="2" selected>2×</option><option value="3">3×</option><option value="4">4×</option></select></label>
+  </div>
+  <div class="embed-opts embed-look"><span class="lab">Looks</span>
+    <label>Written on <select id="embed-surface"></select></label>
+    <label>Its colour <select id="embed-tint"></select><input type="color" id="embed-tint-own" hidden aria-label="Its own colour"></label>
+    <label>With <select id="embed-ink"></select></label>
+    <label id="embed-color-l">Ink colour <select id="embed-color"></select><input type="color" id="embed-color-own" hidden aria-label="The ink's own colour"></label>
+    <label id="embed-tool-l" title="On text of 28 px or more: the pencil, pen, quill or chisel shown writing; else a dot"><input type="checkbox" id="embed-tool" checked> Show the tool</label>
+  </div>
+  <div class="embed-opts embed-look"><span class="lab">On the page</span>
+    <label>Controls <select id="embed-controls"><option value="all">All the settings</option><option value="write">Only the Write button</option><option value="none">None: it writes by itself</option></select></label>
+    <label id="embed-auto-l" title="Written once the font is loaded and the text is on screen"><input type="checkbox" id="embed-auto"> Writes by itself</label>
+    <label>Again <select id="embed-loop"><option value="">No, once</option><option value="2000">after 2 s</option><option value="5000">after 5 s</option><option value="10000">after 10 s</option></select></label>
   </div>
   <div class="embed-pub" id="embed-pub" hidden><span class="lab">Hands readers can pick</span> <span class="note">(besides the library's Default and Default freehand; a hand left out stays in the project)</span><div id="embed-pub-list"></div></div>
   <div class="row" style="gap:8px;margin:10px 0"><a class="btn primary" id="embed-zip">Download the site kit (.zip)</a><a class="btn" id="embed-try" target="_blank" rel="noopener">Try it ↗</a></div>
@@ -1917,8 +1930,63 @@ function openEmbed() {
   $('embed-pub-list').innerHTML = saved.map(h => `<label><input type="checkbox" value="${esc(h.name)}"${off.includes(h.name) ? '' : ' checked'}> ${esc(h.name)}</label>`).join('');
   const boxes = () => [...$('embed-pub-list').querySelectorAll('input')];
   const lockOpening = () => boxes().forEach(b => { const it = b.value === $('embed-hand').value; b.disabled = it; if (it) b.checked = true; b.parentElement.title = it ? 'The page opens in it, so it goes in' : ''; });
+  // the look (what it is written on and with, the controls, writing by itself): the library's own lists; kept per project
+  const lookKey = `anulekha.siteLook.${view.pid}`, A = window.Anulekha || {}, SF = A.SURFACES || {}, INKS = A.INKS || {};
+  let LK = {}; try { LK = JSON.parse(localStorage.getItem(lookKey) || '{}'); } catch (e) { }
+  const cap = k => k === 'page' ? 'The page’s own' : k === 'cut' ? 'Uncoloured' : k === 'brown' ? 'Brown (iron gall)' : k[0].toUpperCase() + k.slice(1);
+  const optsOf = (list, cur, own) => list.map(([v, l]) => `<option value="${esc(v)}"${v === cur ? ' selected' : ''}>${esc(l)}</option>`).join('') +
+    (own ? `<option value="#"${cur && cur[0] === '#' ? ' selected' : ''}>A colour of your own…</option>` : '');
+  const defColor = (S, ink) => {   // the ink colour the library picks by itself (the tint's own, as purple vellum's gold, else the ink's first)
+    const tints = Object.keys(S.tints || {}), t = (S.tints || {})[LK.tint || tints[0]], ti = t && typeof t === 'object' ? t.ink : null;
+    return ink ? (ti && ink.colors.includes(ti) ? ti : ink.colors[0]) : '';
+  };
+  const lookForm = () => {       // the selects for the surface picked (its colours, its inks, the ink's colours)
+    const S = SF[LK.surface || 'paper'] || SF.paper || { tints: {}, inks: [] };
+    $('embed-surface').innerHTML = optsOf(Object.entries(SF).map(([k, x]) => [k, x.label]), LK.surface || 'paper');
+    const tints = Object.keys(S.tints || {});
+    if (LK.tint && LK.tint[0] !== '#' && !tints.includes(LK.tint)) delete LK.tint;
+    $('embed-tint').innerHTML = optsOf(tints.map(k => [k, cap(k)]), LK.tint || tints[0], true);
+    $('embed-tint-own').hidden = !(LK.tint && LK.tint[0] === '#'); if (LK.tint && LK.tint[0] === '#') $('embed-tint-own').value = LK.tint;
+    if (LK.ink && !(S.inks || []).includes(LK.ink)) delete LK.ink;
+    $('embed-ink').innerHTML = (S.plain ? '<option value="">The page’s own</option>' : '') + optsOf((S.inks || []).map(k => [k, INKS[k].label]), LK.ink || (S.plain ? '' : S.inks[0]));
+    const ink = INKS[LK.ink || (S.plain ? '' : (S.inks || [])[0])];
+    const cols = ink ? ink.colors : [];
+    if (LK.color && LK.color[0] !== '#' && !cols.includes(LK.color)) delete LK.color;
+    $('embed-color').innerHTML = optsOf(cols.map(k => [k, cap(k)]), LK.color || defColor(S, ink), true);
+    $('embed-color-own').hidden = !(LK.color && LK.color[0] === '#'); if (LK.color && LK.color[0] === '#') $('embed-color-own').value = LK.color;
+    if (!ink) $('embed-color').innerHTML = `<option value="">The page’s own</option><option value="#"${LK.color ? ' selected' : ''}>A colour of your own…</option>`;
+    $('embed-tool-l').hidden = !ink || !ink.tool;
+    $('embed-tool').checked = LK.tool !== 'dot';
+    $('embed-controls').value = LK.controls || 'all';
+    $('embed-auto').checked = !!LK.autoplay || LK.controls === 'none' || !!LK.loop;
+    $('embed-auto').disabled = LK.controls === 'none' || !!LK.loop;
+    $('embed-loop').value = LK.loop || '';
+  };
+  const lookRead = () => {      // the form -> LK (a select's "A colour of your own…" takes its colour box)
+    LK.surface = $('embed-surface').value;
+    const tv = $('embed-tint').value; LK.tint = tv === '#' ? $('embed-tint-own').value : tv;
+    LK.ink = $('embed-ink').value;
+    const cv = $('embed-color').value; LK.color = cv === '#' ? $('embed-color-own').value : cv;
+    LK.tool = $('embed-tool').checked ? '' : 'dot';
+    LK.controls = $('embed-controls').value; LK.autoplay = $('embed-auto').checked; LK.loop = $('embed-loop').value;
+    try { localStorage.setItem(lookKey, JSON.stringify(LK)); } catch (e) { }
+  };
+  const lookQuery = () => {     // what differs from a plain page
+    const S = SF[LK.surface || 'paper'] || {}, tints = Object.keys(S.tints || {}), ink = INKS[LK.ink || (S.plain ? '' : (S.inks || [])[0])];
+    const q = {};
+    if (LK.surface && LK.surface !== 'paper') q.surface = LK.surface;
+    if (LK.tint && LK.tint !== tints[0]) q.tint = LK.tint;
+    if (LK.ink && !(ink && !S.plain && LK.ink === S.inks[0])) q.ink = LK.ink;
+    if (LK.color && LK.color !== defColor(S, ink)) q['ink-color'] = LK.color;
+    if (LK.tool === 'dot' && ink && ink.tool) q.tool = 'dot';
+    if (LK.controls && LK.controls !== 'all') q.controls = LK.controls;
+    if (LK.autoplay || LK.controls === 'none') q.autoplay = '1';
+    if (LK.loop) q.loop = LK.loop;
+    return q;
+  };
+  lookForm();
   const opts = () => {
-    const o = { hand: $('embed-hand').value, outline: $('embed-outline').value, speed: $('embed-speed').value };
+    const o = { hand: $('embed-hand').value, outline: $('embed-outline').value, speed: $('embed-speed').value, ...lookQuery() };
     if (saved.length) o.publish = JSON.stringify(boxes().filter(b => b.checked).map(b => b.value));
     return o;
   };
@@ -1926,7 +1994,8 @@ function openEmbed() {
     lockOpening();
     const o = opts();
     $('embed-zip').href = `${base}?${new URLSearchParams(o)}`; $('embed-zip').setAttribute('download', `${view.fid}-site.zip`);
-    $('embed-try').href = `/try?project=${enc(view.pid)}&font=${enc(view.fid)}`;
+    const tq = lookQuery(); delete tq.controls; delete tq.autoplay; delete tq.loop;     // (Try it: the look, with its own controls)
+    $('embed-try').href = `/try?${new URLSearchParams({ project: view.pid, font: view.fid, ...tq })}`;
     $('embed-msg').textContent = '';
     try { $('embed-snippet').textContent = (await api(`/${enc(view.pid)}/fonts/${enc(view.fid)}/sitekit`, { method: 'POST', body: JSON.stringify(o) })).snippet; }
     catch (e) { $('embed-snippet').textContent = ''; $('embed-msg').textContent = 'No snippet: ' + e.message; return; }
@@ -1937,6 +2006,14 @@ function openEmbed() {
     update();
   };
   ['embed-hand', 'embed-outline', 'embed-speed'].forEach(id => { $(id).onchange = update; });
+  ['embed-surface', 'embed-tint', 'embed-tint-own', 'embed-ink', 'embed-color', 'embed-color-own', 'embed-tool', 'embed-controls', 'embed-auto', 'embed-loop'].forEach(id => {
+    $(id).onchange = () => {
+      if ((id === 'embed-tint' || id === 'embed-color') && $(id).value === '#') {    // a colour of one's own: its box, opened
+        const box = $(id + '-own'); box.hidden = false; lookRead(); LK[id === 'embed-tint' ? 'tint' : 'color'] = box.value; box.click();
+      } else { lookRead(); if (id === 'embed-surface') { delete LK.tint; delete LK.ink; delete LK.color; } if (id === 'embed-ink' || id === 'embed-tint') delete LK.color; }
+      lookForm(); update();
+    };
+  });
   $('embed-copy').onclick = async () => {
     try { await navigator.clipboard.writeText($('embed-snippet').textContent); $('embed-msg').textContent = 'Copied.'; }
     catch (e) { const r = document.createRange(); r.selectNodeContents($('embed-snippet')); getSelection().removeAllRanges(); getSelection().addRange(r); $('embed-msg').textContent = 'Selected: press ⌘C.'; }

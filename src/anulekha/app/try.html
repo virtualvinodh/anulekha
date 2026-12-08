@@ -86,6 +86,9 @@
   (async () => {
     const $ = id => document.getElementById(id), enc = encodeURIComponent;
     const q = new URLSearchParams(location.search), pid = q.get('project'), fid = q.get('font');
+    // a look from the address (Put on a site's Try it ↗): surface, tint, ink, ink-color, tool, and hide for the controls
+    for (const k of ['surface', 'tint', 'ink', 'ink-color', 'tool']) if (q.get(k)) $('sample').setAttribute(k, q.get(k));
+    if (q.get('hide')) document.querySelector('anulekha-controls').setAttribute('hide', q.get('hide'));
     const status = (t, bad) => { $('status').textContent = t; $('status').className = 'note' + (bad ? ' bad' : ''); };
     const api = async p => { const r = await fetch('/api/projects' + p); const j = await r.json(); if (!r.ok) throw new Error(j.error || r.status); return j; };
 

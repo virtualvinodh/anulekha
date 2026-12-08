@@ -4,6 +4,33 @@ Changes to how Anulekha behaves: what changed, why, how, and what was measured. 
 Pages carry their own copy of the library (`writer.js`, `elements.js`), so a page gets a change only
 when it is rebuilt or its copy replaced.
 
+## 2026-12-08 · The look in Put on a site, hiding the controls, autoplay with a surface
+
+- **What**: `<anulekha-controls hide="…">` leaves parts out: hand, outline, surface (on ▾ and the background box), ink
+  (with ▾, the pen colour box, the tool checkbox), colors, tool, speed, pen, or settings (all but Write). What the page set
+  still applies. Put on a site… has two new rows: **Looks** (written on, its colour, with, ink colour, each from the
+  library's lists or a colour of your own; show the tool) and **On the page** (controls: all / only Write / none; writes
+  by itself; again after 2 / 5 / 10 s); remembered per project; the snippet and the kit's page carry them (`surface`,
+  `tint`, `ink`, `ink-color`, `tool`, `autoplay`, `loop` on the text; `hide` on the controls; with no controls the hand goes
+  on `<anulekha-font>`, speed and outline on the text, autoplay always on, and the footer no longer says "press Write");
+  Try it ↗ opens in the same look (try.html reads them from the address, and `hide`).
+- **Why**: the owner: "a setting in the plugin where I can set all the surface and implement and colors and hide the
+  settings … also have autoplay on".
+- **Fixed with it**: autoplay on a text with a surface or ink stopped at once (putting the surface on, once the font is
+  ready, stops a writing, and it came just after autoplay had started): autoplay now waits for it.
+- **How**: elements.js `HIDE_PARTS`, controls `hide` (observed), `hides(part)`, `applyHide` (`data-off`, CSS
+  `display: none !important`, so refresh's own `hidden` doesn't fight it), the E key skips a hidden pen; text `_sfP`.
+  sitekit `check_look(q)` (names checked: surface from SURFACE_NAMES, the rest a word or #rrggbb, hide from HIDE_NAMES,
+  loop 1–60000 ms), `_text_attrs`, `_controls`; `snippet(..., look)`, `build(..., look=)`; `_attrs` writes True as a bare
+  attribute. server: the sitekit route passes `check_look(q)` (GET and POST). The editor: `lookForm` / `lookRead` /
+  `lookQuery` (only what differs from what the library would pick: purple vellum's gold is not written out), `defColor`,
+  localStorage `anulekha.siteLook.PID`.
+- **Checked**: the dialog (lists follow the surface and the ink; purple → Gold; none → autoplay ticked and locked); two
+  kits downloaded and served: vellum / purple / only Write / autoplay writes once in gold with the quill, Write alone
+  showing; fountain pen / blue-black / no controls / loop 3000 writes, then again 3 s after; Try it with stone, marble,
+  gold, hide=surface ink; removing hide brings the parts back. No look: the snippet as before but its comment line, the
+  kit's page as before. No console errors.
+
 ## 2026-12-08 · Colour boxes and a tool checkbox in the controls
 
 - **What**: `<anulekha-controls>` has a colour box after **on** (any background colour: the surface's tint) and one after

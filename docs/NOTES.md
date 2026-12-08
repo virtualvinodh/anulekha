@@ -1125,6 +1125,12 @@ letters, else Latin), sample: the pangram for Latin, a project text in the scrip
 before signs). Try it does the same in JS (`\p{Script=…}`). Every letter is shown, grouped by Unicode script, in Try it and in
 the kit (`sitekit.groups`, fontTools' Script data; the owner: "pick all glyphs, just group them by Unicode script name"; the
 script menu that ordered them is gone).
+**The look in Put on a site, `hide`** (2026-12-08; the owner: set the surface, tool and colours, "hide the settings", autoplay):
+controls `hide` (HIDE_PARTS: hand outline surface ink colors tool speed pen, settings = all but Write; `data-off`); the
+dialog's Looks / On the page rows (`lookForm`, `lookRead`, `lookQuery`: only what differs from the library's own pick,
+`defColor`; localStorage `anulekha.siteLook.PID`) -> sitekit `check_look` -> snippet / build (`_text_attrs`, `_controls`;
+no controls: hand on the font, speed / outline on the text, autoplay forced). try.html takes surface, tint, ink, ink-color,
+tool, hide from the address. Autoplay waits for the text's first `applySurface` (`_sfP`): it stopped the writing.
 **The grid by script, and search** (2026-12-01; the owner: "too many glyphs"): `scripts.glyph_info` (GET `…/glyphinfo`,
 cached in build/<font>/glyphinfo.json by the font file's mtime and size; a UFO compiled first): a glyph with a character
 takes its Unicode script; the others the scripts whose characters (with the Common ones) the font's substitutions turn
