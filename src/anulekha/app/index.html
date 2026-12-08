@@ -693,6 +693,7 @@
             <dt>Merge <kbd>M</kbd></dt><dd>Click two nodes: a crossing found as two junctions (halfway), an end with its junction (the corner goes to the end), a gap between two ends.</dd>
             <dt>Delete <kbd>X</kbd></dt><dd>Click a node: an end takes its spur, a junction all its edges, a dot the dot.</dd>
             <dt class="hl-only">Headline <kbd>L</kbd></dt><dd class="hl-only">Fonts with a headline (Devanagari, Bengali, Gurmukhi…): the lines found as the headline are shaded. Click lines to make them headline, or not (the tool stays on until Esc). Where the headline ends partway along a line, put a Node there first. A hand can write the headline with each letter, after it, after the whole word or before it (Handwriting › Speed).</dd>
+            <dt>Start here <kbd>A</kbd></dt><dd>Click where the pen starts the letter (▶): it is planned again, every guess starting there (at the nearest place a stroke can start: an end, a junction; a loop's own node). Click the mark again to take it away. Miniatures following the letter take it along.</dd>
             <dt>Node <kbd>O</kbd></dt><dd>Click the line: a node (◎) there, where the pen may start, end or turn back and go over the line again (a retrace), with no pen lift. The guesses start strokes at the ends, so to use it, trace the letter through it. A corner: it becomes such a place too. Click a node again to take it away.</dd>
             <dt>Line <kbd>B</kbd></dt><dd>The centreline as B-splines: every line's control points show (stored where the line is one, by Writing habits › Lines or an edit here; else fitted to it). Drag a control point: the line changes only along the stretch that point governs. <b>Spline all</b> (nothing picked) makes every line its spline. Drag a node to move it. Click a line to pick it: drag it to bend it (its ends stay), − / + for fewer or more points (2: a straight line; the line becomes that spline). <b>Straighten</b> and <b>Smooth</b> act on the whole line, or, after a Shift-click at a second place, on the part between. Click a node, Shift-click another (and nodes between, to choose the way): <b>Straighten</b> makes the lines from the first to the last one straight line; nodes between go, or, where other lines meet them, move onto it. The line's ids stay, so a traced path is kept. The tool stays on until Esc. A line that strays outside the ink is pointed out: a traced hand uncovers the outline only near its line.</dd>
             <dt>Corner <kbd>C</kbd></dt><dd>Click the line, or a node between two edges, where it should turn sharply: a corner (□) is made there and the line runs straight into it; a movement of the hand ends there and the free hand keeps it sharp. A junction: every line runs straight into it (also curved ones, which the analysis leaves alone) and it is marked sharp. A corner (also one the analysis found): undone, the turn rounded again; a sharp junction: no longer sharp.</dd>
@@ -721,6 +722,7 @@
       <button type="button" data-tool="delete" title="Delete a node (X)" aria-pressed="false"><span class="ic">✕</span><kbd>X</kbd></button>
       <button type="button" data-tool="corner" title="Corner: make a turn sharp, or click a corner to undo it (C)" aria-pressed="false"><span class="ic">∠</span><kbd>C</kbd></button>
       <button type="button" data-tool="node" title="Node: a place on the line where the pen may start, end or turn back (a retrace); click it again to take it away (O)" aria-pressed="false"><span class="ic">◎</span><kbd>O</kbd></button>
+      <button type="button" data-tool="start" title="Start here: click where the pen starts the letter; its guesses then all start there (A). Click the mark again to take it away" aria-pressed="false"><span class="ic">▶</span><kbd>A</kbd></button>
       <button type="button" data-tool="line" title="Line: click a line to straighten, smooth, bend or reshape it (B)" aria-pressed="false"><span class="ic">⌇</span><kbd>B</kbd></button>
       <button type="button" data-tool="headline" class="hl-only" title="Headline: click lines to mark them as part of the headline, or not; stays on until Esc (L). A hand may write the headline after the letter or the word" aria-pressed="false"><span class="ic">▔</span><kbd>L</kbd></button>
     </div>
@@ -848,6 +850,8 @@ const FLAG_WORDS = { 'close call': 'two ways almost equally good', 'crossing mer
   'not all joined': 'not all joined', 'not as taught': 'not as taught (dashed: the taught order)' };
 const flagWords = f => FLAG_WORDS[f] || f;
 const editsWord = n => `centreline edited${n > 1 ? ` (${n})` : ''}`;
+// a fix's centreline edits (its Start here mark is not one) and whether it has the mark
+const skelOps = f => ((f || {}).graph || []).filter(o => o.op !== 'start'), hasStart = f => ((f || {}).graph || []).some(o => o.op === 'start');
 // a guess's cost, in words unless Advanced is on: the cheapest is best; within the habits' "close" of it, almost as good
 // (a guess is [cost, path, extra travel, turning, direction, model]: the letter as taught comes first, with the model's name;
 // one made for it, not found by the search, has no cost)
@@ -1469,7 +1473,7 @@ function cardSVG(g) {
 }
 function cardHTML(g) {
   const fixed = isFixed(g.name), unsaved = JSON.stringify(duFixes[g.name] || null) !== JSON.stringify(duSaved[g.name] || null);
-  const ops = ((duFixes[g.name] || {}).graph || []).length, sk = ops ? ` (${editsWord(ops)})` : '';
+  const ops = skelOps(duFixes[g.name]).length, sk = ops ? ` (${editsWord(ops)})` : hasStart(duFixes[g.name]) ? ' (starts at a mark)' : '';
   const badge = LEFT.has(g.name) ? '' : unsaved ? `<span class="badge unsaved" title="Fix not saved${sk}">✎${ops ? '⋔' : ''}•</span>` : fixed ? `<span class="badge fix" title="Hand-fixed${sk}">✎${ops ? '⋔' : ''}</span>`
     : isReviewed(g.name) ? '<span class="badge rev" title="Reviewed: looks right">✓</span>'
     : duFollows(g.name) ? (DU[g.name].dv ? `<span class="badge rev" title="Derived: written as ${esc(DU[g.name].dv)}, then what is added${DU[g.name].fn ? ' (' + esc(DU[g.name].fn) + ')' : ''}">⊂${DU[g.name].fn ? '?' : ''}</span>`
@@ -2074,13 +2078,14 @@ function miniLink(small, big) {
 }
 // the parts of a composite, edited in one dialog: the glyph as it would be written (the server's follow preview,
 // strokes numbered), = its parts in writing order; a click on a part puts another glyph in its place, ‹ › move it,
-// × takes it out, + Part / + The rest add one ("the rest", the ink no part covers, is always written last).
+// × takes it out, + Part / + The rest add one ("the rest", the ink no part covers, written with its own guess, moves like a
+// part: first for a body written before its addendum, as a consonant before its talakattu).
 // -> the parts, or null (Cancel)
 function editParts(n, start) {
   const dlg = $('parts'), row = $('parts-row');
-  let parts = start.filter(p => p !== '*'), rest = start.includes('*'), seq = 0, timer = 0, prev = null;
-  const all = () => rest ? [...parts, '*'] : parts.slice();
-  const ok = () => parts.length >= 2 || (parts.length === 1 && rest);
+  let parts = start.slice(), seq = 0, timer = 0, prev = null;          // ('*' among them: the rest)
+  const all = () => parts.slice(), named = () => parts.filter(p => p !== '*'), rest = () => parts.includes('*');
+  const ok = () => named().length >= 2 || (named().length === 1 && rest());
   const found = COMP.found.find(f => f.glyph === n);
   // suggestions for a part: what the search found, what it has now, then the font's signs
   const sugg = () => {
@@ -2118,15 +2123,15 @@ function editParts(n, start) {
     try { return pathSVG(n); } finally { DU[n] = keepE; if (keepF) duFixes[n] = keepF; }
   };
   const draw = () => {
-    const card = (p, i) => `<div class="pcard"><button type="button" class="pg" data-swap="${i}" title="${esc(p)}: click for another glyph in its place">${pathSVG(p)}<span class="pn">${esc(p)}</span></button>
+    const card = (p, i) => `<div class="pcard">${p === '*' ? '<div class="pg rest" title="The ink no part covers: written with its own guess">＊</div><span class="pn">the rest</span>'
+        : `<button type="button" class="pg" data-swap="${i}" title="${esc(p)}: click for another glyph in its place">${pathSVG(p)}<span class="pn">${esc(p)}</span></button>`}
       <div class="pctl"><button type="button" class="btn" data-mv="${i}" data-d="-1" ${i ? '' : 'disabled'} title="Written earlier">‹</button><button type="button" class="btn" data-mv="${i}" data-d="1" ${i < parts.length - 1 ? '' : 'disabled'} title="Written later">›</button><button type="button" class="btn" data-x="${i}" title="Not a part">×</button></div></div>`;
     row.innerHTML = `<div class="pcard whole"><div class="pv">${previewSVG()}</div><span class="pn">${ok() ? 'as it would be written' : esc(n)}</span></div><span class="op">=</span>`
       + parts.map(card).join('<span class="op">+</span>')
-      + (rest ? `${parts.length ? '<span class="op">+</span>' : ''}<div class="pcard"><div class="pg rest" title="The ink no part covers: written last, with its own guess">＊</div><span class="pn">the rest</span><div class="pctl"><button type="button" class="btn" data-xr title="No rest">×</button></div></div>` : '')
-      + `<div class="parts-add"><button type="button" class="btn" data-add title="Another glyph, written after these">+ Part</button>${rest ? '' : '<button type="button" class="btn" data-addr title="The ink no part covers, written last with its own guess">+ The rest</button>'}</div>`;
+      + `<div class="parts-add"><button type="button" class="btn" data-add title="Another glyph, written after these">+ Part</button>${rest() ? '' : '<button type="button" class="btn" data-addr title="The ink no part covers, written after these with its own guess (‹ moves it earlier)">+ The rest</button>'}</div>`;
     const m = $('parts-msg');
     m.className = 'note';
-    m.textContent = !ok() ? (parts.length ? 'One part: add another, or the rest.' : 'Add the parts in writing order.')
+    m.textContent = !ok() ? (named().length ? 'One part: add another, or the rest.' : 'Add the parts in writing order.')
       : prev && prev.err ? 'Could not preview: ' + prev.err
       : prev && prev.fn ? prev.fn : 'The strokes numbered as they would be written; the parts in that order.';
     if (prev && (prev.err || prev.fn)) m.className = 'note bad';
@@ -2141,10 +2146,9 @@ function editParts(n, start) {
       const f = row.querySelector(`[data-mv="${j}"][data-d="${b.dataset.d}"]`); if (f && !f.disabled) f.focus();
     });
     row.querySelectorAll('[data-x]').forEach(b => b.onclick = () => { parts.splice(+b.dataset.x, 1); draw(); preview(); });
-    const xr = row.querySelector('[data-xr]'); if (xr) xr.onclick = () => { rest = false; draw(); preview(); };
-    const ar = row.querySelector('[data-addr]'); if (ar) ar.onclick = () => { rest = true; draw(); preview(); };
+    const ar = row.querySelector('[data-addr]'); if (ar) ar.onclick = () => { parts.push('*'); draw(); preview(); };
     row.querySelector('[data-add]').onclick = async () => {
-      const x = await pick(`Part ${parts.length + 1} of ${n}`, parts.length ? `Written after ${parts.join(' + ')}.` : 'The glyph written first (a consonant, or a sign written before it).');
+      const x = await pick(`Part ${parts.length + 1} of ${n}`, parts.length ? `Written after ${partsText(parts)}.` : 'The glyph written first (a consonant, or a sign written before it).');
       if (x) { parts.push(x); draw(); preview(); }
     };
   };
@@ -2317,11 +2321,11 @@ const linksNow = what => ({ what, mini: Object.assign({}, MINI.confirmed), miniR
 const linksBack = u => { MINI.confirmed = u.mini; MINI.rejected = u.miniR; COMP.confirmed = u.comp; COMP.rejected = u.compR; DERV.links = u.derv; DERV.rejected = u.dervR; };
 const partsText = parts => parts.map(p => p === '*' ? 'the rest' : p).join(' + ');
 const strongMini = f => !!(f.close && f.same);
-const strongComp = f => !!f.gsub || Math.min(...Object.values(f.scores || { x: 0 })) >= 0.85;
+const strongComp = f => !!f.gsub || !!f.comp || Math.min(...Object.values(f.scores || { x: 0 })) >= 0.85;
 const strongDerv = f => !!f.kin && !f.note;
 const STRONG_WHY = {
   mini: 'a close match with the same skeleton',
-  comp: 'its parts named by the font\'s ligature rules, or each part fitting closely',
+  comp: 'built from its parts in the font, its parts named by the font\'s ligature rules, or each part fitting closely',
   derv: 'named as its base with more (aa from a, khii from kha, Ï from I) and written closely as it',
 };
 // what a glyph is linked as in another tab (confirming here replaces it), or offered as there
@@ -2654,9 +2658,9 @@ function renderComps() {
     <div class="mini-list">${groupedRows(list, strongComp, f => {
       const st = compState(f.glyph), parts = compPartsOf(f), oth = elsewhere(f.glyph, 'comp'), lo = Math.min(...Object.values(f.scores || { x: 1 }));
       return `<div class="mrow ${st}" data-g="${esc(f.glyph)}">
-        <div class="mpair"><div class="mg" title="${esc(f.glyph)}: its pen path now">${pathSVG(f.glyph)}</div><span class="marr">=</span>${parts.map(p => p === '*' ? '<div class="mg rest" title="The rest: written last, with its own guess">＊</div>' : `<div class="mg" title="${esc(p)}">${pathSVG(p)}</div>`).join('<span class="marr">+</span>')}</div>
+        <div class="mpair"><div class="mg" title="${esc(f.glyph)}: its pen path now">${pathSVG(f.glyph)}</div><span class="marr">=</span>${parts.map(p => p === '*' ? '<div class="mg rest" title="The rest: the ink no part covers, written with its own guess">＊</div>' : `<div class="mg" title="${esc(p)}">${pathSVG(p)}</div>`).join('<span class="marr">+</span>')}</div>
         <div class="mnames"><button type="button" class="linkbtn" data-open="${esc(f.glyph)}">${esc(f.glyph)}</button> = ${parts.map(label).join(' + ')}</div>
-        <div class="note">${f.touching ? 'one piece (touching)' : 'apart'}${f.gsub ? ' · from the font\'s ligatures' : ''}${f.scores ? ` · the parts fit ${Math.round(100 * lo)} % or better` : ''}${oth ? ' · ' + oth : ''}</div>
+        <div class="note">${f.touching ? 'one piece (touching)' : 'apart'}${f.gsub ? ' · from the font\'s ligatures' : f.comp ? ' · built from these in the font' : f.drawn ? ' · drawn in: the rest, then the part' : ''}${f.scores ? ` · the parts fit ${Math.round(100 * lo)} % or better` : ''}${oth ? ' · ' + oth : ''}</div>
         ${f.hand ? '<span class="hand">added by hand</span>' : ''}
         <div class="mbtns"><button type="button" class="btn" data-a="yes" aria-pressed="${st === 'yes'}" title="Yes: written as these, in this order">✓ Composite</button><button type="button" class="btn" data-a="no" aria-pressed="${st === 'no'}" title="No: written as one">✗ Not</button>${parts.length > 1 ? '<button type="button" class="btn" data-a="order" title="Another order: the last part first">⇄</button>' : ''}<button type="button" class="btn" data-lk="comp" title="Change a part, add or take one out, another order">Parts…</button></div>
       </div>`;
@@ -4158,7 +4162,7 @@ function renderLetterMany(names, body) {
 // Path: what its fix is, the guesses (click: that one), Save
 function renderLetterPath(n, body) {
   const splits = (duEff(n) || {}).splits || [], g = duGraph(n, splits), entry = duFixes[n] || null;
-  const cur = JSON.stringify(duPathOf(g, duEff(n))), ops = ((entry || {}).graph || []).length, chips = [];
+  const cur = JSON.stringify(duPathOf(g, duEff(n))), ops = skelOps(entry).length, chips = [];
   if (duFollows(n)) { chips.push([DU[n].dv ? `written as ${DU[n].dv} + more` : DU[n].co ? `written as ${DU[n].fo}` : `follows ${DU[n].fo}`, 'solid']); if (DU[n].fn) chips.push(['⚠ path not carried', 'dash']); }
   else if (!entry) chips.push(['Auto', 'dim']);
   else {
@@ -4166,7 +4170,8 @@ function renderLetterPath(n, body) {
     else if (entry.candidate) chips.push([`Guess #${entry.candidate}`, 'solid']);
     if (splits.length) chips.push([`${splits.length} split${splits.length > 1 ? 's' : ''}`, '']);
     if (ops) chips.push([editsWord(ops), '', 'Its centreline changed by hand: nodes moved, merged, deleted, corners or lifts']);
-    if (!entry.path && !entry.candidate && !splits.length && !ops) chips.push(['Auto', 'dim']);
+    if (hasStart(entry)) chips.push(['starts at ▶', '', 'Start here: every guess begins where it is marked']);
+    if (!entry.path && !entry.candidate && !splits.length && !ops && !hasStart(entry)) chips.push(['Auto', 'dim']);
   }
   const nTimed = duTiming(n).length;
   if (nTimed) chips.push([`${nTimed} timed join${nTimed > 1 ? 's' : ''}`, '']);
@@ -5260,6 +5265,21 @@ function duSkelDown(ev) {
     return;
   }
   if (SK.mode === 'line') { lnDown(ev, p); return; }
+  if (SK.mode === 'start') {                    // where the pen starts the letter (anulekha.paths: rank's start; not a centreline edit)
+    const g = DU[duName], ops = duOps(), had = ops.find(o => o.op === 'start');
+    const rest = ops.filter(o => o.op !== 'start');
+    if (had && Math.hypot(had.at[0] - p[0], had.at[1] - p[1]) < 1.2 * g.w) {
+      duSkelApply(rest, 'Start mark taken away: planned as before.'); return;
+    }
+    let at = hit && hit.xy.slice();
+    if (!at) {
+      const q = duNearestOnLine(g, p);
+      if (!q || q.d > g.w) { duMsg('Click the thin line (or a node) where the pen should start.', 'bad'); return; }
+      at = [duRnd(q.q[0]), duRnd(q.q[1])];
+    }
+    duSkelApply(rest.concat([{ op: 'start', at }]), 'Starts there now: every guess begins at the mark.');
+    return;
+  }
   if (SK.mode === 'node') {                     // a place on the line where the pen may turn back (anulekha.graph: the node edit)
     const g = DU[duName], sn = g.sn || [];
     let at = hit && hit.xy.slice();
@@ -5710,13 +5730,14 @@ const TOOL_HINT = { split: 'Split: click where the pen lifts (on a line, a dot, 
                     merge: 'Merge: click a node, then the other', delete: 'Delete: click a node',
                     corner: 'Corner: click where the line turns sharply (a corner again: undo)',
                     node: 'Node: click the line where the pen may turn back (a node again: take it away)',
+                    start: 'Start here: click where the pen starts the letter (the mark again: take it away)',
                     headline: 'Headline: click lines to make them headline, or not',
                     line: 'Line: drag a control point to reshape there · drag a line to bend it · drag a node to move it · click nodes: straighten between them' };
 function setTool(t, keep) {
   t = t || 'trace';
   if (t !== 'trace' && duName && DU[duName] && DU[duName].pt) t = 'trace';     // a unit's centreline is its glyphs'
   TOOL = t; TOOL_KEEP = t !== 'trace' && !!keep;
-  SK.mode = ['move', 'merge', 'delete', 'corner', 'node', 'headline', 'line'].includes(t) ? t : null;
+  SK.mode = ['move', 'merge', 'delete', 'corner', 'node', 'start', 'headline', 'line'].includes(t) ? t : null;
   if (t !== 'line') lnReset(); else lnBar();
   SK.first = null; SK.drag = null; SK.live = null; SK.dropOn = null;
   document.querySelectorAll('#ws-tools [data-tool]').forEach(b => { const on = b.dataset.tool === t; b.setAttribute('aria-pressed', String(on)); b.classList.toggle('locked', on && TOOL_KEEP); });
@@ -5823,6 +5844,11 @@ function duDraw() {
     duEl('polyline', { points: duPts(P), fill: 'none', stroke: 'var(--accent)', 'stroke-width': 4, 'stroke-opacity': 0.55, 'vector-effect': 'non-scaling-stroke', 'stroke-linejoin': 'round', 'stroke-linecap': 'round' }, flip);
     stroke.forEach(ref => { const e = E[ref.slice(0, -1)]; arrow(ref.endsWith('+') ? e.points : e.points.slice().reverse(), flip, 'var(--accent)'); });
   });
+  duOps().filter(o => o.op === 'start').slice(-1).forEach(o => {  // where the pen starts (Start here): ▶ in a ring
+    const r = 1.5 * w, [x, y] = o.at, t = 0.45 * w;     // (round the stroke's number ring, the ▶ on its left, pointing in)
+    duEl('circle', { cx: x, cy: y, r, fill: 'none', stroke: 'var(--ink)', 'stroke-width': 2, 'stroke-dasharray': '6 3', 'vector-effect': 'non-scaling-stroke', class: 'du-start' }, flip);
+    duEl('polygon', { points: duPts([[x - r - 1.6 * t, y + t], [x - r + 0.2 * t, y], [x - r - 1.6 * t, y - t]]), fill: 'var(--ink)', class: 'du-start' }, flip);
+  });
   duOps().filter(o => o.op === 'lift').forEach(o => {            // a pen lift (the Split tool): ◆
     const r = 0.6 * w, [x, y] = o.at;
     duEl('polygon', { points: duPts([[x, y + r], [x + r, y], [x, y - r], [x - r, y]]), fill: 'var(--warn)', stroke: 'var(--paper)', 'stroke-width': 1.5, 'vector-effect': 'non-scaling-stroke', class: 'du-lift' }, flip);
@@ -5928,7 +5954,7 @@ function duInfo() {
   });
   duPathShow(g);
   // what this glyph's fix is, in a few chips
-  const saved = JSON.stringify(duSaved[duName] || null), now = JSON.stringify(entry), ops = duOps(duName), chips = [];
+  const saved = JSON.stringify(duSaved[duName] || null), now = JSON.stringify(entry), ops = duOps(duName).filter(o => o.op !== 'start'), chips = [];
   if (duFollows(duName)) {
     chips.push(DU[duName].dv ? [`written as ${DU[duName].dv} + more`, 'solid', 'Derived: written as that glyph is, then what is added where it joins (edit it to give it its own)']
       : DU[duName].co ? [`written as ${DU[duName].fo}`, 'solid', 'A composite: its parts written one after the other, each as that glyph is (edit it to give it its own)']
@@ -5942,7 +5968,8 @@ function duInfo() {
     if (cuts) chips.push([`${cuts} split${cuts > 1 ? 's' : ''}`, '']);
     if (rings) chips.push([`${rings} lift${rings > 1 ? 's' : ''}`, '']);
     if (ops.length) chips.push([editsWord(ops.length), '', 'Its centreline changed by hand: nodes moved, merged, deleted, corners or lifts']);
-    if (!entry.path && !entry.candidate && !cuts && !rings && !ops.length) chips.push(['Auto', 'dim']);
+    if (hasStart(entry)) chips.push(['starts at ▶', '', 'Start here: every guess begins where it is marked']);
+    if (!entry.path && !entry.candidate && !cuts && !rings && !ops.length && !hasStart(entry)) chips.push(['Auto', 'dim']);
   }
   const nTimed = duTiming(duName).length;
   if (nTimed) chips.push([`${nTimed} timed join${nTimed > 1 ? 's' : ''}`, '', 'Joins this letter times itself, in every hand: the speed profile (P)']);
@@ -7230,7 +7257,7 @@ document.addEventListener('keydown', e => {
   if (k === '?') { e.preventDefault(); togglePop($('du-help'), $('du-help-pop')); return; }
   if (k.toLowerCase() === 'h') { e.preventDefault(); wsSetTab(wsKind() === 'hand' ? 'font' : 'hand'); return; }
   if (k === 'Enter' && !(e.target.closest && e.target.closest('button, a, input, select, textarea'))) { e.preventDefault(); duLooksRight(false); return; }
-  const tool = { t: 'trace', s: 'split', v: 'move', m: 'merge', x: 'delete', c: 'corner', o: 'node', b: 'line', l: HLM.on ? 'headline' : null }[k.toLowerCase()];
+  const tool = { t: 'trace', s: 'split', v: 'move', m: 'merge', x: 'delete', c: 'corner', o: 'node', a: 'start', b: 'line', l: HLM.on ? 'headline' : null }[k.toLowerCase()];
   if (tool) { e.preventDefault(); setTool(tool === TOOL && !e.shiftKey ? 'trace' : tool, e.shiftKey); return; }
   if (/^[1-9]$/.test(k)) { e.preventDefault(); duPickGuess(+k - 1); return; }
   const v = { e: 'du-edges', n: 'du-nodes', p: 'du-speed-on' }[k.toLowerCase()];

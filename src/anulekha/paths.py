@@ -89,6 +89,7 @@ def best_pairing(nodes, D):
 
 
 AIR = 0.25              # the pen's way through the air between strokes, as a share of extra travel
+START_HIT = 1.5         # stroke widths: a Start here mark takes the nodes where a stroke can start within this
 LIFT_COMBOS = 4000      # at most this many choices of where strokes start and end, per number of lifts
 
 
@@ -138,10 +139,12 @@ def _augmentations_lifting(comp, odd, max_lifts, price):
     return [(e, k) for _, k, e in out]
 
 
-def search(comp, g, bbox, hint, keep=None, ordered=True, profile=INDIC):
+def search(comp, g, bbox, hint, keep=None, ordered=True, profile=INDIC, force=False):
     """Best `keep` walks for one connected piece, by branch and bound (every cost term only
     grows along a walk, so a partial walk already worse than the keep-th best stops). With
-    `ordered`, edges of a lower build level must all be walked before any higher one."""
+    `ordered`, edges of a lower build level must all be walked before any higher one. force: the walk
+    starts at hint (a Start here mark): "strict", at a node within START_HIT stroke widths of it where a stroke
+    can start (ways of writing it where none can are left out); "near", else at the nearest such node."""
     nodes, w = g['nodes'], g['width']
     xmin, ymin, xmax, ymax = bbox
     diag = math.hypot(xmax - xmin, ymax - ymin) or 1.0
@@ -178,6 +181,11 @@ def search(comp, g, bbox, hint, keep=None, ordered=True, profile=INDIC):
         for e in E: remaining[e['level']] = remaining.get(e['level'], 0) + 1
         odd = odd_nodes(comp['nodes'], E)
         starts = odd if odd else [n for n in comp['nodes'] if adj[n]]
+        if force and hint is not None:
+            dist = lambda n: math.hypot(nodes[n]['xy'][0] - hint[0], nodes[n]['xy'][1] - hint[1])
+            near = sorted((n for n in starts if dist(n) <= START_HIT * w), key=dist)
+            starts = near or ([] if force == "strict" else sorted(starts, key=dist)[:1])
+            if not starts: continue
         used = [False] * len(E)
         left = {n: len(adj[n]) + sum(1 for i in adj[n] if E[i]['a'] == E[i]['b']) for n in comp['nodes']}   # unused edge ends at each node
         ends = {n for n in comp['nodes'] if left[n] % 2}           # where strokes may start and end (odd)
@@ -348,9 +356,10 @@ def side_by_side(comps, w, horizontal='ltr'):
     return [comps[i] for ix in order for i in in_order(ix)]
 
 
-def rank(g, hint, ordered=True, profile=INDIC):
+def rank(g, hint, ordered=True, profile=INDIC, start=False):
     """Ranked guesses for a centreline graph (a glyph's, or a joined unit's with ordered=False:
-    its glyphs may be written in any order)."""
+    its glyphs may be written in any order). start: hint is a Start here mark: the piece of ink nearest it
+    is written first, starting there (search's force)."""
     allpts = np.concatenate([e['pts'] for e in g['edges']])
     bbox = (*allpts.min(0), *allpts.max(0))
     out_g, g = g, fold_corners(g)
@@ -378,10 +387,20 @@ def rank(g, hint, ordered=True, profile=INDIC):
     other = [next(k for k, c in enumerate(comps) if c is d) for d in longer_first]
     if other == list(range(len(comps))): other = None
     flags = []
+    if start and hint is not None:               # the piece the mark is on first; no other order offered
+        d = lambda c: min(math.hypot(g['nodes'][n]['xy'][0] - hint[0], g['nodes'][n]['xy'][1] - hint[1]) for n in c['nodes'])
+        first = min(comps, key=d)
+        comps, other = [first] + [c for c in comps if c is not first], None
     per_comp = []
     for k, c in enumerate(comps):
         h = hint if k == 0 else None
-        r = search(c, g, bbox, h, ordered=ordered, profile=profile)
+        force = start and k == 0
+        r = search(c, g, bbox, h, ordered=ordered, profile=profile, force=force and "strict")
+        if force and not r:
+            r = search(c, g, bbox, h, ordered=False, profile=profile, force="strict")
+            if not r:
+                r = search(c, g, bbox, h, ordered=ordered, profile=profile, force="near")
+                if r: flags.append('can\'t start at the mark')
         if not r and ordered and len({e['level'] for e in c['edges']}) > 1:
             # one stroke can't finish the lower level first: lift the pen between levels
             parts = []

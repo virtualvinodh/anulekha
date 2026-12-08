@@ -91,7 +91,11 @@ own glyphs, the pen lifted in between: a consonant and its vowel sign touching (
 sign before it. Their centrelines join where the parts touch, so on its own the analysis writes them in one stroke,
 from the sign into the consonant and back (with pen lifts allowed it still doesn't part them: it can't know which
 lines belong together). Found (`anulekha.composites`, in the background, once per Compute; a large font takes a
-minute): where the font's ligature rules (GSUB) name a glyph's parts, those, if each is drawn in it; else, in glyphs
+minute): where the font builds a glyph from two or more of its own drawn glyphs (its components: Telugu katelu =
+kaalttelu + hattelu, the talakattu; Latin é = e + acute), those, the largest first (strong: the font says so); then the
+parts those use after the body (a talakattu, a sign, an accent) where another glyph has them drawn into its outline
+instead (Telugu catelu: the rest, then hattelu), if they lie at the same place in it and join the rest at one place at
+most (a curve of the letter that merely looks like a sign runs on at both ends); where the font's ligature rules (GSUB) name a glyph's parts, those, if each is drawn in it; else, in glyphs
 without a character or with a private-use one (precomposed syllables), a letter of the font's script whose
 centreline lies in it, moved but not scaled, with the rest matched to the font's marks (what no mark explains is
 "the rest", written last with its own guess). Each: the glyph with its pen path now = its parts with theirs, each
@@ -405,7 +409,11 @@ letter is planned again around the lift, so the guesses change; at a junction th
 stroke and the others come off, a tap on a line just by a junction takes that line off it; a ◆ again takes it away),
 **Move**, **Merge**, **Delete**, **Corner** (make a turn sharp, mark a junction sharp, or undo a corner), **Node** (O: a
 place on the line where the pen may start, end or turn back over the line, a retrace, without lifting; trace the letter
-through it; click it again to take it away), **Line** (B: the centreline as B-splines; every line's control points
+through it; click it again to take it away), **Start here** (A, ▶: where the pen starts the letter: it is planned
+again with every guess starting there, at the nearest place a stroke can start (an end, a junction, a loop's node);
+a mark where none can (a corner partway along a line) starts at the nearest one that can, and says so; the letter's
+other pieces of ink come after; click the mark again to take it away; a miniature following the letter takes it along;
+kept in the fix as `{"op": "start", "at": [x, y]}`), **Line** (B: the centreline as B-splines; every line's control points
 show: stored where the line is one (Writing habits › Lines: Spline, an edit here, or **Spline all**, offered when no line
 is picked), else fitted to it within 0.15 stroke widths; drag a control point of any line and the line changes only along
 the stretch that point governs (a line of few points: most of it; the rest keeps its own points); drag a node to move it;

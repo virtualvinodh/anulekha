@@ -5,7 +5,7 @@ Their centrelines join where the parts touch, so the analysis, which sees one pi
 stroke going from the sign into the consonant and back. Here each part's lines are found in the glyph
 and written as that part is (its own pen path), one part after the other, the pen lifted in between.
 
-    find(glyphs, ligatures=None) -> [{"glyph", "parts": [names, "*" = the rest], "cover", "rest", "touching"}]
+    find(glyphs, ligatures=None, components=None) -> [{"glyph", "parts": [names, "*" = the rest], "cover", "rest", "touching"}]
         glyphs: ductus.json's {name: entry}. A composite is a glyph without a character of its own (or one
         in a private use area: precomposed syllables) with a letter's centreline inside it, moved but not
         scaled (at least COVER of the letter's points within TOL of the glyph's centreline), and more ink
@@ -14,7 +14,13 @@ and written as that part is (its own pen path), one part after the other, the pe
         say: Latin h holds n); what no mark covers is "*", the rest, written last with its own guess. ligatures (from
         the font's GSUB: {glyph: [components]}) name the parts where the font says them: placed the same
         way, kept if they lie in it. Order: a sign that lies before the letter (to its left) first, then
-        the letter, then the others. A person confirms them (the editor's Composites tab).
+        the letter, then the others. components (the font's own: {glyph: [component glyphs]}, `components`):
+        a glyph the font builds from two or more drawn glyphs is made of them, the largest first (Telugu katelu =
+        kaalttelu + hattelu, the talakattu; Latin é = e + acute), found first (`comp`). Then the parts those use
+        after their first (the talakattu, the signs, the accents) are looked for where they are drawn in, not built
+        from components (Telugu nnatelu: its talakattu part of its outline): laid on the glyph as above (at least
+        DRAWN of the part on it), where it sits in the glyphs built from it (its centre within PLACE of the box,
+        as a share of it), joined to the rest at JOINS places at most: the rest first, then them (`drawn`). A person confirms them (the editor's Composites tab).
     compose(e, parts, profile) -> (fix, note)
         e: the composite's entry as found; parts: [(name, its final entry) or ("*", None)], in writing order.
         Each line of e goes to the part it lies along (cut with a "lift" edit where it passes from one part
@@ -38,6 +44,10 @@ SIGN = 0.6          # a mark: the smaller of (its points on the rest, the rest c
 NEAR = 1.2          # stroke widths: a glyph's point belongs to a part within this
 RUN = 1.5           # stroke widths: a part's stretch along a line shorter than this is the line's neighbour's
 MAX_PARTS = 4
+DRAWN = 0.85        # a part drawn into a glyph (not one of its components): this much of it on the glyph
+PLACE = 0.3         # … its centre where it sits in the glyphs built from it, within this share of the box each way
+JOINS = 1           # … and joined to the rest at no more places than this (a talakattu, an accent: one or none; a curve of
+                    # the letter that looks like a sign runs on at both ends)
 
 
 def _points(e, step):
@@ -142,7 +152,26 @@ def _pieces(e):
     return len({f(n) for n in g["nodes"]})
 
 
-def find(glyphs, ligatures=None):
+def _joins(e, cloud, w):
+    """The places where e's centreline passes between the ink near cloud (a part laid on it) and the rest: along a
+    line (runs shorter than RUN widths ignored), or at a node where lines of both meet."""
+    g = e.get("base") or e
+    tree, n, at = cKDTree(cloud), 0, {}
+    for k, ed in g["edges"].items():
+        P = np.asarray(ed["points"], float)
+        Q = [P[0]]
+        for a, b in zip(P[:-1], P[1:]):
+            m = max(1, int(np.hypot(*(b - a)) / (w / 4)))
+            Q += [a + (b - a) * i / m for i in range(1, m + 1)]
+        Q = np.array(Q)
+        lab = (tree.query(Q)[0] < NEAR * w).astype(int)
+        runs, _ = _runs(Q, lab, w)
+        n += len(runs) - 1
+        at.setdefault(ed["a"], set()).add(runs[0][0]); at.setdefault(ed["b"], set()).add(runs[-1][0])
+    return n + sum(1 for v in at.values() if len(v) == 2)
+
+
+def find(glyphs, ligatures=None, components=None):
     have = {n: e for n, e in glyphs.items() if (e.get("base") or e).get("edges")}
     if not have:
         return []
@@ -161,9 +190,33 @@ def find(glyphs, ligatures=None):
     # (a font with ligature rules says which of its glyphs without a character are made of others: the rest of
     # those are its alternates and positional forms; only its private-use glyphs are looked into then)
     whole = lambda n: not n.startswith(".") and (kind[n] == "Co" or (kind[n] == "" and (not ligatures or n in ligatures)))
-    out = []
+    out, done = [], set()
+    # the font's own components: a glyph built from two or more drawn glyphs is made of them, the largest first
+    where, bodies = {}, set()                    # a part after the first -> [its centre in the glyph's box, as shares]; the firsts
+    for n, cs in (components or {}).items():
+        if n not in boxes: continue
+        named = [m for m in cs if m in boxes and m != n]
+        if len(named) < 2: continue
+        named.sort(key=lambda m: -len(pts[m]))           # (the body first: the font's order is not the writing order)
+        P, w = pts[n], have[n]["strokeWidth"]
+        got = place_all(P, [pts[m] for m in named], w, TOL * w)
+        if any(share < SIGN for share, _ in got): continue
+        placed = [(m, off, share) for m, (share, off) in zip(named, got)]
+        bodies.add(named[0])
+        d = np.full(len(P), np.inf)
+        for m, off, _ in placed: d = np.minimum(d, cKDTree(pts[m] + off).query(P)[0])
+        rest = d > NEAR * w
+        bb = boxes[n]
+        for m, off, _ in placed[1:]:
+            mb = boxes[m]
+            where.setdefault(m, []).append((((mb[0] + mb[2]) / 2 + off[0] - bb[0]) / max(bb[2] - bb[0], 1),
+                                            ((mb[1] + mb[3]) / 2 + off[1] - bb[1]) / max(bb[3] - bb[1], 1)))
+        L = (rest.sum() * step) / w
+        out.append(dict(glyph=n, parts=named + (["*"] if L >= 2 else []), cover=round(placed[0][2], 3), rest=round(float(rest.mean()), 3),
+                        touching=_pieces(have[n]) == 1, gsub=False, comp=True, scores={m: round(sh, 3) for m, _, sh in placed}))
+        done.add(n)
     for n in have:
-        if n not in boxes or not whole(n): continue
+        if n not in boxes or not whole(n) or n in done: continue
         P, tol = pts[n], TOL * have[n]["strokeWidth"]
         tree, bb = cKDTree(P), boxes[n]
         size = lambda m: (boxes[m][2] - boxes[m][0], boxes[m][3] - boxes[m][1])
@@ -225,8 +278,58 @@ def find(glyphs, ligatures=None):
         out.append(dict(glyph=n, parts=parts, cover=round(placed[0][2], 3), rest=round(float(rest.mean()), 3),
                         touching=_pieces(have[n]) == 1, gsub=bool(named),
                         scores={q[0]: round(q[2], 3) for q in placed}))
+    done |= {f["glyph"] for f in out}
+    # the parts the components show (a talakattu, a sign, an accent), where they are drawn in: the rest, then them
+    used = {m for cs in (components or {}).values() for m in cs}
+    pool = {m: np.mean(v, axis=0) for m, v in where.items() if len(v) >= 2 and m not in bodies}
+    for n in have:
+        if n in done or n not in boxes or n in used or not pool: continue
+        P, w, bb = pts[n], have[n]["strokeWidth"], boxes[n]
+        tree, placed, free = cKDTree(P), [], np.ones(len(P), bool)
+        for _ in range(MAX_PARTS - 1):
+            best = None
+            for m, (cx, cy) in pool.items():
+                if any(m == q[0] for q in placed) or len(pts[m]) > 0.6 * free.sum(): continue
+                mb = boxes[m]
+                if mb[2] - mb[0] > bb[2] - bb[0] + w or mb[3] - mb[1] > bb[3] - bb[1] + w: continue
+                share, off = place(tree, bb, pts[m], mb, TOL * w)
+                if share < DRAWN: continue
+                rx = ((mb[0] + mb[2]) / 2 + off[0] - bb[0]) / max(bb[2] - bb[0], 1)
+                ry = ((mb[1] + mb[3]) / 2 + off[1] - bb[1]) / max(bb[3] - bb[1], 1)
+                if abs(rx - cx) > PLACE or abs(ry - cy) > PLACE: continue
+                on = cKDTree(pts[m] + off).query(P)[0] < NEAR * w
+                if (on & ~free).mean() > 0.5 * on.mean(): continue          # (mostly on a part placed already)
+                if _joins(have[n], pts[m] + off, w) > JOINS: continue
+                if best is None or share > best[2]: best = (m, off, share, on)
+            if best is None: break
+            placed.append(best[:3]); free &= ~best[3]
+        if not placed or free.mean() < REST: continue
+        out.append(dict(glyph=n, parts=["*"] + [q[0] for q in placed], cover=round(placed[0][2], 3), rest=round(float(free.mean()), 3),
+                        touching=_pieces(have[n]) == 1, gsub=False, drawn=True, scores={q[0]: round(q[2], 3) for q in placed}))
     out.sort(key=lambda f: (not f["touching"], f["glyph"]))
     return out
+
+
+def components(font_path):
+    """{glyph: [its component glyphs]} for the glyphs the font builds from two or more (a TrueType font's composite
+    glyphs, a UFO's components), or {} (CFF: none)."""
+    try:
+        if str(font_path).lower().endswith(".ufo") or str(font_path).lower().endswith(".ufoz"):
+            import ufoLib2
+            f = ufoLib2.Font.open(font_path)
+            return {g.name: [c.baseGlyph for c in g.components] for g in f if len(g.components) >= 2}
+        from fontTools.ttLib import TTFont
+        f = TTFont(font_path, lazy=True)
+        if "glyf" not in f: return {}
+        G = f["glyf"]
+        out = {}
+        for n in f.getGlyphOrder():
+            g = G[n]
+            if g.isComposite() and len(g.components) >= 2:
+                out[n] = [c.glyphName for c in g.components]
+        return out
+    except Exception:
+        return {}
 
 
 def ligatures(font_path):

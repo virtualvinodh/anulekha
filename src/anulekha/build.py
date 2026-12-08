@@ -111,21 +111,27 @@ def edited(base, fix, profile=INDIC, cp=None, name=None):
 def _edited(base, fix, profile=INDIC, cp=None, name=None):
     cp = base.get("cp") if cp is None else cp
     name = base.get("glyph") if name is None else name
-    ops = (fix or {}).get("graph")
+    every = (fix or {}).get("graph") or []
+    starts = [op["at"] for op in every if op.get("op") == "start"]      # (a Start here mark: the last one; not a centreline edit)
+    ops = [op for op in every if op.get("op") != "start"]
+    start = starts[-1] if starts else None
     cut = not (fix or {}).get("splits")
-    if not ops:
+    if not every:
         return teach(base, cp, profile, cut, name)
     w = base["strokeWidth"]
     merged = []
-    nodes, edges, problems = edit(base["nodes"], base["edges"], ops, w, merged)
-    r = rank(as_graph(dict(nodes=nodes, edges=edges), w), None, profile=profile) if edges else None
+    nodes, edges, problems = edit(base["nodes"], base["edges"], ops, w, merged) if ops else (base["nodes"], base["edges"], [])
+    r = rank(as_graph(dict(nodes=nodes, edges=edges), w), start, profile=profile, start=start is not None) if edges else None
+    if r and start is not None and "can't start at the mark" in r["searchFlags"]:
+        problems = problems + ["no stroke can start at the Start here mark: it starts at the nearest place one can"]
     keep = {k: base[k] for k in BASE}
+    tch = (lambda res, *a: res) if start is not None else teach      # (the mark says where it starts: no model put first)
     if r is None:
-        return teach(dict(base, base=keep, graphEdits=len(ops),
+        return tch(dict(base, base=keep, graphEdits=len(ops),
                           graphProblems=problems + ["the edited centreline can't be written (edits not applied)"]), cp, profile, cut, name)
     flags = r["searchFlags"] + [f for f in base["searchFlags"] if f == "crossing merged"]
     out = {k: v for k, v in base.items() if k not in TAUGHT}        # (the cuts were the unedited lines')
-    return teach(dict(out, nodes=r["nodes"], edges=r["edges"], candidates=r["candidates"], searchFlags=flags,
+    return tch(dict(out, nodes=r["nodes"], edges=r["edges"], candidates=r["candidates"], searchFlags=flags,
                       base=keep, graphEdits=len(ops), graphProblems=problems, **({"graphMerged": merged} if merged else {})),
                  cp, profile, cut, name)
 
@@ -695,7 +701,7 @@ def check_fix(e):
                 continue
             if not (isinstance(op, dict) and op.get("op") in OPS and pt(op.get("at"))):
                 raise ValueError('a graph edit is {"op": "' + '" | "'.join(OPS) + '", "at": [x, y], ...}')
-            need = {"delete": set(), "merge": {"with"}, "move": {"to"}, "corner": set(), "lift": set(), "node": set(),
+            need = {"delete": set(), "merge": {"with"}, "move": {"to"}, "corner": set(), "lift": set(), "node": set(), "start": set(),
                     "straighten": set(), "smooth": set(), "bend": {"by"}, "spline": {"ctrl"}, "run": {"to"}}[op["op"]]
             may = {"to"} if op["op"] in ("merge", "straighten", "smooth") else set()   # a merge's place; the end of a part of a line
             if op["op"] == "run":

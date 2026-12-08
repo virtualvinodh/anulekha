@@ -4,6 +4,39 @@ Changes to how Anulekha behaves: what changed, why, how, and what was measured. 
 Pages carry their own copy of the library (`writer.js`, `elements.js`), so a page gets a change only
 when it is rebuilt or its copy replaced.
 
+## 2026-12-08 · Composites from the font's components and drawn-in parts; Start here
+
+- **What**: (A) the Composites tab also finds glyphs the font builds from two or more of its own drawn glyphs (TrueType
+  composite glyphs, a UFO's components): Noto Sans Telugu katelu = kaalttelu + hattelu (the talakattu), matelu =
+  vaalttelu + uvowelsigntelu + hattelu, Latin é = e + acute; the largest part first (the font's own order is not the
+  writing order: matelu lists its talakattu first), strong (Confirm all takes them; "built from these in the font").
+  (B) the parts those composites use after their body (the talakattu, signs, accents; never a part that is a body
+  somewhere) are looked for where other glyphs have them drawn into their outlines: at least DRAWN 0.85 of the part on
+  the glyph, its centre within PLACE 0.3 of where it sits in the glyphs built from it, joined to the rest at JOINS 1 place
+  at most: the rest (its own guess) first, then the part ("drawn in: the rest, then the part"). The parts editor lets
+  the rest move like a part (it was always last). (C) **Start here** (the workspace's tool A, ▶): a mark where the pen
+  starts the letter; the letter is ranked again with every guess starting there.
+- **Why**: the owner: syllables written in opposite directions because of how the marks attach; in Telugu "the start is
+  a loop", "the talakattu is addendum": "do A and B and the start here mark".
+- **How**: `composites.components(font)`, `find(..., components)`: A before the main loop (`comp`, the parts' places
+  kept per part, `bodies` the firsts), B after it (`drawn`, `_joins`: runs along each line on / off the part, RUN-smoothed,
+  plus nodes where both meet). FINDERS composites 6 → 7. Start: graph op `start` (`graph.OPS`, skipped by `graph.edit`;
+  check_fix), `build._edited` takes the last one out of the ops, ranks `rank(..., start, start=True)` (the centreline
+  edited only if other ops; no model put first), the entry keeps `base` as for edits (graphEdits counts the other ops);
+  `paths.rank(start=)` puts the piece of ink nearest the mark first (no other order offered), `search(force="strict")`
+  starts only at nodes where a stroke can start within START_HIT 1.5 w of it (an augmentation, a retrace, that leaves none:
+  skipped), unordered next, then `force="near"` (the nearest such node; searchFlag "can't start at the mark", a problem
+  shown). Editor: tool `start`, key A, `duSkelApply` (one undo), a dashed ring round the stroke's number with ▶, chip
+  "starts at ▶" (`skelOps`, `hasStart`: the mark is not counted as a centreline edit). Miniatures carry it as other ops.
+- **Measured / checked**: Noto Sans Telugu Thin: 439 found (277 from components, 24 drawn in, 138 from ligatures), ~8 s;
+  of its 36 consonants 18 built from hattelu, 6 more with it drawn in (ca, cha, ta, lla, sha, tsa), one doubtful (ya:
+  the u-sign); before the joins check the u-sign was "found" in ca, na, ya, tta, bha (their curves). Ikshu: 625 (was 445),
+  8 s (was 2 s). Composed: katelu = kaalttelu's path, then hattelu's; catelu = its body, then the talakattu. Start here on
+  every node of catelu, katelu: starts there (at corners: the nearest end, with the note); in the browser (scratch Telugu):
+  the tool, the mark, all guesses starting there, taken away, undo, saved, the entry keeping base; Composites ✓ saved and
+  written part by part. Letters without the mark: Ikshu's and the banner's fixed letters identical to HEAD (candidates,
+  chosen, strokes). No console errors.
+
 ## 2026-12-08 · The look in Put on a site, hiding the controls, autoplay with a surface
 
 - **What**: `<anulekha-controls hide="…">` leaves parts out: hand, outline, surface (on ▾ and the background box), ink

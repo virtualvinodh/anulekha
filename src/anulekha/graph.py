@@ -199,7 +199,8 @@ LIFT_STRAIGHT = 60      # degrees: at a junction, two lines carrying on through 
 LINE_HIT = 1.0          # stroke widths: a line edit's "at" (and "to") this near a line is on it
 LINE_OPS = ("straighten", "smooth", "bend", "spline", "run")
 OPS_ANYWHERE = ("fitall",)  # edits of the whole glyph (no "at")
-OPS = ("delete", "merge", "move", "corner", "lift", "node") + LINE_OPS + OPS_ANYWHERE
+OPS = ("delete", "merge", "move", "corner", "lift", "node", "start") + LINE_OPS + OPS_ANYWHERE   # (start: where the pen starts; not an edit
+                                                                                            # of the centreline, ranked by build.edited)
 
 
 def _cum(P):
@@ -772,6 +773,7 @@ def edit(nodes, edges, ops, w, log=None):
 
     for i, op in enumerate(ops):
         kind, at = op.get("op"), op.get("at")
+        if kind == "start": continue
         had = {k: e["points"] for k, e in edges.items() if "ctrl" in e}   # (a line's control points go when it changes otherwise)
         _apply(nodes, edges, op, kind, at, w, new_edge, log, problems, i)
         for k, e in edges.items():

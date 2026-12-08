@@ -568,6 +568,12 @@ undoing an older step leaves a link made since alone. The tab: **Unconfirm all n
 and Confirm all keep `COMP.undo` (an Undo button until the next ✓ / ✗ / ⇄ or reload). Checked (scratch Noto, browser):
 Revert on gi -> unlinked, Not, saved; Undo / Redo; × + Undo; Unconfirm all 3 -> saved {} -> Undo -> saved back; no
 console errors. The owner's own confirmed gi (ga + i + "*") recomposes at the next Compute (or when a part changes).
+**From the font's components, drawn-in parts, Start here** (2026-12-08; the owner: syllables in opposite directions from how
+marks attach; Telugu letters start with a loop, the talakattu is an addendum): composites.find(…, components) (A: a glyph
+built from 2+ drawn glyphs, largest first, `comp`, strong; B: the parts used after a body, `pool` minus `bodies`, found
+drawn in by `place` + PLACE + `_joins` ≤ JOINS: parts ["*", part], `drawn`); the parts editor moves the rest like a part.
+Start here: graph op `start` (not a centreline edit: build._edited ranks with `rank(start=True)`, search `force`
+strict / near; flag "can't start at the mark"); editor tool A. Measured and checked: CHANGES.md.
 **Derived** (2026-12-06; the owner: Noto Sans Grantha's aa "clearly derived from a", ma_virama.liga from ma, "the final
 stroke goes around", and their guesses wrong; I reported, the owner: "do it"). Why: each glyph is ranked alone, so aa's
 cheapest walk starts at the free tip of its swoosh, where the pen should finish. Linked by hand first (the owner chose: no

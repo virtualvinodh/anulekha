@@ -112,7 +112,7 @@ def slug(s):
     return s or "untitled"
 
 
-FINDERS = {"miniatures": 1, "composites": 6, "derived": 2}    # what each finder is: bump when it changes (its results found again)
+FINDERS = {"miniatures": 1, "composites": 7, "derived": 2}    # what each finder is: bump when it changes (its results found again)
 STROKES_VERSION = 1                                            # (the same for the stroke inventory kept on disk)
 KEEP_DELAY = 4.0                                               # seconds without a save before the background work after one
 
@@ -808,7 +808,7 @@ class Store:
             return minis.find(G)
         if kind == "composites":
             from . import composites
-            return composites.find(G, composites.ligatures(self.fpath(pid, fid)))
+            return composites.find(G, composites.ligatures(self.fpath(pid, fid)), composites.components(self.fpath(pid, fid)))
         from .derived import find, proposal
         gi, scripts = os.path.join(bd, "glyphinfo.json"), None
         if os.path.exists(gi):
