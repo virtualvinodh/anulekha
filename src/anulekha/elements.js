@@ -54,20 +54,37 @@
          again), stone (cut in, step by step, at half speed). The surface is drawn behind the text
          (no layout change) and sets the text's colour; on all but paper and ruled the letters stay
          as drawn when written (as still="drawn"). .surface (the reader's pick wins).
+         tint: the surface's colour, one of its own (Anulekha.SURFACES[s].tints: paper page (none) |
+         white | cream | aged | blue, ruled white | cream | aged | blue, palm fresh | pale | dark, papyrus
+         natural | light | dark, vellum cream | white | purple (gold ink), stone grey | sandstone |
+         granite | marble) or a #rrggbb; default the first. .tint
+         ink: what it is written with, one of the surface's (Anulekha.INKS): on paper and ruled pencil |
+         ballpoint | fountain (a fountain pen) | felt (a felt tip) | dip (a dip pen), on the page none
+         by default (the page's own text and colour); palm stylus, papyrus reed, vellum quill, stone
+         chisel. Each writes in its own way (a pencil's grain, a ballpoint's blobs, a fountain pen's
+         flow, a dip pen running dry). .ink
+         ink-color: the ink's colour, one it comes in (Anulekha.INKS[i].colors: black, blue-black, blue,
+         brown, red, green, gold, silver; on stone cut (the groove alone), red, black, gold) or any CSS
+         colour; gold and silver are laid on (raised, shining). Default the ink's first, or the
+         tint's own (purple vellum: gold). The colours are also CSS custom properties on the text
+         (--anulekha-ink-red …), for a page's own rubrics. .inkColor; .look: all of it as drawn now.
+         Text with an ink stays as drawn when written.
          tool: what is shown writing, in place of the pen's dot, on text of 28 px or more: auto (the
-         default: the surface's: a pencil on ruled paper, a stylus on a palm leaf, a reed pen on
-         papyrus, a quill on vellum (square to a broad nib's edge), a chisel and mallet on stone; the
-         dot on the page), dot, or pencil | stylus | reed | quill | chisel. .tool
+         default: the ink's: a pencil, a ballpoint, a fountain pen, a felt tip (marker), a dip pen, a
+         stylus on a palm leaf, a reed pen on papyrus, a quill on vellum (square to a broad nib's
+         edge), a chisel and mallet on stone; the dot on the page's own ink), dot, or a name
+         (Anulekha.TOOLS). .tool
          Events (bubbling): anulekha-start, anulekha-progress {written, runs}, anulekha-end {ok},
          anulekha-show-progress {done, total} (the text being drawn in the hand).
 
      <anulekha-controls for="text-id" label="Write" hand="Fluent" outline="auto" speed="2" surface="paper"></anulekha-controls>
-         the control panel [▶ Write | 1× | hand ▾ | outline ▾ | on ▾ | ✎] for an anulekha-text (by id;
+         the control panel [▶ Write | 1× | hand ▾ | outline ▾ | on ▾ | with ▾ | ✎] for an anulekha-text (by id;
          default: the one it is in). ▶ turns into ■ Stop with how far it is; the speed part cycles
          ½× … 8×; the hand menu shows when the font offers more than its default hand (Default, then
          Font form and Hand variants); the outline menu: Font form or None, with a hand variant also
          Hand (its own line); on: the surface (Page, Ruled paper, Palm leaf, Papyrus, Vellum, Stone;
-         surface: the text's default, unless it says its own); ✎ the pen. Menus are the controls' own (themed). A thin bar along the
+         surface: the text's default, unless it says its own) and its colour; with: the ink, its
+         colour and whether its tool is shown writing or a dot; ✎ the pen. Menus are the controls' own (themed). A thin bar along the
          bottom: how far the text has been drawn in the hand. Defaults from the page: hand (unless
          the reader picked one before, remembered), outline (auto: Font form in font form, Hand in a
          variant; or font | hand | off), speed (½ … 8). Script: .hand, .outline (for the kind of hand
@@ -431,7 +448,7 @@ body.anulekha-pen-mode anulekha-text[pen] :is(input[type="text"], textarea) { cu
     get fontEl() { return fontFor(this); }
     // autoplay: written once the font is ready and the text in view; loop: again after a pause
     connectedCallback() {
-      if (this.hasAttribute('surface') && !this._sfInit) { this._sfInit = true; this.applySurface(); }
+      if (['surface', 'tint', 'ink', 'ink-color'].some(a => this.hasAttribute(a)) && !this._sfInit) { this._sfInit = true; this.applySurface(); }
       if (!this.hasAttribute('autoplay') || this._autoInit) return;
       this._autoInit = true;
       if (global.matchMedia && global.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
@@ -480,15 +497,35 @@ body.anulekha-pen-mode anulekha-text[pen] :is(input[type="text"], textarea) { cu
       this.applySurface();
       refresh();
     }
+    // the surface's colour (tint: one of its own, e.g. cream, purple, sandstone, or a #rrggbb), the ink (ink: one that fits the
+    // surface, e.g. fountain, ballpoint; on the page none, its own text) and the ink's colour (ink-color: black, blue, red, gold…,
+    // or any CSS colour); the reader's picks win
+    get tint() { return this._tintPick || this.getAttribute('tint') || ''; }
+    get ink() { return this._inkPick || this.getAttribute('ink') || ''; }
+    get inkColor() { return this._colorPick || this.getAttribute('ink-color') || ''; }
+    set tint(v) { this.pickLook({ tint: v }); }
+    set ink(v) { this.pickLook({ ink: v }); }
+    set inkColor(v) { this.pickLook({ color: v }); }
+    pickLook(o) {
+      if ('tint' in o) this._tintPick = o.tint;
+      if ('ink' in o) { this._inkPick = o.ink; this._colorPick = null; }
+      if ('color' in o) this._colorPick = o.color;
+      this.applySurface();
+      refresh();
+    }
+    // what it is drawn as now (the writer's look: surface, tint, ink, colour), once the font is ready
+    get look() { return this._look || null; }
     async applySurface() {
       const f = this.fontEl, W = f && (f.writer || await f.ready().catch(() => null));
       if (!W || !W.surface) return;
       const root = this.writeRoot();
       if (!root) return;
       if (this.writing) this.stop();
-      W.surface(root, this.surface);
+      W.surface(root, this.surface, { tint: this.tint, ink: this.ink, color: this.inkColor });
+      this._look = W.lookOf ? W.lookOf(root) : null;
       if (this._shown || this.keepDrawn !== !!this._kept) this.showHand(!!(f.free || (this.keepDrawn && this._shown)));
       this._kept = this.keepDrawn;
+      refresh();
     }
     // the outline (the writer's guide): what shows faint under the pen and of the words to come: font
     // (the font's outline), hand (a hand variant's own line; in font form that is the font) or off.
@@ -511,14 +548,14 @@ body.anulekha-pen-mode anulekha-text[pen] :is(input[type="text"], textarea) { cu
       if (this._shown) this.showHand(true);
       refresh();
     }
-    static get observedAttributes() { return ['outline', 'guide', 'surface']; }
+    static get observedAttributes() { return ['outline', 'guide', 'surface', 'tint', 'ink', 'ink-color']; }
     attributeChangedCallback(name) {
-      if (name === 'surface') { if (this.isConnected) this.applySurface(); return; }
+      if (['surface', 'tint', 'ink', 'ink-color'].includes(name)) { if (this.isConnected) this.applySurface(); return; }
       if (this._shown) this.showHand(true);
     }
     // still="drawn": the letters stay drawn when the writing ends, in font form too (and on a surface whose look is not the
     // page text's: a palm leaf, papyrus, vellum, stone)
-    get keepDrawn() { return this.getAttribute('still') === 'drawn' || !!(A.SURFACES && (A.SURFACES[this.surface] || {}).keep); }
+    get keepDrawn() { return this.getAttribute('still') === 'drawn' || !!(this._look && this._look.keep); }
     // the hand changed: a hand variant shows the text in the hand, a font-form hand the font itself
     // (still="drawn": drawn, once it has been written)
     syncHand() {
@@ -697,6 +734,8 @@ body.anulekha-pen-mode anulekha-text[pen] :is(input[type="text"], textarea) { cu
   }
 
   // ---- <anulekha-controls> ----
+  const INK_LABELS = { black: 'Black', 'blue-black': 'Blue-black', blue: 'Blue', brown: 'Brown (iron gall)', red: 'Red', green: 'Green', gold: 'Gold',
+                       silver: 'Silver', graphite: 'Graphite', soot: 'Soot', cut: 'Uncoloured' };
   class AnulekhaControls extends HTMLElement {
     connectedCallback() {
       if (this._built) return;
@@ -707,6 +746,7 @@ body.anulekha-pen-mode anulekha-text[pen] :is(input[type="text"], textarea) { cu
         '<button type="button" class="anulekha-hand anulekha-menubtn" hidden aria-haspopup="listbox" aria-expanded="false" title="The hand that writes"><span class="cap">hand</span><span class="v"></span></button>' +
         '<button type="button" class="anulekha-guide anulekha-menubtn" aria-haspopup="listbox" aria-expanded="false" title="The outline: what shows faint under the pen and of the words still to come"><span class="cap">outline</span><span class="v"></span></button>' +
         '<button type="button" class="anulekha-surface anulekha-menubtn" aria-haspopup="listbox" aria-expanded="false" title="What it is written on"><span class="cap">on</span><span class="v"></span></button>' +
+        '<button type="button" class="anulekha-ink anulekha-menubtn" aria-haspopup="listbox" aria-expanded="false" title="What it is written with, in what colour"><span class="cap">with</span><span class="v"></span></button>' +
         '<button type="button" class="anulekha-pen" aria-pressed="false" title="Pen: click any syllable to see it written large, numbered stroke by stroke (E; Esc to stop)">✎</button>' +
         '<span class="anulekha-busy" hidden role="progressbar" aria-label="Drawing the text in the hand"><span></span></span></span>';
       this.querySelector('.anulekha-play').addEventListener('click', () => write(this.textEl));
@@ -728,14 +768,32 @@ body.anulekha-pen-mode anulekha-text[pen] :is(input[type="text"], textarea) { cu
         return GUIDES.filter(([v]) => v !== 'hand' || (f && f.free)).map(([value, , label]) => ({ value, label, on: value === g }));
       }, v => { const t = this.textEl; if (t) t.pickGuide(v); });
       // the surface menu: what it is written on
+      // the surface menu: what it is written on, and its colour
       menu(this, this.querySelector('.anulekha-surface'), () => {
-        const t = this.textEl, cur = t ? t.surface : 'paper', S = (A.SURFACES || {})[cur] || {}, tl = t ? t.tool : 'auto';
+        const t = this.textEl, cur = t ? t.surface : 'paper', S = (A.SURFACES || {})[cur] || {}, L = t && t.look;
         const items = Object.entries(A.SURFACES || {}).map(([value, x]) => ({ value, label: x.label, on: value === cur }));
-        // the tool that writes (on large text): the surface's, or the dot
-        if (S.tool && A.TOOLS && A.TOOLS[S.tool]) items.push({ head: 'Writing with' },
-          { value: 'tool:auto', label: A.TOOLS[S.tool].label, on: tl !== 'dot' }, { value: 'tool:dot', label: 'A dot', on: tl === 'dot' });
+        const tints = Object.keys(S.tints || {}), tnow = L && L.tint;
+        if (tints.length > 1) items.push({ head: 'Colour' }, ...tints.map(k => {
+          const c = S.tints[k], hex = c && typeof c === 'object' ? c.bg : c;
+          return { value: 'tint:' + k, label: k === 'page' ? 'The page’s own' : k[0].toUpperCase() + k.slice(1), on: (hex || null) === (tnow || null) };
+        }));
         return items;
-      }, v => { const t = this.textEl; if (!t) return; if (v.startsWith('tool:')) t.pickTool(v.slice(5)); else t.pickSurface(v); });
+      }, v => { const t = this.textEl; if (!t) return; if (v.startsWith('tint:')) t.pickLook({ tint: v.slice(5) }); else t.pickSurface(v); });
+      // the ink menu: what it is written with, its colour, and whether its tool is shown writing (on large text) or the dot
+      menu(this, this.querySelector('.anulekha-ink'), () => {
+        const t = this.textEl, cur = t ? t.surface : 'paper', S = (A.SURFACES || {})[cur] || {}, L = t && t.look, I = L && L.ink;
+        const items = [];
+        if (S.plain) items.push({ value: 'ink:none', label: 'The page’s own', on: !I });
+        (S.inks || []).forEach(k => items.push({ value: 'ink:' + k, label: A.INKS[k].label, on: !!L && L.inkName === k }));
+        if (I && I.colors.length > 1) items.push({ head: 'Colour' }, ...I.colors.map(c => ({ value: 'color:' + c, label: INK_LABELS[c] || c, on: L.colorName === c })));
+        if (I && I.tool && A.TOOLS[I.tool]) items.push({ head: 'Shown writing' },
+          { value: 'tool:auto', label: A.TOOLS[I.tool].label, on: t.tool !== 'dot' }, { value: 'tool:dot', label: 'A dot', on: t.tool === 'dot' });
+        return items;
+      }, v => {
+        const t = this.textEl; if (!t) return;
+        const [k, x] = [v.slice(0, v.indexOf(':')), v.slice(v.indexOf(':') + 1)];
+        if (k === 'tool') t.pickTool(x); else if (k === 'ink') t.pickLook({ ink: x }); else if (k === 'color') t.pickLook({ color: x });
+      });
       const sd = this.getAttribute('surface'), ts = this.textEl;     // (the page's default, unless the text says its own)
       if (ts && sd && !ts.hasAttribute('surface')) ts.setAttribute('surface', sd);
       // defaults from the page: outline (for the text, unless it says its own), speed, hand
@@ -800,6 +858,10 @@ body.anulekha-pen-mode anulekha-text[pen] :is(input[type="text"], textarea) { cu
       sb.hidden = !A.SURFACES;
       sb.querySelector('.v').textContent = sl;
       sb.setAttribute('aria-label', 'Written on: ' + sl);
+      const ib = this.querySelector('.anulekha-ink'), L = t && t.look, il = L && L.ink ? L.ink.label : 'Page';
+      ib.hidden = !A.INKS;
+      ib.querySelector('.v').textContent = il;
+      ib.setAttribute('aria-label', 'Written with: ' + il);
       const busy = this.querySelector('.anulekha-busy'), pr = t ? t.progress : null;
       busy.hidden = pr === null;
       if (pr !== null) { busy.firstChild.style.width = (100 * pr).toFixed(1) + '%'; busy.setAttribute('aria-valuenow', String(Math.round(100 * pr))); }

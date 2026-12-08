@@ -254,8 +254,23 @@ look like the page's text.
 **The tool that writes**: on text of 28 px or more, the pen's dot becomes the surface's tool: a pencil (ruled paper), an
 iron stylus (palm leaf), a reed pen (papyrus), a quill (vellum; on a broad nib, held square to the nib's edge), a chisel and
 mallet (stone: the mallet strikes at each cut). It is held as a right-handed writer holds it, leans a little the way it
-moves, lifts between strokes and glides to the next word. `tool="dot"` on `<anulekha-text>` keeps the dot (the on menu:
-Writing with › A dot); `tool="pencil|stylus|reed|quill|chisel"` picks any; `.tool` from script.
+moves, lifts between strokes and glides to the next word. With an ink on paper, that ink's tool (a ballpoint, a fountain
+pen, a felt tip, a dip pen). `tool="dot"` on `<anulekha-text>` keeps the dot (the with menu: Shown writing › A dot);
+`tool="pencil|ballpoint|fountain|marker|dippen|stylus|reed|quill|chisel"` picks any; `.tool` from script.
+
+**Colours and inks**: every surface comes in colours of its own (`tint`, the on menu's Colour): paper (the page's own,
+white, cream, aged, blue), ruled paper (white, cream, aged, blue), palm leaf (fresh, pale, dark), papyrus (natural, light,
+dark), vellum (cream, white, purple), stone (grey, sandstone, granite, marble), or any `#rrggbb`. What it is written with
+(`ink`, the **with** menu): on paper and ruled paper a pencil, a ballpoint, a fountain pen, a felt tip or a dip pen (paper
+without an ink keeps the page's own text and colour; ruled paper's default is the pencil); the palm leaf's stylus, the
+reed on papyrus, the quill on vellum, the chisel on stone. Each ink writes in its own way (a pencil's grain, a ballpoint's
+blobs, a fountain pen's wet line, a dip pen running dry) and has its tool drawn writing. Its colour (`ink-color`, with ›
+Colour): black, blue-black, blue, brown (iron gall), red, green, as the ink allows; on vellum also gold and silver, laid
+on (raised and lit); on stone the cut alone, or painted red, black or gold; or any CSS colour. Purple vellum writes in gold
+unless told otherwise. `<anulekha-text surface="vellum" tint="purple">`, `<anulekha-text ink="fountain"
+ink-color="blue-black">`; from script `.tint`, `.ink`, `.inkColor`, and `.look` (all of it as drawn). The ink colours are
+CSS custom properties on the text too (`color: var(--anulekha-ink-red)` for a heading in red). Text with an ink stays as
+drawn when written.
 
 **Saved hands**: Save as… keeps the current settings under a name of your own, beside the presets;
 click one to use it, ✎ to rename, × to delete; Export hands / Import… move them between projects as

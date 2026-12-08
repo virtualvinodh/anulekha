@@ -4,6 +4,34 @@ Changes to how Anulekha behaves: what changed, why, how, and what was measured. 
 Pages carry their own copy of the library (`writer.js`, `elements.js`), so a page gets a change only
 when it is rebuilt or its copy replaced.
 
+## 2026-12-08 · Colours of the surface, inks and their colours
+
+- **What**: each surface comes in colours of its own (`tint`; the on menu's Colour): paper (the page's own, white, cream,
+  aged, blue), ruled (white, cream, aged, blue), palm leaf (fresh, pale, dark), papyrus (natural, light, dark), vellum
+  (cream, white, purple), stone (grey, sandstone, granite, marble), or any `#rrggbb`. The texture is made from the colour
+  (each noise layer a shade of it), so every colour keeps its grain. On paper and ruled paper the text can be written in an
+  ink (`ink`; the new **with** menu): pencil (grey, grainy: the line breaks up), ballpoint (even, with a blob now and then),
+  fountain pen (a wet line, a little darker where slow, soaking slightly into the paper), felt tip (flat, even), dip pen
+  (runs dry and is dipped, as on papyrus). Each has its tool drawn writing (a ballpoint, a fountain pen, a marker, a dip pen
+  join the pencil, stylus, reed, quill, chisel). Every ink comes in colours (`ink-color`; with › Colour): black,
+  blue-black, blue, brown (iron gall), red, green, and on vellum gold and silver, laid on: drawn raised and lit, not flat;
+  stone can be painted (red, black, gold) or left as cut; a reed writes black or red; any CSS colour too. Purple vellum
+  writes in gold by default (the purple codices). The page's own text stays as it is (paper with no ink: "The page's own").
+  The colours are also CSS custom properties on the text (`--anulekha-ink-red` …) for a page's own rubrics.
+- **Why**: the owner: "add colour to papyrus / vellum / paper, and different ink types for paper (fountain, ballpoint)".
+- **How**: writer.js `SURFACES[s].tints` / `.inks`, `INKS` (label, tool, colours, base opacity, pool, blob, grain, wet
+  {cap, fade, dip, bleed}, multiply), `INK_COLORS`, `METAL`; `resolveLook(name, {tint, ink, color})` -> the look the
+  writer keeps per element (`lookOf`); `surface(root, name, o)`; `inkFor(look, text)`; `filterFor(kind, …)` with kinds
+  groove, bleed and grain; inks that soak in are drawn with `mix-blend-mode: multiply` (not on a dark surface or metal).
+  elements.js: `tint`, `ink`, `ink-color` attributes (observed), `.tint`, `.ink`, `.inkColor`, `pickLook`, `.look`; the
+  controls' on menu gets Colour, the new with ▾ menu has the inks, Colour and Shown writing (the tool / A dot; moved from
+  the on menu). Text with an ink stays as drawn when written. Fixed with it: a custom colour was refused, since writer.js's
+  own `CSS` (its stylesheet) hid the browser's `CSS.supports`.
+- **Checked**: Page unchanged (`reveal`'s SVG identical to the last commit's, Shantell and Ikshu, traced and freehand);
+  in Try it: each ink on paper and ruled paper, a cream / aged / white / custom pink tint, purple vellum in gold, red on
+  vellum and papyrus, red and gold on stone, a custom violet ballpoint, the menus (ticks, Colour only where there is a
+  choice), each tool while writing, back to the page's own; no console errors.
+
 ## 2026-12-08 · The tool that writes
 
 - **What**: on a surface, the pen's dot is replaced by the tool that writes on it: a pencil on ruled paper, an iron stylus

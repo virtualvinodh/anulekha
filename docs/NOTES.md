@@ -343,6 +343,22 @@ playInline: `toolName` (opts.tool: auto = SF.tool, dot, a name), `toolAngle` (qu
 `toolFor(s, k)`: one tool in its own svg in the layer (px, z-index 3), only when k·upem ≥ TOOL_PX 28; at(null) before a
 word's first stroke glides from the last place (`toolLast`) to its start, lifted; hidden at finish. elements.js: `tool`
 attribute / `.tool` / `pickTool`, options' `tool`, the on menu's "Writing with" (the surface's tool / A dot).
+**Tints, inks, colours** (the same day; the owner: colour for papyrus / vellum / paper, "different ink types for paper (say
+fountain or ballpoint)"; I reported two steps, the owner: "do it"): the per-surface colours moved out of CSS into data.
+SURFACES[s] {label, tints {name: hex | {bg, ink}} (first = default; paper's `page: null` = no background), inks [INKS
+names], plain (paper: no ink unless asked), rules, scratch, blacken, keep, chisel, pace, radius, layers, groove};
+`INKS` {pencil, ballpoint, fountain, felt, dip, stylus, reed, quill, chisel}: label, tool, colors (INK_COLORS names, first
+= default), base (opacity), pool, blob (ballpoint), grain (pencil: `filterFor('grain')`), wet {cap, fade, dip, bleed},
+multiply. `INK_COLORS` (cut = null: the groove's own, shade(tint, −0.57)), `METAL` {gold, silver: [light, dark]} (a groove
+filter turned round: raised). `resolveLook(name, {tint, ink, color})` -> L {name, S, tint, bg (texture(tint, layers)),
+inkName, ink, color, colorName, scratch, metal, multiply, keep}; module `SURF` root -> {look, off}; `lookOf(root)`
+(PAGE_LOOK when none); `surface(root, name, o)` returns at once for paper + page tint + no ink (so Page is untouched), sets
+`color` and `--anulekha-ink-NAME` on the root; `inkFor(L, text)`; `dress(svg, k, L)`. `cssOk` = window.CSS.supports
+(writer.js's own `const CSS` is its stylesheet: a custom colour was silently refused). Tools added: ballpoint, fountain,
+marker, dippen (coloured parts in currentColor = L.color). elements.js: `tint` / `ink` / `ink-color` (observed), getters,
+`pickLook({tint?, ink?, color?})` (a new ink clears the colour pick), `.look` (`_look`, set by applySurface, which
+refreshes the controls), keepDrawn = `_look.keep`; controls: on ▾ + Colour (tints), **with ▾** (`.anulekha-ink`, INK_LABELS:
+the surface's inks, "The page's own" on paper, Colour, Shown writing tool / A dot). Checked: CHANGES.md.
 Page draws byte-identically (reveal's SVG vs HEAD, see CHANGES.md). Not done: painted-then-cut for stone (Roman ordinatio),
 the stone guide for the word being cut, Teach / the editor's previews on surfaces, other browsers checked.
 

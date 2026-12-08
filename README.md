@@ -28,7 +28,9 @@ Grantha and Latin fonts.
   quicker, shakier, slanted, with a flat nib. Hands are saved per project; letters can have their own settings.
 - **On paper, leaf, papyrus or stone.** A page can write on ruled paper (lines from the font's own metrics), on a palm
   leaf (cut with a stylus, then blackened with soot), on papyrus or vellum (wet ink that runs dry and pools where the pen
-  is slow) or on stone (cut in, step by step): `<anulekha-text surface="palm">`, or the reader picks it.
+  is slow) or on stone (cut in, step by step): `<anulekha-text surface="palm">`, or the reader picks it. Each in colours
+  of its own (cream paper, purple vellum, sandstone), and on paper in pencil, ballpoint, fountain pen, felt tip or dip pen,
+  in black, blue, red, gold…
 - **Finds what belongs together**: signs written in one go with the letter they touch (from the font's
   GPOS); *miniatures* (a smaller form of another glyph, such as a subjoined consonant), which then follow
   the bigger glyph's corrections; and *composites* (one piece of ink that is really several of the font's
@@ -83,7 +85,7 @@ folder as `anulekha serve FOLDER`.
 <anulekha-font name="myfont" package="MyFont.anulekha" register="MyFont" family="MyFont"
                harfbuzz="harfbuzz/index.mjs"></anulekha-font>
 
-<anulekha-controls for="text"></anulekha-controls>      <!-- Write, speed, hand, outline, surface, pen -->
+<anulekha-controls for="text"></anulekha-controls>      <!-- Write, speed, hand, outline, surface, ink, pen -->
 
 <anulekha-text id="text" pen style="font-family: 'MyFont'">
   <p>Any text in the font.</p>

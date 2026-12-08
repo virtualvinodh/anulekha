@@ -210,6 +210,8 @@ On a page of your own
   The hand: on <anulekha-font> or <anulekha-controls>, hand="NAME". This kit opens in {hand}.{hands}
   Other settings on <anulekha-controls>: speed="2" (½ to 8), outline="font" | "hand" | "off",
   surface="ruled" | "palm" | "papyrus" | "vellum" | "stone" (what it is written on; the reader can change it).
+  On <anulekha-text>: tint (the surface's colour: cream, aged, purple…), ink (on paper: pencil, ballpoint,
+  fountain, felt, dip) and ink-color (black, blue, red, gold…, or any CSS colour).
   One letter, large, with numbered strokes:  <anulekha-teach size="12rem">LETTER</anulekha-teach>
   (lines="off": no ruled lines; autoplay: writes it at once). Several:  <anulekha-sheet letters="A B C">
 
