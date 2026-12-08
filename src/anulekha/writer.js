@@ -206,7 +206,7 @@
       colorName = o.color && (o.color in INK_COLORS) && (o.color !== 'cut' || ink.colors.includes('cut')) ? o.color : tintInk && ink.colors.includes(tintInk) ? tintInk : ink.colors[0];
       color = o.color && !(o.color in INK_COLORS) && cssOk('color', o.color) ? (colorName = null, o.color) : INK_COLORS[colorName];
       if (color === null) color = shade(t || '#a29c91', -0.57);          // the groove's own
-    }
+    } else if (o.color) color = o.color in INK_COLORS ? INK_COLORS[o.color] : cssOk('color', o.color) ? o.color : null;   // (the page's own text, in a colour)
     const dark = !!t && lum(t) < 0.35;
     return { name: nm, S, tint: t || null, bg: t ? texture(t, S.layers || PAPER_GRAIN) : null, inkName, ink, color, colorName,
              scratch: S.scratch && t ? shade(t, S.scratch) : null, metal: METAL[colorName] || null,
@@ -2696,7 +2696,7 @@
       if (SURF.has(root)) { SURF.get(root).off(); SURF.delete(root); }
       const L = resolveLook(name, o), S = L.S;
       L.keep = !!(S.keep || L.ink);              // (a chosen ink looks like no page text: its words stay drawn)
-      if (!L.bg && !L.ink) return;               // the page as it is
+      if (!L.bg && !L.ink && !L.color) return;   // the page as it is
       const prev = { pos: root.style.position, iso: root.style.isolation, color: root.style.getPropertyValue('color'), pri: root.style.getPropertyPriority('color') };
       if (getComputedStyle(root).position === 'static') root.style.position = 'relative';
       root.classList.add('ikd-sf-' + L.name);

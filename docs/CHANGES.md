@@ -4,6 +4,25 @@ Changes to how Anulekha behaves: what changed, why, how, and what was measured. 
 Pages carry their own copy of the library (`writer.js`, `elements.js`), so a page gets a change only
 when it is rebuilt or its copy replaced.
 
+## 2026-12-08 · Colour boxes and a tool checkbox in the controls
+
+- **What**: `<anulekha-controls>` has a colour box after **on** (any background colour: the surface's tint) and one after
+  **with** (any pen colour: the ink's colour), and a **tool** checkbox (ticked by default) for whether the ink's tool is
+  shown writing or the dot. The with menu's Shown writing section is gone (the checkbox replaces it). The pen colour also
+  works on the page's own ink (no ink chosen): the text is drawn in that colour. A colour of one's own stays when the ink
+  changes (a named colour still belongs to its ink).
+- **Why**: the owner asked for colour selection boxes for the pen and background colours, and a checkbox to show or hide
+  the tool, shown by default.
+- **How**: elements.js: `<input type="color">` in `.anulekha-bgcolor` / `.anulekha-inkcolor` (`pickLook({ tint })` /
+  `pickLook({ color })`, 150 ms behind while dragging), `.anulekha-toolshow` (`pickTool('auto' | 'dot')`; disabled on the
+  page's own ink, which has no tool); `refresh` shows the look's colours (`toHex`: a canvas 2d context to read a colour, the
+  nearest background behind the text when there is no tint). writer.js `resolveLook`: with no ink, a colour asked for is
+  kept; `surface` no longer returns early when there is one. A first `toHex` put a probe element inside the text, which
+  the writer saw as a change and stopped every writing; it reads colours without touching the page now.
+- **Checked**: Chromium (Playwright) on the demo: the boxes and checkbox follow the look; red on the page's own ink writes
+  red; background cream draws the paper layer; fountain pen in blue writes blue with the fountain pen shown; unticked: no
+  tool, the dot; writing plays as at the last commit. No console errors.
+
 ## 2026-12-08 · Colours of the surface, inks and their colours
 
 - **What**: each surface comes in colours of its own (`tint`; the on menu's Colour): paper (the page's own, white, cream,

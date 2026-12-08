@@ -358,7 +358,11 @@ inkName, ink, color, colorName, scratch, metal, multiply, keep}; module `SURF` r
 marker, dippen (coloured parts in currentColor = L.color). elements.js: `tint` / `ink` / `ink-color` (observed), getters,
 `pickLook({tint?, ink?, color?})` (a new ink clears the colour pick), `.look` (`_look`, set by applySurface, which
 refreshes the controls), keepDrawn = `_look.keep`; controls: on ▾ + Colour (tints), **with ▾** (`.anulekha-ink`, INK_LABELS:
-the surface's inks, "The page's own" on paper, Colour, Shown writing tool / A dot). Checked: CHANGES.md.
+the surface's inks, "The page's own" on paper, Colour). Checked: CHANGES.md.
+**Colour boxes, tool checkbox** (the same day; the owner asked): after on ▾ `.anulekha-bgcolor` (input type=color ->
+`pickLook({tint: hex})`), after with ▾ `.anulekha-inkcolor` (-> `pickLook({color: hex})`; resolveLook keeps a colour with no
+ink: the page's own text in it) and `.anulekha-toolshow` (checkbox -> `pickTool('auto'|'dot')`, replaces the menu's Shown
+writing; disabled with no ink). `toHex` must not touch the text's DOM: a probe element in it stopped every writing.
 Page draws byte-identically (reveal's SVG vs HEAD, see CHANGES.md). Not done: painted-then-cut for stone (Roman ordinatio),
 the stone guide for the word being cut, Teach / the editor's previews on surfaces, other browsers checked.
 

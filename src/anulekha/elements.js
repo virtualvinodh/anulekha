@@ -83,8 +83,9 @@
          ½× … 8×; the hand menu shows when the font offers more than its default hand (Default, then
          Font form and Hand variants); the outline menu: Font form or None, with a hand variant also
          Hand (its own line); on: the surface (Page, Ruled paper, Palm leaf, Papyrus, Vellum, Stone;
-         surface: the text's default, unless it says its own) and its colour; with: the ink, its
-         colour and whether its tool is shown writing or a dot; ✎ the pen. Menus are the controls' own (themed). A thin bar along the
+         surface: the text's default, unless it says its own) and its colour, then a colour box (any
+         background colour); with: the ink and its colour, then a colour box (any pen colour; on the
+         page's own ink too) and a tool checkbox (its tool shown writing, the default, or a dot); ✎ the pen. Menus are the controls' own (themed). A thin bar along the
          bottom: how far the text has been drawn in the hand. Defaults from the page: hand (unless
          the reader picked one before, remembered), outline (auto: Font form in font form, Hand in a
          variant; or font | hand | off), speed (½ … 8). Script: .hand, .outline (for the kind of hand
@@ -225,6 +226,17 @@ anulekha-teach[compact] .anulekha-teach-result { font-size: 0.75rem; }
 .anulekha-group .anulekha-busy { position: absolute; left: 0; right: 0; bottom: 0; height: 3px; background: color-mix(in srgb, ${FG} 22%, transparent); pointer-events: none; }
 .anulekha-group .anulekha-busy > span { display: block; height: 100%; width: 0; background: ${FG}; transition: width 0.15s linear; }
 .anulekha-group [hidden] { display: none !important; }
+.anulekha-group :is(.anulekha-swatch, .anulekha-toolshow) { display: inline-flex; align-items: center; gap: 6px; padding: 0 10px; cursor: pointer;
+  border-left: 1px solid color-mix(in srgb, ${FG} 28%, transparent); font-weight: 500; }
+.anulekha-group :is(.anulekha-swatch, .anulekha-toolshow):hover { background: color-mix(in srgb, ${FG} 16%, transparent); }
+.anulekha-group :is(.anulekha-swatch, .anulekha-toolshow):focus-within { outline: 2px solid ${FG}; outline-offset: -4px; }
+.anulekha-group .anulekha-swatch input { appearance: none; -webkit-appearance: none; width: 18px; height: 18px; padding: 0; margin: 0; cursor: pointer;
+  border: 1px solid color-mix(in srgb, ${FG} 55%, transparent); border-radius: 4px; background: none; outline: none; }
+.anulekha-group .anulekha-swatch input::-webkit-color-swatch-wrapper { padding: 0; }
+.anulekha-group .anulekha-swatch input::-webkit-color-swatch { border: none; border-radius: 3px; }
+.anulekha-group .anulekha-swatch input::-moz-color-swatch { border: none; border-radius: 3px; }
+.anulekha-group .anulekha-toolshow input { margin: 0; accent-color: ${FG}; cursor: inherit; outline: none; }
+.anulekha-group .anulekha-toolshow.off { opacity: 0.5; cursor: default; }
 body.anulekha-pen-mode anulekha-text[pen] { cursor: ${PEN_CURSOR}; }
 body.anulekha-pen-mode anulekha-text[pen] :is(button, input, select, textarea, label, summary, a) { cursor: pointer; }
 body.anulekha-pen-mode anulekha-text[pen] :is(input[type="text"], textarea) { cursor: text; }
@@ -508,7 +520,7 @@ body.anulekha-pen-mode anulekha-text[pen] :is(input[type="text"], textarea) { cu
     set inkColor(v) { this.pickLook({ color: v }); }
     pickLook(o) {
       if ('tint' in o) this._tintPick = o.tint;
-      if ('ink' in o) { this._inkPick = o.ink; this._colorPick = null; }
+      if ('ink' in o) { this._inkPick = o.ink; if (!/^#/.test(this._colorPick || '')) this._colorPick = null; }
       if ('color' in o) this._colorPick = o.color;
       this.applySurface();
       refresh();
@@ -733,6 +745,29 @@ body.anulekha-pen-mode anulekha-text[pen] :is(input[type="text"], textarea) { cu
     });
   }
 
+  // a CSS colour as #rrggbb for a colour box; none given: el's own (prop of its computed style; a transparent background: none).
+  // Read without touching the page (a probe element in the text would be seen as a change to it and stop a writing).
+  let colorCtx = null;
+  function toHex(c, el, prop) {
+    if (c && /^#[0-9a-f]{6}$/i.test(c)) return c.toLowerCase();
+    let v;
+    if (c) {
+      if (!colorCtx) colorCtx = document.createElement('canvas').getContext('2d');
+      if (!colorCtx) return null;
+      colorCtx.fillStyle = '#000'; colorCtx.fillStyle = c; v = colorCtx.fillStyle;
+      if (/^#[0-9a-f]{6}$/i.test(v)) return v.toLowerCase();
+    } else if (prop === 'color') v = el ? getComputedStyle(el).color : '';
+    else {                                       // (the nearest background behind it: a text's own is usually transparent)
+      for (let e = el; e; e = e.parentElement) {
+        v = getComputedStyle(e).backgroundColor;
+        if (!/^(transparent|rgba\([^)]*,\s*0\))$/.test(v)) break;
+      }
+    }
+    const m = /rgba?\(\s*([\d.]+)[ ,]+([\d.]+)[ ,]+([\d.]+)(?:\s*[,/]\s*([\d.]+%?))?/.exec(v || '');
+    if (!m || (m[4] !== undefined && parseFloat(m[4]) === 0)) return null;
+    return '#' + [m[1], m[2], m[3]].map(x => Math.round(+x).toString(16).padStart(2, '0')).join('');
+  }
+
   // ---- <anulekha-controls> ----
   const INK_LABELS = { black: 'Black', 'blue-black': 'Blue-black', blue: 'Blue', brown: 'Brown (iron gall)', red: 'Red', green: 'Green', gold: 'Gold',
                        silver: 'Silver', graphite: 'Graphite', soot: 'Soot', cut: 'Uncoloured' };
@@ -746,7 +781,10 @@ body.anulekha-pen-mode anulekha-text[pen] :is(input[type="text"], textarea) { cu
         '<button type="button" class="anulekha-hand anulekha-menubtn" hidden aria-haspopup="listbox" aria-expanded="false" title="The hand that writes"><span class="cap">hand</span><span class="v"></span></button>' +
         '<button type="button" class="anulekha-guide anulekha-menubtn" aria-haspopup="listbox" aria-expanded="false" title="The outline: what shows faint under the pen and of the words still to come"><span class="cap">outline</span><span class="v"></span></button>' +
         '<button type="button" class="anulekha-surface anulekha-menubtn" aria-haspopup="listbox" aria-expanded="false" title="What it is written on"><span class="cap">on</span><span class="v"></span></button>' +
+        '<label class="anulekha-swatch anulekha-bgcolor" title="Background colour: any colour for what it is written on"><input type="color" aria-label="Background colour"></label>' +
         '<button type="button" class="anulekha-ink anulekha-menubtn" aria-haspopup="listbox" aria-expanded="false" title="What it is written with, in what colour"><span class="cap">with</span><span class="v"></span></button>' +
+        '<label class="anulekha-swatch anulekha-inkcolor" title="Pen colour: any colour for the ink"><input type="color" aria-label="Pen colour"></label>' +
+        '<label class="anulekha-toolshow" title="Show what writes (a pencil, a pen, a quill, a chisel…) in place of the dot, on text of 28 px or more"><input type="checkbox" checked><span>tool</span></label>' +
         '<button type="button" class="anulekha-pen" aria-pressed="false" title="Pen: click any syllable to see it written large, numbered stroke by stroke (E; Esc to stop)">✎</button>' +
         '<span class="anulekha-busy" hidden role="progressbar" aria-label="Drawing the text in the hand"><span></span></span></span>';
       this.querySelector('.anulekha-play').addEventListener('click', () => write(this.textEl));
@@ -779,21 +817,31 @@ body.anulekha-pen-mode anulekha-text[pen] :is(input[type="text"], textarea) { cu
         }));
         return items;
       }, v => { const t = this.textEl; if (!t) return; if (v.startsWith('tint:')) t.pickLook({ tint: v.slice(5) }); else t.pickSurface(v); });
-      // the ink menu: what it is written with, its colour, and whether its tool is shown writing (on large text) or the dot
+      // the ink menu: what it is written with and its colour
       menu(this, this.querySelector('.anulekha-ink'), () => {
         const t = this.textEl, cur = t ? t.surface : 'paper', S = (A.SURFACES || {})[cur] || {}, L = t && t.look, I = L && L.ink;
         const items = [];
         if (S.plain) items.push({ value: 'ink:none', label: 'The page’s own', on: !I });
         (S.inks || []).forEach(k => items.push({ value: 'ink:' + k, label: A.INKS[k].label, on: !!L && L.inkName === k }));
         if (I && I.colors.length > 1) items.push({ head: 'Colour' }, ...I.colors.map(c => ({ value: 'color:' + c, label: INK_LABELS[c] || c, on: L.colorName === c })));
-        if (I && I.tool && A.TOOLS[I.tool]) items.push({ head: 'Shown writing' },
-          { value: 'tool:auto', label: A.TOOLS[I.tool].label, on: t.tool !== 'dot' }, { value: 'tool:dot', label: 'A dot', on: t.tool === 'dot' });
         return items;
       }, v => {
         const t = this.textEl; if (!t) return;
         const [k, x] = [v.slice(0, v.indexOf(':')), v.slice(v.indexOf(':') + 1)];
-        if (k === 'tool') t.pickTool(x); else if (k === 'ink') t.pickLook({ ink: x }); else if (k === 'color') t.pickLook({ color: x });
+        if (k === 'ink') t.pickLook({ ink: x }); else if (k === 'color') t.pickLook({ color: x });
       });
+      // the colour boxes (any colour: the background, the pen's ink; live while the colour is picked, a little behind) and
+      // whether the tool is shown writing
+      const pick = (sel, key) => {
+        const inp = this.querySelector(sel + ' input');
+        let tm = 0;
+        const go = () => { clearTimeout(tm); const t = this.textEl; if (t) t.pickLook({ [key]: inp.value }); };
+        inp.addEventListener('input', () => { clearTimeout(tm); tm = setTimeout(go, 150); });
+        inp.addEventListener('change', go);
+      };
+      pick('.anulekha-bgcolor', 'tint');
+      pick('.anulekha-inkcolor', 'color');
+      this.querySelector('.anulekha-toolshow input').addEventListener('change', e => { const t = this.textEl; if (t) t.pickTool(e.target.checked ? 'auto' : 'dot'); });
       const sd = this.getAttribute('surface'), ts = this.textEl;     // (the page's default, unless the text says its own)
       if (ts && sd && !ts.hasAttribute('surface')) ts.setAttribute('surface', sd);
       // defaults from the page: outline (for the text, unless it says its own), speed, hand
@@ -862,6 +910,17 @@ body.anulekha-pen-mode anulekha-text[pen] :is(input[type="text"], textarea) { cu
       ib.hidden = !A.INKS;
       ib.querySelector('.v').textContent = il;
       ib.setAttribute('aria-label', 'Written with: ' + il);
+      const bgIn = this.querySelector('.anulekha-bgcolor input'), inkIn = this.querySelector('.anulekha-inkcolor input');
+      bgIn.parentElement.hidden = inkIn.parentElement.hidden = !A.SURFACES;
+      if (t && document.activeElement !== bgIn) bgIn.value = toHex(L && L.tint, t, 'background-color') || '#ffffff';
+      if (t && document.activeElement !== inkIn) inkIn.value = toHex(L && L.color, t, 'color') || '#000000';
+      const tb = this.querySelector('.anulekha-toolshow'), tcb = tb.querySelector('input'), I = L && L.ink, tl = I && I.tool && A.TOOLS && A.TOOLS[I.tool];
+      tb.hidden = !A.TOOLS;
+      tcb.checked = !t || t.tool !== 'dot';
+      tcb.disabled = !tl;
+      tb.classList.toggle('off', !tl);
+      tb.title = tl ? 'Show the ' + tl.label.toLowerCase() + ' writing, in place of the dot (on text of 28 px or more)'
+                    : 'The page’s own ink is written with a dot: pick an ink (with ▾) to see its tool';
       const busy = this.querySelector('.anulekha-busy'), pr = t ? t.progress : null;
       busy.hidden = pr === null;
       if (pr !== null) { busy.firstChild.style.width = (100 * pr).toFixed(1) + '%'; busy.setAttribute('aria-valuenow', String(Math.round(100 * pr))); }

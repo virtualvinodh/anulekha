@@ -255,7 +255,7 @@ look like the page's text.
 iron stylus (palm leaf), a reed pen (papyrus), a quill (vellum; on a broad nib, held square to the nib's edge), a chisel and
 mallet (stone: the mallet strikes at each cut). It is held as a right-handed writer holds it, leans a little the way it
 moves, lifts between strokes and glides to the next word. With an ink on paper, that ink's tool (a ballpoint, a fountain
-pen, a felt tip, a dip pen). `tool="dot"` on `<anulekha-text>` keeps the dot (the with menu: Shown writing › A dot);
+pen, a felt tip, a dip pen). `tool="dot"` on `<anulekha-text>` keeps the dot (the controls: untick **tool**);
 `tool="pencil|ballpoint|fountain|marker|dippen|stylus|reed|quill|chisel"` picks any; `.tool` from script.
 
 **Colours and inks**: every surface comes in colours of its own (`tint`, the on menu's Colour): paper (the page's own,
@@ -547,7 +547,9 @@ In a page:
 
 Write writes the text where it stands (click a word to jump there); with the ✎ pen, a click on a
 syllable opens a card with it large, written at once at half speed with its plan (as `<anulekha-teach>` below; Esc or a click
-outside closes it). Keys W and E; theme with `--anulekha-controls-bg` / `-fg` (the card: `--anulekha-card-bg` / `-fg`).
+outside closes it). Beside the on and with menus, two colour boxes take any colour: the background (the surface's tint)
+and the pen (the ink's colour; on the page's own ink the text's colour); the **tool** checkbox shows the ink's tool writing
+(ticked by default) or a dot. Keys W and E; theme with `--anulekha-controls-bg` / `-fg` (the card: `--anulekha-card-bg` / `-fg`).
 `write=".line"` on `<anulekha-text>`: Write writes only what the selector picks (the site kit's sample line).
 
 Without controls, an `<anulekha-text>` can write by itself: `autoplay` (once the font is ready and the text is on screen),
