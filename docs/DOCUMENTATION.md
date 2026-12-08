@@ -69,7 +69,8 @@ weight are found too). Each pair: the bigger glyph and the smaller, scale, how c
 matches edge for edge; ✓ Miniature / ✗ Not, **Confirm the n strong** (see below); saved with the fixes (`miniatures`: {small: big},
 `notMiniatures`). A pair the search missed: **Miniature of…** in the glyph workspace (under its name), or
 **+ Add a pair** in the tab: a picker with the glyphs most like it and bigger first, then a search by name or
-character; such pairs are listed as "added by hand". A confirmed miniature with no fix of its own **follows** the
+character; such pairs are listed as "added by hand". A letter's own line (letter panel, workspace) shows what the three tabs found
+for it and nobody has answered yet ("found: derived from a ✓ ✗"), so it can be answered there too. A confirmed miniature with no fix of its own **follows** the
 bigger glyph: its skeleton edits and split points carried through the pair's scale and shift, its path mapped
 edge for edge, else the miniature's own guess drawn the same way; every carried path is checked to draw like the
 big glyph's (within half a stroke width), and where none does it keeps guess #1, saying so ("⚠ path not
@@ -167,6 +168,25 @@ with a click. Where the headline ends partway along a line, put a **Node** there
 letter's path (the fixes file's `headline`), so marking never unlinks a letter or replaces its path. The chip **Headline to
 check** lists the letters whose headline was found short (under 60 % of their width) or not at all, until Looks right;
 **Headline marked ▔** the ones marked by hand. When the headline is written is the hand's choice, below.
+
+*How a font is found to have a headline* (`headline.py`), in two steps:
+
+1. **A headline script.** Only letters of Devanagari, Bengali, Gurmukhi, Tirhuta, Syloti Nagri, Takri, Dogra, Sharada,
+   Nandinagari and Siddham count (a fixed list, `HEAD`). A glyph's script is its character's, or, for a glyph without one,
+   the scripts whose characters the font's substitutions turn into it (the same as the Scripts chips). A font with fewer
+   than **8** such letters (`MIN_LETTERS`) is not looked at: Latin, Tamil or Tulu-Tigalari fonts never get a headline and
+   cost nothing.
+2. **Measured, not assumed.** In those letters, every piece of centreline within **15°** of horizontal (`FLAT`) is
+   collected, weighted by its length; the commonest height of that ink (in bins a quarter of a stroke width tall, then
+   refined) is the headline's height, with a tolerance of 0.75 stroke widths (`TOL`) or 3 × the spread of those heights,
+   if wider. The font has a headline only if at least **half** of those letters (`SHARE` 0.5) run along that height for
+   1.5 stroke widths or more; otherwise none, even in a Devanagari font (one drawn without a joined top line, say).
+
+Then each such letter's lines along the band are its head lines (cut where a line runs flat along it for 2 stroke widths
+and then leaves it), and the Headline tool, the shading, the hand's Headline choice and Headline to check appear in the
+editor. Known limits: a script with a headline that is not on the list (Bhaiksuki, Soyombo…) is never measured; and the
+50 % line is all or nothing for the font, so a font with a headline on only some letters gets none below it, while above
+it, letters without one are simply left as they are.
 **Print chart…** opens the groups as a chart to print. Saved with the fixes (`strokes`: the level, Alike, keep size, and
 per level the names, merges and splits, each kept by a piece of the group, "glyph:stroke:piece").
 
@@ -210,6 +230,32 @@ the page: `<anulekha-controls hand="Fluent" outline="auto|font|hand|off" speed="
 reader picked before wins, remembered), and from script `controls.hand`, `.outline`, `.speed`;
 `<anulekha-text outline>` sets a text's default too (`guide`, its older name, still works). The demo (`demo/`) has all of it, and Load hands…
 for a file; `build_demo.py … --hands FILE` builds one in.
+
+**What it is written on** (the **on** menu, `surface`): Page (the default: the page as it is), **Ruled paper**, **Palm
+leaf**, **Papyrus**, **Vellum**, **Stone**. A surface is the page's choice, not the hand's: any hand writes on any of them.
+`<anulekha-text surface="palm">` (or `surface` on the controls, the text's default unless it says its own; `.surface` from
+script; the reader's pick in the menu wins). The surface is drawn behind the text (a generated texture, nothing to
+download; the text does not move) and sets the text's colour.
+- **Ruled paper**: under each line of text, the font's baseline (solid), the top of its body (dashed: x-height in Latin,
+  the headline in Devanagari), and the usual top and bottom of the letters that rise above and fall below; redrawn when
+  the text or its size changes. Blue-black ink.
+- **Palm leaf**: the stylus cuts each word, pale; when the text is written, soot is rubbed over the leaf and wiped off,
+  left to right, and the cuts turn black (as palm-leaf manuscripts of South India, Tulu-Tigalari and Grantha among them,
+  were made).
+- **Papyrus** and **Vellum**: wet ink. Each stroke is lighter towards its end as the pen runs dry, the pen pauses to dip
+  again every so often (papyrus: after about 45 stroke widths of line, vellum 70), and ink pools where the pen is slow:
+  where it sets down, turns and lifts (from the hand's own speed). Papyrus's ink feathers a little into the fibres. How
+  full the pen is at a word's start is fixed for that word, so a text redrawn looks the same.
+- **Stone**: each line is cut in, a groove lit from the top left, in steps (half a stroke width each, with chips flying),
+  at half the speed.
+On a palm leaf, papyrus, vellum or stone the letters stay as drawn when written (as `still="drawn"`), since they don't
+look like the page's text.
+
+**The tool that writes**: on text of 28 px or more, the pen's dot becomes the surface's tool: a pencil (ruled paper), an
+iron stylus (palm leaf), a reed pen (papyrus), a quill (vellum; on a broad nib, held square to the nib's edge), a chisel and
+mallet (stone: the mallet strikes at each cut). It is held as a right-handed writer holds it, leans a little the way it
+moves, lifts between strokes and glides to the next word. `tool="dot"` on `<anulekha-text>` keeps the dot (the on menu:
+Writing with › A dot); `tool="pencil|stylus|reed|quill|chisel"` picks any; `.tool` from script.
 
 **Saved hands**: Save as… keeps the current settings under a name of your own, beside the presets;
 click one to use it, ✎ to rename, × to delete; Export hands / Import… move them between projects as
@@ -287,35 +333,43 @@ what changed). **Update font…** (on the font page, or dropping a font of the s
 Update) takes a new version of the font: its file replaces the old one (kept in the project's history), the
 letters are compared by outline, and Compute redoes only the changed and new ones. Your fixes on changed letters are
 carried over by where their lines run, so a letter moved, resized or slightly redrawn keeps its path; where a path no
-longer fits, the letter goes back to its guess, its old fix is kept aside, and it is listed under the filter "Update: to
+longer fits, the letter goes back to its guess, its old fix is kept aside, and it is listed under the category "Update: to
 check" ("New or changed in the update" lists them all). Fixes of glyphs no longer in the font are kept aside too. The cards then
 show each glyph's path and start, `?` on the ones worth a look. The toolbar has **↶ Undo / ↷ Redo** for the whole page
 (⌘Z / ⇧⌘Z outside the workspace: paths, links, Looks right marks, the last change first, named in the tooltip) and
 **Settled n / total** (letters marked Looks right, fixed, or linked without a problem; a click lists the others, also the
-filter **Not settled**). **Leave out**: glyphs you don't want traced (unused alternates, internal pieces, a glyph the
+category **Not settled**). **Leave out**: glyphs you don't want traced (unused alternates, internal pieces, a glyph the
 analysis can't make sense of): **Leave out of the tracing** in the letter panel (one letter, or Leave out (n) for a
 selection), or **Leave out all n** beside the Scripts chips with one script picked (Internal: the glyphs no character
 reaches). They are not analysed at Compute, not in the package (a page shows such a letter when the pen gets there,
 without writing it), not offered or followed as miniatures, composites or derived bases; their fixes and links stay in
-the fixes file for when they are back. The grid hides them; the filter **Left out** shows them, dimmed, with **Bring
+the fixes file for when they are back. The grid hides them; the category **Left out** shows them, dimmed, with **Bring
 back** (one, a selection, or the script's all); undo covers both. A glyph brought back that was analysed before is back
 at once; one never analysed needs Compute. After a letter's path changes (or on opening a font whose fixed letters have them), its
 accented forms not linked yet are offered in a bar: **Apply** writes them as the letter, then the accent (derived links),
-Not now, Never. Cards `?` on the ones worth a look (**Worth a look**: the guess may be wrong; **Still to look
-at**: those not yet marked Looks right or fixed); filter by those, by hand-fixed,
-by no path; hovering a card shows which way its pen goes (an arrow on every edge it walks) and
+Not now, Never. Drag a letter onto another card to make it **derived** from that one (ā onto a: written as a, then
+what is added; several selected: each of them; the card says what a drop will do, or why it can't; Undo in the
+message). Cards `?` on the ones worth a look. After your categories, past a "|", come the **automatic
+categories**: **Hand-fixed ✎**, **Own settings** (letters with settings of their own in a hand), **Empty**, **To be
+reviewed** (the guess may be wrong, or the headline was found only in part,
+and the letter is not yet marked Looks right or fixed), and while they have letters New or changed in the update,
+Update: to check, Selected, Left out. One category is shown at a time; All shows every glyph. Hovering a card shows which way its pen goes (an arrow on every edge it walks) and
 where each stroke starts (numbered), and plays it in the current hand. With a hand variant, every
 card in view shows the letter as that hand draws it (drawn a few at a time, again whenever a setting
-changes), so a change shows across the whole grid. **Grid ▾** (beside the filters) holds how the grid
+changes), so a change shows across the whole grid. **Grid ▾** (beside the search) holds how the grid
 shows them: Size; on hover, Play it, its speed (½×–8×), Keep playing, Arrows and start dots; on the
 cards, Pen path (font form) and Hand forms (hand variants); **Advanced** (also in the workspace's View): the guesses' costs
 in numbers, the edge and node ids, speeds in units per second (off: words, and none of these). Kept in the browser, not the project. The **Handwriting** sits above the grid (Hide folds it to one
 line: the kind of hand, which hand, how many letters have their own settings). A click on a glyph
-shows it beside the grid, written in the current hand at once (Play again, its speed profile), with two tabs:
-**Path** (first: its fix in chips and its guesses as small drawings; a click picks one and writes it
-in the preview) and **Hand**, "Overrides for …": how this hand writes that letter alone (every setting of its kind; an override is bold,
-↺ gives it the hand's again; kept with the hand, so each saved hand has its own; "Save to …" keeps it
-in the saved hand it came from). **Copy** there (or ⌘C on the grid) takes a letter's own settings and its changed
+shows it beside the grid, written at once in the hand being edited (traced: the font's own shape, inked as the pen goes;
+freehand: the hand's own line; Play again, its speed profile). **✎ Draw over the letter to override its ductus** under
+it: draw the letter's strokes over it, from where the pen starts, the way it goes, lifting where it lifts; once every
+line is written it becomes the letter's path (or the guess it matches), with Undo (Undo stroke while drawing, Esc
+cancels). Two tabs: **Ductus** (first: its fix in chips and its guesses as small drawings; a click picks one and writes it
+in the preview) and **Hand**: what the letter overrides in the hand being edited (its value beside the hand's), and
+**Override for this letter** (with several selected: these n letters): the Handwriting panel then changes that letter
+alone ("Overriding …", Done or Esc to go back to the hand; picking another letter moves the override to it; an override
+is bold, ↺ gives it the hand's again; kept with that hand, so each hand has its own). **Copy** there (or ⌘C on the grid) takes a letter's own settings and its changed
 movements in this hand; **Paste** (⌘V) puts them on the letter picked or on every selected one: its settings in place of
 theirs, its movements only onto a stroke drawn the same (an alternate drawn alike), saying how many carried; Undo paste.
 **Several letters**: select them on the grid (⌘-click, Shift-click; the letter picked joins in) and the panel is for all
@@ -345,9 +399,10 @@ lines keep their ids, so a traced or picked path stays; it stays on until Esc,
 and says so when a line strays outside the ink, where a traced hand would uncover the outline late); one status line under the canvas; on the right the character's name (GHA; the glyph's name, u11395, small beside it) and
 character, chips for its state (Auto, Guess #2, Traced, splits, centreline edited, and the analysis's flags in words:
 "two ways almost equally good", "two lines joined where they cross", "a closed loop: where it starts is a guess"), **Ductus** at the top
-(always shown, below), and under it three tabs, **Font form**, **Hand** and **Movements** (its movements, above; the first two: the handwriting's settings of that kind:
-picking one makes the hand being edited that kind, so the canvas shows the chosen ductus that way, the font traced or
-the hand's own form; under them "This letter only", the letter's own settings, as in the letter panel); with a hand
+(always shown, below), and under it three tabs, **Traced**, **Freehand** and **Movements** (its movements, above; the first
+two: the Handwriting panel overriding this letter in the hand of that kind, every change the letter's alone; picking one
+shows the canvas that way, the font traced or the hand's own form). With the Trace tool (✎, the tool at rest) the canvas says what it does: draw over the letter to override its
+ductus; with a hand
 variant the letter is shown as the hand draws it, at rest (hidden while it plays, back after; redrawn when the hand
 changes); hovering a guess plays it (the letter panel's guesses too),
 the guesses as small drawings (where each stroke starts, which way it goes, what is walked twice,
@@ -361,8 +416,7 @@ there after a guess is picked, as "(before)", a click bringing it back, until th
 marked, what is typed is checked and drawn as you go, Enter or leaving the box applies it as the glyph's fix, one undo step;
 Esc puts it back; a line that starts away from where the pen is: "The pen can't jump to e6+ without lifting", both
 places ringed on the canvas, the pen's solid, the line's dashed), Revert to Auto, **✓ Looks right** (Enter: marks the glyph reviewed and stays;
-the button turns into **Next: NAME ›**, and Enter again goes on; Undo in the status line unmarks it; the grid's "Still to look at" lists those worth a look that are neither reviewed nor fixed,
-"Reviewed ✓" the others; saved with the fixes as `reviewed`) and the save status (Saved ✓; ⌘S saves at once). Keys: T S V M X C tools (Shift keeps
+the button turns into **Next: NAME ›**, and Enter again goes on; Undo in the status line unmarks it; the grid's "To be reviewed" lists those worth a look that are neither reviewed nor fixed; saved with the fixes as `reviewed`) and the save status (Saved ✓; ⌘S saves at once). Keys: T S V M X C tools (Shift keeps
 one), Space play, Esc (back to Trace, drop an unfinished trace, then to the grid), ⌘Z / ⇧⌘Z.
 **Skeleton** (the Move, Merge, Delete tools; each acts once, then it is Trace again, unless kept;
 the canvas is framed and a pill names the tool): Delete a node (an end takes its spur, a

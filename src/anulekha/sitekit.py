@@ -208,7 +208,8 @@ On a page of your own
   Readers who ask their system for reduced motion see the text still.
 
   The hand: on <anulekha-font> or <anulekha-controls>, hand="NAME". This kit opens in {hand}.{hands}
-  Other settings on <anulekha-controls>: speed="2" (½ to 8), outline="font" | "hand" | "off".
+  Other settings on <anulekha-controls>: speed="2" (½ to 8), outline="font" | "hand" | "off",
+  surface="ruled" | "palm" | "papyrus" | "vellum" | "stone" (what it is written on; the reader can change it).
   One letter, large, with numbered strokes:  <anulekha-teach size="12rem">LETTER</anulekha-teach>
   (lines="off": no ruled lines; autoplay: writes it at once). Several:  <anulekha-sheet letters="A B C">
 

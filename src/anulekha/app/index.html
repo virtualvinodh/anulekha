@@ -37,6 +37,11 @@
   #crumbs { display: flex; gap: 6px; align-items: center; color: var(--dim); flex-wrap: wrap; }
   #crumbs a { color: var(--ink); text-decoration: none; }
   #crumbs a:hover { text-decoration: underline; }
+  /* the font's own actions (save state, update, history, pages), beside its name */
+  #hdr-acts { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; margin-left: auto; }
+  #hdr-acts:not(:empty) + .themebtn { margin-left: 0; }
+  #hdr-acts:empty { display: none; }
+  #hdr-acts .btn { padding: 4px 10px; font-size: 0.82rem; }
   main { padding: 20px; max-width: 1400px; margin: 0 auto; }
   .btn { padding: 6px 12px; border-radius: 7px; border: 1px solid var(--line); background: var(--card); cursor: pointer; }
   .btn:hover { border-color: var(--ink); }
@@ -72,7 +77,8 @@
   .hc-model { width: 52px; height: 26px; }
   .hc-model .ln { fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; }
   .hc-model .ax { fill: none; stroke: var(--dim); stroke-width: 1; }
-  .teaser { display: block; min-height: 2.6rem; color: inherit; text-decoration: none; }
+  .teaser { display: block; min-height: 2.6rem; color: inherit; text-decoration: none; cursor: pointer; }
+  .teaser * { cursor: pointer !important; }
   .teaser anulekha-text { font-size: 2.1rem; line-height: 1.3; white-space: nowrap; overflow: hidden; }
   .teaser .note { line-height: 2.6rem; }
   .hero a { color: inherit; text-decoration: underline; text-underline-offset: 2px; }
@@ -142,6 +148,10 @@
   .cats { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
   .cats .lab { margin: 0 4px 0 0; }
   #catbar .cats + .cats:not([hidden]) { margin-top: 14px; }
+  .catrow > .cats { display: contents; }
+  .catsep { color: var(--dim); opacity: 0.5; font-size: 1.25rem; line-height: 1; margin: 0 4px; }
+  .chip.auto { border-style: dashed; }
+  .chip.auto.on { border-style: solid; }
   .chip.cat.over { border-color: var(--ink); background: var(--hover); box-shadow: 0 0 0 2px var(--ink); }
   .chip.new { border-style: dashed; color: var(--dim); }
   .chip.new.over { border-color: var(--ink); border-style: solid; color: var(--ink); box-shadow: 0 0 0 2px var(--ink); }
@@ -181,6 +191,10 @@
   .fontpage { display: grid; grid-template-columns: minmax(0, 1fr) 330px; gap: 14px 22px; align-items: start; }
   .fontpage > #handbar { grid-column: 1 / -1; }
   @media (max-width: 980px) { .fontpage { grid-template-columns: 1fr; } }
+  #handbar.over { border-color: var(--accent); box-shadow: inset 4px 0 0 var(--accent); }
+  #handbar.over .hhead h2 { color: var(--accent); }
+  .lp-over { list-style: none; margin: 4px 0 0; padding: 0; display: flex; flex-direction: column; gap: 3px; }
+  .lp-over li { display: grid; grid-template-columns: 1fr auto auto; gap: 8px; align-items: baseline; }
   #handbar { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 12px 16px; font-size: 0.85rem; }
   #letter { position: sticky; top: calc(var(--hh, 50px) + 12px); background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px;
     display: flex; flex-direction: column; gap: 10px; max-height: calc(100vh - var(--hh, 50px) - 24px); overflow-y: auto; font-size: 0.85rem; }
@@ -195,7 +209,7 @@
   #du-hand-slot #hand { display: flex; flex-direction: column; gap: 10px; }
   #du-hand-slot .hgroups { grid-template-columns: 1fr; gap: 10px; }
   #du-hand-slot .hrow { grid-template-columns: 88px 1fr 66px; gap: 6px; }
-  #du-own > summary { cursor: pointer; font-weight: 600; margin: 4px 0 8px; }
+  #du-hand-slot .hhead .btn { display: none; }
   .hcol { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
   .hsliders { display: flex; flex-direction: column; gap: 6px; }
   #handbar #hand { display: grid; grid-template-columns: minmax(230px, 290px) minmax(0, 1fr); gap: 10px 26px; align-items: start; }
@@ -230,6 +244,11 @@
   #lp-chips { display: flex; flex-wrap: wrap; gap: 4px; }
   .gcard .cm { pointer-events: none; }
   .gcard.playing svg > g > :not(.cm) { opacity: 0.25; }
+  .gcard.over { outline: 2px solid var(--ink); outline-offset: 2px; }
+  .gcard.over.no { outline-style: dashed; outline-color: var(--warn); }
+  .gcard.over.no::after { background: var(--warn); }
+  .gcard.over::after { content: attr(data-drop); position: absolute; left: 6px; right: 6px; bottom: 6px; padding: 3px 6px; border-radius: 6px; background: var(--ink); color: var(--paper); font-size: 0.72rem; text-align: center; pointer-events: none; }
+  .gcard.playing svg > g > .cm:not(.play) { opacity: 0; }       /* (the arrows and start dots: back when it ends) */
   .lp-title { margin: 4px 0 0; font-size: 0.85rem; }
   .lp-many { display: flex; flex-wrap: wrap; gap: 4px; }
   .lp-many button { width: 46px; height: 52px; padding: 2px; border: 1px solid var(--line); border-radius: 6px; background: var(--card); cursor: pointer; }
@@ -262,12 +281,12 @@
   .pspeed input { width: 3.4em; border-top: none; border-right: none; border-bottom: none; background: transparent; color: inherit; font: inherit; padding: 4px 4px; text-align: right; }
   .pspeed input.on { background: var(--hover); font-weight: 600; }
   .pspeed span { padding: 0 6px 0 1px; color: var(--dim); }
-  #hp-glyph { width: 100%; height: 150px; display: block; background: var(--paper); border-radius: 8px; }
-  #hp-speed { width: 100%; height: 130px; display: block; cursor: crosshair; }
+  #hp-glyph { width: 100%; height: 170px; display: block; background: var(--paper); border-radius: 8px; }
+  #lt-box { display: flex; flex-direction: column; gap: 6px; }
+  #lt-svg { width: 100%; height: 280px; display: block; background: var(--paper); border-radius: 8px; border: 1px dashed var(--ink); touch-action: none; cursor: crosshair; }
+  .lt-row { margin-top: -4px; }
   #hp-attempts { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
   #hp-attempts svg { width: 100%; height: 64px; background: var(--paper); border-radius: 6px; }
-  #hp-speed text { font: 10px system-ui, sans-serif; fill: var(--dim); }
-  #hp-speed text.lbl { fill: var(--ink); }
   #h-adv { display: flex; flex-direction: column; gap: 10px; }
   #h-adv[open] > summary { margin-bottom: 8px; }
   #h-adv > summary { cursor: pointer; color: var(--dim); }
@@ -492,6 +511,7 @@
   #du-canvas-wrap.tool-on::after { content: ""; position: absolute; inset: 6px; border: 2px dashed var(--ink); border-radius: 10px; pointer-events: none; opacity: 0.55; }
   #du-skel-banner { position: absolute; top: 14px; left: 50%; transform: translateX(-50%); z-index: 2; padding: 5px 12px; border-radius: 999px; border: none; background: var(--accent); color: var(--accent-ink); font: inherit; font-size: 0.78rem; white-space: nowrap; cursor: pointer; }
   #du-skel-banner[hidden] { display: none; }
+  #du-skel-banner.hint { background: var(--card); color: var(--dim); border: 1px solid var(--line); cursor: default; pointer-events: none; }
   #du-line-bar { position: absolute; top: 48px; left: 50%; transform: translateX(-50%); z-index: 2; display: flex; gap: 4px; align-items: center; padding: 4px 6px; border-radius: 10px; background: var(--card); border: 1px solid var(--line); font-size: 0.78rem; white-space: nowrap; }
   #du-line-bar[hidden] { display: none; } #du-line-bar .btn { padding: 2px 8px; font-size: 0.78rem; } #du-line-bar .n { font-variant-numeric: tabular-nums; min-width: 4.5em; text-align: center; color: var(--dim); }
   #du-svg { flex: 1 1 auto; min-height: 0; width: 100%; height: 100%; touch-action: none; cursor: crosshair; user-select: none; }
@@ -578,6 +598,7 @@
 <header>
   <h1>Anulekha <small>font ductus</small></h1>
   <nav id="crumbs"></nav>
+  <div id="hdr-acts"></div>
   <button class="themebtn" id="theme" type="button"></button>
 </header>
 <main id="app"></main>
@@ -679,7 +700,7 @@
         </div></span>
     </div>
     <div id="ws-tools" role="toolbar" aria-orientation="vertical" aria-label="Tools">
-      <button type="button" data-tool="trace" title="Trace: draw it as written (T)" aria-pressed="true"><span class="ic">✎</span><kbd>T</kbd></button>
+      <button type="button" data-tool="trace" title="Trace: draw over the letter to override its ductus (T)" aria-pressed="true"><span class="ic">✎</span><kbd>T</kbd></button>
       <button type="button" data-tool="split" title="Split: click where the pen lifts; the letter is planned again (S)" aria-pressed="false"><span class="ic">◆</span><kbd>S</kbd></button>
       <span class="ws-tsep"></span>
       <button type="button" data-tool="move" title="Move a node: drag it (V)" aria-pressed="false"><span class="ic">✥</span><kbd>V</kbd></button>
@@ -718,7 +739,7 @@
       </div>
       <div class="seg ws-tabs" role="tablist" aria-label="Kind of hand"><button type="button" role="tab" data-wt="font" title="Traced: the font's own shape, written at this speed (the canvas shows it so)">Traced</button><button type="button" role="tab" data-wt="hand" title="Freehand: the model draws the letter (the canvas shows it so)">Freehand</button><button type="button" role="tab" data-wt="moves" title="This letter's movements, one by one: the model's six values of each (t₀, D, μ, σ, θs, θe), to change in freehand">Movements</button></div>
       <div id="du-tab-moves" hidden><div id="du-moves"></div></div>
-      <div id="du-tab-hand"><div id="du-hand-slot"></div><details id="du-own"><summary>This letter only</summary><div id="du-own-body"></div></details></div>
+      <div id="du-tab-hand"><div id="du-hand-slot"></div></div>
       <div class="ws-foot"><button type="button" id="du-looks" class="looks" aria-pressed="false" title="This glyph is right as it is: mark it reviewed (Enter; Enter again: the next)">✓ Looks right</button>
         <button type="button" id="du-save" class="saved" title="Your fixes save by themselves (⌘S: at once)">Saved ✓</button><div class="du-note as-note" id="du-as-note" hidden></div><div class="du-note" id="du-save-status"></div></div>
     </aside>
@@ -867,6 +888,7 @@ async function route() {
   const m = location.hash.match(/^#\/p\/([^/]+)(?:\/f\/([^/]+))?/);
   closeWin(true);
   stopPolling();
+  if (!m || !m[2]) { $('hdr-acts').innerHTML = ''; setHH(); }
   if (!m) return showProjects();
   if (!m[2]) return showProject(decodeURIComponent(m[1]));
   await showFont(decodeURIComponent(m[1]), decodeURIComponent(m[2]));
@@ -986,6 +1008,8 @@ async function teaser(p, card, i) {
   slot.innerHTML = `<anulekha-font name="card${i}" package="/api/projects/${enc(p.id)}/fonts/${enc(t.font)}/teaser.anulekha" register="${esc(fam)}" family="${esc(fam)}" harfbuzz="/lib/harfbuzz/index.mjs"></anulekha-font>
     <anulekha-text font="card${i}" outline="font" still="drawn" style="font-family:'${esc(fam)}'">${esc(t.text)}</anulekha-text>`;
   const el = slot.querySelector('anulekha-text');
+  // a click on the writing opens the font (before the writer's own click, which would move the pen there)
+  slot.addEventListener('click', e => { if (e.button) return; e.stopPropagation(); e.preventDefault(); location.hash = slot.getAttribute('href'); }, true);
   // the letters as large as fit the card (a script with wide letters, e.g. Tulu-Tigalari, would be cut off)
   const fit = () => {
     if (!el.isConnected) return;
@@ -1111,40 +1135,45 @@ async function showFont(pid, fid) {
   HAND.preview = null; HAND.hands = (p.hands || []).map(h => ({ name: h.name, settings: unmultiplied(h.settings || {}) })); HAND.defaultHand = null;   // (a project's ★ Default is gone: a page picks its hand)
   HAND.defaults = { traced: unmultiplied((p.defaults || {}).traced || {}), free: unmultiplied((p.defaults || {}).free || {}) };
   editLoad(p); editKeep(); HAND.draft = draftOf(HAND.edit);
+  $('hdr-acts').innerHTML = `<span class="note as-note" id="as-note" hidden></span><button class="btn" id="saveall" hidden></button><button class="btn" id="upd-open" title="A new version of this font (more glyphs, improved ones): its file replaces this one; Compute redoes only what changed and carries your fixes over to the changed letters">Update font…</button><input type="file" id="upd-pick" accept=".ttf,.otf,.zip" hidden><button class="btn" id="hist-open" title="Earlier versions of this font's fixes, kept by the project: restore one">History…</button>
+      <a class="btn" id="try-font" target="_blank" rel="noopener" title="A sample page: type text and watch this font written, as a page would show it (saved fixes and hands)">Try it ↗</a>
+      <a class="btn" id="teach-font" target="_blank" rel="noopener" title="A copybook: each letter large, its strokes numbered, written slowly or one stroke at a time (saved fixes and hands)">Teach ↗</a>
+      <button class="btn" id="export-pkg" title="One file for web pages: this font, its pen paths and the project's hands (what is saved; changes are saved first)">Export package</button>
+      <button class="btn" id="embed-open" type="button" title="A page that writes this font, ready to upload, and the snippet for a page of your own">Put on a site…</button>`;
   app.innerHTML = `<div class="fontpage"><section id="handbar" aria-label="Handwriting"><div id="hand"></div></section><div class="fmain"><div class="fhead"><div class="toolbar">
       <span class="ws-popwrap"><button class="btn primary" id="compute"></button> <button class="btn" id="compute-more" aria-haspopup="true" aria-expanded="false" title="How the pen paths are ranked: writing direction, the weights, whether the pen lifts (Indic and Latin presets)">Writing habits ▾</button>
         <div class="ws-pop rank-pop" id="rank-pop" hidden><div id="rank"></div></div></span>
       <div id="progress" hidden><div class="bar"><i></i></div><span class="note" id="ptext"></span><button class="btn" id="pcancel">Cancel</button></div>
       <span class="note" id="cmsg"></span>
       <span style="flex:1"></span>
-      <span class="note as-note" id="as-note" hidden></span><button class="settled" id="settled" type="button" hidden><span class="lab"></span><span class="bar"><i></i></span></button><span class="undo-pair"><button class="btn" id="g-undo" disabled>↶ Undo</button><button class="btn" id="g-redo" disabled>↷ Redo</button></span><button class="btn" id="saveall" hidden></button><button class="btn" id="upd-open" title="A new version of this font (more glyphs, improved ones): its file replaces this one; Compute redoes only what changed and carries your fixes over to the changed letters">Update font…</button><input type="file" id="upd-pick" accept=".ttf,.otf,.zip" hidden><button class="btn" id="hist-open" title="Earlier versions of this font's fixes, kept by the project: restore one">History…</button>
-      <a class="btn" id="try-font" target="_blank" rel="noopener" title="A sample page: type text and watch this font written, as a page would show it (saved fixes and hands)">Try it ↗</a>
-      <a class="btn" id="teach-font" target="_blank" rel="noopener" title="A copybook: each letter large, its strokes numbered, written slowly or one stroke at a time (saved fixes and hands)">Teach ↗</a>
-      <button class="btn" id="export-pkg" title="One file for web pages: this font, its pen paths and the project's hands (what is saved; changes are saved first)">Export package</button>
-      <button class="btn" id="embed-open" type="button" title="A page that writes this font, ready to upload, and the snippet for a page of your own">Put on a site…</button>
+      <button class="settled" id="settled" type="button" hidden><span class="lab"></span><span class="bar"><i></i></span></button><span class="undo-pair"><button class="btn" id="g-undo" disabled>↶ Undo</button><button class="btn" id="g-redo" disabled>↷ Redo</button></span>
     </div>
-    <div class="ftabs" id="ftabs"></div>
+    <div id="catbar"><div class="cats catrow"><div class="cats" id="cats"></div><span class="catsep" aria-hidden="true">|</span><div class="cats" id="chips"></div></div><div class="cats" id="scripts" hidden></div><div id="selbar" hidden></div></div>
+    <div class="toolbar" id="gtools"><input type="search" id="q" placeholder="Search: name, character, U+0B95, Unicode name, a syllable" size="34" title="A glyph name; a character; a code point (U+0B95, 0B95, 0x0B95, or 2965); words of its Unicode name (letter ka); a script (tamil); or text in the font's script (கொ, 𑎦𑏐𑎬): the glyphs it shapes into. Put Latin text in quotes to shape it (&quot;fi&quot;).">
+      <span class="ws-popwrap gopt-wrap"><button type="button" class="btn" id="gopt-btn" aria-haspopup="true" aria-expanded="false" title="How the grid shows the glyphs: size, playing on hover, what the cards draw">Grid ▾</button>
+        <div class="ws-pop gopt-pop" id="gopt-pop" hidden><div class="gopt-row" title="Every glyph is drawn at the same scale, so small signs stay small"><span>Size</span><input type="range" id="zoom" min="0.8" max="2.6" step="0.1"></div><div id="gopt-rows"></div></div></span></div>
+    <div class="ftabs" id="ftabs"></div></div>
     <div id="wao" hidden></div>
     <div id="mini" hidden></div>
     <div id="comp" hidden></div>
     <div id="derv" hidden></div>
     <div id="strk" hidden></div>
-    <div id="catbar"><div class="cats" id="cats"></div><div class="cats" id="scripts" hidden></div><div id="selbar" hidden></div></div>
-    <div class="toolbar" id="gtools"><input type="search" id="q" placeholder="Search: name, character, U+0B95, Unicode name, a syllable" size="34" title="A glyph name; a character; a code point (U+0B95, 0B95, 0x0B95, or 2965); words of its Unicode name (letter ka); a script (tamil); or text in the font's script (கொ, 𑎦𑏐𑎬): the glyphs it shapes into. Put Latin text in quotes to shape it (&quot;fi&quot;)."><div class="chips" id="chips"></div>
-      <span class="ws-popwrap gopt-wrap"><button type="button" class="btn" id="gopt-btn" aria-haspopup="true" aria-expanded="false" title="How the grid shows the glyphs: size, playing on hover, what the cards draw">Grid ▾</button>
-        <div class="ws-pop gopt-pop" id="gopt-pop" hidden><div class="gopt-row" title="Every glyph is drawn at the same scale, so small signs stay small"><span>Size</span><input type="range" id="zoom" min="0.8" max="2.6" step="0.1"></div><div id="gopt-rows"></div></div></span></div></div>
     <div id="grid"></div><div id="empty" hidden>Nothing matches.</div></div>
     <aside id="letter" aria-label="This letter">
       <div class="lp-head"><div><h3 id="lp-name">No letter picked</h3><div class="note" id="lp-chars">Below: the first letter of the grid. Click one to see it written and to change it alone; double-click to open it in the workspace.</div></div>
         <button class="btn" id="lp-open" title="Trace it, split it, edit its centreline (or double-click the letter)" disabled>Workspace ↗</button></div>
       <div class="row" style="justify-content:space-between"><span class="note" id="hp-name"></span><span class="row" style="gap:6px"><span class="pspeed" title="Playback speed"></span><a class="btn" id="hp-learn" target="_blank" rel="noopener" hidden title="Teach: this letter large on the Teach page, each stroke numbered where it starts, written slowly or one stroke at a time (Next)">Teach ↗</a><button class="btn" id="hp-play">▶ Play</button></span></div>
-      <svg id="hp-glyph" role="img" aria-label="The letter, written"></svg>
+      <div class="hp-two" id="hp-two"><svg id="hp-glyph" role="img" aria-label="The letter, written"></svg></div>
+      <div id="lt-box" hidden><svg id="lt-svg" role="img" aria-label="Trace the letter: draw each stroke over it"></svg>
+        <div class="note" id="lt-msg" aria-live="polite"></div>
+        <div class="row" style="gap:6px"><button class="btn" id="lt-undo" type="button" disabled>↶ Undo stroke</button><button class="btn" id="lt-cancel" type="button">Cancel</button></div></div>
+      <div class="row lt-row"><button class="btn" id="lt-start" type="button" title="Draw its strokes over it, in the order and the way the pen goes: they become this letter's path (no need to open the workspace)">✎ Draw over the letter to override its ductus</button></div>
       <div id="hp-attempts" hidden></div>
-      <svg id="hp-speed" role="img" aria-label="Its speed over time"></svg>
       <div class="note" id="hp-note"></div>
       <div class="seg lp-tabs" role="tablist" aria-label="This letter"><button type="button" role="tab" data-t="path" title="Its pen path: which way it goes; pick a guess">Ductus</button><button type="button" role="tab" data-t="hand" title="How this hand writes this letter alone">Hand</button></div>
       <div id="lp-body"></div><div class="note" id="lp-msg"></div>
     </aside></div>`;
+  setHH();
   GLYPHS = await (await fetch(`/api/projects/${enc(pid)}/fonts/${enc(fid)}/glyphs`)).json();
   GLYPH = {}; GLYPHS.forEach(g => { GLYPH[g.name] = g; });
   makeFrame();
@@ -1170,7 +1199,7 @@ async function showFont(pid, fid) {
   $('saveall').onclick = () => { AS.err = null; duSave(); };
   $('hist-open').onclick = openHistory;
   $('g-undo').onclick = pageUndo; $('g-redo').onclick = pageRedo;
-  $('settled').onclick = () => { FILTER = FILTER === 'unsettled' ? 'all' : 'unsettled'; if (FTAB !== 'glyphs') { FTAB = 'glyphs'; renderTabs(); } if ($('win').classList.contains('open')) closeWin(); renderChips(); renderGrid(); };
+  $('settled').onclick = () => { if (FTAB !== 'glyphs') { FTAB = 'glyphs'; renderTabs(); } if ($('win').classList.contains('open')) closeWin(); setFilter(FILTER === 'unsettled' ? 'all' : 'unsettled'); };
   $('upd-open').onclick = () => $('upd-pick').click();
   $('upd-pick').onchange = () => { const file = $('upd-pick').files[0]; $('upd-pick').value = ''; updateFont(file); };
   let cz = 1.3;
@@ -1231,33 +1260,47 @@ const isReviewed = n => REVIEWED.has(n);
 // settled: someone has looked at it and it is right as it is: marked Looks right, fixed by hand, or linked (miniature,
 // composite, derived) and written so without a problem
 const isSettled = n => !!DU[n] && !DU[n].pt && (isReviewed(n) || isFixed(n) || (!!linked(n) && !!duFollows(n) && !DU[n].fn));
+// the automatic categories (after the "|" in the Categories row): [id, label, test, tip, shown]: shown 'always' (with
+// any letters), 'some' (only while it has letters: they come and go), or only while picked (the Settled bar sets one)
+const toReview = n => !!DU[n] && !isReviewed(n) && !isFixed(n) && (isCheck(n) || hlDoubt(n));
 const FILTERS = [
   ['all', 'All', g => true],
-  ['path', 'With a pen path', g => !!DU[g.name]],
-  ['check', 'Worth a look ?', g => isCheck(g.name), 'Letters whose guess may be wrong (two ways almost equally good, a loop whose start is a guess, or a Latin letter not written as taught), until marked Looks right'],
-  ['todo', 'Still to look at', g => isCheck(g.name) && !isReviewed(g.name) && !isFixed(g.name), 'Worth a look, and not yet marked ✓ Looks right or fixed: what is left to do'],
+  ['fixed', 'Hand-fixed ✎', g => isFixed(g.name), 'Letters whose pen path you fixed: traced, picked, typed or edited', 'always'],
+  ['own', 'Own settings', g => hasOwnSettings(g.name), 'Letters with settings of their own in a hand (the letter panel\'s Hand tab): how that hand writes this letter alone', 'always'],
+  ['empty', 'Empty', g => g.empty, 'Glyphs with no outline', 'always'],
+  ['todo', 'To be reviewed', g => toReview(g.name), 'Letters whose guess may be wrong (two ways almost equally good, a loop whose start is a guess, a Latin letter not written as taught, a headline found only in part), not yet marked ✓ Looks right or fixed', 'always'],
+  ['updated', 'New or changed in the update', g => !!UPD && (UPD.changed.includes(g.name) || UPD.new.includes(g.name)), '', 'some'],
+  ['updcheck', 'Update: to check', g => !!UPD && (UPD.check || []).includes(g.name), '', 'some'],
+  ['selected', 'Selected', g => SEL.has(g.name), 'The letters selected (⌘ / Shift-click, or a group\'s Select letters in the Strokes tab)', 'some'],
+  ['leftout', 'Left out', g => LEFT.has(g.name), 'Glyphs left out: not traced, not analysed, not in the package (a page shows them when the pen gets there, unwritten). Pick one to bring it back', 'some'],
   ['unsettled', 'Not settled', g => !!DU[g.name] && !isSettled(g.name), 'Letters with a pen path that nobody has settled yet: not marked Looks right, not fixed, not linked'],
-  ['reviewed', 'Reviewed ✓', g => isReviewed(g.name)],
-  ['fixed', 'Hand-fixed ✎', g => isFixed(g.name)],
-  ['nopath', 'No pen path', g => !g.empty && !DU[g.name]],
-  ['updated', 'New or changed in the update', g => !!UPD && (UPD.changed.includes(g.name) || UPD.new.includes(g.name))],
-  ['updcheck', 'Update: to check', g => !!UPD && (UPD.check || []).includes(g.name)],
-  ['empty', 'Empty', g => g.empty],
-  ['oddstroke', 'Stroke direction differs', g => !!STRK.odd[g.name], 'A piece of its path runs the other way from most pieces shaped like it (the Strokes tab, at its saved level): worth a look, not always wrong'],
-  ['hlcheck', 'Headline to check', g => hlDoubt(g.name), 'Letters of a headline script (Devanagari, Bengali, Gurmukhi…) whose headline was found only in part, or not at all, until marked Looks right: mark its lines with the Headline tool (L) in the workspace'],
-  ['hlmarked', 'Headline marked ▔', g => !!HLM.marks[g.name], 'Letters whose headline lines were marked by hand'],
-  ['selected', 'Selected', g => SEL.has(g.name), 'The letters selected (⌘ / Shift-click, or a group\'s Select letters in the Strokes tab)'],
-  ['leftout', 'Left out', g => LEFT.has(g.name), 'Glyphs left out: not traced, not analysed, not in the package (a page shows them when the pen gets there, unwritten). Pick one to bring it back'],
+  ['check', 'Worth a look ?', g => isCheck(g.name)],
+  ['oddstroke', 'Stroke direction differs', g => !!STRK.odd[g.name]],
+  ['hlcheck', 'Headline to check', g => hlDoubt(g.name)],
+  ['hlmarked', 'Headline marked ▔', g => !!HLM.marks[g.name]],
 ];
 // the Left out filter shows only those; every other filter (and count) leaves them out
 const inView = (id, g) => id === 'leftout' || !LEFT.has(g.name);
 function renderChips() {
-  $('chips').innerHTML = FILTERS.map(([id, label, fn, tip]) => {
-    const n = catGlyphs().filter(g => (SCRIPT === 'all' || !INFO || (INFO.scripts[g.name] || []).includes(SCRIPT)) && inView(id, g) && fn(g)).length;
-    if (!n && id !== 'all' && id !== FILTER) return '';
-    return `<button class="chip${FILTER === id ? ' on' : ''}" data-f="${id}"${tip ? ` title="${esc(tip)}"` : ''}>${label}<span class="n">${n}</span></button>`;
+  const inScript = g => SCRIPT === 'all' || !INFO || (INFO.scripts[g.name] || []).includes(SCRIPT);
+  const chips = FILTERS.slice(1).map(([id, label, fn, tip, shown]) => {
+    if (!shown && id !== FILTER) return '';
+    const n = GLYPHS.filter(g => inScript(g) && inView(id, g) && fn(g)).length;
+    if (!n && id !== FILTER && shown !== 'always') return '';
+    return `<button class="chip auto${FILTER === id ? ' on' : ''}" data-f="${id}"${tip ? ` title="${esc(tip)}"` : ''}>${label}<span class="n">${n}</span></button>`;
   }).join('');
-  $('chips').querySelectorAll('.chip').forEach(b => b.onclick = () => { const lo = (FILTER === 'leftout') !== (b.dataset.f === 'leftout'); FILTER = b.dataset.f; if (lo) renderScripts(); renderChips(); renderGrid(); });
+  $('chips').innerHTML = chips + (CATS.length || SEL.size ? '' : '<span class="note">Cmd/Ctrl-click or Shift-click glyphs to select them, then drag them onto + New category.</span>');
+  $('chips').querySelectorAll('.chip').forEach(b => b.onclick = () => setFilter(FILTER === b.dataset.f ? 'all' : b.dataset.f));
+  const all = document.querySelector('#cats .chip.cat[data-c="all"]');
+  if (all) all.classList.toggle('on', CAT === 'all' && FILTER === 'all');
+}
+// one category at a time: an automatic one (FILTER) or one of yours (CAT); All clears both
+function setFilter(id) {
+  const lo = (FILTER === 'leftout') !== (id === 'leftout');
+  FILTER = id;
+  if (id !== 'all' && CAT !== 'all') { CAT = 'all'; try { localStorage.setItem(`anulekha.cat.${view.pid}/${view.fid}`, 'all'); } catch (e) { } renderCats(); }
+  if (lo) renderScripts();
+  settledShow(); renderChips(); renderGrid();
 }
 const chars = g => g.unicodes.map(cp => String.fromCodePoint(cp)).join(' ');
 // a glyph's character by its Unicode name, short (its script's name left out): TULU-TIGALARI LETTER GHA -> GHA,
@@ -1469,7 +1512,8 @@ function renderGrid() {
     c.onmouseleave = () => cardMarksOff(c);
     c.onkeydown = e => { if (e.key === 'Enter') openWin(n); else if (e.key === ' ') { e.preventDefault(); selToggle(n); } };
     c.ondragstart = e => cardDrag(e, n);
-    c.ondragend = () => document.querySelectorAll('.over').forEach(x => x.classList.remove('over'));
+    c.ondragend = () => { DRAG = null; document.querySelectorAll('.over').forEach(x => x.classList.remove('over')); };
+    cardDropWire(c, n);
     frag.appendChild(c);
   });
   grid.appendChild(frag);
@@ -1565,25 +1609,25 @@ function catGlyphs() {
 }
 function setCat(name) {
   CAT = name;
+  if (FILTER !== 'all') { const lo = FILTER === 'leftout'; FILTER = 'all'; if (lo) renderScripts(); settledShow(); }
   try { localStorage.setItem(`anulekha.cat.${view.pid}/${view.fid}`, name); } catch (e) { }
   renderCats(); renderScripts(); renderChips(); renderGrid();
 }
 function renderCats() {
   if (CAT !== 'all' && !catOf(CAT)) CAT = 'all';
-  const chip = (name, label, n, extra) => `<button class="chip cat${CAT === name ? ' on' : ''}" data-c="${esc(name)}">${esc(label)}<span class="n">${n}</span>${extra || ''}</button>`;
+  const chip = (name, label, n, extra) => `<button class="chip cat${CAT === name && FILTER === 'all' ? ' on' : ''}" data-c="${esc(name)}">${esc(label)}<span class="n">${n}</span>${extra || ''}</button>`;
   const known = c => c.glyphs.filter(n => GLYPH[n]).length;
   $('cats').innerHTML = '<span class="lab">Categories</span>' + chip('all', 'All', GLYPHS.length) +
-    CATS.map(c => chip(c.name, c.name, known(c), CAT === c.name
+    CATS.map(c => chip(c.name, c.name, known(c), CAT === c.name && FILTER === 'all'
       ? '<span class="cx" data-act="rename" title="Rename this category">✎</span><span class="cx" data-act="delete" title="Delete this category (its glyphs stay in the font)">×</span>' : '')).join('') +
-    '<button class="chip new" id="catnew" title="A new category; drop glyphs here to start it with them">+ New category</button>' +
-    (CATS.length || SEL.size ? '' : '<span class="note">Cmd/Ctrl-click or Shift-click glyphs to select them, then drag them onto a category.</span>');
+    '<button class="chip new" id="catnew" title="A new category; drop glyphs here to start it with them">+ New category</button>';
   $('cats').querySelectorAll('.chip.cat').forEach(b => {
     const name = b.dataset.c;
     b.onclick = e => {
       const act = e.target.dataset && e.target.dataset.act;
       if (act === 'rename') return renameCat(name);
       if (act === 'delete') return deleteCat(name);
-      if (CAT !== name) setCat(name);
+      if (CAT !== name || FILTER !== 'all') setCat(name);
     };
     if (name !== 'all') dropTarget(b, names => addToCat(name, names));
   });
@@ -1683,12 +1727,52 @@ function cardClick(e, n) {
 function cardDrag(e, n) {
   if (!SEL.has(n)) { SEL.clear(); SEL.add(n); selAnchor = n; paintSel(); }
   const names = shown.filter(x => SEL.has(x)).concat([...SEL].filter(x => !shown.includes(x)));
+  DRAG = names;
   e.dataTransfer.setData('application/x-anulekha-glyphs', JSON.stringify(names));
   e.dataTransfer.setData('text/plain', names.join(' '));
-  e.dataTransfer.effectAllowed = 'copy';
+  e.dataTransfer.effectAllowed = 'copyLink';           // (copy: onto a category; link: onto a card, derived from it)
   const img = $('dragimg');
   img.textContent = names.length === 1 ? names[0] : plural(names.length, 'glyph');
   e.dataTransfer.setDragImage(img, 10, 12);
+}
+// ---- a letter dropped on another card: derived from it (aa dropped on a: written as a, then what is added); several
+// selected: each of them. Not on itself, not a loop, not a glyph left out or without a path; one step of page Undo
+let DRAG = null;
+function dropDerivable(base) {
+  if (!DRAG || !DU[base] || LEFT.has(base) || FTAB !== 'glyphs') return [];
+  const chain = new Set([base, ...miniChain(base)]);
+  return DRAG.filter(x => x !== base && DU[x] && !LEFT.has(x) && !chain.has(x));
+}
+function cardDropWire(c, base) {
+  c.ondragover = e => {
+    const ok = dropDerivable(base), loop = !ok.length && DRAG && FTAB === 'glyphs' ? DRAG.filter(x => x !== base && miniChain(base).includes(x)) : [];
+    if (!ok.length && !loop.length) return;
+    if (ok.length) { e.preventDefault(); e.dataTransfer.dropEffect = 'link'; }
+    if (!c.classList.contains('over')) {
+      document.querySelectorAll('.gcard.over').forEach(x => x.classList.remove('over'));
+      c.dataset.drop = ok.length ? `Derive ${ok.length > 1 ? ok.length + ' letters' : charName(ok[0]) || ok[0]} from ${charName(base) || base}`
+        : `No: ${charName(base) || base} is written as ${charName(loop[0]) || loop[0]}`;
+      c.classList.add('over'); c.classList.toggle('no', !ok.length);
+    }
+  };
+  c.ondragleave = e => { if (!c.contains(e.relatedTarget)) c.classList.remove('over'); };
+  c.ondrop = e => {
+    c.classList.remove('over');
+    const names = dropDerivable(base), loop = (DRAG || []).filter(x => x !== base && miniChain(base).includes(x));
+    DRAG = null;
+    if (!names.length) { if (loop.length) catMsg(`Not linked: ${charName(base) || base} is already written as ${loop[0]}.`, 'bad'); return; }
+    e.preventDefault();
+    const was = names.filter(x => MINI.confirmed[x] || COMP.confirmed[x]);
+    names.forEach(x => { duRecord(x, true); unlinkOthers(x, 'derv'); DERV.rejected.delete(x); DERV.links[x] = base; });
+    SEL.clear(); paintSel();
+    names.forEach(refreshCard); refreshCard(base); updateSaveAll(); renderLetter();
+    const who = names.length > 1 ? `${names.length} letters` : charName(names[0]) || names[0];
+    catMsg(`${who} derived from ${charName(base) || base}: written as it, then what is added.` + (was.length ? ` (${was.length > 1 ? `${was.length} were` : 'It was'} linked as a miniature or composite: that link is gone.)` : '') + (loop.length ? ` ${loop.length} left alone (a loop).` : ''), 'good');
+    const b = document.createElement('button');
+    b.type = 'button'; b.className = 'linkbtn'; b.textContent = 'Undo';
+    b.onclick = () => { pageUndo(); catMsg('Undone.'); };
+    $('cmsg').append(' ', b);
+  };
 }
 function renderSel() {
   const bar = $('selbar');
@@ -1725,7 +1809,7 @@ document.addEventListener('keydown', e => {
     else if (SEL.size > 1) lhMsg(null, 'Copy takes one letter: pick it (a plain click), then ⌘C.', 'bad');
   } else if (mod && k === 'v' && LCLIP.data) {
     const names = SEL.size ? [...SEL].filter(x => DU[x]) : LETTER && DU[LETTER] ? [LETTER] : [];
-    if (names.length) { e.preventDefault(); lhMsg(null, letterPaste(names)); handSave(); renderHand(); }
+    if (names.length) { e.preventDefault(); lhMsg(null, letterPaste(names)); handSave(); renderHand(); renderChips(); renderLetter(); handPreview(); }
   }
 });
 const setHH = () => document.documentElement.style.setProperty('--hh', document.querySelector('header').offsetHeight + 'px');
@@ -1736,7 +1820,7 @@ window.addEventListener('resize', setHH); setHH();
 // syllables listed by hand. Only the syllables in the project's texts are checked.
 function renderTabs() {
   const n = UNITS.length;
-  $('ftabs').innerHTML = [['glyphs', 'Glyphs', GLYPHS.length], ['wao', 'Written as one', n], ['mini', 'Miniatures', MINI.loaded ? MINI.found.length : '…'], ['comp', 'Composites', COMP.loaded ? COMP.found.length : '…'], ['derv', 'Derived', DERV.loaded ? dervAll().length : '…'], ['strk', 'Strokes', STRK.data[STRK.level] ? STRK.data[STRK.level].pieces.length : '']]
+  $('ftabs').innerHTML = [['glyphs', 'Glyphs', GLYPHS.length], ['wao', 'Written as one', n], ['mini', 'Miniatures', MINI.loaded ? miniAll().length : '…'], ['comp', 'Composites', COMP.loaded ? compAll().length : '…'], ['derv', 'Derived', DERV.loaded ? dervAll().length : '…'], ['strk', 'Strokes', STRK.data[STRK.level] ? STRK.data[STRK.level].pieces.length : '']]
     .map(([id, t, c]) => `<button class="ftab${FTAB === id ? ' on' : ''}" data-t="${id}">${t}<span class="n">${c}</span></button>`).join('');
   $('ftabs').querySelectorAll('.ftab').forEach(b => b.onclick = () => { if (FTAB !== b.dataset.t) { FTAB = b.dataset.t; renderTabs(); renderGrid(); } });
   $('wao').hidden = FTAB !== 'wao';
@@ -1814,6 +1898,7 @@ async function loadMinis() {
   } catch (e) { MINI.found = []; MINI.loaded = true; }
   if ($('ftabs')) renderTabs();
   if (FTAB === 'mini') renderMinis();
+  linksAgain();
 }
 const miniKey = f => f.mini + '>' + f.base;
 // a glyph picked from a dialog: the glyphs most like suggestFor and bigger first (the server's
@@ -2014,6 +2099,12 @@ function linkLineHTML(n) {
   if (parts) h += `<span>made of ${parts.map(p => p === '*' ? 'the rest' : nm(p)).join(' + ')} ${bt('x', '×', 'Not made of them')}</span>` + follow('Follow its parts', 'it is written part by part again');
   if (base) h += `<span>derived from ${nm(base)} ${bt('x', '×', 'Not derived from it')}</span>` + follow(`Follow ${esc(base)}`, `it is written as ${base} again`);
   if (smalls.length) h += `<span>miniatures: ${smalls.map(nm).join(', ')}</span>`;
+  const kids = Object.keys(DERV.links).filter(k => DERV.links[k] === n);
+  if (kids.length) h += `<span>derived from it: ${kids.slice(0, 8).map(nm).join(', ')}${kids.length > 8 ? ` +${kids.length - 8}` : ''}</span>`;
+  // not linked yet: what the finders found for it (the three tabs' To confirm), ✓ links it, ✗ turns it down
+  if (free) linkFound(n).forEach(([k, what, tip]) => {
+    h += `<span class="lk-found" title="${esc(tip)}">found: ${what} ${bt('ok-' + k, '✓', 'Yes: link it')} ${bt('no-' + k, '✗', 'No: not offered again')}</span>`;
+  });
   if (big || free) h += bt('mini', big ? 'Change…' : 'Miniature of…', "This glyph is a smaller form of a bigger one: it will follow that glyph's path");
   if (parts) h += bt('comp', 'Change…', 'Change a part, add or take one out, another order');
   if (base) h += bt('derv', 'Change…', 'Another glyph it is derived from');
@@ -2021,10 +2112,28 @@ function linkLineHTML(n) {
     + bt('derv', 'Derived from…', 'This glyph is another one with more written on (aa from a): it will be written as that one is, then what is added');
   return h;
 }
+// what the finders found for an unlinked glyph, not turned down: [[kind, words (HTML), tip, f]], the best of each kind
+function linkFound(n) {
+  if (linked(n) || LEFT.has(n)) return [];
+  const nm = x => `<button type="button" class="linkbtn" data-open="${esc(x)}">${esc(x)}</button>`, out = [];
+  const m = miniAll().filter(f => f.mini === n && miniState(f) === 'todo' && DU[f.base]).sort((a, b) => (a.d || 0) - (b.d || 0))[0];
+  if (m) out.push(['mini', `miniature of ${nm(m.base)}`, `A smaller form of ${m.base} (the Miniatures tab): it would follow its path`, m]);
+  const c = compAll().find(f => f.glyph === n && compState(n) === 'todo');
+  if (c) out.push(['comp', `made of ${compPartsOf(c).map(p => p === '*' ? 'the rest' : nm(p)).join(' + ')}`, 'Written as these glyphs, part by part (the Composites tab)', c]);
+  const d = dervAll().filter(f => f.glyph === n && dervState(n) === 'todo').sort((a, b) => (b.score || 0) - (a.score || 0))[0];
+  if (d) out.push(['derv', `derived from ${nm(dervBase(d))}`, `Written as ${dervBase(d)} is, then what is added (the Derived tab)`, d]);
+  return out;
+}
 function linkWire(box, n, ctx) {
   const on = (a, fn) => box.querySelectorAll(`[data-lk="${a}"]`).forEach(b => b.onclick = fn);
   const tabs = () => { if (FTAB === 'comp') renderComps(); else if (FTAB === 'mini') renderMinis(); else if (FTAB === 'derv') renderDervs(); };
   const relink = (msg, fn) => { duRecord(n, true); fn(); updateSaveAll(); tabs(); ctx.done(msg, 'good'); };
+  const SET = { mini: miniSet, comp: compSet, derv: dervSet };
+  linkFound(n).forEach(([k, , , f]) => {
+    const words = k === 'mini' ? `a miniature of ${f.base}` : k === 'comp' ? `written as ${partsText(compPartsOf(f))}` : `derived from ${dervBase(f)}`;
+    on('ok-' + k, () => relink(`${n}: ${words}.`, () => SET[k](f, 'yes')));
+    on('no-' + k, () => relink(`${n}: not ${words}.`, () => SET[k](f, 'no')));
+  });
   box.querySelectorAll('[data-open]').forEach(b => b.onclick = () => { if (DU[b.dataset.open]) ctx.open(b.dataset.open); });
   on('x', () => {
     const big = MINI.confirmed[n], parts = COMP.confirmed[n], base = DERV.links[n];
@@ -2057,6 +2166,22 @@ function linkWire(box, n, ctx) {
     if (!want || !ctx.here() || (had && JSON.stringify(had) === JSON.stringify(want))) return;
     relink(`${n}: written as ${want.map(p => p === '*' ? 'the rest' : p).join(' + ')}.`, () => { unlinkOthers(n, 'comp'); COMP.rejected.delete(n); COMP.confirmed[n] = want; delete COMP.order[n]; });
   });
+}
+// the letter panel's line
+function lpLinks(n) {
+  const box = $('lp-links');
+  if (!box) return;
+  box.innerHTML = DU[n] && !DU[n].pt ? linkLineHTML(n) : '';
+  linkWire(box, n, {
+    here: () => LETTER === n,
+    open: x => setLetter(x),
+    done: (msg, cls, only) => { if (!only) { refreshCard(n); renderLetter(); handPreview(true); } letterUndoMsg(only ? null : n, msg, cls); },
+  });
+}
+// the finders' answers came (they load after the letter is shown): both lines again
+function linksAgain() {
+  if (LETTER && $('lp-links') && SEL.size < 2) lpLinks(LETTER);
+  if (duName && $('win').classList.contains('open') && DU[duName]) duMiniLine(DU[duName]);
 }
 // the workspace's line
 function duMiniLine(g) {
@@ -2172,6 +2297,7 @@ async function loadComps() {
     } catch (e) { if (view !== v) return; COMP.found = []; COMP.loaded = true; COMP.busy = false; COMP.err = e.message; }
     if ($('ftabs')) renderTabs();
     if (FTAB === 'comp') renderComps();
+    linksAgain();
   };
   ask();
 }
@@ -2239,14 +2365,19 @@ async function loadDervs() {
     } catch (e) { if (view !== v) return; DERV.found = []; DERV.loaded = true; DERV.busy = false; DERV.err = e.message; }
     if ($('ftabs')) renderTabs();
     if (FTAB === 'derv') renderDervs();
+    linksAgain();
   };
   ask();
 }
+// (a glyph left out of the tracing is in no link list, as either side: the server unlinks it)
+const notLeft = (...names) => names.every(n => !LEFT.has(n));
 function dervAll() {
   const known = new Set(DERV.found.map(f => f.glyph));
-  return DERV.found.filter(f => DU[f.glyph] && DU[f.base] && (DERV.links[f.glyph] || !(MINI.confirmed[f.glyph] || COMP.confirmed[f.glyph])))
-    .concat(Object.keys(DERV.links).filter(g => !known.has(g) && DU[g]).map(g => ({ glyph: g, base: DERV.links[g], hand: true })));
+  return DERV.found.filter(f => DU[f.glyph] && DU[f.base] && notLeft(f.glyph, f.base) && (DERV.links[f.glyph] || !(MINI.confirmed[f.glyph] || COMP.confirmed[f.glyph])))
+    .concat(Object.keys(DERV.links).filter(g => !known.has(g) && DU[g] && notLeft(g, DERV.links[g])).map(g => ({ glyph: g, base: DERV.links[g], hand: true })));
 }
+const miniAll = () => MINI.found.filter(f => notLeft(f.mini, f.base));
+const compAll = () => COMP.found.filter(f => notLeft(f.glyph, ...compPartsOf(f).filter(p => p !== '*')));
 const dervState = g => DERV.links[g] ? 'yes' : DERV.rejected.has(g) ? 'no' : 'todo';
 const dervBase = f => DERV.links[f.glyph] || f.base;
 const dervSig = (g, b) => JSON.stringify([DU[g] ? DU[g].p : null, DU[b] ? DU[b].p : null]);
@@ -2428,7 +2559,7 @@ function renderComps() {
   // composites linked by hand that the search did not find: listed too
   const known = new Set(COMP.found.map(f => f.glyph));
   const all = COMP.found.concat(Object.keys(COMP.confirmed).filter(g => !known.has(g)).map(g => ({ glyph: g, parts: COMP.confirmed[g], hand: true, touching: true })))
-    .filter(f => lqHit('comp', [f.glyph, ...compPartsOf(f).filter(p => p !== '*')]));
+    .filter(f => notLeft(f.glyph, ...compPartsOf(f).filter(p => p !== '*')) && lqHit('comp', [f.glyph, ...compPartsOf(f).filter(p => p !== '*')]));
   const cnt = { todo: 0, yes: 0, no: 0 };
   all.forEach(f => cnt[compState(f.glyph)]++);
   const views = [['todo', 'To confirm', cnt.todo], ['yes', 'Composites ✓', cnt.yes], ['no', 'Not ✗', cnt.no], ['all', 'All', all.length]];
@@ -2903,8 +3034,8 @@ document.addEventListener('keydown', e => { if (e.key === 'Escape' && STRK.mergi
 // the letters of a group selected in the grid (the letter panel then sets their hand settings together)
 function strkSelect(names) {
   SEL = new Set(names.filter(n => GLYPH[n])); selAnchor = null;
-  FTAB = 'glyphs'; FILTER = 'selected';
-  renderTabs(); renderChips(); renderGrid(); paintSel();
+  FTAB = 'glyphs';
+  renderTabs(); setFilter('selected'); paintSel();
 }
 // the chart to print: every group of two pieces or more (named first), its shape, name, and letters
 function strkPrint(D, groups) {
@@ -2955,7 +3086,7 @@ function renderMinis() {
     if (!(k in MINI.extra)) { MINI.extra[k] = null; api(`/${enc(view.pid)}/fonts/${enc(view.fid)}/miniatures?pair=${enc(k)}`).then(r => { MINI.extra[k] = r; if (FTAB === 'mini') renderMinis(); }).catch(() => { MINI.extra[k] = { d: 1, scale: [0, 0], same: false, close: false }; }); }
   });
   const all = MINI.found.concat(extra.map(f => Object.assign({ hand: true, d: 1, scale: [0, 0], same: false, close: false }, MINI.extra[miniKey(f)] || {}, f)))
-    .filter(f => lqHit('mini', [f.mini, f.base]));
+    .filter(f => notLeft(f.mini, f.base) && lqHit('mini', [f.mini, f.base]));
   const cnt = { todo: 0, yes: 0, no: 0 };
   all.forEach(f => cnt[miniState(f)]++);
   const views = [['todo', 'To confirm', cnt.todo], ['yes', 'Miniatures ✓', cnt.yes], ['no', 'Not ✗', cnt.no], ['all', 'All', all.length]];
@@ -3214,8 +3345,7 @@ function renderHabits() {
       <button class="btn" id="h-preset" title="The thesis's settings for Indic scripts">Indic preset</button>
       <button class="btn" id="h-preset-latin" title="The same, with the pen lifting readily (crossbars, arms, a stem after its bowl), and the default Latin ductus (ball-and-stick)">Latin preset</button>
     </div>
-    <div class="note" id="hmsg"></div>
-    <p class="note explain"><a href="/motion#order" target="_blank" rel="noopener">How the order is worked out ↗</a>: the centreline, every way of walking it, the cost and each of these settings, with examples to try.</p>`;
+    <div class="note" id="hmsg"></div>`;
   box.querySelectorAll('.seg').forEach(sg => sg.querySelectorAll('button').forEach(b => b.onclick = () => { HAB.draft[sg.dataset.k] = b.dataset.v; renderHabits(); }));
   box.querySelectorAll('input[data-w]').forEach(r => {
     r.oninput = () => {                // while dragging: just the percentages
@@ -3297,12 +3427,42 @@ function draftOf(e) {
   const h = e.name && HAND.hands.find(x => x.name === e.name);
   return Object.assign({}, Anulekha.STYLE, h ? h.settings : HAND.defaults[kindOf(e.free)] || {}, { free: e.free });
 }
+// the letter panel shows a letter in both kinds: the hand being edited, and the other kind's last edited (the font's
+// Default of that kind or a saved hand); its Hand tab changes the letter alone in either (letters[glyph] of that hand)
+const kindEdit = free => !!HAND.edit.free === free ? HAND.edit : { free, name: HAND.lastOf[kindOf(free)] };
+const kindDraft = free => HAND.draft && !!HAND.draft.free === free ? HAND.draft : draftOf(kindEdit(free));
+const kindName = free => kindEdit(free).name || 'Default';
+// a hand's settings into the project's (memory): a saved hand's, or the font's Default of its kind (what differs)
+function storeHand(e, st) {
+  if (e.name) { const i = HAND.hands.findIndex(h => h.name === e.name); if (i >= 0) HAND.hands[i] = { name: e.name, settings: handOf(st) }; }
+  else HAND.defaults[kindOf(e.free)] = defaultOf(st);
+}
+async function postHand(e) {
+  if (e.name) return api(`/${enc(view.pid)}/hands`, { method: 'POST', body: JSON.stringify({ hands: HAND.hands }) });
+  const kind = kindOf(e.free);
+  return api(`/${enc(view.pid)}/defaults`, { method: 'POST', body: JSON.stringify({ defaults: { [kind]: HAND.defaults[kind] } }) });
+}
+// a change to a kind's hand (D: its draft): the one edited saves as always; the other kept at once, sent after 350 ms
+function kindTouch(free, D) { if (D !== HAND.draft) storeHand(kindEdit(free), D); }
+function kindSave(free, D) {
+  if (D === HAND.draft) { handSave(); return; }
+  HAND.otherE = kindEdit(free); storeHand(HAND.otherE, D);
+  clearTimeout(HAND.otherT); HAND.otherT = setTimeout(flushOther, 350);
+}
+async function flushOther() {
+  clearTimeout(HAND.otherT); HAND.otherT = 0;
+  const e = HAND.otherE; HAND.otherE = null;
+  if (!e) return;
+  try { await postHand(e); } catch (err) { lhMsg(null, `${e.name || 'Default'} not saved: ${err.message}`, 'bad'); }
+}
 // the hand to edit: what is waiting to be saved goes first (to the hand it was made in)
 async function editSwitch(e) {
   if (HAND.saveT) await handSaveNow();
+  if (HAND.otherT) await flushOther();
   HAND.edit = { free: !!e.free, name: e.name || null }; HAND.undo = null; editKeep();
   HAND.draft = draftOf(HAND.edit);
   renderHand();
+  if ($('lp-body')) renderLetter();
 }
 const sameVal = (a, b) => typeof a === 'number' && typeof b === 'number' ? Math.abs(a - b) < 1e-9 : a === b;
 // a Default as stored: only what differs from the library's (so a later library default reaches it), and its letters
@@ -3544,9 +3704,13 @@ const handOf = st => isVariant(st) ? Object.assign(Object.fromEntries(handKeys()
   : Object.assign(Object.fromEntries(Anulekha.FONT_FORM.map(k => [k, st[k]])), lettersFor(st, Anulekha.FONT_FORM));
 const handApply = settings => Object.assign({}, Anulekha.STYLE, settings, { free: isVariant(settings) });
 function handAdvOpen() { try { return localStorage.getItem('anulekha.handAdvanced') === '1'; } catch (e) { return false; } }
+// override mode (HAND.over: the letters): the panel's settings are those letters' own in the hand being edited (letters[n]);
+// the hand's own parts (which hand, presets, new hand, export) hidden. From the letter panel's Override, or the workspace
 function renderHand() {
   const box = $('hand');
   if (!box) return;
+  if ($('handbar')) $('handbar').classList.toggle('over', !!HAND.over);
+  if (HAND.over) return renderHandOver(box);
   const d = HAND.draft;
   const free = !!d.free, shown = handShown(free);
   const mine = HAND.hands.map((hd, i) => [hd, i]).filter(([hd]) => isVariant(hd.settings) === free);
@@ -3556,13 +3720,12 @@ function renderHand() {
     + (nLetters ? ` · ${nLetters} letter${nLetters > 1 ? 's' : ''} of its own` : '');
   box.innerHTML = `<div class="hhead"><h2>Handwriting</h2><span class="hsum">${sum}</span><button type="button" class="linkbtn" id="h-fold" title="Fold the handwriting to this line, or open it">${handFolded() ? 'Show' : 'Hide'}</button></div>
     <div class="hcol">
-    <div class="seg htabs" role="tablist" aria-label="Kind of hand"><button type="button" role="tab" data-free="0" aria-selected="${!free}" class="${free ? '' : 'on'}" title="Traced: the pen follows the font's own line; a hand of this kind changes only how fast it goes.">Traced</button><button type="button" role="tab" data-free="1" aria-selected="${free}" class="${free ? 'on' : ''}" title="Freehand: a model of a moving hand draws the letter itself; every setting applies and the shape follows (the grey in the preview is the font)">Freehand</button></div>
+    ${kindTabsHTML(free)}
     <div class="note">${free ? 'The model draws the letter; its shape follows the settings.' : 'Traces the font; only the speed changes.'}</div>
     <div class="hpick"><span class="hlab">Editing</span><div class="hpresets"><button type="button" data-e="" class="${HAND.edit.name ? '' : 'on'}" title="This font's own ${free ? 'freehand' : 'traced'} Default: Try it, Teach and pages write in it unless they name another hand">Default</button>${mine.map(([hd, i]) => `<button type="button" data-u="${i}" class="mine${HAND.edit.name === hd.name ? ' on' : ''}" title="Your hand ${esc(hd.name)}: click to edit it">${esc(hd.name)}<span class="cx" data-act="rename" title="Rename">✎</span><span class="cx" data-act="delete" title="Delete">×</span></button>`).join('')}<button type="button" class="add" id="h-new" title="A hand of your own (${free ? 'freehand' : 'traced'}), starting as a copy of ${esc(editName())}">＋ New hand…</button></div></div>
-    ${HAND.edit.name ? `<div class="note">Your hand ${esc(HAND.edit.name)}: a page writes in it when it names it (Put on a site › Hand). Changes are kept at once.</div>` : ''}
     ${presetsFor(free).filter(n => n !== 'Default').length ? `<div class="hpick"><span class="hlab">Start from</span><div class="hpresets">${presetsFor(free).filter(n => n !== 'Default').map(n => `<button type="button" data-p="${n}" title="${n}'s settings in place of these (the letters' own stay; Undo takes it back)">${n}</button>`).join('')}</div></div>` : ''}
     <div class="note" id="h-changed"></div>
-    <div class="hands-io"><button class="linkbtn" id="h-export" title="Download this project's hands as a file" ${HAND.hands.length ? '' : 'disabled'}>Export hands</button><button class="linkbtn" id="h-import" title="Add hands from a file exported from Anulekha">Import…</button><input type="file" id="h-import-file" accept=".json,application/json" hidden><a class="linkbtn" href="/playground" target="_blank" rel="noopener" title="Simple shapes (a line, a circle, corners, retraces) written with any settings: see what each one does">Playground ↗</a><a class="linkbtn" href="/motion" target="_blank" rel="noopener" title="How the pen moves: the model, the six numbers of each movement, and what every setting does, with live examples">How it works ↗</a></div>
+    <div class="hands-io"><button class="linkbtn" id="h-export" title="Download this project's hands as a file" ${HAND.hands.length ? '' : 'disabled'}>Export hands</button><button class="linkbtn" id="h-import" title="Add hands from a file exported from Anulekha">Import…</button><input type="file" id="h-import-file" accept=".json,application/json" hidden></div>
     <div class="note" id="hand-msg"></div>${HAND.undo ? `<div class="note hundo">Now ${esc(HAND.undo.what)}; the settings before were replaced. <button type="button" class="linkbtn" id="h-undo">Undo</button></div>` : ''}</div>
     <div class="hcol">${handGroupsHTML(free, row, k => k === 'flat' && free ? choiceRow('Nib', 'h-flat', [['0', 'Round', 'An even line'], ['1', 'Broad', 'A broad, flat nib: thin along the nib, thick across it']], d.flat ? '1' : '0')
       : k === 'headline' && HLM.on ? choiceRow('Headline', 'h-head', HEAD_CHOICES, String(d.headline || 0))
@@ -3581,7 +3744,7 @@ function renderHand() {
     flowLive(box, 'data-h', HAND.draft, k, v);
     markChanged(box);
     handPreview();
-    if (final) { handSave(); renderLetter(); duOwnDraw(); }
+    if (final) { handSave(); renderLetter(); }
   });
   box.querySelectorAll('.hpresets button[data-p]').forEach(b => b.onclick = () => handStart(HAND_PRESETS[b.dataset.p], b.dataset.p + '\'s settings'));
   box.querySelectorAll('.hpresets button[data-e]').forEach(b => b.onclick = () => { if (HAND.edit.name) editSwitch({ free, name: null }); });
@@ -3607,8 +3770,38 @@ function renderHand() {
   box.querySelectorAll('details.hmore').forEach(dt => dt.ontoggle = () => { try { localStorage.setItem('anulekha.handMore.' + dt.dataset.g, dt.open ? '1' : '0'); } catch (e) { } });
   $('h-fold').onclick = () => { const f = !handFolded(); try { localStorage.setItem('anulekha.handFolded', f ? '1' : '0'); } catch (e) { } renderHand(); };
   if ($('handbar')) $('handbar').classList.toggle('folded', handFolded());
-  renderLetter(); duOwnDraw(); handPreview();
+  renderLetter(); handPreview();
 }
+// (the panel's kind tabs, both modes)
+const kindTabsHTML = free => `<div class="seg htabs" role="tablist" aria-label="Kind of hand"><button type="button" role="tab" data-free="0" aria-selected="${!free}" class="${free ? '' : 'on'}" title="Traced: the pen follows the font's own line; a hand of this kind changes only how fast it goes.">Traced</button><button type="button" role="tab" data-free="1" aria-selected="${free}" class="${free ? 'on' : ''}" title="Freehand: a model of a moving hand draws the letter itself; every setting applies and the shape follows (the grey in the preview is the font)">Freehand</button></div>`;
+const overName = names => names.length > 1 ? `${names.length} letters` : (charName(names[0]) || names[0]);
+function renderHandOver(box) {
+  const names = HAND.over.filter(n => DU[n]), free = !!HAND.draft.free, ws = !!box.closest('#du-hand-slot');
+  if (!names.length) { HAND.over = null; return renderHand(); }
+  box.innerHTML = `<div class="hhead"><h2>Overriding</h2><span class="hsum">${esc(overName(names))}, ${names.length > 1 ? 'these letters' : 'this letter'} only</span>${ws ? '' : '<button type="button" class="btn" id="h-over-done" title="Back to editing the hand itself (Esc)">Done</button>'}</div>
+    <div class="hcol">${kindTabsHTML(free)}
+      <div class="note">A change here is ${names.length > 1 ? 'these letters\'' : 'this letter\'s'} alone, in the ${free ? 'freehand' : 'traced'} hand ${esc(editName())}: an override is bold; ↺ gives it the hand's setting again${names.length > 1 ? '; ≠: not the same in all of them, a change sets it in all' : ''}.${free ? '' : ' Traced: only the speed, pen lifts, pauses and cuts.'}</div>
+      <div class="note" id="hand-msg"></div></div>
+    <div class="hcol" id="h-over-body"></div>`;
+  renderLetterHand(names, $('h-over-body'), () => { handPreview(); if (duName && $('win').classList.contains('open')) duDraw(); }, free);
+  box.querySelectorAll('.htabs button').forEach(b => b.onclick = () => { const f = b.dataset.free === '1'; if (f !== free) editSwitch({ free: f, name: HAND.lastOf[kindOf(f)] }); });
+  if ($('h-over-done')) $('h-over-done').onclick = overrideEnd;
+  renderLetter(); handPreview();
+}
+// the letter panel's Override: the Handwriting panel overrides these letters (unfolded, in view)
+function overrideStart(names) {
+  HAND.over = names.slice();
+  try { localStorage.setItem('anulekha.handFolded', '0'); } catch (e) { }
+  if ($('handbar')) $('handbar').classList.remove('folded');
+  renderHand();
+  const bar = $('handbar');
+  if (bar && bar.getBoundingClientRect().top < 0 || bar && bar.getBoundingClientRect().top > innerHeight - 80) bar.scrollIntoView({ block: 'start', behavior: 'smooth' });
+}
+function overrideEnd() { HAND.over = null; renderHand(); }
+document.addEventListener('keydown', e => {
+  if (e.key !== 'Escape' || !HAND.over || HAND.wsOver || dlgOpen() || $('win').classList.contains('open') || e.target.closest('input, textarea')) return;
+  overrideEnd();
+});
 function handFolded() { try { return localStorage.getItem('anulekha.handFolded') === '1'; } catch (e) { return false; } }
 
 // ---------------------------------------------------------------- the letter clicked (the side panel)
@@ -3619,14 +3812,15 @@ let LETTER = null;
 const lpTab = () => { try { return localStorage.getItem('anulekha.letterTab2') || 'path'; } catch (e) { return 'path'; } };
 function setLetter(n) {
   LETTER = n; HAND.preview = n;
+  if (HAND.over && !HAND.wsOver && DU[n] && JSON.stringify(HAND.over) !== JSON.stringify([n])) { HAND.over = [n]; renderHand(); }
   document.querySelectorAll('#grid .gcard').forEach(c => c.classList.toggle('cur', c.dataset.name === n));
   $('lp-msg').textContent = '';
   renderLetter(); handPreview(true);
 }
 function initLetter() {
-  $('hp-play').onclick = () => handPreview(true);
+  $('hp-play').onclick = () => { if (LT.n) ltStop(); handPreview(true); };
+  ltWire();
   renderSpeeds();
-  speedHover($('hp-speed'), () => HAND.chart, () => $('hp-glyph').querySelector('g'), () => (HAND.chart ? HAND.chart.w : 10));
   $('lp-open').onclick = () => { if (LETTER) openWin(LETTER); };
   document.querySelectorAll('.lp-tabs button').forEach(b => b.onclick = () => {
     try { localStorage.setItem('anulekha.letterTab2', b.dataset.t); } catch (e) { }
@@ -3634,20 +3828,27 @@ function initLetter() {
   });
 }
 // (its movements' own values, moves, are kept beside them: the Movements tab)
-const letterRaw = n => ((HAND.draft && HAND.draft.letters) || {})[n] || {};
-const letterOwn = n => { const o = Object.assign({}, letterRaw(n)); delete o.moves; return o; };
-// what the hand being edited keeps for a letter: o (nothing in it: the letter is as the hand writes it)
-function setLetterRaw(n, o) {
-  const L = Object.assign({}, HAND.draft.letters || {});
-  if (Object.keys(o).length) L[n] = o; else delete L[n];
-  if (Object.keys(L).length) HAND.draft.letters = L; else delete HAND.draft.letters;
+const letterRaw = (n, D = HAND.draft) => ((D && D.letters) || {})[n] || {};
+const letterOwn = (n, D = HAND.draft) => { const o = Object.assign({}, letterRaw(n, D)); delete o.moves; return o; };
+// a letter with settings of its own in either kind's hand the panel shows (the Own settings category)
+function hasOwnSettings(n) {
+  if (HAND.draft && HAND.draft.letters && HAND.draft.letters[n]) return true;
+  const e = kindEdit(!(HAND.draft && HAND.draft.free)), h = e.name && HAND.hands.find(x => x.name === e.name);
+  const L = (e.name ? h && h.settings : HAND.defaults[kindOf(e.free)]) || {};
+  return !!(L.letters && L.letters[n]);
 }
-function setLetterOwn(n, k, v) {
-  const o = Object.assign({}, letterRaw(n));
+// what the hand being edited keeps for a letter: o (nothing in it: the letter is as the hand writes it)
+function setLetterRaw(n, o, D = HAND.draft) {
+  const L = Object.assign({}, D.letters || {});
+  if (Object.keys(o).length) L[n] = o; else delete L[n];
+  if (Object.keys(L).length) D.letters = L; else delete D.letters;
+}
+function setLetterOwn(n, k, v, D = HAND.draft) {
+  const o = Object.assign({}, letterRaw(n, D));
   // (the same as the hand's: not its own; but a down-strokes' value set apart stays set where the hand's is a multiple)
-  if (v === null || (Math.abs(v - HAND.draft[k]) < 1e-9 && !(LINK_UP[k] && oldMult(HAND.draft, k) !== 1))) delete o[k]; else o[k] = v;
+  if (v === null || (Math.abs(v - D[k]) < 1e-9 && !(LINK_UP[k] && oldMult(D, k) !== 1))) delete o[k]; else o[k] = v;
   if (LINK_UP[k]) delete o[LINK_OLD[k]];
-  setLetterRaw(n, o);
+  setLetterRaw(n, o, D);
 }
 function renderLetter() {
   const body = $('lp-body');
@@ -3677,63 +3878,89 @@ function renderLetter() {
     return;
   }
   if (tab === 'path') return renderLetterPath(n, body);
-  renderLetterHand(n, body, () => handPreview());
+  renderLetterHands([n], body);
+}
+// the Hand tab: what the letters override in the hand being edited, and Override (the Handwriting panel does the rest)
+function overText(k, v) {
+  const P = HAND_PARAMS.find(x => x[0] === k);
+  if (!P) return [k, String(v)];
+  const D = setDef(k, P[2], P[3], P[4]), unit = D.unit ? ' ' + D.unit : '';
+  return [P[1], D.words && D.words[v] !== undefined ? D.words[v] : ctlShow(D, v) + unit];
+}
+function renderLetterHands(names, body) {
+  const many = names.length > 1, free = !!HAND.draft.free, on = HAND.over && JSON.stringify(HAND.over) === JSON.stringify(names);
+  const own = letterOwn(names[0]), keys = Object.keys(own).filter(k => HAND_PARAMS.some(x => x[0] === k));
+  const nOwn = names.filter(x => Object.keys(letterOwn(x)).length).length;
+  const list = many ? `<div class="note">${nOwn ? `${nOwn} of them ${nOwn === 1 ? 'has' : 'have'} settings of ${nOwn === 1 ? 'its' : 'their'} own` : 'None of them has settings of its own'} in the ${free ? 'freehand' : 'traced'} hand ${esc(editName())}.</div>`
+    : keys.length ? `<ul class="lp-over">${keys.map(k => { const [l, v] = overText(k, own[k]), [, hv] = overText(k, HAND.draft[k]); return `<li><span>${esc(l)}</span><b>${esc(v)}</b><span class="note">hand: ${esc(hv)}</span></li>`; }).join('')}</ul>`
+    : `<div class="note">As the ${free ? 'freehand' : 'traced'} hand ${esc(editName())} writes it: no settings of its own.</div>`;
+  body.innerHTML = `<h4 class="lp-title">${free ? 'Freehand' : 'Traced'} · ${esc(editName())}</h4>${list}
+    <div class="row" style="gap:6px;flex-wrap:wrap;margin-top:6px">${on ? '<button class="btn" data-a="done" title="Back to editing the hand itself">Done overriding</button>'
+      : `<button class="btn primary" data-a="over" title="The Handwriting panel changes ${many ? 'these letters' : 'this letter'} alone (Done or Esc: back to the hand)">Override ${many ? `these ${names.length} letters` : 'for this letter'}</button>`}
+      ${nOwn ? `<button class="btn" data-a="clear" title="Every setting the hand's again (movements stay)">Clear</button>` : ''}</div>`;
+  const act = a => body.querySelector(`[data-a="${a}"]`);
+  if (act('over')) act('over').onclick = () => overrideStart(names);
+  if (act('done')) act('done').onclick = overrideEnd;
+  if (act('clear')) act('clear').onclick = () => { names.forEach(x => { const m = letterRaw(x).moves; setLetterRaw(x, m ? { moves: m } : {}); }); handSave(); renderHand(); renderChips(); handPreview(); lhMsg(null, 'Back to the hand\'s settings.'); };
 }
 // a letter's own settings in the hand being edited (each its own value or the hand's), into body; redraw()
 // after a change (the letter panel: its preview; the workspace: its canvas too). names: one letter, or
 // several (the grid's selection): a setting shows the first one's value, marked ≠ where they differ, and a
 // change is made to each of them
-function renderLetterHand(names, body, redraw) {
+function renderLetterHand(names, body, redraw, kind) {
   names = [].concat(names);
-  const n = names[0], many = names.length > 1, free = !!HAND.draft.free;
-  const stOf = x => Object.assign({}, HAND.draft, letterOwn(x)), st = stOf(n), STS = names.map(stOf);
+  const panel = kind !== undefined, free = panel ? !!kind : !!HAND.draft.free, D = kindDraft(free);
+  const n = names[0], many = names.length > 1;
+  const stOf = x => Object.assign({}, D, letterOwn(x, D)), st = stOf(n), STS = names.map(stOf);
   const each = fn => names.forEach(x => fn(x, stOf(x)));
   const lrow = param => linkRow(param, st, (p, v, link) => {
     // (a letter linked where the hand is not: that is its own too, with the up-strokes' ↺)
     const k = p[0], dk = LINK_DOWN[k];
-    const has = names.some(x => { const o = letterOwn(x); return k in o || (!!dk && o[dk] === 0); });
+    const has = names.some(x => { const o = letterOwn(x, D); return k in o || (!!dk && o[dk] === 0); });
     const vals = STS.map(t => t[k]), mixed = many && vals.some(u => u !== vals[0]);
     const mx = mixed ? `<span class="mx" title="Not the same in these letters:\n${esc(names.map((x, i) => `${x}: ${vals[i]}`).join('\n'))}\nA change sets it in all of them">≠</span>` : '';
     return ctlRow(p, v, 'data-l', 'lrow' + (has ? ' own' : ''),
       has ? `<button type="button" class="rs" data-r="${k}" title="The hand's own setting again${many ? ', in all of them' : ''}">↺</button>` : '', link + mx);
   });
-  const nOwn = many ? names.filter(x => Object.keys(letterOwn(x)).length).length : Object.keys(letterOwn(n)).length;
+  const nOwn = many ? names.filter(x => Object.keys(letterOwn(x, D)).length).length : Object.keys(letterOwn(n, D)).length;
   const clip = LCLIP.data, canPaste = clip && !(names.length === 1 && clip.from === n && clip.font === view.fid);
-  body.innerHTML = `<h4 class="lp-title">Overrides for ${many ? `${names.length} letters` : esc(n)}${nOwn ? ` (${many ? `${nOwn} with their own` : nOwn})` : ''}</h4>
-    <div class="note">How ${free ? 'the freehand hand' : 'the traced hand'} ${esc(editName())} writes ${many ? 'them' : 'it'} alone: an override is bold; ↺ gives it the hand's setting again.${many ? ' ≠: not the same in all of them; a change sets it in all.' : ''}${free ? '' : ' Font form: only the speed, pen lifts, pauses and cuts.'}</div>
+  const ownN = nOwn ? ` (${many ? `${nOwn} with their own` : nOwn})` : '';
+  body.innerHTML = (panel ? `<h4 class="lp-title">${free ? 'Freehand' : 'Traced'} · ${esc(kindName(free))}${ownN}</h4>`
+    : `<h4 class="lp-title">Overrides for ${many ? `${names.length} letters` : esc(n)}${ownN}</h4>
+    <div class="note">How ${free ? 'the freehand hand' : 'the traced hand'} ${esc(editName())} writes ${many ? 'them' : 'it'} alone: an override is bold; ↺ gives it the hand's setting again.${many ? ' ≠: not the same in all of them; a change sets it in all.' : ''}${free ? '' : ' Font form: only the speed, pen lifts, pauses and cuts.'}</div>`) + `
     ${handGroupsHTML(free, lrow, null, false, st)}
     <div class="row" style="gap:6px;flex-wrap:wrap">${nOwn ? `<button class="btn" data-a="reset" title="Every setting the hand's again, for ${many ? 'these letters' : 'this letter'} (their movements stay)">Clear the overrides</button>` : ''}
       ${many ? '' : `<button class="btn" data-a="copy" title="Copy ${esc(n)}'s own settings and movements in this hand (⌘C on the grid)">Copy</button>`}
       ${canPaste ? `<button class="btn" data-a="paste" title="${esc(clip.from)}'s own settings in place of ${many ? 'theirs' : 'its'}, and its movements where a stroke is the same (⌘V on the grid)">Paste ${esc(clip.from)}'s</button>` : ''}
       ${LCLIP.undo && names.some(x => (LCLIP.undoOn || []).includes(x)) ? '<button class="btn" data-a="unpaste" title="Every letter\'s settings as they were before the paste">Undo paste</button>' : ''}</div>`;
-  const again = () => { handSave(); renderHand(); redraw(); renderLetterHand(names, body, redraw); };
+  const again = () => { kindSave(free, D); if (D === HAND.draft) renderHand(); redraw(); renderLetterHand(names, body, redraw, kind); if ($('chips')) renderChips(); };
   body.querySelectorAll('.lk').forEach(b => b.onclick = () => {
     const dk = b.dataset.link, fk = b.dataset.flow;
     if (fk) {                                    // the same for Flow at cusps / junctions (linked: -1); all as the first one goes
       const link = st[fk] >= 0;
-      each((x, t) => setLetterOwn(x, fk, link ? -1 : HAND.draft[fk] >= 0 ? null : t[FLOW_AS[fk]]));
+      each((x, t) => setLetterOwn(x, fk, link ? -1 : D[fk] >= 0 ? null : t[FLOW_AS[fk]], D));
       again();
       const f = body.querySelector(`.lk[data-flow="${fk}"]`); if (f) f.focus();
       return;
     }
     // set apart: the hand's own down-strokes' if it has them, else from what they share now; linked: 0
     const link = !isLinked(st, dk);
-    each((x, t) => setLetterOwn(x, dk, link ? 0 : !isLinked(HAND.draft, dk) ? null : t[LINK_UP[dk]]));
+    each((x, t) => setLetterOwn(x, dk, link ? 0 : !isLinked(D, dk) ? null : t[LINK_UP[dk]], D));
     again();
     const a = body.querySelector(`.lk[data-link="${dk}"]`); if (a) a.focus();
   });
-  ctlWire(body, 'data-l', (k, v, final) => { each(x => setLetterOwn(x, k, v)); flowLive(body, 'data-l', st, k, v); redraw(); if (final) { handSave(); renderHand(); renderLetterHand(names, body, redraw); } });
+  ctlWire(body, 'data-l', (k, v, final) => { each(x => setLetterOwn(x, k, v, D)); kindTouch(free, D); flowLive(body, 'data-l', st, k, v); redraw(); if (final) again(); });
   wireHandTabs(body); turnIcons(body, 'data-l');
   body.querySelectorAll('button[data-r]').forEach(b => b.onclick = () => {
     const k = b.dataset.r;
-    each(x => { const o = letterOwn(x); setLetterOwn(x, k, null); if (LINK_DOWN[k] && o[LINK_DOWN[k]] === 0) setLetterOwn(x, LINK_DOWN[k], null); });
+    each(x => { const o = letterOwn(x, D); setLetterOwn(x, k, null, D); if (LINK_DOWN[k] && o[LINK_DOWN[k]] === 0) setLetterOwn(x, LINK_DOWN[k], null, D); });
     again();
   });
   const act = a => body.querySelector(`[data-a="${a}"]`);
-  if (act('reset')) act('reset').onclick = () => { each(x => { const m = letterRaw(x).moves; setLetterRaw(x, m ? { moves: m } : {}); }); again(); };
-  if (act('copy')) act('copy').onclick = () => { letterCopy(n, msg => lhMsg(body, msg)); renderLetterHand(names, body, redraw); };
-  if (act('paste')) act('paste').onclick = () => { lhMsg(body, letterPaste(names)); again(); };
-  if (act('unpaste')) act('unpaste').onclick = () => { letterUnpaste(); lhMsg(body, 'Back as before the paste.'); again(); };
+  if (act('reset')) act('reset').onclick = () => { each(x => { const m = letterRaw(x, D).moves; setLetterRaw(x, m ? { moves: m } : {}, D); }); again(); };
+  if (act('copy')) act('copy').onclick = () => { letterCopy(n, msg => lhMsg(body, msg), D); renderLetterHand(names, body, redraw, kind); };
+  if (act('paste')) act('paste').onclick = () => { lhMsg(body, letterPaste(names, D)); again(); };
+  if (act('unpaste')) act('unpaste').onclick = () => { letterUnpaste(D); lhMsg(body, 'Back as before the paste.'); again(); };
 }
 // copy and paste of a letter's own settings in the hand being edited: its overrides (all of them, in place
 // of the target's) and its movements (letters[n].moves: each knows its stroke by where it runs, so they go
@@ -3741,11 +3968,11 @@ function renderLetterHand(names, body, redraw) {
 const LCLIP = { data: null, undo: null };
 try { LCLIP.data = JSON.parse(localStorage.getItem('anulekha.letterClip') || 'null'); } catch (e) { }
 function lhMsg(body, text, cls = 'good') {
-  if (body && body.id === 'du-own-body') duMsg(text, cls);
+  if (body && body.closest && body.closest('#du-hand-slot')) duMsg(text, cls);
   else { $('lp-msg').textContent = text; $('lp-msg').className = 'note ' + cls; }
 }
-function letterCopy(n, say) {
-  const own = letterOwn(n), moves = letterRaw(n).moves || [];
+function letterCopy(n, say, D = HAND.draft) {
+  const own = letterOwn(n, D), moves = letterRaw(n, D).moves || [];
   LCLIP.data = { from: n, font: view.fid, own, moves };
   try { localStorage.setItem('anulekha.letterClip', JSON.stringify(LCLIP.data)); } catch (e) { }
   const k = Object.keys(own).length, m = moves.reduce((a, e) => a + Object.keys(e.set || {}).length, 0);
@@ -3753,37 +3980,37 @@ function letterCopy(n, say) {
              : `Copied ${n}: it has nothing of its own in this hand, so a paste clears the overrides.`);
 }
 // the movements of the clipboard that fit a letter's strokes as it is written in this hand
-function movesThatFit(x, moves) {
-  if (!moves.length || !HAND.draft.free || !DU[x]) return [];
+function movesThatFit(x, moves, D = HAND.draft) {
+  if (!moves.length || !D.free || !DU[x]) return [];
   let tl;
   try {
-    const gr = duGraph(x, (duEff(x) || {}).splits || []), L = Object.assign({}, HAND.draft.letters || {}); delete L[x];
-    tl = timeline(gr, duPathOf(gr, duEff(x)), Object.assign({}, HAND.draft, { letters: L }), hashStr(x));
+    const gr = duGraph(x, (duEff(x) || {}).splits || []), L = Object.assign({}, D.letters || {}); delete L[x];
+    tl = timeline(gr, duPathOf(gr, duEff(x)), Object.assign({}, D, { letters: L }), hashStr(x));
     return moves.filter(e => tl.items.some(it => !it.dot && it.m.mark && Anulekha.movesOf([e], it.m.mark, gr.w)));
   } catch (e) { return []; }
 }
-function letterPaste(names) {
+function letterPaste(names, D = HAND.draft) {
   const c = LCLIP.data;
   if (!c) return 'Nothing copied yet.';
-  LCLIP.undo = JSON.stringify(HAND.draft.letters || {}); LCLIP.undoOn = names.slice();
+  LCLIP.undo = JSON.stringify(D.letters || {}); LCLIP.undoOn = names.slice();
   let fit = 0, all = 0;
   names.forEach(x => {
-    const mine = letterRaw(x).moves || [], got = c.font === view.fid ? movesThatFit(x, c.moves || []) : [];
+    const mine = letterRaw(x, D).moves || [], got = c.font === view.fid ? movesThatFit(x, c.moves || [], D) : [];
     all += (c.moves || []).length; fit += got.length;
     // the pasted ones in place of its own for the same stroke; its others stay
     const keep = mine.filter(e => !got.some(g => Anulekha.movesOf([e], { at: g.at, n: g.n }, DU[x].w)));
     const o = Object.assign({}, c.own), moves = keep.concat(JSON.parse(JSON.stringify(got)));
     if (moves.length) o.moves = moves;
-    setLetterRaw(x, o);
+    setLetterRaw(x, o, D);
   });
   const k = Object.keys(c.own).length, who = names.length > 1 ? `${names.length} letters` : names[0];
   return `Pasted ${c.from}'s ${k ? plural(k, 'setting') : '(no settings)'} on ${who}` +
     (all ? `; movements: ${fit} of ${all} carried${fit < all ? ' (only onto a stroke drawn the same)' : ''}` : '') + '.';
 }
-function letterUnpaste() {
+function letterUnpaste(D = HAND.draft) {
   if (!LCLIP.undo) return;
   const L = JSON.parse(LCLIP.undo);
-  if (Object.keys(L).length) HAND.draft.letters = L; else delete HAND.draft.letters;
+  if (Object.keys(L).length) D.letters = L; else delete D.letters;
   LCLIP.undo = null;
 }
 // ---- Leave out: glyphs not traced (LEFT; the server sets their entries aside and unlinks what is linked to them)
@@ -3819,8 +4046,10 @@ function renderLetterMany(names, body) {
   document.querySelector('.lp-tabs').hidden = false;
   $('lp-open').disabled = true; $('hp-name').hidden = false;
   $('lp-name').textContent = `${names.length} letters`;
-  $('lp-chars').textContent = 'Selected on the grid: ⌘-click adds or takes one away, a plain click picks one letter again, Esc clears.';
-  if (tab === 'hand') return renderLetterHand(names, body, () => handPreview());
+  $('lp-chars').textContent = '';
+  if (LT.n) ltStop();
+  $('lt-start').parentNode.hidden = true;
+  if (tab === 'hand') return renderLetterHands(names, body);
   const fixed = names.filter(x => duFixes[x] || DU[x].ge), notRev = names.filter(x => !isReviewed(x)), own = names.filter(x => linked(x) && duFixes[x]);
   const shownN = 48;
   body.innerHTML = `<div class="lp-many">${names.slice(0, shownN).map(x => `<button type="button" data-n="${esc(x)}" class="${x === HAND.preview ? 'on' : ''}" title="${esc(x)}: play it">${miniSVG(x)}</button>`).join('')}${names.length > shownN ? `<span class="note">+${names.length - shownN} more</span>` : ''}</div>
@@ -3867,19 +4096,13 @@ function renderLetterPath(n, body) {
   if (isReviewed(n)) chips.push(['Reviewed ✓', '']);
   (g.f || []).filter(f => !/^\d+ pen strokes?$/.test(f)).forEach(f => chips.push([flagWords(f), 'dim', f]));
   if (g.x) chips.push(['⚠ saved fix not applied', 'dash', g.x]);
-  (STRK.odd[n] || []).forEach(([st, pc, o, sm]) => chips.push([`stroke ${st + 1} runs the other way`, 'dash', `Stroke ${st + 1}${pc ? ', piece ' + (pc + 1) : ''}: ${o} pieces shaped like it run the other way, ${sm} its way (the Strokes tab's direction check). Not always wrong`]));
   body.innerHTML = `<div id="lp-chips">${chips.map(([t, c, tip]) => `<span class="chip ${c}"${tip ? ` title="${esc(tip)}"` : ''}>${esc(t)}</span>`).join('')}</div>
-    <div id="lp-links">${DU[n].pt ? '' : linkLineHTML(n)}</div>
+    <div id="lp-links"></div>
     <div class="gsize-row" id="lp-gsize">${gsizeHTML()}</div>
     <div id="lp-guesses" role="listbox" aria-label="Guesses" data-size="${GSIZE}"></div>
-    <div class="note">The ways to walk its centreline, cheapest first: the dot is where the pen starts, the arrow the way it goes, a dashed line an edge walked twice. To trace it yourself, split it or edit its centreline: the workspace.</div>
     ${DU[n].pt ? '' : leaveOutHTML()}`;
   leaveOutWire(body, [n]);
-  linkWire($('lp-links'), n, {
-    here: () => LETTER === n,
-    open: x => setLetter(x),
-    done: (msg, cls, only) => { if (!only) { refreshCard(n); renderLetter(); handPreview(true); } letterUndoMsg(only ? null : n, msg, cls); },
-  });
+  lpLinks(n);
   gsizeWire($('lp-gsize'), () => renderLetter());
   const box = $('lp-guesses'), own = ownCard(n, g);
   if (own) {
@@ -4021,12 +4244,16 @@ function cardPlay(c, n) {
     if (!tl || !tl.total) return;
     const layer = duEl('g', { class: 'cm play' }, flip);
     c.classList.add('playing');
-    animate(layer, gr, tl, r => {
+    const end = r => {
       c._raf = r;
       if (r) return;
       c.classList.remove('playing');
       if (GOPT.hoverLoop && c.matches(':hover')) cardPlay(c, n);       // again, after the same moment
-    }, null, GOPT.hoverSpeed);
+    };
+    if (tl.free) { animate(layer, gr, tl, end, null, GOPT.hoverSpeed); return; }
+    // traced: the font's own shape, inked as the pen goes (the card's viewBox, in the flipped units)
+    const vb = svg.viewBox.baseVal;
+    revealShape(layer, gr, tl, [vb.x, -(vb.y + vb.height), vb.x + vb.width, -vb.y], shapeOf(n, gr), end, null, GOPT.hoverSpeed, () => layer.remove());
   }, 180);
 }
 
@@ -4101,7 +4328,7 @@ async function handSaveNow() {
       const kind = kindOf(e.free), own = defaultOf(st);
       HAND.defaults[kind] = own;
       const r = await api(`/${enc(view.pid)}/defaults`, { method: 'POST', body: JSON.stringify({ defaults: { [kind]: own } }) });
-      HAND.defaults = { traced: unmultiplied(r.defaults.traced || {}), free: unmultiplied(r.defaults.free || {}) };
+      HAND.defaults[kind] = unmultiplied(r.defaults[kind] || {});
     }
     if ($('hand-msg')) { $('hand-msg').textContent = 'Saved.'; $('hand-msg').className = 'note good'; }
   } catch (err) { if ($('hand-msg')) { $('hand-msg').textContent = 'Not saved: ' + err.message; $('hand-msg').className = 'note bad'; } }
@@ -4176,17 +4403,19 @@ async function handImport(file) {
   });
   handsSave(`Imported ${added} hand${added === 1 ? '' : 's'}.`);
 }
-let handPlays = 0;
+let handPlays = 0, hpMasks = 0;
 // the preview: the glyph last opened (or the first shown with a pen path), its speed; play = write it
 function handPreview(play) {
   hfRefresh();
   // the workspace, open: its letter at rest follows the hand too
   if (duName && $('win').classList.contains('open') && !duDrawing && !SK.drag) { cancelAnimationFrame(duRaf); duRaf = 0; duDraw(); }
-  const svg = $('hp-glyph');
-  if (!svg) return;
+  const svgs = [$('hp-glyph')];
+  if (!svgs[0]) return;
+  if (LT.n && LT.n !== LETTER) ltStop();
   cancelAnimationFrame(HAND.raf);
   const name = HAND.preview && DU[HAND.preview] ? HAND.preview : shown.find(n => DU[n]) || Object.keys(DU).find(n => GLYPH[n]);
-  svg.textContent = ''; $('hp-speed').textContent = ''; HAND.chart = null;
+  svgs.forEach(v => { v.textContent = ''; });
+  $('lt-start').parentNode.hidden = !!LT.n || !name || name !== LETTER || SEL.size > 1;
   if (!name) { $('hp-name').textContent = 'Compute pen paths first.'; $('hp-play').disabled = true; return; }
   $('hp-play').disabled = false;
   // Learn ↗: the letter in Try it, one stroke at a time (a letter typed: its characters; a glyph with none can't be)
@@ -4196,41 +4425,57 @@ function handPreview(play) {
   if (chars) $('hp-learn').href = `/teach?project=${enc(view.pid)}&font=${enc(view.fid)}&text=${enc(chars)}`;
   $('hp-name').innerHTML = (DU[name].pt ? unitLabelHTML(name) : esc(name)) + (HAND.preview ? '' : ' (click a letter to see it)');
   const g = duGraph(name, (duEff(name) || {}).splits || []), w = g.w, [x0, y0, x1, y1] = g.b, pad = 1.2 * w;
-  svg.setAttribute('viewBox', `${x0 - pad} ${-(y1 + pad)} ${x1 - x0 + 2 * pad} ${y1 - y0 + 2 * pad}`);
-  const flip = duEl('g', { transform: 'scale(1,-1)' }, svg);
   const outline = parent => {
     if (g.pt) g.pt.forEach(([n, dx, dy]) => { if (GLYPH[n]) duEl('path', { d: GLYPH[n].d, transform: `translate(${dx},${dy})`, fill: 'var(--glyph)', 'fill-opacity': 0.14 }, parent); });
     else duEl('path', { d: GLYPH[name].d, fill: 'var(--glyph)', 'fill-opacity': 0.14 }, parent);
   };
-  outline(flip);
-  if (play && (HAND.draft.variation > 0 || (HAND.draft.free && HAND.draft.shake > 0))) handPlays++;
+  const path = HAND.peekPath || duPathOf(g, duEff(name)), st = HAND.draft, svg = svgs[0];
+  if (play && (st.variation > 0 || (st.free && st.shake > 0))) handPlays++;
   let tl;
-  try { tl = timeline(g, HAND.peekPath || duPathOf(g, duEff(name)), HAND.draft, hashStr(name) + handPlays); } catch (e) { tl = null; }
+  try { tl = timeline(g, path, st, hashStr(name) + handPlays); } catch (e) { tl = null; }
   if (!tl || !tl.total) { $('hp-note').textContent = 'Its path is not complete.'; return; }
-  if (tl.free) {                         // frame the free-hand line too (tilt, slant, a slip may leave the outline)
-    let [a0, b0, a1, b1] = [x0, y0, x1, y1];
-    tl.items.forEach(it => (it.F || []).forEach(([x, y]) => { a0 = Math.min(a0, x); a1 = Math.max(a1, x); b0 = Math.min(b0, y); b1 = Math.max(b1, y); }));      // (a dot: no line)
-    svg.setAttribute('viewBox', `${a0 - pad} ${-(b1 + pad)} ${a1 - a0 + 2 * pad} ${b1 - b0 + 2 * pad}`);
-  }
-  HAND.chart = Object.assign(drawSpeed($('hp-speed'), tl, 130), { w });
+  let [a0, b0, a1, b1] = [x0, y0, x1, y1];       // (free hand: framing its line too: tilt, slant, a slip may leave the outline)
+  tl.items.forEach(it => (it.F || []).forEach(([x, y]) => { a0 = Math.min(a0, x); a1 = Math.max(a1, x); b0 = Math.min(b0, y); b1 = Math.max(b1, y); }));
+  svg.setAttribute('viewBox', `${a0 - pad} ${-(b1 + pad)} ${a1 - a0 + 2 * pad} ${b1 - b0 + 2 * pad}`);
+  svg.setAttribute('aria-label', `The letter, ${tl.free ? 'freehand' : 'traced'} in ${kindName(!!tl.free)}`);
+  const flip = duEl('g', { transform: 'scale(1,-1)' }, svg);
+  outline(flip);
   const fitErr = tl.free ? Math.max(0, ...tl.items.map(it => it.m.fitError || 0)) : 0;
-  $('hp-note').textContent = `${tl.items.length} stroke${tl.items.length === 1 ? '' : 's'}, ${HAND.chart.pulses} pulses, ${(tl.total / 1000).toFixed(2)} s${GOPT.advanced ? `; fastest ${Math.round(HAND.chart.fastest).toLocaleString()} units/s` : ''}.` +
+  $('hp-note').textContent = `${tl.items.length} stroke${tl.items.length === 1 ? '' : 's'}, ${(tl.total / 1000).toFixed(2)} s.` +
     (tl.free ? ` Fitted to the font within ${fitErr.toFixed(2)} stroke widths.` : '');
-  // played, then at rest (the letter stays)
-  if (play) animate(flip, g, tl, r => { HAND.raf = r; if (!r) handInk(flip, tl, w); }, t => speedHead(HAND.chart, t));
+  // played, then at rest (the letter stays). Traced: the font's own shape, inked as the pen goes; freehand: the hand's line
+  const tick = null, shape = shapeOf(name, g);
+  if (!tl.free) {
+    if (play) revealShape(flip, g, tl, [a0 - pad, b0 - pad, a1 + pad, b1 + pad], shape, r => { HAND.raf = r; }, tick, PLAY_SPEED, () => shape(flip));
+    else shape(flip);
+  } else if (play) animate(flip, g, tl, r => { HAND.raf = r; if (!r) handInk(flip, tl, w); }, tick);
   else handInk(flip, tl, w);
   // free hand with variation or shakiness: several attempts side by side
   const box = $('hp-attempts');
-  box.hidden = !(tl.free && (HAND.draft.variation > 0 || HAND.draft.shake > 0));
+  box.hidden = !(tl.free && (st.variation > 0 || st.shake > 0));
   box.innerHTML = '';
   if (!box.hidden) {
     for (let j = 1; j <= 4; j++) {
       const sv = duEl('svg', { viewBox: svg.getAttribute('viewBox'), class: 'hp-attempt', role: 'img', 'aria-label': 'Attempt ' + j }, box);
       const fl = duEl('g', { transform: 'scale(1,-1)' }, sv);
       outline(fl);
-      try { handInk(fl, timeline(g, duPathOf(g, duEff(name)), HAND.draft, hashStr(name) + handPlays + 1009 * j), w); } catch (e) { }
+      try { handInk(fl, timeline(g, path, st, hashStr(name) + handPlays + 1009 * j), w); } catch (e) { }
     }
   }
+}
+// a glyph's (or a unit's: its glyphs') own shape, filled: (parent, attrs) -> drawn into parent
+const shapeOf = (name, g) => (parent, attrs = {}) => {
+  if (g.pt) g.pt.forEach(([n, dx, dy]) => { if (GLYPH[n]) duEl('path', Object.assign({ d: GLYPH[n].d, transform: `translate(${dx},${dy})`, fill: 'var(--ink)' }, attrs), parent); });
+  else if (GLYPH[name]) duEl('path', Object.assign({ d: GLYPH[name].d, fill: 'var(--ink)' }, attrs), parent);
+};
+// font form played as a page writes it: the font's own shape inked under a mask that the pen's way grows (a stroke 1.5
+// widths wide, dots a little larger); box [x0, y0, x1, y1] in parent's units; done() when it ends (the mask gone)
+function revealShape(parent, g, tl, box, shape, setRaf, onTick, speed, done) {
+  const [x0, y0, x1, y1] = box, id = 'rvm' + (++hpMasks);
+  const mask = duEl('mask', { id, maskUnits: 'userSpaceOnUse', x: x0, y: y0, width: x1 - x0, height: y1 - y0 }, parent);
+  const inked = duEl('g', { mask: `url(#${id})` }, parent);
+  shape(inked);
+  animate(parent, g, tl, r => { setRaf(r); if (!r) { mask.remove(); inked.remove(); if (done) done(); } }, onTick, speed, { into: mask, color: '#fff', width: 1.5 * g.w, dot: 1.2 });
 }
 // a timeline's ink at rest: the free-hand line, or the font's path drawn thin
 function handInk(parent, tl, w) {
@@ -4240,6 +4485,92 @@ function handInk(parent, tl, w) {
     duEl('polyline', { points: duPts(it.P), fill: 'none', stroke: 'var(--ink)', 'stroke-width': 0.35 * w, 'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'stroke-opacity': 0.85 }, parent);
   });
 }
+
+// ---- Trace in the letter panel: its path drawn over the letter, stroke by stroke, snapped to its lines as the
+// workspace's Trace does (duSnap); once every line is written it is the letter's path (one undo), no workspace needed
+const LT = { n: null, traces: [], drawing: null, flip: null, missing: [] };
+function ltStart() {
+  const n = LETTER;
+  if (!n || !DU[n]) return;
+  cancelAnimationFrame(HAND.raf);
+  Object.assign(LT, { n, traces: [], drawing: null, missing: [] });
+  $('hp-two').hidden = true; $('hp-attempts').hidden = true; $('lt-box').hidden = false; $('lt-start').parentNode.hidden = true;
+  ltDraw();
+  $('lt-box').scrollIntoView({ block: 'nearest' });
+  ltMsg('Draw its first stroke from where the pen starts, the way it goes; lift where the pen lifts. Esc: cancel.');
+}
+function ltStop() {
+  Object.assign(LT, { n: null, traces: [], drawing: null, missing: [] });
+  $('hp-two').hidden = false; $('lt-box').hidden = true;
+}
+function ltMsg(t, cls) { $('lt-msg').textContent = t; $('lt-msg').className = 'note' + (cls ? ' ' + cls : ''); }
+function ltDraw() {
+  const n = LT.n, svg = $('lt-svg'), g = duGraph(n, duSplitsOf(n)), w = g.w, [x0, y0, x1, y1] = g.b, pad = 1.2 * w;
+  svg.textContent = '';
+  svg.setAttribute('viewBox', `${x0 - pad} ${-(y1 + pad)} ${x1 - x0 + 2 * pad} ${y1 - y0 + 2 * pad}`);
+  const flip = LT.flip = duEl('g', { transform: 'scale(1,-1)' }, svg);
+  if (g.pt) g.pt.forEach(([m, dx, dy]) => { if (GLYPH[m]) duEl('path', { d: GLYPH[m].d, transform: `translate(${dx},${dy})`, fill: 'var(--glyph)', 'fill-opacity': 0.16 }, flip); });
+  else duEl('path', { d: GLYPH[n].d, fill: 'var(--glyph)', 'fill-opacity': 0.16 }, flip);
+  const miss = new Set(LT.missing), line = { fill: 'none', 'stroke-linecap': 'round', 'stroke-linejoin': 'round' };
+  Object.entries(duEdges(g)).forEach(([id, e]) => duEl('polyline', Object.assign({ points: duPts(e.points), 'stroke-width': 0.14 * w }, line,
+    miss.has(id) ? { stroke: 'var(--warn)', 'stroke-dasharray': `${0.45 * w} ${0.3 * w}` } : { stroke: 'var(--dim)', 'stroke-opacity': 0.45 }), flip));
+  LT.traces.forEach(tr => duEl('polyline', Object.assign({ points: duPts(tr), stroke: 'var(--trace)', 'stroke-opacity': 0.6, 'stroke-width': 0.55 * w }, line), flip));
+  $('lt-undo').disabled = !LT.traces.length;
+}
+function ltPoint(ev) {
+  const pt = $('lt-svg').createSVGPoint(); pt.x = ev.clientX; pt.y = ev.clientY;
+  const q = pt.matrixTransform(LT.flip.getScreenCTM().inverse());
+  return [q.x, q.y];
+}
+// after each stroke: snapped and checked; all of it written -> the letter's path
+function ltCheck() {
+  const n = LT.n, g = duGraph(n, duSplitsOf(n));
+  if (!LT.traces.length) { LT.missing = []; ltDraw(); ltMsg('Draw its first stroke from where the pen starts, the way it goes.'); return; }
+  const path = duSnap(g, LT.traces), chk = duCheck(g, path);
+  LT.missing = chk.missing || [];
+  ltDraw();
+  if (chk.jump || (chk.err && !chk.missing.length)) { ltMsg(chk.err + ' Undo stroke, and draw it again.', 'bad'); return; }
+  if (chk.err) { ltMsg(`${chk.missing.length === 1 ? 'One line' : chk.missing.length + ' lines'} still to write (dashed): keep drawing.`); return; }
+  const found = duEntryFor(g, path, duSplitsOf(n), n);
+  duRecord(n);
+  const entry = duWithGraph(found, n);                 // (a path keeps the centreline's edits)
+  if (entry) duFixes[n] = entry; else delete duFixes[n];
+  if (found && found.path) OWNP[n] = { path, how: 'Traced', follow: false, splits: found.splits };
+  ltStop();
+  refreshCard(n); updateSaveAll(); renderLetter(); renderChips(); handPreview(true);
+  letterUndoMsg(n, found && found.path ? `Traced: a new path for ${n}.` : `Traced: that is guess #${found ? found.candidate : 1}.`);
+}
+function ltWire() {
+  const svg = $('lt-svg');
+  $('lt-start').onclick = ltStart;
+  $('lt-cancel').onclick = () => { ltStop(); handPreview(); };
+  $('lt-undo').onclick = () => { LT.traces.pop(); ltCheck(); };
+  svg.onpointerdown = ev => {
+    if (!LT.n || ev.button > 0) return;
+    ev.preventDefault(); svg.setPointerCapture(ev.pointerId);
+    const p = ltPoint(ev);
+    LT.traces.push([p]);
+    LT.drawing = duEl('polyline', { points: duPts([p]), fill: 'none', stroke: 'var(--trace)', 'stroke-opacity': 0.6, 'stroke-width': 0.55 * DU[LT.n].w, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }, LT.flip);
+  };
+  svg.onpointermove = ev => {
+    if (!LT.drawing) return;
+    const tr = LT.traces[LT.traces.length - 1], p = ltPoint(ev), q = tr[tr.length - 1];
+    if (Math.hypot(p[0] - q[0], p[1] - q[1]) < 3) return;
+    tr.push(p); LT.drawing.setAttribute('points', duPts(tr));
+  };
+  svg.onpointerup = svg.onpointercancel = () => {
+    if (!LT.drawing) return;
+    LT.drawing = null;
+    const tr = LT.traces[LT.traces.length - 1];
+    if (duCum(tr).pop() < 0.4 * DU[LT.n].w) { LT.traces.pop(); ltDraw(); return; }      // (a tap: nothing)
+    ltCheck();
+  };
+}
+document.addEventListener('keydown', e => {
+  if (e.key !== 'Escape' || !LT.n || $('win').classList.contains('open')) return;
+  e.preventDefault(); e.stopImmediatePropagation();
+  ltStop(); handPreview();
+}, true);
 
 // ---------------------------------------------------------------- Compute
 function computeState(job) {
@@ -4387,10 +4718,10 @@ function duPathOf(g, entry) {
   if (entry.candidate) return (g.k[entry.candidate - 1] || g.k[0])[1];
   return entry.path;
 }
-function duEntryFor(g, path, splits) {
+function duEntryFor(g, path, splits, name = duName) {
   if (splits && splits.length) return { path, splits };
   const i = g.k.findIndex(c => JSON.stringify(c[1]) === JSON.stringify(path));
-  if (i === 0) return linked(duName) ? { candidate: 1 } : null;     // (a linked miniature: no fix would mean following)
+  if (i === 0) return linked(name) ? { candidate: 1 } : null;     // (a linked miniature: no fix would mean following)
   return i > 0 ? { candidate: i + 1 } : { path };
 }
 // split points: anulekha.graph.split, keep the two the same
@@ -4688,13 +5019,13 @@ function duFillTiny(g, strokes) {
   });
   return strokes;
 }
-function duSnap(g) {
+function duSnap(g, traces = duTrace) {
   const strokes = [];
-  duTrace.forEach((tr, t) => {
+  traces.forEach((tr, t) => {
     const refs = duSnapStroke(g, tr);
     if (!refs.length) return;
     if (strokes.length && t > 0) {
-      const prevTrace = duTrace[t - 1], end = prevTrace[prevTrace.length - 1], beg = tr[0];
+      const prevTrace = traces[t - 1], end = prevTrace[prevTrace.length - 1], beg = tr[0];
       if (Math.hypot(end[0] - beg[0], end[1] - beg[1]) < 1.5 * g.w) {
         const last = strokes[strokes.length - 1], E = duEdges(g);
         const lr = last[last.length - 1], le = E[lr.slice(0, -1)], at = lr.endsWith('+') ? le.b : le.a;
@@ -5313,8 +5644,10 @@ function setTool(t, keep) {
   SK.first = null; SK.drag = null; SK.live = null; SK.dropOn = null;
   document.querySelectorAll('#ws-tools [data-tool]').forEach(b => { const on = b.dataset.tool === t; b.setAttribute('aria-pressed', String(on)); b.classList.toggle('locked', on && TOOL_KEEP); });
   const ban = $('du-skel-banner');
-  ban.hidden = t === 'trace';
-  ban.textContent = t === 'trace' ? '' : `${TOOL_HINT[t]}${TOOL_KEEP ? ' (kept)' : ''} · Esc`;
+  // (Trace, the tool at rest: what it does, quietly)
+  ban.hidden = false; ban.classList.toggle('hint', t === 'trace');
+  ban.textContent = t === 'trace' ? '✎ Draw over the letter to override its ductus' : `${TOOL_HINT[t]}${TOOL_KEEP ? ' (kept)' : ''} · Esc`;
+  ban.title = t === 'trace' ? 'Draw each stroke from where the pen starts, the way it goes, lifting where it lifts: once every line is written it becomes this letter\'s path' : 'Back to Trace (Esc)';
   $('du-canvas-wrap').classList.toggle('tool-on', t !== 'trace');
   duSvg.classList.toggle('skel', t !== 'trace');
   if (duName) duDraw();
@@ -5544,7 +5877,6 @@ function duInfo() {
   lk.textContent = rev && duJustMarked === duName ? (nx && walkList().indexOf(duName) >= 0 ? `Next: ${nx} ›` : '✓ Reviewed (the last)') : rev ? '✓ Reviewed (click to unmark)' : '✓ Looks right';
   (g.f || []).filter(f => !/^\d+ pen strokes?$/.test(f)).forEach(f => chips.push([flagWords(f), 'dim', f]));
   if (g.x) chips.push(['⚠ saved fix not applied', 'dash', g.x]);
-  (STRK.odd[duName] || []).forEach(([st, pc, o, sm]) => chips.push([`stroke ${st + 1} runs the other way`, 'dash', `Stroke ${st + 1}${pc ? ', piece ' + (pc + 1) : ''}: ${o} pieces shaped like it run the other way, ${sm} its way (the Strokes tab's direction check). Not always wrong`]));
   if (DU[duName].gx) chips.push(['⚠ centreline edit not applied', 'dash', DU[duName].gx.join('; ')]);
   $('du-fix-state').innerHTML = chips.map(([t, c, tip]) => `<span class="chip ${c}"${tip ? ` title="${esc(tip)}"` : ''}>${esc(t)}</span>`).join('');
   $('du-revert').disabled = !entry && !linked(duName) && (!DU[duName].ge || !!DU[duName].fo);
@@ -5716,25 +6048,23 @@ const wsKind = () => (HAND.draft && HAND.draft.free ? 'hand' : 'font');
 const wsTab = () => (WS_MOVES ? 'moves' : wsKind());
 function wsSetTab(t) {
   WS_MOVES = t === 'moves';
-  if (!WS_MOVES && !!HAND.draft.free !== (t === 'hand')) editSwitch({ free: t === 'hand', name: HAND.lastOf[kindOf(t === 'hand')] }).then(() => handPreview());
+  if (!WS_MOVES && !!HAND.draft.free !== (t === 'hand')) editSwitch({ free: t === 'hand', name: HAND.lastOf[kindOf(t === 'hand')] }).then(() => { handPreview(); duWsTabs(); });
   duWsTabs();
 }
 function duWsTabs() {
   const t = wsTab();
   document.querySelectorAll('.ws-tabs [data-wt]').forEach(b => { const on = b.dataset.wt === t; b.classList.toggle('on', on); b.setAttribute('aria-selected', String(on)); });
-  duHandHere(true);
   $('du-tab-hand').hidden = WS_MOVES; $('du-tab-moves').hidden = !WS_MOVES;
   duMovesDraw();
   duOwnDraw();
 }
-// "This letter only": the letter's own settings, over the hand's as they are now
+// the kind's tab: the Handwriting panel, borrowed, overriding this letter (the panel's own mode put back when it closes)
 function duOwnDraw() {
-  $('du-own').hidden = !duName;
-  if (duName) {
-    const head = () => { const own = Object.keys(letterOwn(duName)).length; $('du-own').querySelector('summary').textContent = `This letter only${own ? ` (${own})` : ''}`; };
-    head();
-    renderLetterHand(duName, $('du-own-body'), () => { handPreview(); if (duName) { duDraw(); head(); } });
-  }
+  if (!duName) return;
+  if (!HAND.wsOver) { HAND.wsOver = true; HAND.overPrev = HAND.over || null; }
+  HAND.over = [duName];
+  duHandHere(true);
+  renderHand();
 }
 document.querySelectorAll('.ws-tabs [data-wt]').forEach(b => b.onclick = () => wsSetTab(b.dataset.wt));
 function duPickGuess(i) {
@@ -6277,21 +6607,23 @@ function setSpeed(v) {
 renderSpeeds();
 // write a timeline into an svg group (font units, y up): the ink trail and the pen, fainter in the
 // air. setRaf(id) receives each frame's request (to cancel it); onTick(ms) each frame
-function animate(group, g, tl, setRaf, onTick, speed = PLAY_SPEED) {
-  const layer = duEl('g', {}, group);
+// o.into: the trails drawn there (a mask: o.color white, o.width wide, o.dot a dot's radius scale), the pen dot in group
+function animate(group, g, tl, setRaf, onTick, speed = PLAY_SPEED, o = {}) {
+  const layer = duEl('g', {}, o.into || group), top = o.into ? duEl('g', {}, group) : layer;
   const ink = tl.free ? Anulekha.penOf(tl.style, g.w) : null;       // the hand's pen (the moving dot is pen, below)
-  const trails = tl.items.map(it => it.dot ? duEl('circle', { cx: it.dot.c[0], cy: it.dot.c[1], r: 0, fill: 'var(--ink)' }, layer)
-    : duEl('polyline', { points: '', fill: 'none', stroke: 'var(--ink)', 'stroke-width': ink ? (ink.flat ? ink.thin : ink.width) : 0.35 * g.w, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }, layer));
+  const col = o.color || 'var(--ink)';
+  const trails = tl.items.map(it => it.dot ? duEl('circle', { cx: it.dot.c[0], cy: it.dot.c[1], r: 0, fill: col }, layer)
+    : duEl('polyline', { points: '', fill: 'none', stroke: col, 'stroke-width': o.width || (ink ? (ink.flat ? ink.thin : ink.width) : 0.35 * g.w), 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }, layer));
   // a flat nib: its sweep filled as the pen gets there (one path per stroke, grown)
   const nibs = tl.items.map((it, k) => { if (!(ink && ink.flat && it.F)) return null; const pts = Anulekha.nibPts(it.F, ink); return { path: duEl('path', { d: '', fill: 'var(--ink)' }, layer), pts, P: pts.map(x => x.p), j: 0, d: '' }; });
-  const dot = duEl('circle', { r: 0.3 * g.w, fill: 'var(--warn)', stroke: 'var(--card)', 'stroke-width': 0.08 * g.w }, layer);
+  const dot = duEl('circle', { r: 0.3 * g.w, fill: 'var(--warn)', stroke: 'var(--card)', 'stroke-width': 0.08 * g.w }, top);
   const start = performance.now(), rate = speed;
   const tick = now => {
     const el = (now - start) * rate;
     tl.items.forEach((it, k) => {
       if (el <= it.t0) return;
       if (it.dot) {                       // a dot: its disc, grown as far as the tap has got
-        trails[k].setAttribute('r', Anulekha.pulse(Math.min(1, (el - it.t0) / it.T)) * (tl.free ? it.dot.r : 0.6 * it.dot.r));
+        trails[k].setAttribute('r', Anulekha.pulse(Math.min(1, (el - it.t0) / it.T)) * (o.dot || (tl.free ? 1 : 0.6)) * it.dot.r);
         return;
       }
       if (it.F) {                         // free hand: the model's own line, as far as it has got
@@ -6313,7 +6645,7 @@ function animate(group, g, tl, setRaf, onTick, speed = PLAY_SPEED) {
     const pen = penAt(tl, Math.min(el, tl.total));
     if (pen) { dot.setAttribute('cx', pen[0]); dot.setAttribute('cy', pen[1]); dot.setAttribute('opacity', pen[2] ? 0.4 : 1); }
     if (onTick) onTick(el < tl.total ? el : null);
-    if (el < tl.total + 300) setRaf(requestAnimationFrame(tick)); else { layer.remove(); setRaf(0); }
+    if (el < tl.total + 300) setRaf(requestAnimationFrame(tick)); else { layer.remove(); if (top !== layer) top.remove(); setRaf(0); }
   };
   setRaf(requestAnimationFrame(tick));
 }
@@ -6755,6 +7087,7 @@ function closeWin(quiet) {
   $('win').classList.remove('open');
   WALK = null; try { sessionStorage.removeItem(walkKey()); } catch (e) { }
   duHandHere(false);
+  if (HAND.wsOver) { HAND.wsOver = false; HAND.over = HAND.overPrev; HAND.overPrev = null; renderHand(); }
   duName = null; setTool('trace');
   if (!quiet) {
     if (WS_PUSHED) { WS_PUSHED = false; history.back(); }

@@ -315,6 +315,37 @@ keep the rise time); stretching time per segment made speed jump.
   ~3.5 s, first words ~0.1 s, back to a drawn hand ~0.6–0.9 s, longest stall ~0.4 s (one long
   syllable's first fit).
 
+**Surfaces** (2026-12-08; the owner asked about stone, palm leaf, vellum / papyrus and ruled paper, then "do it all"):
+writer.js `SURFACES` {paper, ruled, palm, papyrus, vellum, stone} (label, ink, bg = `texture(base, layers)`: feTurbulence
+layers in an SVG data URL, stitched tiles; rules; groove [depth × stroke, shadow, opacity, light, opacity]; scratch;
+blacken; wet {cap, fade, dip, bleed}; chisel; pace; keep), `surfaceCss()` (injected with CSS), `filterFor(name, px)` (a
+hidden svg's defs, one filter per surface and stroke px to 0.5; a groove's walls max(0.25, depth × px), the lit one × f²
+and the shadowed × (0.6 + 0.4 f), f = clamp((px − 2) / 6): thin strokes were washed out by the lit wall), module `SURF` (element → {name, off}), `inkFor(S, text)`
+(the word's starting ink from `strHash`). Instance: `surface(root, name)` (a `.ikd-layer.ikd-sf-bg` first in root,
+isolation: isolate, class `ikd-sf-NAME`; ruled: `draw` groups text rects by baseline, lines from `lines(sample)`'s new
+`body` (the lower quartile of tops: x-height, not the capitals' median `height`, which Teach keeps), `top`, `bottom`;
+ResizeObserver + MutationObserver + fonts.ready), `dress(svg, k, S, name)` (the filter group), `chips`. playInline: `SF`,
+`keepSegs` (free or SF.keep: words kept drawn), `pace` on the clock, the word's svg in SF.scratch, no ghost under a groove
+(it embossed), `onStrike`; finish: the palm wipe (`.ikd-soot`, each kept word's colour by a delayed transition from its x)
+before `end`. showHand: the cache key has the surface, `dress`, `ink`. reveal: `ink` (gradient `ikd-ig-N` along each
+stroke from l0 to l1, `MK` for the mask's strokes, pools from `lengthAt` sampled every 8 ms: start 1, end 0.8, slower than
+35 % of the stroke's peak, 0.6 w apart, opacity 0.22 × strength; dips: an air record standing still), `chisel` (q in steps;
+`onStrike` at each), settle keeps masks under ink. The hiding highlights clear text-shadow too (Chromium ignores it there,
+so stone's carved CSS text-shadow is `:not(:has(> .ikd-layer:not(.ikd-sf-bg)))`). elements.js: `surface` attribute
+(observed), `.surface`, `pickSurface`, `applySurface` (stops a writing, redraws the still view), `keepDrawn` true on a
+`keep` surface, options' `surface`; controls `.anulekha-surface` menu ("on"), `surface` attribute as the text's default.
+**Tools** (the same day): `TOOLS` {pencil, stylus, reed, quill, chisel} (label, len, angle (degrees clockwise: the shaft
+runs down to the right), svg along +x from the tip at 0, 0; the chisel's `.ikd-mallet`, CSS `ikd-hit`), each surface's
+`tool`; `makeTool(name, parent, angle)` -> {place(x, y, lift, em) (TOOL_EM 2.2 em long, scaled 1 + 0.07 lift, its shadow
+`.ikd-tool-sh` 3,4 -> 11,14 off; lean ±5° from x speed), hide, strike (≥ 150 ms apart), remove}. reveal's `opts.tool` is a
+callback {at(x, y, lift) | at(null), strike()} used by movePen / airPen (lift sin(πu), dips 1.8×) in place of the dot.
+playInline: `toolName` (opts.tool: auto = SF.tool, dot, a name), `toolAngle` (quill on a broad nib: 90 − nibAngle),
+`toolFor(s, k)`: one tool in its own svg in the layer (px, z-index 3), only when k·upem ≥ TOOL_PX 28; at(null) before a
+word's first stroke glides from the last place (`toolLast`) to its start, lifted; hidden at finish. elements.js: `tool`
+attribute / `.tool` / `pickTool`, options' `tool`, the on menu's "Writing with" (the surface's tool / A dot).
+Page draws byte-identically (reveal's SVG vs HEAD, see CHANGES.md). Not done: painted-then-cut for stone (Roman ordinatio),
+the stone guide for the word being cut, Teach / the editor's previews on surfaces, other browsers checked.
+
 ## Skeleton edits (2026-11-25)
 
 A glyph fix may carry `"graph": [{op: delete|merge|move|corner, at, with|to}]`, applied by `graph.edit`
@@ -575,7 +606,11 @@ while `dervSig` (DU's p of the glyph and base) matches its nowPath / basePath, e
 mark it Not (`DERV.rejected`, kept by duState / duRestore as `notDerv`). **Links beside the grid too** (2026-12-06; the owner: the change buttons were "only available in the workspace"):
 one line for every link (`linkLineHTML(n)` + `linkWire(box, n, ctx)`, ctx {here, open, done}; replaced duMiniLine's own
 buttons, compLine / compWire, dervLine / dervWire): miniature of / made of / derived from, ×, Follow, Change…, and on an
-unlinked glyph Miniature of… / Made of… / Derived from…; in the workspace's head and in the letter panel's Ductus tab
+unlinked glyph Miniature of… / Made of… / Derived from…, before them what the finders found for it and nobody has
+answered (`linkFound(n)`: the best of each tab's To confirm, "found: derived from X ✓ ✗", ✓ / ✗ = the tab's miniSet /
+compSet / dervSet, one undo; 2026-12-08, the owner: a found glyph "doesn't show any existing information … it still asks
+to pick"), and on a base its derived glyphs ("derived from it: …"); redrawn when the finders answer (`linksAgain`, the
+panel's line is `lpLinks(n)`); in the workspace's head and in the letter panel's Ductus tab
 (`#lp-links`; a name there picks that letter; after a change the panel's message has Undo: `letterUndoMsg`, the glyph's
 own undo step). Checked (scratch Noto, browser): × / Undo, Change…, Cancel keeps, Derived from… on a free glyph, the
 workspace's line as before; no console errors. **The parts editor** (the owner: picking every part again "is confusing";
@@ -738,7 +773,9 @@ is looked for at the next Compute that analyses something). Editor: `LEFT` / `LE
 `leaveOut(names, out)`, `renderLetterLeft`; Leave out (n) in renderLetterMany), page undo steps `lin` / `lout`,
 duUnsavedCount, savePayload `leftOut`, settledShow skips them. A page: no pen path, the letter fades in (writer reveal's
 `!pl.strokes`).
-**The headline** (2026-12-07; the owner: Devanagari's headstroke "written at a word level?", then "a mark as headline for the
+**The headline** (how a font is found to have one, step by step with its limits: DOCUMENTATION.md, "How a font is found
+to have a headline"; written at the owner's request; open: scripts off the `HEAD` list are never measured, and SHARE is
+all or nothing per font) (2026-12-07; the owner: Devanagari's headstroke "written at a word level?", then "a mark as headline for the
 tricky bits", then "do it", with "before the word" too). `headline.py`: `band(entries, scripts)` from the letters of a
 headline script (HEAD: Devanagari, Bengali, Gurmukhi, Tirhuta, Syloti Nagri, Takri, Dogra, Sharada, Nandinagari, Siddham;
 `scripts_of` reads `scripts.cached_info`, the editor's glyphinfo.json; < MIN_LETTERS 8 such letters: nothing looked for,
@@ -837,7 +874,37 @@ while trying them): from 1180 px the Handwriting (`#handbar`) is a left column o
 (`#letter`: its preview, the hand's preview moved here, played at once on a click and on picking a
 guess; tabs Path (first, the default: chips + guesses to pick + Save fixes) and Hand = its own
 settings in the hand being edited; `HAND.from` is the saved hand last taken
-up, for "Save to …"). Cards: click = that letter, double-click / Enter = the workspace, Cmd/Shift-click
+up, for "Save to …"). **Laid out again** (2026-12-07, the owner's list): the font's actions in the header's `#hdr-acts`
+(filled by showFont, emptied by route elsewhere; `setHH` after), `#ftabs` last in `.fhead`, the tab boxes after it, then
+the grid; FILTERS are **automatic categories** in the Categories row after a "|" (`.catrow`: `#cats` | `#chips`, both
+`display: contents`; `chip.auto` dashed): 5th field 'always' (Hand-fixed, Own settings `hasOwnSettings`, Empty, To be
+reviewed `toReview`: isCheck || hlDoubt, not reviewed or fixed; the "stroke n runs the other way" chips are gone, the Strokes tab's Direction view keeps them), 'some' (while they have letters), none (only
+while picked: unsettled, check, oddstroke, hlcheck, hlmarked); `setFilter(id)` and `setCat` keep one category at a time.
+The letter panel: **both kinds** (`hp-glyph` traced, `hp-glyph-free`, one frame; the speed chart under it removed 2026-12-08, the owner: "too much information"; the note keeps strokes and
+seconds):
+`kindEdit(free)` / `kindDraft(free)` = the hand being edited, or the other kind's `HAND.lastOf` (Default or saved);
+`renderLetterHands` = `renderLetterHand(names, body, redraw, kind)` per kind (the workspace's call, no kind: HAND.draft as
+before); letterRaw / letterOwn / setLetter* / copy-paste take a draft; the other kind: `kindTouch` / `kindSave` ->
+`storeHand` (memory) + `flushOther` (POST after 350 ms; editSwitch flushes first). **Trace in the panel** (`LT`, `ltStart`,
+`ltDraw`, `ltCheck`, `ltWire`; `#lt-box`): the workspace's `duSnap(g, traces)` + duCheck, whole -> `duEntryFor(..., n)`,
+duRecord, OWNP "Traced", letterUndoMsg; Esc / Cancel / Undo stroke; hidden for several letters. Then (the owner, the
+same day): the traced preview is the font's shape (faded, inked under a `<mask>` the pen's way grows: `animate`'s `o`
+{into, color, width, dot}; whole at rest), no centreline; the workspace's Traced / Freehand tabs show only the letter's
+own settings in that kind (`duOwnDraw` -> renderLetterHand(…, kind); #hand no longer borrowed, `duHandHere(false)`);
+the Trace tool's banner says "✎ Draw over the letter to override its ductus" (`.hint`, no pointer events); the header's
+actions right-aligned; gone: Writing habits' link to /motion#order, the saved hand's note, the panel's Playground /
+How it works links; link tabs leave out glyphs left out (`notLeft`, `miniAll`, `compAll`, dervAll). Then: one preview again, the kind
+edited (`handPreview` on HAND.draft; `renderLetterHands` one section; editSwitch re-renders the letter panel); font form
+played by `revealShape(parent, g, tl, box, shapeOf(name, g), setRaf, onTick, speed, done)`, also on a hovered card
+(`cardPlay`; `.gcard.playing .cm:not(.play)` hidden). `kindDraft` / `kindSave` stay (the Own settings category reads
+both kinds). **Override mode** (the owner: reuse the Handwriting panel): `HAND.over` [names] -> `renderHandOver` (heading
+"Overriding", `kindTabsHTML`, rows by `renderLetterHand(names, #h-over-body, redraw, free)`; `#handbar.over`);
+`overrideStart` / `overrideEnd` (Done, Esc); `setLetter` moves it; the letter panel's Hand tab = `renderLetterHands`: the
+overrides listed (`overText`), Override / Done overriding / Clear. The workspace: `duOwnDraw` borrows #hand into
+`#du-hand-slot` overriding duName (`HAND.wsOver`, `HAND.overPrev` put back by closeWin). **Drop to derive**: `DRAG` (cardDrag's
+names; effectAllowed copyLink), `cardDropWire(c, base)` per card, `dropDerivable(base)` (not itself, not a loop by
+`miniChain`, not LEFT, with a path, Glyphs tab), dragover label `data-drop` (`.gcard.over`, `.no` for a loop), drop:
+duRecord(x, true) + unlinkOthers + DERV.links[x] = base, `catMsg` with Undo (pageUndo). Cards: click = that letter, double-click / Enter = the workspace, Cmd/Shift-click
 = select for categories, hover = arrows on each edge walked (40 % along, so both ways show apart)
 and numbered start dots, then (180 ms) it plays once in the current hand (`cardPlay`, the editor's
 `animate` into a `.cm` layer; leaving stops it). A hand variant in the workbench: cards in view show
@@ -963,7 +1030,7 @@ ever wanted. The project cards: `package.teaser` (the first 5
 letters of the font's own script, `sitekit.main_script`, characters named LETTER first: Tamil's ஃ is a sign), a mini package
 in the library's Default (since 2026-12-04; was the project's ★ hand), cached in build/<font>/teaser.anulekha (key: ductus.json, anulekha.json, the font file); GET
 `…/projects/P/teaser` -> {font, text} (the first font with paths), `…/fonts/F/teaser.anulekha`. Still on opening (the owner),
-written on hover at 3× (`player.speed`; at the hand's own speed ~15 s), a hover on another card takes over, the banner is not
+written on hover at 3× (`player.speed`; at the hand's own speed ~15 s); a click on the writing opens the font (2026-12-08, the owner: a capture listener on the `.teaser` link, before the writer's click-to-seek), a hover on another card takes over, the banner is not
 interrupted; leaving the page stops the writing. Dropping a font on the start page makes its project and opens
 the font (a project is one font since 2026-12-04, above). The editor now loads elements.js too. Fixed with it: elements.js's own `const CSS` (its stylesheet) shadowed the
 browser's, so `font="name"` on an anulekha-text threw (`CSS.escape`) and the pen's syllable highlight never turned on (now

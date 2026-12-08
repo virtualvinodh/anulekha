@@ -26,6 +26,9 @@ Grantha and Latin fonts.
 - **Writes like a hand.** The pen follows Plamondon's sigma-lognormal model of handwriting. Use the
   font's own shapes (*font form*), or let the model draw the letters itself (*hand variants*): rounder,
   quicker, shakier, slanted, with a flat nib. Hands are saved per project; letters can have their own settings.
+- **On paper, leaf, papyrus or stone.** A page can write on ruled paper (lines from the font's own metrics), on a palm
+  leaf (cut with a stylus, then blackened with soot), on papyrus or vellum (wet ink that runs dry and pools where the pen
+  is slow) or on stone (cut in, step by step): `<anulekha-text surface="palm">`, or the reader picks it.
 - **Finds what belongs together**: signs written in one go with the letter they touch (from the font's
   GPOS); *miniatures* (a smaller form of another glyph, such as a subjoined consonant), which then follow
   the bigger glyph's corrections; and *composites* (one piece of ink that is really several of the font's
@@ -65,8 +68,8 @@ folder as `anulekha serve FOLDER`.
    **Compute** runs it again after a change of the writing habits; **Update font…** takes a new version.
 2. **Confirm what belongs together.** The **Miniatures** and **Composites** tabs list what was found from the
    shapes; ✓ what is right.
-3. **Check the letters.** Hover a card to see which way the pen goes; click it to see it written. The filter
-   **To check** lists the ones the analysis is unsure about. Double-click a letter to open it and correct it.
+3. **Check the letters.** Hover a card to see which way the pen goes; click it to see it written. The category
+   **To be reviewed** lists the ones the analysis is unsure about. Double-click a letter to open it and correct it.
 4. **Set the hand** in the Handwriting panel: speed, pauses, and with a hand variant how the hand shapes
    the letters. Save it; a page names the hand it writes in (or uses the library's Default). **The playground** (`/playground`) writes simple
    shapes (lines, curves, corners, retraces, one you draw) with any settings, to see what each one does.
@@ -80,7 +83,7 @@ folder as `anulekha serve FOLDER`.
 <anulekha-font name="myfont" package="MyFont.anulekha" register="MyFont" family="MyFont"
                harfbuzz="harfbuzz/index.mjs"></anulekha-font>
 
-<anulekha-controls for="text"></anulekha-controls>      <!-- Write, speed, hand, pen -->
+<anulekha-controls for="text"></anulekha-controls>      <!-- Write, speed, hand, outline, surface, pen -->
 
 <anulekha-text id="text" pen style="font-family: 'MyFont'">
   <p>Any text in the font.</p>

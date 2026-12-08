@@ -4,6 +4,123 @@ Changes to how Anulekha behaves: what changed, why, how, and what was measured. 
 Pages carry their own copy of the library (`writer.js`, `elements.js`), so a page gets a change only
 when it is rebuilt or its copy replaced.
 
+## 2026-12-08 · The tool that writes
+
+- **What**: on a surface, the pen's dot is replaced by the tool that writes on it: a pencil on ruled paper, an iron stylus
+  on a palm leaf, a reed pen on papyrus, a quill on vellum (on a broad nib held square to the nib's edge), a chisel and
+  mallet on stone (the mallet strikes at each step). Held as a right-handed writer holds it, the shaft running down to the
+  right; it leans a little the way it moves, lifts between strokes (larger, its shadow further off) and higher to dip.
+  One tool for the whole writing: between words it glides, lifted, to where the next one starts. Shown on text of 28 px or
+  more (smaller: the dot). `tool="dot"` (or the on menu's Writing with › A dot) keeps the dot; `tool="quill"` etc. any tool.
+- **Why**: the owner: "show the implement … a chisel or pen or pencil or a long scratch stylus for the palm leaf".
+- **Checked**: Page unchanged (`reveal`'s SVG identical to the last commit's, as above); each surface in Try it at 72 px,
+  traced (Shantell) and freehand (Ikshu): the tool on the pen's tip, gliding between words, the mallet; dot when asked;
+  no console errors.
+
+## 2026-12-08 · Surfaces: ruled paper, palm leaf, papyrus, vellum, stone
+
+- **What**: a text can be written on something other than the page: `<anulekha-text surface="…">` or the controls' new
+  **on** menu (Page, Ruled paper, Palm leaf, Papyrus, Vellum, Stone). Ruled paper: lines under each line of text from the
+  font's own metrics (baseline, body top, the usual tops and bottoms of letters above and below the body). Palm leaf: each
+  word cut pale with a stylus; at the end soot is wiped across, left to right, and the cuts turn black. Papyrus, vellum:
+  wet ink, each stroke lighter towards its end as the pen runs dry, a pause to dip it again every 45 / 70 stroke widths of
+  line, pools where the pen is slow (from the hand's own speed: where it sets down, turns, lifts); papyrus's ink feathers.
+  Stone: cut in, a groove lit from the top left, in steps of half a stroke width with chips, at half speed. Any hand, both
+  kinds. On a leaf, papyrus, vellum or stone the letters stay as drawn when written.
+- **Why**: the owner asked whether the writing could be shown as engraving on stone, scratching on a palm leaf, ink on
+  vellum or papyrus, and on ruled paper ("do it all").
+- **How**: the surface is a layer behind the text (z-index −1, the element made a stacking context; an SVG noise texture
+  as a data URL, nothing to download, no layout change) and the text's colour; the drawn words get an SVG filter (the
+  groove: inner shadow and light by offset alpha; the bleed: turbulence displacement), sized to the font's median stroke
+  at the text's size. Wet ink is in `reveal` (`opts.ink`: a gradient along each stroke, pools as circles shown as the pen
+  passes, dips as pauses before a stroke; in font form the mask is drawn in it and kept at the end); the chisel quantises
+  how far a stroke is shown. How full the pen is when a word starts comes from the word's text, so the still view (redrawn
+  on resize) looks as the writing did.
+- **Measured / checked**: Page (the default) draws exactly as before: `reveal`'s SVG at five moments and after settling,
+  font form and freehand, Ikshu and Shantell, identical to the last commit's writer.js. In the browser (scratch copies,
+  Try it): all six on Shantell (Latin) and Ikshu (Tigalari), traced and freehand; the menu; the palm leaf's wipe; papyrus
+  freehand redrawn after a resize; back to Page leaves nothing behind; no console errors. Not tried: Safari and Firefox
+  (`::highlight`, `:has()` and SVG filters are needed; without `:has()` stone's text at rest has no carved look).
+- **Then** (the owner: stone "too light on small sizes"; measured at 16, 24, 36, 72 px: at 16–24 px the cut letters were
+  lighter and thinner than the text before cutting, the walls, at least half a pixel each, covering most of a ~2 px
+  stroke, the lit one near white): the walls now thin with the stroke (down to a quarter pixel), the lit wall fades below
+  a stroke of 8 px (opacity × f², f = (stroke px − 2) / 6), the shadowed one to 60 %; stone's groove darker (#57524b →
+  #45403a). Small text reads as dark cuts the weight of the text at rest; large text keeps its walls. The palm leaf's
+  cuts follow the same rule.
+
+## 2026-12-08 · The links line shows what was found; no speed chart beside the grid
+
+- **What**: the line under a letter's chips (letter panel, workspace) showed only links already confirmed; a letter the
+  Miniatures, Composites or Derived tab had found but nobody had answered showed only Miniature of… / Made of… / Derived
+  from…, as if nothing were known. It now shows "found: derived from अ ✓ ✗" (the best of each tab's To confirm), ✓ links
+  it, ✗ turns it down (as in the tab, one Undo), and a base lists the letters derived from it. The line is redrawn when
+  the finders' answers arrive (they come after the page opens). The speed chart under the letter panel's preview is gone;
+  the note under it says strokes and seconds.
+- **Why**: the owner: "if an existing card is derived it should simply display it", and the chart was "too much
+  information".
+- **Checked** (scratch Noto Sans Grantha, browser): ha_gran "found: derived from ha_gran.flat" ✓ → linked, Undo → found
+  again, ✗ → turned down; bi_gran shows its composite and a derived find; pacomb_gran in the workspace: miniature ✓ /
+  Undo; a_gran "derived from it: aa_gran"; no console errors.
+
+## 2026-12-07 · A letter dropped on another: derived from it
+
+- **What**: in the Glyphs grid, drag a letter onto another card and it is derived from that one (आ dropped on अ: written
+  as अ, then what is added), as the Derived tab's ✓ or Derived from… link it; with several selected, each of them. While
+  dragging, the card under the pointer says "Derive AA from A", or, where it would make a loop, "No: A is written as AA"
+  (dashed, no drop). A miniature or composite link of the letter goes (one link per glyph; the message says so). The
+  message has Undo (one page Undo step for all of them). Not onto itself, nor with glyphs left out or without a path.
+  Dropping on a category works as before.
+- **Why**: the owner: "drop a letter on another letter to make it derived in the grid".
+- **Checked** (scratch Noto Devanagari, browser): आ onto अ linked, saved (`derived`), ⊂ on the card, followed at once;
+  अ onto आ refused with the label; onto itself nothing; two selected onto अ both linked; Undo (the message's and the
+  page's) back to as it was in the file; no console errors.
+
+## 2026-12-07 · The font page laid out again; the letter panel in both kinds, and traced there
+
+- **What**: the font's actions (Saved ✓, Update font…, History…, Try it ↗, Teach ↗, Export package, Put on a site…) are in
+  the top bar beside its name; the tabs (Glyphs, Written as one, Miniatures, Composites, Derived, Strokes) just above the
+  grid. The filter chips are gone: after the categories, past a "|", four **automatic categories**, Hand-fixed ✎, Own
+  settings, Empty, To be reviewed (dashed, so they read as made by the editor), plus while they have letters: New or
+  changed in the update, Update: to check, Selected, Left out. One category at a time: an automatic one, one of yours, or
+  All. To be reviewed = not marked Looks right, not fixed, and worth a look for any reason (a near tie, a loop's start, not
+  as taught, a headline found in part). The letter panel shows the letter **traced
+  and freehand** side by side (the hand of each kind last edited: the font's Default or a saved hand); its Hand tab has
+  this letter's own settings in each, and a change there is this letter's alone, saved to that hand. **✎ Trace a new
+  path** under the previews: draw the letter's strokes over it, in the panel; once every line is written it is the
+  letter's path (or the guess it matches), one Undo. Gone: the guesses' explanation under them, the selection's how-to.
+- **Why**: the owner's layout list: the tabs above the grid, the buttons top left, "only all, hand-fixed, empty, to be
+  reviewed … separated by | to show they are autogenerated", both kinds in the side bar with individual overrides (marked
+  by a category rather than a colour: Own settings), and drawing a path "without opening the workspace".
+- **How**: the Settled bar and the Strokes tab's Select letters still set their categories (Not settled, Selected). The
+  other kind's hand is kept in memory at each change and sent after 350 ms (its own save, beside the edited hand's);
+  a save's reply now updates only its own kind, so the two can't overwrite each other. The panel's trace snaps with the
+  workspace's code (`duSnap(g, traces)`).
+- **Checked** (scratch Ikshu and Noto Devanagari, browser): the header on the font page only; overrides in each kind
+  saved to `defaults.traced` / `defaults.free` letters, Own settings lists the letter; guess #2 traced → `{candidate: 2}`,
+  both strokes reversed → a new path, saved, shown first as Traced ✓, in Hand-fixed; Undo (the message's and the page's);
+  Undo stroke, Esc; the workspace's trace unchanged; no console errors.
+- **Then** (the owner, the same day): the action buttons right-aligned in the top bar; the traced preview shows the
+  font's own shape, faded, inked as the pen goes (no centreline), whole at rest; the workspace's Traced / Freehand tabs
+  hold only this letter's own settings in that kind (no hand settings, no "This letter only"); the pencil says what it
+  does ("Draw over the letter to override its ductus": the panel's button, the workspace's Trace tool on the canvas);
+  Miniatures, Composites and Derived no longer list glyphs left out (Noto Devanagari: Derived 733 → 732 with one left
+  out, back on Undo); gone: the link to How the order is worked out, a saved hand's "a page writes in it…" note, and
+  Playground / How it works in the Handwriting panel (the start page has them); the "stroke n runs the other way" chips in
+  the letter panel and the workspace (too much noise, the owner), and with them those letters from To be reviewed (the
+  Strokes tab's Direction view still lists them).
+- **Then**: the letter panel shows **one** preview again, in the kind being edited (as the grid shows it), and its Hand tab
+  only that kind's settings for the letter; switching kind in the Handwriting panel switches both. Hovering a card in
+  Traced now writes the **font's own shape** (faded, inked under the pen as a page writes it) instead of a thin line along
+  the centreline; the arrows and start dots hide while it plays. Freehand cards as before (the hand's own ink).
+- **Then**: a letter's own settings are changed **in the Handwriting panel**, in override mode, instead of a second set
+  of sliders. The letter panel's Hand tab lists the letter's overrides (its value and the hand's) with **Override for this
+  letter** (or these n letters) and Clear; the button turns the panel into "Overriding KA, this letter only · Done"
+  (marked with the accent; which hand, Start from, New hand and Export are hidden; the kind tabs stay). Picking another
+  letter moves the override to it; Done or Esc goes back to the hand. The workspace's Traced / Freehand tab shows the
+  same panel, overriding its letter, and gives it back as it was when the workspace closes. Checked (scratch Noto
+  Devanagari): one letter, the other kind, another letter, two letters (≠), the workspace; the values saved to the hand's
+  `letters`; no console errors.
+
 ## 2026-12-07 · How the order is worked out: its own tab, with examples to try
 
 - **What**: Writing habits' "How it's calculated" is now a tab of the How it works page, **Finding the order**
