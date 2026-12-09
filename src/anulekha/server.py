@@ -28,8 +28,9 @@ POST …/fonts/F/follow {glyphs, fixes, miniatures, composites, derived}: miniat
 their parts and derived glyphs their base, with the page's unsaved fixes and links (not saved): {glyphs: compact, uncut};
 GET …/fonts/F/derived: glyphs found to be another with more written on, each with what it would be written as (derived.find
 and proposal, in the background, kept in build/F/derived.json while the centrelines are the same, the proposals redone
-after a save where a path changed; {busy} meanwhile); ?glyph=NAME: the
+after a save where a path changed; {busy, progress} meanwhile, as composites); ?glyph=NAME: the
 glyphs whose shape lies in it, best first (derived.suggest); ?glyph=NAME&base=B: that pair's proposal now;
+GET …/fonts/F/finders: each finder's state {kind: {ready} | {busy, what, done, total} | {idle}} (they start after Compute);
 POST …/fonts/F/preview; GET …/fonts/F/package (the .anulekha for pages); POST …/handwriting {handwriting} (old: the panel's settings before the font's own Defaults); POST …/defaults {defaults: {traced?, free?}}; POST …/hands {hands: [{name, settings}]}; GET / POST …/fonts/F/categories {categories: [...]} (the whole list);
 GET / POST /api/projects/P/texts, DELETE …/texts/NAME. The page is app/index.html.
 """
@@ -49,7 +50,7 @@ from importlib import resources
 from urllib.parse import parse_qs, unquote, urlparse
 from pathlib import Path
 
-from .build import check_fix, check_marks, composers, compute, derivers, edited, followers, refinalize, refinalize_in
+from .build import _read, check_fix, check_marks, composers, compute, derivers, edited, followers, refinalize, refinalize_in
 from .paths import finalize
 from .compact import compact, compact_units, entry as compact_entry
 from .fontfile import read_glyphs
@@ -112,7 +113,7 @@ def slug(s):
     return s or "untitled"
 
 
-FINDERS = {"miniatures": 1, "composites": 7, "derived": 2}    # what each finder is: bump when it changes (its results found again)
+FINDERS = {"miniatures": 1, "composites": 7, "derived": 3}    # what each finder is: bump when it changes (its results found again)
 STROKES_VERSION = 1                                            # (the same for the stroke inventory kept on disk)
 KEEP_DELAY = 4.0                                               # seconds without a save before the background work after one
 
@@ -233,26 +234,81 @@ class Store:
         lines = p.get("lines")
         if lines is not None and not (isinstance(lines, (int, float)) and not isinstance(lines, bool) and 0.02 <= lines <= 1):
             raise ValueError("lines: a tolerance from 0.02 to 1 stroke widths, or none (as found)")
-        model = p.get("model")
-        if model not in (None, "ball", "continuous") and not (isinstance(model, str) and re.fullmatch(r"font:[^/:]+/[^/:]+(:all)?", model)):
-            raise ValueError("default Latin ductus: ball (ball-and-stick), continuous (continuous print), font:PROJECT/FONT[:all] or none")
+        model, fm = p.get("model"), p.get("fontModel")
+        is_fm = lambda m: isinstance(m, str) and re.fullmatch(r"font:[^/:]+/[^/:]+(:all)?", m)
+        if is_fm(model) and fm is None: model, fm = None, model         # (before 2026-12-08 one setting held both)
+        if model not in (None, "ball", "continuous"):
+            raise ValueError("default Latin ductus: ball (ball-and-stick), continuous (continuous print) or none")
+        if fm is not None and not is_fm(fm): raise ValueError("ductus from another font: font:PROJECT/FONT[:all] or none")
         return Profile(weights=w, horizontal=p.get("horizontal", "ltr"), vertical=p.get("vertical", "ttb"),
                        top_n=top_n, close=float(close), step_budget=budget, lift=None if lift is None else float(lift),
-                       model=model, lines=None if lines is None else float(lines))
+                       model=model, font_model=fm, lines=None if lines is None else float(lines))
 
     @staticmethod
     def profile_json(pr):
         return dict(horizontal=pr.horizontal, vertical=pr.vertical, weights=list(pr.weights), top_n=pr.top_n,
                     close=pr.close, step_budget=pr.step_budget, **({"lift": pr.lift} if pr.lift is not None else {}),
-                    **({"model": pr.model} if pr.model else {}), **({"lines": pr.lines} if pr.lines is not None else {}))
+                    **({"model": pr.model} if pr.model else {}), **({"fontModel": pr.font_model} if pr.font_model else {}),
+                    **({"lines": pr.lines} if pr.lines is not None else {}))
+
+    def profile_out(self, m):
+        """anulekha.json's profile as the editor reads it (an older one's font model moved to fontModel)."""
+        try: return self.profile_json(self.to_profile(m.get("profile")))
+        except ValueError: return m.get("profile")
 
     def profile(self, pid):
         try:
             pr = self.to_profile(self.meta(pid).get("profile"))
         except ValueError:
             return INDIC
-        if pr.model and pr.model.startswith("font:"): self.model_forms(pr.model)
-        return pr
+        return self.with_model(pid, pr)
+
+    def with_model(self, pid, pr):
+        """pr ready for a font model: its forms registered (model_forms) and the pairs of this project's glyphs with
+        the model font's (model_pairs) in it."""
+        if not pr.font_model: return pr
+        import dataclasses
+        self.model_forms(pr.font_model)
+        return dataclasses.replace(pr, pairs=self.model_pairs(pr.font_model, pid) or None)
+
+    def _shaping_path(self, pid, fid):
+        from .fontfile import is_ufo
+        from .units import compile_ufo
+        p = self.fpath(pid, fid)
+        if is_ufo(p):
+            bd = self.bdir(pid, fid); os.makedirs(bd, exist_ok=True); p = compile_ufo(p, bd)
+        return p
+
+    def model_pairs(self, model, pid):
+        """{glyph: the model font's glyph} for the project's fonts' glyphs, found by shaping the same syllables in both
+        (pairing.pairs), so the model's forms reach glyphs without a character of their own (Noto's kivoweltelu, another
+        font's ka_i). Kept in build/<font>/pairs.json while both font files are the same; {} where it can't be done."""
+        from .taught import font_model
+        mpid, mfid, _ = font_model(model)
+        out = {}
+        if not hasattr(self, "_pairs"): self._pairs = {}
+        for f in self.meta(pid).get("fonts", []):
+            try:
+                tp, mp = self.fpath(pid, f["id"]), self.fpath(mpid, mfid)
+                from .pairing import VERSION
+                key = [model, VERSION] + [[os.stat(x).st_mtime, os.stat(x).st_size] for x in (tp, mp)]
+                hit = self._pairs.get((pid, f["id"]))
+                if not hit or hit[0] != key:
+                    fp = os.path.join(self.bdir(pid, f["id"]), "pairs.json")
+                    disk = _read(fp, None)
+                    if disk and disk.get("key") == key:
+                        hit = (key, disk["pairs"])
+                    else:
+                        from .pairing import pairs
+                        P, report = pairs(self._shaping_path(pid, f["id"]), self._shaping_path(mpid, mfid))
+                        os.makedirs(os.path.dirname(fp), exist_ok=True)
+                        with open(fp, "w", encoding="utf-8") as fh: json.dump(dict(key=key, pairs=P, report=report), fh)
+                        hit = (key, P)
+                    self._pairs[(pid, f["id"])] = hit
+                for g, m in hit[1].items(): out.setdefault(g, m)
+            except (OSError, KeyError, ValueError, ImportError):
+                continue
+        return out
 
     def model_forms(self, model):
         """Another font's letters as a model (taught.py's font models): its forms registered in taught.FONTS from its
@@ -417,10 +473,10 @@ class Store:
         """Save the project's writing habits. Fixes naming a guess ("candidate": n) are first turned into
         the path they stand for, since the numbering changes with the ranking."""
         pr = self.to_profile(p)
-        if pr.model and pr.model.startswith("font:"):
+        if pr.font_model:
             from .taught import font_model
-            if font_model(pr.model)[0] == pid: raise ValueError("a font can't be its own model: pick another project's font")
-            if not self.model_forms(pr.model): raise ValueError("that font has no pen paths to be the model (compute it first)")
+            if font_model(pr.font_model)[0] == pid: raise ValueError("a font can't be its own model: pick another project's font")
+            if not self.model_forms(pr.font_model): raise ValueError("that font has no pen paths to be the model (compute it first)")
         was = self.profile(pid)
         frozen = 0
         for f in self.meta(pid).get("fonts", []):
@@ -439,7 +495,7 @@ class Store:
                         changed = True; frozen += 1
                     # a path over lines cut for the letter as taught: the cuts kept as its split points (the same
                     # points cut in the same order give the same lines), as the model changes and may not cut there
-                    if g and g.get("taughtCuts") and "path" in e and not e.get("splits") and was.model != pr.model:
+                    if g and g.get("taughtCuts") and "path" in e and not e.get("splits") and (was.model, was.font_model) != (pr.model, pr.font_model):
                         doc[sec][n] = dict(e, splits=g["taughtCuts"]); changed = True
             if changed:
                 self.save_doc(pid, f["id"], doc)
@@ -658,7 +714,7 @@ class Store:
     def font_profile(self, pid, fid, pr=None):
         """The project's writing habits (or pr) with the font's headline band (headline.cut uses it), and the band."""
         import dataclasses
-        pr = pr or self.profile(pid)
+        pr = self.with_model(pid, pr) if pr else self.profile(pid)
         hd = self.head_of(pid, fid)
         return (dataclasses.replace(pr, head={k: hd[k] for k in ("y", "tol", "w")}) if hd else pr), hd
 
@@ -767,10 +823,10 @@ class Store:
                 self._finding.pop(k, None)
                 raise ValueError(job["error"])
             if not (job and job["key"] == key and job["thread"].is_alive()):
-                job = dict(key=key)
+                job = dict(key=key, what="start", done=0, total=0)
                 def run(job=job):
                     try:
-                        found = self._find(pid, fid, kind, d)
+                        found = self._find(pid, fid, kind, d, job)
                         with open(cp + ".tmp", "w", encoding="utf-8") as fh: json.dump(dict(key=key, found=found), fh, separators=(",", ":"))
                         os.replace(cp + ".tmp", cp)
                         self._found[k] = (key, found)
@@ -801,28 +857,40 @@ class Store:
                 pass
         return None
 
-    def _find(self, pid, fid, kind, d):
+    def finding(self, pid, fid, kind):
+        """How far the finder of kind has got: None if it isn't looking now, else {what, done, total} (what: start,
+        compare (done / total glyphs), propose (pairs), or look)."""
+        job = self._finding.get((pid, fid, kind))
+        if not (job and job["thread"].is_alive()): return None
+        return dict(what=job["what"], done=job["done"], total=job["total"])
+
+    def finders(self, pid, fid):
+        """Each finder's state, for the font page: {kind: {ready} | {busy, what, done, total} | {idle}} (idle: not looked
+        for since the centrelines last changed, and not looking: the tab starts it)."""
+        out = {}
+        if not os.path.exists(os.path.join(self.bdir(pid, fid), "ductus.json")): return out
+        for kind in FINDERS:
+            if self.found_kept(pid, fid, kind) is not None: out[kind] = dict(ready=True)
+            else:
+                pr = self.finding(pid, fid, kind)
+                out[kind] = dict(busy=True, **pr) if pr else dict(idle=True)
+        return out
+
+    def _find(self, pid, fid, kind, d, job=None):
         G, bd = d["glyphs"], self.bdir(pid, fid)
+        job = job if job is not None else {}
+        job.update(what="look")
         if kind == "miniatures":
             from . import minis
             return minis.find(G)
         if kind == "composites":
             from . import composites
             return composites.find(G, composites.ligatures(self.fpath(pid, fid)), composites.components(self.fpath(pid, fid)))
-        from .derived import find, proposal
+        from .derived import find_all
         gi, scripts = os.path.join(bd, "glyphinfo.json"), None
         if os.path.exists(gi):
             with open(gi, encoding="utf-8") as fh: scripts = json.load(fh).get("scripts")
-        prof = self.profile(pid)
-        return [self._proposed(G, f, prof, proposal) for f in find(G, scripts=scripts)]
-
-    @staticmethod
-    def _proposed(G, f, prof, proposal):
-        """A derived glyph found, with what linking it would write, from the paths as they are (nowPath, basePath: the
-        editor asks again for one whose paths have changed since)."""
-        f = {k: v for k, v in f.items() if k not in ("strokes", "same", "note", "nowPath", "basePath")}
-        return dict({k: v for k, v in proposal(G, f, prof).items() if k != "now"}, nowPath=G[f["glyph"]]["chosen"]["path"],
-                    basePath=G[f["base"]]["chosen"]["path"])
+        return find_all(G, self.profile(pid), scripts=scripts, progress=lambda what, done, total: job.update(what=what, done=done, total=total))
 
     def refresh_derived(self, pid, fid):
         """The derived glyphs found, their proposals worked out again where the glyph's or its base's path has changed
@@ -830,14 +898,14 @@ class Store:
         k = (pid, fid, "derived")
         if self.found_kept(pid, fid, "derived") is None: return 0     # (not found yet: nothing to bring up to date)
         mem = self._found[k]
-        from .derived import proposal
+        from .derived import proposed
         d, prof, n = self.ductus_read(pid, fid), self.profile(pid), 0
         G = d["glyphs"]
         out = []
         for f in mem[1]:
             g, b = G.get(f["glyph"]), G.get(f["base"])
             if g and b and (g["chosen"].get("path") != f.get("nowPath") or b["chosen"].get("path") != f.get("basePath")):
-                try: f = self._proposed(G, f, prof, proposal); n += 1
+                try: f = proposed(G, f, prof); n += 1
                 except Exception: pass
             out.append(f)
         if n and self._found.get(k) is mem:
@@ -870,7 +938,8 @@ class Store:
                     try:
                         if any(j.get("running") for (p, f), j in self.jobs.items() if (p, f) == k): continue   # (Compute starts it again)
                         if not os.path.exists(os.path.join(self.bdir(pid, fid), "ductus.json")): continue
-                        if full:
+                        if full:                       # the three at once (derived shares itself out over processes)
+                            for kind in FINDERS: self.found(pid, fid, kind)
                             for kind in FINDERS: self.found(pid, fid, kind, wait=True)
                         self.refresh_derived(pid, fid)
                         for lv in range(4):
@@ -1361,7 +1430,7 @@ def make_handler(store):
                     return self.send_json({"name": store.rename(pid, json.loads(self.body() or b"{}").get("name"))})
                 if len(parts) == 1 and method == "GET":
                     m = store.meta(pid)
-                    return self.send_json(dict(id=pid, name=m.get("name", pid), profile=m.get("profile"), profileFrom=m.get("profileFrom"), handwriting=m.get("handwriting", {}), defaults=store.defaults(pid), hands=m.get("hands", []), defaultHand=m.get("defaultHand"),
+                    return self.send_json(dict(id=pid, name=m.get("name", pid), profile=store.profile_out(m), profileFrom=m.get("profileFrom"), handwriting=m.get("handwriting", {}), defaults=store.defaults(pid), hands=m.get("hands", []), defaultHand=m.get("defaultHand"),
                                                fonts=[store.font_info(pid, f) for f in m.get("fonts", [])]))
                 if parts[1:] == ["teaser"] and method == "GET":
                     t = store.teaser(pid)
@@ -1525,7 +1594,7 @@ def make_handler(store):
                             return self.send_json(dict(suggest=suggest(store.ductus_read(pid, fid)["glyphs"], name)))
                         if not os.path.exists(os.path.join(bd, "ductus.json")): return self.send_json(dict(found=[], computed=False, **links))
                         got = store.found(pid, fid, "derived")      # (kept while the centrelines are the same; else a thread)
-                        if got is None: return self.send_json(dict(found=[], computed=True, busy=True, **links))
+                        if got is None: return self.send_json(dict(found=[], computed=True, busy=True, progress=store.finding(pid, fid, "derived"), **links))
                         # (kin: named as its base with more, aa from a: Confirm all takes only those)
                         from .derived import kin
                         G = store.ductus_read(pid, fid)["glyphs"]
@@ -1566,13 +1635,16 @@ def make_handler(store):
                                 odd.setdefault(p[0], []).append([p[1], p[2], o, s])
                             return self.send_json(dict(level=lv, odd=odd))
                         return self.send_json(inv)
+                    if rest == ["finders"] and method == "GET":
+                        # each finder's state (Store.finders): the font page shows the ones still looking after a Compute
+                        return self.send_json(store.finders(pid, fid))
                     if rest == ["composites"] and method == "GET":
                         # looked for in the background (tens of seconds on a large font), kept beside ductus.json
                         doc = store.doc(pid, fid)
                         links = dict(confirmed=doc["composites"], rejected=doc["notComposites"])
                         if not os.path.exists(os.path.join(bd, "ductus.json")): return self.send_json(dict(found=[], computed=False, **links))
                         got = store.found(pid, fid, "composites")   # (kept while the centrelines are the same; else a thread)
-                        if got is None: return self.send_json(dict(found=[], computed=True, busy=True, **links))
+                        if got is None: return self.send_json(dict(found=[], computed=True, busy=True, progress=store.finding(pid, fid, "composites"), **links))
                         lo = set(doc["leftOut"])
                         return self.send_json(dict(found=[f for f in got if f["glyph"] not in lo and not lo & set(f["parts"])], computed=True, **links))
                     if rest == ["ductus"] and method == "GET":

@@ -53,6 +53,7 @@ src/anulekha/
   geometry.py   outline -> raster -> Zhang-Suen skeleton -> centreline graph; dots
   paths.py      search (branch and bound over Euler walks + retraces), rank, analyse, finalize
   minis.py      miniatures: glyphs whose centreline is another's, smaller (structure only)
+  pairing.py    two fonts' glyphs paired by what they write (the same syllables shaped in both): a font model's reach
   composites.py composites: one piece of ink written as several of the font's glyphs (a consonant + its sign touching)
   derived.py    derived glyphs: another glyph with more written on (aa from a), written as it, then what is added
   taught.py     Latin letters as taught (ball-and-stick, continuous print): the school order made guess #1
@@ -324,9 +325,9 @@ and the shadowed × (0.6 + 0.4 f), f = clamp((px − 2) / 6): thin strokes were 
 (the word's starting ink from `strHash`). Instance: `surface(root, name)` (a `.ikd-layer.ikd-sf-bg` first in root,
 isolation: isolate, class `ikd-sf-NAME`; ruled: `draw` groups text rects by baseline, lines from `lines(sample)`'s new
 `body` (the lower quartile of tops: x-height, not the capitals' median `height`, which Teach keeps), `top`, `bottom`;
-ResizeObserver + MutationObserver + fonts.ready), `dress(svg, k, S, name)` (the filter group), `chips`. playInline: `SF`,
+ResizeObserver + MutationObserver + fonts.ready; the background put back when a page replaces the text, 2026-12-09), `dress(svg, k, S, name)` (the filter group), `chips`. playInline: `SF`,
 `keepSegs` (free or SF.keep: words kept drawn), `pace` on the clock, the word's svg in SF.scratch, no ghost under a groove
-(it embossed), `onStrike`; finish: the palm wipe (`.ikd-soot`, each kept word's colour by a delayed transition from its x)
+(it embossed: since 2026-12-09 the outline is a group of its own under the filter, `.ikd-guide`, 0.3, and the words to come 0.3), `onStrike`; finish: the palm wipe (`.ikd-soot`, each kept word's colour by a delayed transition from its x)
 before `end`. showHand: the cache key has the surface, `dress`, `ink`. reveal: `ink` (gradient `ikd-ig-N` along each
 stroke from l0 to l1, `MK` for the mask's strokes, pools from `lengthAt` sampled every 8 ms: start 1, end 0.8, slower than
 35 % of the stroke's peak, 0.6 w apart, opacity 0.22 × strength; dips: an air record standing still), `chisel` (q in steps;
@@ -363,7 +364,10 @@ the surface's inks, "The page's own" on paper, Colour). Checked: CHANGES.md.
 `pickLook({tint: hex})`), after with ▾ `.anulekha-inkcolor` (-> `pickLook({color: hex})`; resolveLook keeps a colour with no
 ink: the page's own text in it) and `.anulekha-toolshow` (checkbox -> `pickTool('auto'|'dot')`, replaces the menu's Shown
 writing; disabled with no ink). `toHex` must not touch the text's DOM: a probe element in it stopped every writing.
-Page draws byte-identically (reveal's SVG vs HEAD, see CHANGES.md). Not done: painted-then-cut for stone (Roman ordinatio),
+Page draws byte-identically (reveal's SVG vs HEAD, see CHANGES.md). **Palm's cut** (2026-12-09; the owner: palm "doesn't feel like scratching"):
+SURFACES.palm `cut` (in place of `groove`), `scratch` 0.32 (lighter), `pace` 0.6, `even`; `cutOpt`, reveal `opts.cut`
+(`own` = free || cut: a visible hairline `cutW(w)` = max(0.3 w, CUT_MIN 1.2 px), no mask), `filterFor('cut')` (dark edge
+top left, light bottom right, outside the line), `evenPlan` without Learn's plan; `carved` = groove || cut. Not done: painted-then-cut for stone (Roman ordinatio),
 the stone guide for the word being cut, Teach / the editor's previews on surfaces, other browsers checked.
 
 ## Skeleton edits (2026-11-25)
@@ -589,10 +593,13 @@ NEAR); score share × (1 − added) × e^(−2 Σ|ln s|)). Ranks: Noto aa ← a 
 path as written now, laid on by `fit`; a base stroke's end inside one of the glyph's lines that runs on through more of the
 base -> a `lift` there; running on into added ink: left whole (the stroke runs on); each stroke followed along the lines
 (`follow`: at each node the line whose points best explain the next stretch of the stroke, mean distance; going over a
-line again +0.5 w; stops past 1.5 w); the lines left over (`_attach`, per piece, ranked alone): run on from a stroke's end
-(the last first), into a stroke's start, a loop where a stroke passes, else own strokes after the stroke they touch;
-checked by path_geometry (a walk covering every line), else the guess (top 40) that with the added ink left out draws most
-like the base (DTW), note "written only roughly as its base". Measured: Noto aa ← a: a's path then the swoosh from where it
+line again +0.5 w; stops past 1.5 w); the lines left over (`_attach`, per piece, ranked alone, pieces in the order of the base stroke they
+touch), **always after the whole base** (2026-12-09; the owner: "it should always be A first.. that's the point of
+derived"; before, also into a stroke's start, a loop where a stroke passes, or after the stroke they touch): run on
+from the end of the last stroke, else strokes of their own appended, starting where they touch if they can;
+checked by path_geometry (a walk covering every line), else the guess (top 40) with the least added ink before the base
+is done (in tenths), then drawing most like the base with the added ink left out (DTW), note "written only roughly as
+its base". Measured: Noto aa ← a: a's path then the swoosh from where it
 joins (a stroke of its own: a's last stroke ends elsewhere), and it follows a's guess #2; PUA U+0C06 ← U+0C05: one stroke,
 the added loop where the stroke passes; ma_virama.liga ← ma: the fit lays ma's top loop on the ligature's spiral, so it is
 written from the spiral's centre: **a base redrawn this much can come out wrong** (check it; the own fix wins); its .alt:
@@ -711,7 +718,7 @@ paper halos under the lines, View `#du-form-on` (localStorage anulekha.wsForm). 
 `links` {kind: [glyphs]}; the package GET sends X-Anulekha-Glyphs / Hands / Letters; `exportPackage(pid, fid)`.
 elements.js teach `fit()` (width of the parent, height left below, ≥ 45 % of the window; again on the parent's resize),
 the bar wraps (≤ 700 px).
-**Latin letters as taught**, in the editor **Default Latin ductus** (renamed 2026-12-07, the owner: it is specific to Latin; the row also holds Another font) (batch E item 1, 2026-12-07; the owner chose both models, ball-and-stick the default; CHANGES.md
+**Latin letters as taught**, in the editor **Default Latin ductus** (renamed 2026-12-07, the owner: it is specific to Latin; another font's ductus has its own row since 2026-12-08) (batch E item 1, 2026-12-07; the owner chose both models, ball-and-stick the default; CHANGES.md
 has the method and numbers). `taught.py`: `TABLE` {ball, continuous} of forms per character (strokes in the letter's box,
 y up), `model_of(cp, model)` (accented: NFD's base), `teach(res, cp, profile, cut)`: forms laid (`_laid`: box, then
 `derived.fit`), followed (`_made`: `derived.follow(again=AGAIN, reach, first)` over `WAYS`, serifs `_spurs` out then back
@@ -764,12 +771,15 @@ hover; slider `STRK_JOIN` [0, 200, 100, 50, 30, 20, 12, 8, 5, 3], saved `join` /
 Ikshu at 20+: 60 joined strokes, 6,932 / 10,858 pieces; pieces, tree and odd identical to before at all levels.
 **Another font as the model** (2026-12-07, same request): `taught.FONTS` {model: {cps, names}}, `font_forms(glyphs,
 only)` (pen strokes in the letter's centreline box, points w/2 apart, a dot one point), `is_font`, `font_model`;
-`model_of(cp, model, name)` -> (forms, letter, accented) (`_base`: NFD with only Mn marks, or a singleton);
-`teach(..., name)`, `build.edited(..., name)` pass the glyph name. Profile.model "font:PROJECT/FONT" (checked letters:
-fixes `reviewed` ∪ `ductus`) or "…:all"; `Store.profile` registers it (`model_forms`, keyed by the mtimes of that
+`model_of(cp, model, name, pairs)` -> (forms, letter, accented) (`_base`: NFD with only Mn marks, or a singleton);
+`teach(..., name)`, `build.edited(..., name)` pass the glyph name. Profile.font_model (since 2026-12-08 a habit of its
+own, **Ductus from another font**, beside the Latin `model`; the owner: Latin "needs to be extra"; teach tries it first)
+"font:PROJECT/FONT" (checked letters: fixes `reviewed` ∪ `ductus`) or "…:all"; glyphs without a character reach the
+model's by **pairing.py** (both fonts shape the same syllables, glyphs paired place by place, anchored rounds, cores;
+`Store.model_pairs` -> `Profile.pairs`, build/F/pairs.json; measured in CHANGES.md 2026-12-08); `Store.profile` registers it (`model_forms`, keyed by the mtimes of that
 font's ductus.json and fixes); `set_profile` refuses its own project and a font without paths. A changed model font
 reaches this one at its next Compute or refinalize (not live). Editor: `isFontModel`, `modelParts`, `modelName`, the
-Another font button with a project select and "checked letters only" (`HAB.projects` from GET /api/projects), "as
+Ductus from another font row (`#h-fmodel`: None / A font…, 2026-12-08) with a project select and "checked letters only" (`HAB.projects` from GET /api/projects), "as
 model" on guesses.
 **Found ahead, and searchable** (2026-12-07; the owner: a search and a manual add in the three link tabs, "pre-do all
 combinations … don't recompute unless I override the trajectory"). Server: `Store.found(pid, fid, kind, wait)` (kind in
@@ -780,7 +790,10 @@ miniature clouds (suggest / pair) worked out only for those queries. `refresh_de
 differ from nowPath / basePath. `keep_up(pid, fid, full, delay)`: one worker per font; Compute's end (full: the three,
 then strokes 0–3), apply_doc when entries changed (KEEP_DELAY 4 s after the last save: refresh_derived, the stroke levels
 already worked out; skipped while computing). Stroke inventories also in build/F/strokes-L.json ([paths_key,
-STROKES_VERSION]). Editor: `LQ`, `lqHit`, `lqHTML`, `lqWire` (re-render keeps focus and caret), `lqShow` (an added row:
+STROKES_VERSION]). The three start at once (2026-12-09); derived's search is shared out over processes
+(`derived.find_all`: `find(part=)` + `proposed` in a spawn pool, 18 s for the Telugu font's 1,073 glyphs, was ~3 min); a
+finder's job reports {what, done, total} (`Store.finding`, the tabs' GETs' `progress`, GET …/finders), shown by the
+editor's `findingHTML` / the Derived tab's %. Editor: `LQ`, `lqHit`, `lqHTML`, `lqWire` (re-render keeps focus and caret), `lqShow` (an added row:
 search = it, view All), ＋ Add a pair / composite (`pickGlyph` + `editParts`) / derived glyph (`pickGlyph` twice), each
 `duRecord(n, true)` + `unlinkOthers` (the tab's old Add a pair didn't unlink others); `matchRank(g, Q, SH)`; pickGlyph's
 search ranked by matchRank. Checked (scratch Noto Devanagari, browser): search in each tab, Esc, the three adds, saved,

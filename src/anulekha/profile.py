@@ -40,19 +40,26 @@ class Profile:
     max_lifts: int = 3
     lines: float = None        # the centreline's lines refitted as B-splines within this many stroke widths (spline.fit_lines),
                                # nearly straight ones made straight; None: as found
-    model: str = None          # Latin letters as taught: "ball" (ball-and-stick) or "continuous" (taught.py); another font's
-                               # letters: "font:PROJECT/FONT" (its checked letters) or "…:all"; None: the cost alone
+    model: str = None          # Latin letters as taught: "ball" (ball-and-stick) or "continuous" (taught.py); None: the cost alone
+    font_model: str = None     # another font's letters as the model, any script: "font:PROJECT/FONT" (its checked letters) or
+                               # "…:all"; where it has a letter it wins over model (taught.teach). (An older profile's
+                               # model "font:…" is moved here.)
     head: dict = field(default=None, compare=False, hash=False)   # the font's headline band (headline.band: {y, tol, w}),
                                # not a habit: set while a font is computed, so its lines along the headline are cut; no key
+    pairs: dict = field(default=None, compare=False, hash=False)  # the font model's glyphs for this font's glyphs without a
+                               # character of their own, found by shaping the same text in both (pairing.pairs); no key
 
     def __post_init__(self):
+        if isinstance(self.model, str) and self.model.startswith("font:") and self.font_model is None:
+            object.__setattr__(self, "font_model", self.model); object.__setattr__(self, "model", None)
         if self.horizontal not in ("ltr", "rtl"): raise ValueError("horizontal is 'ltr' or 'rtl'")
         if self.vertical not in ("ttb", "btt"): raise ValueError("vertical is 'ttb' or 'btt'")
         if len(self.weights) != 3: raise ValueError("weights are (length, turning, direction)")
         if self.lift is not None and not 0 <= self.lift <= 1: raise ValueError("lift is a cost from 0 to 1, or None")
         if self.lines is not None and not 0.02 <= self.lines <= 1: raise ValueError("lines: a tolerance from 0.02 to 1 stroke widths, or None")
-        if self.model not in (None, "ball", "continuous") and not (isinstance(self.model, str) and self.model.startswith("font:")):
-            raise ValueError("model is 'ball', 'continuous', 'font:PROJECT/FONT[:all]' or None")
+        if self.model not in (None, "ball", "continuous"): raise ValueError("model is 'ball', 'continuous' or None")
+        if self.font_model is not None and not (isinstance(self.font_model, str) and self.font_model.startswith("font:")):
+            raise ValueError("font_model is 'font:PROJECT/FONT[:all]' or None")
 
     def key(self, search=False):
         """A JSON-able value that changes when the profile does (for caches). search: only what the search uses
@@ -60,7 +67,7 @@ class Profile:
         k = [list(self.weights), self.horizontal, self.vertical, self.top_n, self.close, self.step_budget]
         k = k + [self.lift, self.max_lifts] if self.lift is not None else k     # (never lifting: the key as before)
         if self.lines is not None: k = k + [["lines", self.lines, 2]]           # (as found: the key as before; 2: lines keep their control points)
-        return k + [self.model] if self.model and not search else k
+        return k if search else k + [m for m in (self.model, self.font_model) if m]     # (a font model alone: its key as before)
 
 
 INDIC = Profile()

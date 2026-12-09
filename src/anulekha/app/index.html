@@ -101,6 +101,10 @@
   .strk-prog { display: flex; flex-direction: column; gap: 8px; max-width: 520px; margin: 28px auto; }
   .strk-prog .bar { height: 8px; border-radius: 4px; background: var(--line); overflow: hidden; }
   .strk-prog .bar i { display: block; height: 100%; background: var(--accent); width: 0; transition: width 0.2s; }
+  .strk-prog .bar.busy i { animation: find-busy 1.4s ease-in-out infinite alternate; }
+  @keyframes find-busy { from { margin-left: 0; } to { margin-left: 70%; } }
+  .ftab.finding .n { white-space: nowrap; animation: find-pulse 1.2s ease-in-out infinite alternate; }
+  @keyframes find-pulse { from { opacity: 1; } to { opacity: 0.4; } }
   #grid .gsec { grid-column: 1 / -1; display: flex; align-items: baseline; gap: 8px; margin: 10px 0 0; padding: 4px 2px; border-bottom: 1px solid var(--line);
     background: none; border-top: none; border-left: none; border-right: none; font: inherit; color: var(--ink); cursor: pointer; text-align: left; }
   #grid .gsec:first-child { margin-top: 0; }
@@ -1835,10 +1839,33 @@ window.addEventListener('resize', setHH); setHH();
 // ---------------------------------------------------------------- Written as one (anulekha.units)
 // Signs that GPOS hangs on a letter, written in one go with it where their centrelines touch, and
 // syllables listed by hand. Only the syllables in the project's texts are checked.
+// The finders' searches (composites, derived glyphs) start in the background when a Compute ends, the three at once;
+// while they look, the tabs say how far they have got (the server's {what, done, total}: derived compares the letters,
+// then works out how each pair found would be written, about as long again)
+function findShare(t) {
+  const S = t === 'derv' ? DERV : COMP, p = S.prog;
+  if (!S.busy || !p || !p.total) return null;
+  const f = p.done / p.total;
+  return t === 'derv' ? (p.what === 'propose' ? 0.5 + 0.5 * f : p.what === 'compare' ? 0.5 * f : 0) : null;
+}
+function findWords(t) {
+  const S = t === 'derv' ? DERV : COMP, p = S.prog || {}, n = x => (x || 0).toLocaleString();
+  if (t === 'derv' && p.what === 'compare') return `comparing the letters, ${n(p.done)} of ${n(p.total)}`;
+  if (t === 'derv' && p.what === 'propose') return `working out how each would be written, ${n(p.done)} of ${n(p.total)}`;
+  return t === 'derv' ? 'starting' : 'comparing the letters';
+}
+function findingHTML(t) {
+  const f = findShare(t), what = t === 'derv' ? 'derived glyphs' : 'composites';
+  return `<div class="strk-prog" role="progressbar" aria-valuemin="0" aria-valuemax="100"${f === null ? '' : ` aria-valuenow="${Math.round(100 * f)}"`}>
+    <div class="note">Looking for ${what}: ${findWords(t)}…</div>
+    <div class="bar${f === null ? ' busy' : ''}"><i style="width:${f === null ? 30 : Math.round(100 * f)}%"></i></div>
+    <div class="note">Started when the pen paths were computed; kept until they change.</div></div>`;
+}
 function renderTabs() {
   const n = UNITS.length;
-  $('ftabs').innerHTML = [['glyphs', 'Glyphs', GLYPHS.length], ['wao', 'Written as one', n], ['mini', 'Miniatures', MINI.loaded ? miniAll().length : '…'], ['comp', 'Composites', COMP.loaded ? compAll().length : '…'], ['derv', 'Derived', DERV.loaded ? dervAll().length : '…'], ['strk', 'Strokes', STRK.data[STRK.level] ? STRK.data[STRK.level].pieces.length : '']]
-    .map(([id, t, c]) => `<button class="ftab${FTAB === id ? ' on' : ''}" data-t="${id}">${t}<span class="n">${c}</span></button>`).join('');
+  $('ftabs').innerHTML = [['glyphs', 'Glyphs', GLYPHS.length], ['wao', 'Written as one', n], ['mini', 'Miniatures', MINI.loaded ? miniAll().length : '…'], ['comp', 'Composites', COMP.loaded ? compAll().length : '…'], ['derv', 'Derived', DERV.loaded ? dervAll().length : findShare('derv') !== null ? Math.round(100 * findShare('derv')) + '%' : '…'], ['strk', 'Strokes', STRK.data[STRK.level] ? STRK.data[STRK.level].pieces.length : '']]
+    .map(([id, t, c]) => `<button class="ftab${FTAB === id ? ' on' : ''}${(id === 'comp' || id === 'derv') && (id === 'comp' ? COMP : DERV).busy ? ' finding' : ''}" data-t="${id}"${(id === 'comp' || id === 'derv') && (id === 'comp' ? COMP : DERV).busy ? ` title="Looking for ${id === 'comp' ? 'composites' : 'derived glyphs'}: ${findWords(id)}…"` : ''}>${t}<span class="n">${c}</span></button>`).join('')
+;
   $('ftabs').querySelectorAll('.ftab').forEach(b => b.onclick = () => { if (FTAB !== b.dataset.t) { FTAB = b.dataset.t; renderTabs(); renderGrid(); } });
   $('wao').hidden = FTAB !== 'wao';
   $('mini').hidden = FTAB !== 'mini';
@@ -2373,8 +2400,8 @@ async function loadComps() {
     try {
       const r = await api(`/${enc(v.pid)}/fonts/${enc(v.fid)}/composites`);
       if (view !== v) return;
-      COMP.busy = !!r.busy; COMP.found = r.found || []; COMP.loaded = !COMP.busy;
-      if (COMP.busy) COMP.poll = setTimeout(ask, 3000);
+      COMP.busy = !!r.busy; COMP.found = r.found || []; COMP.loaded = !COMP.busy; COMP.prog = r.progress || null;
+      if (COMP.busy) COMP.poll = setTimeout(ask, 1500);
     } catch (e) { if (view !== v) return; COMP.found = []; COMP.loaded = true; COMP.busy = false; COMP.err = e.message; }
     if ($('ftabs')) renderTabs();
     if (FTAB === 'comp') renderComps();
@@ -2441,8 +2468,8 @@ async function loadDervs() {
     try {
       const r = await api(`/${enc(v.pid)}/fonts/${enc(v.fid)}/derived`);
       if (view !== v) return;
-      DERV.busy = !!r.busy; DERV.found = r.found || []; DERV.loaded = !DERV.busy;
-      if (DERV.busy) DERV.poll = setTimeout(ask, 3000);
+      DERV.busy = !!r.busy; DERV.found = r.found || []; DERV.loaded = !DERV.busy; DERV.prog = r.progress || null;
+      if (DERV.busy) DERV.poll = setTimeout(ask, 1500);
     } catch (e) { if (view !== v) return; DERV.found = []; DERV.loaded = true; DERV.busy = false; DERV.err = e.message; }
     if ($('ftabs')) renderTabs();
     if (FTAB === 'derv') renderDervs();
@@ -2556,7 +2583,7 @@ function renderDervs() {
   const box = $('derv');
   $('gtools').hidden = true; $('catbar').hidden = true;
   if (!view.computed) { box.innerHTML = '<div class="note">Compute the pen paths first: derived glyphs are found from them.</div>'; return; }
-  if (DERV.busy) { box.innerHTML = '<div class="note">Looking for derived glyphs (a minute on a large font; once per Compute)…</div>'; return; }
+  if (DERV.busy) { box.innerHTML = findingHTML('derv'); return; }
   if (!DERV.loaded) { box.innerHTML = '<div class="note">Looking for derived glyphs…</div>'; return; }
   const all = dervAll().filter(f => lqHit('derv', [f.glyph, dervBase(f)])), cnt = { todo: 0, yes: 0, no: 0 };
   all.forEach(f => cnt[dervState(f.glyph)]++);
@@ -2635,7 +2662,7 @@ function renderComps() {
   const box = $('comp');
   $('gtools').hidden = true; $('catbar').hidden = true;
   if (!view.computed) { box.innerHTML = '<div class="note">Compute the pen paths first: composites are found from them.</div>'; return; }
-  if (COMP.busy) { box.innerHTML = '<div class="note">Looking for composites (a minute on a large font; once per Compute)…</div>'; return; }
+  if (COMP.busy) { box.innerHTML = findingHTML('comp'); return; }
   if (!COMP.loaded) { box.innerHTML = '<div class="note">Looking for composites…</div>'; return; }
   // composites linked by hand that the search did not find: listed too
   const known = new Set(COMP.found.map(f => f.glyph));
@@ -3360,7 +3387,7 @@ function renderWao() {
 function waoMsg(t, cls) { const el = $('wao-msg'); if (el) { el.textContent = t; el.className = 'note' + (cls ? ' ' + cls : ''); } }
 
 // ---------------------------------------------------------------- the writing-habits panel (anulekha.profile)
-const PRESET = { horizontal: 'ltr', vertical: 'ttb', weights: [0.4, 0.4, 0.2], top_n: 5, close: 0.03, step_budget: 120000, lift: null, model: null, lines: null };
+const PRESET = { horizontal: 'ltr', vertical: 'ttb', weights: [0.4, 0.4, 0.2], top_n: 5, close: 0.03, step_budget: 120000, lift: null, model: null, fontModel: null, lines: null };
 // the centreline's lines (anulekha.profile lines: refitted as B-splines within this many stroke widths; null: as found)
 const LINES = [[null, 'As found', 'The centreline as thinning finds it (smoothed a little)'],
                [0.15, 'Spline', 'Every line refitted as a B-spline with as few control points as stay within 0.15 stroke widths of it; a line that close to straight is made straight. Small wobbles go, real curves and small hooks stay'],
@@ -3378,13 +3405,13 @@ const HAB = { saved: null, draft: null, stale: false };
 const normProfile = p => Object.assign({}, PRESET, p || {}, { weights: ((p && p.weights) || PRESET.weights).slice() });
 const shares = w => { const t = w.reduce((a, b) => a + b, 0) || 1; return w.map(v => v / t); };
 const pct = v => Math.round(100 * v);
-const habName = p => sameProfile(p, normProfile({})) ? 'Indic' : sameProfile(p, normProfile(PRESETS_RANK.Latin)) ? 'Latin' : 'Own';
+const habName = p => { p = Object.assign({}, p, { fontModel: null }); return sameProfile(p, normProfile({})) ? 'Indic' : sameProfile(p, normProfile(PRESETS_RANK.Latin)) ? 'Latin' : 'Own'; };
 function describe(p) {
   const w = shares(p.weights).map(pct).join(' / ');
   const lf = LIFTS.find(x => x[0] === (p.lift == null ? null : p.lift));
   return `${p.horizontal === 'ltr' ? 'left → right' : 'right → left'}, ${p.vertical === 'ttb' ? 'top → bottom' : 'bottom → top'}, weights ${w}, pen lifts: ${lf ? lf[1].toLowerCase() : 'cost ' + p.lift}` +
     (p.lines != null ? `, lines: ${(LINES.find(x => x[0] === p.lines) || [0, 'spline ' + p.lines])[1].toLowerCase()}` : '') +
-    (p.model ? (isFontModel(p.model) ? `, letters written ${modelName(p.model)}` : `, default Latin ductus (${modelName(p.model)})`) : '');
+    (p.model ? `, default Latin ductus (${modelName(p.model)})` : '') + (p.fontModel ? `, letters written ${modelName(p.fontModel)}` : '');
 }
 const sameProfile = (a, b) => JSON.stringify(Object.assign({}, a, { weights: shares(a.weights).map(v => +v.toFixed(4)) })) ===
                               JSON.stringify(Object.assign({}, b, { weights: shares(b.weights).map(v => +v.toFixed(4)) }));
@@ -3407,10 +3434,12 @@ function renderHabits() {
     <div class="seg" id="h-lift">${LIFTS.map(([v, t, tip]) => `<button type="button" data-lift="${v}" class="${(d.lift == null ? null : d.lift) === v ? 'on' : ''}" title="${tip}">${t}</button>`).join('')}</div>
     <div class="lab" title="The shape of the centreline's lines (the pen follows them; the order of strokes is ranked on them)">Lines</div>
     <div class="seg" id="h-lines">${LINES.map(([v, t, tip]) => `<button type="button" data-lines="${v}" class="${(d.lines == null ? null : d.lines) === v ? 'on' : ''}" title="${tip}">${t}</button>`).join('')}</div>
-    <div class="lab" title="A model for the order of strokes: Latin letters (A–Z, a–z, 0–9 and their accented forms) written as children are taught, or another font's letters as they are written there (any script). That order becomes guess #1 wherever the font's letter allows it; letters it can't be matched to are marked Worth a look.">Default Latin ductus</div>
-    <div class="seg" id="h-model">${MODELS.map(([v, t, tip]) => `<button type="button" data-model="${v}" class="${(d.model || null) === v ? 'on' : ''}" title="${tip}">${t}</button>`).join('')}<button type="button" data-model="font" class="${isFontModel(d.model) ? 'on' : ''}" title="Another font's letters as the model: each letter here with the same character (else glyph name) is written as that font writes it, as far as its lines allow. A font you have checked, or an earlier version of this one">Another font</button></div>
-    ${isFontModel(d.model) ? (() => {
-      const mp = modelParts(d.model), others = (HAB.projects || []).filter(x => x.id !== view.pid && x.font);
+    <div class="lab" title="Latin letters (A–Z, a–z, 0–9 and their accented forms) written as children are taught. That order becomes guess #1 wherever the font's letter allows it; letters it can't be matched to are marked Worth a look.">Default Latin ductus</div>
+    <div class="seg" id="h-model">${MODELS.map(([v, t, tip]) => `<button type="button" data-model="${v}" class="${(d.model || null) === v ? 'on' : ''}" title="${tip}">${t}</button>`).join('')}</div>
+    <div class="lab" title="Another font's letters as the model, any script: each letter here is written as that font writes it, as far as its lines allow. Matched by character, else by what the two fonts write with the glyph (the same syllables shaped in both: a consonant with its vowel sign drawn as one finds its counterpart whatever it is named), else by glyph name. Where it has a letter it comes before the default Latin ductus. A font you have checked, or an earlier version of this one">Ductus from another font</div>
+    <div class="seg" id="h-fmodel"><button type="button" data-fm="off" class="${d.fontModel ? '' : 'on'}" title="No other font: the cost (and the default Latin ductus) alone">None</button><button type="button" data-fm="on" class="${d.fontModel ? 'on' : ''}" title="Pick a font whose letters you have checked">A font…</button></div>
+    ${d.fontModel ? (() => {
+      const mp = modelParts(d.fontModel), others = (HAB.projects || []).filter(x => x.id !== view.pid && x.font);
       return `<div class="row h-fontmodel"><select id="h-mfont" aria-label="The font whose letters are the model">${others.map(x => `<option value="${esc(x.id)}/${esc(x.font)}"${x.id === mp.pid ? ' selected' : ''}>${esc(x.name)}</option>`).join('')}${others.some(x => x.id === mp.pid) ? '' : `<option selected value="${esc(mp.pid)}/${esc(mp.fid)}">${esc(mp.pid)} (not found)</option>`}</select>
         <label title="Only its letters marked Looks right or fixed by hand (the ones someone has checked); off: every letter, as its guesses have it"><input type="checkbox" id="h-mchecked" ${mp.all ? '' : 'checked'}> checked letters only</label></div>`;
     })() : ''}
@@ -3439,21 +3468,22 @@ function renderHabits() {
   const num = (id, k, lo, hi, int) => { $(id).onchange = () => { let v = +$(id).value; if (!isFinite(v)) return; v = Math.min(hi, Math.max(lo, int ? Math.round(v) : v)); HAB.draft[k] = v; renderHabits(); }; };
   num('h-topn', 'top_n', 1, 10, true); num('h-close', 'close', 0, 1, false); num('h-budget', 'step_budget', 1000, 5000000, true);
   $('h-undo').onclick = () => { HAB.draft = JSON.parse(JSON.stringify(HAB.saved)); renderHabits(); };
-  $('h-preset').onclick = () => { HAB.draft = normProfile(Object.assign({}, PRESET, PRESETS_RANK.Indic)); renderHabits(); };
-  $('h-preset-latin').onclick = () => { HAB.draft = normProfile(Object.assign({}, PRESET, PRESETS_RANK.Latin)); renderHabits(); };
+  // (a preset is the habits; the font model, a font picked, stays)
+  $('h-preset').onclick = () => { HAB.draft = normProfile(Object.assign({}, PRESET, PRESETS_RANK.Indic, { fontModel: HAB.draft.fontModel })); renderHabits(); };
+  $('h-preset-latin').onclick = () => { HAB.draft = normProfile(Object.assign({}, PRESET, PRESETS_RANK.Latin, { fontModel: HAB.draft.fontModel })); renderHabits(); };
   box.querySelectorAll('#h-lift button').forEach(b => b.onclick = () => { HAB.draft.lift = b.dataset.lift === 'null' ? null : +b.dataset.lift; renderHabits(); });
   box.querySelectorAll('#h-lines button').forEach(b => b.onclick = () => { HAB.draft.lines = b.dataset.lines === 'null' ? null : +b.dataset.lines; renderHabits(); });
-  box.querySelectorAll('#h-model button').forEach(b => b.onclick = () => {
-    const v = b.dataset.model;
-    if (v === 'font') {
-      if (isFontModel(HAB.draft.model)) return;
+  box.querySelectorAll('#h-model button').forEach(b => b.onclick = () => { HAB.draft.model = b.dataset.model === 'null' ? null : b.dataset.model; renderHabits(); });
+  box.querySelectorAll('#h-fmodel button').forEach(b => b.onclick = () => {
+    if (b.dataset.fm === 'off') HAB.draft.fontModel = null;
+    else if (!HAB.draft.fontModel) {
       const o = (HAB.projects || []).find(x => x.id !== view.pid && x.font);
       if (!o) { $('hmsg').textContent = 'No other font to take letters from: add one as a project first.'; $('hmsg').className = 'note bad'; return; }
-      HAB.draft.model = `font:${o.id}/${o.font}`;
-    } else HAB.draft.model = v === 'null' ? null : v;
+      HAB.draft.fontModel = `font:${o.id}/${o.font}`;
+    }
     renderHabits();
   });
-  const fmSet = () => { HAB.draft.model = `font:${$('h-mfont').value}${$('h-mchecked').checked ? '' : ':all'}`; renderHabits(); };
+  const fmSet = () => { HAB.draft.fontModel = `font:${$('h-mfont').value}${$('h-mchecked').checked ? '' : ':all'}`; renderHabits(); };
   if ($('h-mfont')) { $('h-mfont').onchange = fmSet; $('h-mchecked').onchange = fmSet; }
   if (!HAB.projects && !HAB.projLoading) { HAB.projLoading = true; api('').then(l => { HAB.projects = l; HAB.projLoading = false; renderHabits(); }).catch(() => { HAB.projLoading = false; }); }
   $('h-apply').onclick = applyHabits;

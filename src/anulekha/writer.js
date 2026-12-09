@@ -65,6 +65,7 @@
   const SPEEDS = [['½×', 0.5], ['1×', 1], ['2×', 2], ['4×', 4], ['8×', 8]];
   const CSS = `
 .ikd-ghost { fill: currentColor; fill-opacity: 0.13; }
+.ikd-guide .ikd-ghost { fill-opacity: 0.3; }
 .ikd-ink { fill: currentColor; }
 .ikd-pen { fill: currentColor; }
 .ikd-over { position: relative; }
@@ -128,9 +129,11 @@
   // tint (`texture`: noise layers each a shade of it; nothing to download); inks: the inks that fit it (INKS; the first the
   // default, none on the page); rules: ruled lines under each line of text; groove: the line cut in, an inner shadow on its
   // top-left wall and light on the other ([depth × the stroke, shadow, its opacity, light, its opacity]); scratch: the line's
-  // shade of the tint as the stylus cuts it, before soot is rubbed in and wiped off (blacken: at the end); chisel: cut in
-  // steps of this many stroke widths, with chips; pace: × the writing speed; keep: the words stay drawn when written (they
-  // don't look like the page's text); radius: the surface's corners.
+  // shade of the tint as the stylus cuts it, before soot is rubbed in and wiped off (blacken: at the end); cut: a stylus's
+  // hairline along the centreline in place of the font's outline ([× the stroke, at least CUT_MIN px; a dark edge on its top
+  // left, its opacity, a light one on the other, its opacity]); chisel: cut in steps of this many stroke widths, with chips;
+  // pace: × the writing speed; even: at an even speed (as Teach's); keep: the words stay drawn when written (they don't look
+  // like the page's text); radius: the surface's corners.
   const svgUrl = x => `url("data:image/svg+xml,${encodeURIComponent(x)}")`;
   const rgbOf = c => { const m = /^#?([0-9a-f]{6})$/i.exec(c || ''); const n = m ? parseInt(m[1], 16) : 0x808080; return [(n >> 16) / 255, ((n >> 8) & 255) / 255, (n & 255) / 255]; };
   const hexOf = v => '#' + v.map(x => Math.round(Math.max(0, Math.min(1, x)) * 255).toString(16).padStart(2, '0')).join('');
@@ -154,10 +157,10 @@
              tints: { page: null, white: '#fdfcf8', cream: '#f6eedb', aged: '#eadbb6', blue: '#dfe8f1' } },
     ruled: { label: 'Ruled paper', inks: PAPER_INKS, rules: true, layers: PAPER_GRAIN,
              tints: { white: '#fbfaf3', cream: '#f6eedb', aged: '#eadbb6', blue: '#e3ecf4' } },
-    palm: { label: 'Palm leaf', inks: ['stylus'], scratch: -0.27, blacken: true, keep: true, radius: '1em / 40%',
+    palm: { label: 'Palm leaf', inks: ['stylus'], scratch: 0.32, blacken: true, keep: true, pace: 0.6, even: true, radius: '1em / 40%',
             tints: { fresh: '#d5b373', pale: '#e2cb98', dark: '#b48d55' },
             layers: [['0.002 0.3', 2, 3, -0.5, 2.2, -0.9], ['0.01 0.6', 2, 8, 0.6, 1.6, -0.7], ['0.7', 2, 5, -0.62, 1.0, -0.42]],
-            groove: [0.09, '#3d2b14', 0.45, '#fff3d6', 0.55] },
+            cut: [0.3, '#2b1d0c', 0.75, '#fff5dc', 0.6] },
     papyrus: { label: 'Papyrus', inks: ['reed'], keep: true,
                tints: { natural: '#dcc390', light: '#e8d7ad', dark: '#c3a266' },
                layers: [['0.004 0.16', 2, 11, -0.45, 1.9, -0.82], ['0.003 0.5', 1, 14, 0.6, 1.6, -0.72], ['0.09 0.0035', 2, 12, -0.45, 1.1, -0.5], ['0.75', 2, 13, -0.6, 1.0, -0.42]] },
@@ -231,6 +234,9 @@
   // light, its opacity]; a metal laid on is a groove turned round: lit on the top left), 'bleed' (spec: × the stroke) or 'grain'
   // (spec: how much of the line breaks up)
   let FDEFS = null;
+  // a surface's hairline cut (S.cut) for text at k px per unit: { f: × the stroke, min: the least width in units } or null
+  const CUT_MIN = 1.2;
+  const cutOpt = (S, k) => (S && S.cut ? { f: S.cut[0], min: CUT_MIN / k } : null);
   function filterFor(kind, spec, px) {
     if (typeof document === 'undefined' || !spec) return null;
     let key, body;
@@ -246,6 +252,16 @@
         + `<feOffset in="b" dx="${-d}" dy="${-d}" result="o2"/><feComposite in="SourceAlpha" in2="o2" operator="out" result="r2"/>`
         + `<feFlood flood-color="${li}" flood-opacity="${lo}"/><feComposite in2="r2" operator="in" result="s2"/>`
         + `<feMerge><feMergeNode in="SourceGraphic"/><feMergeNode in="s1"/><feMergeNode in="s2"/></feMerge>`;
+    } else if (kind === 'cut') {
+      // a stylus's cut (px: the line's width): a fine dark edge just above and left of it (the wall in shadow), a faint light
+      // one below and right (the lit wall), the line itself on top
+      const [, dk, dop, li, lop] = spec, o = Math.max(0.5, Math.round(0.45 * px * 4) / 4);
+      key = strHash(spec.join(',')).toString(36) + '-' + o;
+      body = `<feOffset in="SourceAlpha" dx="${-o}" dy="${-o}" result="u"/><feComposite in="u" in2="SourceAlpha" operator="out" result="ue"/>`
+        + `<feFlood flood-color="${dk}" flood-opacity="${dop}"/><feComposite in2="ue" operator="in" result="d"/>`
+        + `<feOffset in="SourceAlpha" dx="${o}" dy="${o}" result="v"/><feComposite in="v" in2="SourceAlpha" operator="out" result="ve"/>`
+        + `<feFlood flood-color="${li}" flood-opacity="${lop}"/><feComposite in2="ve" operator="in" result="l"/>`
+        + `<feMerge><feMergeNode in="d"/><feMergeNode in="l"/><feMergeNode in="SourceGraphic"/></feMerge>`;
     } else if (kind === 'bleed') {
       key = Math.round(spec * px * 4) / 4;
       if (key < 0.25) return null;
@@ -317,6 +333,7 @@
     let lean = 0, lx = null, shown = false, hitAt = 0;
     return {
       place(x, y, lift, em) {
+        if (!isFinite(x) || !isFinite(y)) return;
         if (lx !== null) { const d = Math.max(-1, Math.min(1, (x - lx) / (0.04 * em))); lean = 0.85 * lean + 0.15 * 5 * d; }   // leaning a little the way it goes
         lx = x;
         const a = (a0 - lean).toFixed(2);
@@ -1652,6 +1669,11 @@
       // is slow (pools), the pen dipped again (a pause) once it has written cap stroke widths of line
       const ink = opts.ink ? Object.assign({ used: 0 }, opts.ink) : null;
       const chisel = opts.chisel || 0;
+      // a stylus's cut (opts.cut, a surface's: { f, min }): every stroke a thin even line along its centreline (the hand's line in
+      // a hand variant), drawn as the pen goes, in place of the font's outline uncovered under a mask: a cut shows where the
+      // stylus went, not the letter's weight
+      const cut = opts.cut || null, own = free || !!cut;
+      const cutW = w => Math.max(cut.f * w, cut.min);
       // each letter's group (its ghost; font form: its outline under a mask the strokes uncover), made when one of
       // its parts first comes (the headline written apart: a letter's parts are several placements, see headlineOrder)
       const made = new Map();
@@ -1660,7 +1682,7 @@
         const grp = el('g', { transform: `translate(${h.gx},${h.gy}) scale(1,-1)` }, parent);
         if (opts.ghost) outlineInto(grp, h, opts.ghostClass || 'ikd-ghost');
         let mask = null;
-        if (!free && h.strokes) {
+        if (!own && h.strokes) {
           const id = 'ikd-mask-' + (++maskSeq);
           mask = el('mask', { id }, grp);
           const ink = outlineInto(grp, h, opts.inkClass || 'ikd-ink');
@@ -1744,10 +1766,10 @@
             pending = 0;
             const T = DOT_TIME * primTime(0, hand);
             // pinned: a growing disc in the mask shows the font's own dot; free hand: ink of its size
-            const disc = free ? el('circle', { cx: D[0], cy: D[1], r: 0, fill: 'currentColor', class: 'ikd-hand', visibility: 'hidden' }, grp)
-                              : el('circle', { cx: D[0], cy: D[1], r: 0, fill: '#fff', visibility: 'hidden' }, mask);
+            const disc = own ? el('circle', { cx: D[0], cy: D[1], r: 0, fill: 'currentColor', class: 'ikd-hand', visibility: 'hidden' }, grp)
+                             : el('circle', { cx: D[0], cy: D[1], r: 0, fill: '#fff', visibility: 'hidden' }, mask);
             if (ink) disc.setAttribute('opacity', (ink.base * (1 - ink.fade * Math.min(1, ink.used / ink.cap))).toFixed(3));
-            const item = { dot: disc, R: free ? R : 1.3 * R + 0.2 * w, P: [D, D], c: [0, 0], total: 1, parts: [{ s0: 0, L: 1, down: false }],
+            const item = { dot: disc, R: cut ? Math.max(0.5 * R, cutW(w)) : free ? R : 1.3 * R + 0.2 * w, P: [D, D], c: [0, 0], total: 1, parts: [{ s0: 0, L: 1, down: false }],
                            m: { at: u => progress(u / T), T }, t0: t, t1: t + T, gx: pl.gx, gy: pl.gy, w, shown: 0, free: false, fontTotal: 1, name };
             strokes.push(item);
             prims.push({ item, k: 0, down: false });
@@ -1795,18 +1817,18 @@
             ink.used += L; load = (l0 + l1) / 2;
             const id = 'ikd-ig-' + (++maskSeq), a = Q[0], b = Q[Q.length - 1];
             const gr = el('linearGradient', { id, gradientUnits: 'userSpaceOnUse', x1: a[0], y1: a[1], x2: b[0], y2: b[1] }, grp);
-            el('stop', { offset: 0, 'stop-color': free ? 'currentColor' : '#fff', 'stop-opacity': l0 }, gr);
-            el('stop', { offset: 1, 'stop-color': free ? 'currentColor' : '#fff', 'stop-opacity': l1 }, gr);
+            el('stop', { offset: 0, 'stop-color': own ? 'currentColor' : '#fff', 'stop-opacity': l0 }, gr);
+            el('stop', { offset: 1, 'stop-color': own ? 'currentColor' : '#fff', 'stop-opacity': l1 }, gr);
             inkG = `url(#${id})`;
           }
           const MK = inkG || '#fff';              // font form: what the mask is drawn in
-          if (pen && pen.flat) {                  // a flat nib: its sweep, filled as the pen gets there, over a thin line
+          if (pen && pen.flat && !cut) {          // a flat nib: its sweep, filled as the pen gets there, over a thin line
             const g2 = el('g', { class: 'ikd-hand', visibility: 'hidden' }, grp), pts = nibPts(Q, pen);
             nib = { g: g2, path: el('path', { d: '', fill: 'currentColor' }, g2), pen, pts, P: pts.map(x => x.p), j: 0, d: '' };
             if (ink) g2.setAttribute('opacity', load);
           }
-          const line = free
-            ? el('polyline', { points: ptsAttr(Q), fill: 'none', stroke: (!nib && inkG) || 'currentColor', 'stroke-width': nib ? pen.thin : pen.width, class: nib ? '' : 'ikd-hand',
+          const line = own
+            ? el('polyline', { points: ptsAttr(Q), fill: 'none', stroke: (!nib && inkG) || 'currentColor', 'stroke-width': cut ? cutW(w) : nib ? pen.thin : pen.width, class: nib ? '' : 'ikd-hand',
                                'stroke-linecap': 'round', 'stroke-linejoin': 'round', visibility: nib ? 'inherit' : 'hidden' }, nib ? nib.g : grp)   // (the nib's line shows with its group: 'visible' would show it at once)
             : el('polyline', { points: ptsAttr(P), fill: 'none', stroke: MK, 'stroke-width': MASK_W * w,
                                'stroke-linecap': 'round', 'stroke-linejoin': 'round', visibility: 'hidden' }, mask);
@@ -1814,7 +1836,7 @@
           // between the junctions (each grows as the pen passes it; its round ends = the pen there)
           // the word's headline (headlineOrder): the same line in the mask of every other letter it runs over
           let copies = null;
-          if (!free && pl.heads) {
+          if (!own && pl.heads) {
             copies = [];
             pl.heads[si].forEach(h => {
               const m = h !== pl.host && groupOf(h).mask;
@@ -1823,7 +1845,7 @@
             });
           }
           let wide = null;
-          if (!free && !pl.heads) {
+          if (!own && !pl.heads) {
             const near = nearJunctions(P, c, junctionsOf(pl.unit || data.glyphs[pl.key]), JUNCTION_R * w);
             if (near.length) {
               line.setAttribute('stroke-width', MASK_NARROW * w);
@@ -1842,7 +1864,7 @@
           // the free ends the stroke comes to (at its start or end, or turning back there in a retrace): each gets
           // a short piece of mask on past it, the way the line runs into it, shown when the pen has got there
           let caps = null;
-          if (!free && P.length > 1) {
+          if (!own && P.length > 1) {
             caps = [];
             const EC = endsOf(pl.unit || data.glyphs[pl.key]);
             const along = (i, dir, back = 0.3) => {   // the unit direction from the line `back` widths away (dir: -1 before, +1 after) into P[i]
@@ -1915,16 +1937,16 @@
             });
             const keep = [];
             cand.sort((p, q) => q[1] - p[1]).forEach(cd => { if (keep.every(k => Math.abs(k[0] - cd[0]) > 0.6 * w)) keep.push(cd); });
-            const R0 = free ? 0.5 * pen.width : 0.55 * w;
+            const R0 = cut ? 0.5 * cutW(w) : free ? 0.5 * pen.width : 0.55 * w;
             item.pools = keep.map(([sv, str]) => {
               const p = pointAt(Q, c, sv);
-              return { s: sv, on: false, el: el('circle', { cx: p[0], cy: p[1], r: R0 * (0.85 + 0.15 * str), fill: free ? 'currentColor' : '#fff',
-                                                            opacity: (0.22 * ink.pool * str * (free ? load : 1)).toFixed(3), visibility: 'hidden' }, free ? grp : mask) };
+              return { s: sv, on: false, el: el('circle', { cx: p[0], cy: p[1], r: R0 * (0.85 + 0.15 * str), fill: own ? 'currentColor' : '#fff',
+                                                            opacity: (0.22 * ink.pool * str * (own ? load : 1)).toFixed(3), visibility: 'hidden' }, own ? grp : mask) };
             });
             // a ballpoint's blob: some strokes start with one (which ones: by where it is, so the same each time)
             if (ink.blob && (strHash(`${Math.round(pl.gx)},${Math.round(pl.gy)},${si}`) % 1000) / 1000 < ink.blob) {
               const p = Q[0];
-              item.pools.unshift({ s: 0, on: false, el: el('circle', { cx: p[0], cy: p[1], r: R0 * 1.3, fill: free ? 'currentColor' : '#fff', opacity: 0.55, visibility: 'hidden' }, free ? grp : mask) });
+              item.pools.unshift({ s: 0, on: false, el: el('circle', { cx: p[0], cy: p[1], r: R0 * 1.3, fill: own ? 'currentColor' : '#fff', opacity: 0.55, visibility: 'hidden' }, own ? grp : mask) });
             }
           }
           parts.forEach((pa, k) => prims.push({ item, k, down: pa.down }));
@@ -2040,7 +2062,7 @@
       // finished: plain ink, no masks left to redraw
       function settle() {
         if (!ink) groups.forEach(({ mask, ink: g }) => { g.removeAttribute('mask'); mask.remove(); });   // (wet ink: its mask is its ink)
-        strokes.forEach(it => { if (it.free || it.dot) show(it, it.total); });
+        strokes.forEach(it => { if (it.free || it.dot || cut) show(it, it.total); });
         fades.forEach(f => f.ink.setAttribute('opacity', 1));
         pen.remove();
       }
@@ -2521,7 +2543,7 @@
             else {
               const inner = el('g', {}, g);
               shaped.pls[0].gap = 0;
-              const rv = reveal(inner, shaped.pls, { ghost, ink: inkFor(L, sg.text) });
+              const rv = reveal(inner, shaped.pls, { ghost, ink: inkFor(L, sg.text), cut: cutOpt(L.S, sg.k) });
               rv.update(rv.total + 1); rv.settle();
               if (cache) cache.set(key, inner.cloneNode(true));
             }
@@ -2746,12 +2768,18 @@
           if (M.bottom) line(y - M.bottom * k, 0.3);
         }
       };
+      const later = () => { clearTimeout(t); t = setTimeout(draw, 120); };
+      if (bg) {
+        // the page may replace the text's content (Try it sets textContent), which takes the surface with it: put it back
+        mo = new MutationObserver(recs => {
+          if (bg.parentNode !== root) { root.insertBefore(bg, root.firstChild); if (S.rules) later(); }
+          if (S.rules && !recs.every(layerOnly)) later();
+        });
+        mo.observe(root, { childList: true, subtree: true, characterData: true });
+      }
       if (S.rules && bg) {
-        const later = () => { clearTimeout(t); t = setTimeout(draw, 120); };
         ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(later) : null;
         if (ro) ro.observe(root);
-        mo = new MutationObserver(recs => { if (!recs.every(layerOnly)) later(); });
-        mo.observe(root, { childList: true, subtree: true, characterData: true });
         if (document.fonts) document.fonts.ready.then(later);
         draw();
       }
@@ -2769,7 +2797,7 @@
     function dress(svg, k, L) {
       if (L.multiply) svg.style.mixBlendMode = 'multiply';
       const px = stroke0 * k, I = L.ink || {};
-      const id = L.S.groove ? filterFor('groove', L.S.groove, px) : L.metal ? filterFor('groove', [0.12, L.metal[0], 0.85, L.metal[1], 0.6], px)
+      const id = L.S.cut ? filterFor('cut', L.S.cut, Math.max(L.S.cut[0] * px, CUT_MIN)) : L.S.groove ? filterFor('groove', L.S.groove, px) : L.metal ? filterFor('groove', [0.12, L.metal[0], 0.85, L.metal[1], 0.6], px)
         : I.grain ? filterFor('grain', I.grain, px) : I.bleed ? filterFor('bleed', I.bleed, px) : null;
       return id ? el('g', { filter: `url(#${id})` }, svg) : svg;
     }
@@ -2876,7 +2904,7 @@
       const free = hand.free === true, kept = [], guide = guideOf(opts);
       // the surface (surface()): its look on the words written; kept drawn until the end where it isn't the page text's
       const L0 = lookOf(root), L = opts.surface && opts.surface !== L0.name ? resolveLook(opts.surface) : L0, SF = L.S;
-      const keepSegs = free || !!L.keep, pace = SF.pace || 1;
+      const keepSegs = free || !!L.keep, pace = SF.pace || 1, carved = !!(SF.groove || SF.cut);
       // the tool (opts.tool: 'auto' the surface's, 'dot' none, or a TOOLS name), on text of TOOL_PX or more; a quill on a broad
       // nib held square to the nib's edge
       const toolName = opts.tool === 'dot' ? null : TOOLS[opts.tool] ? opts.tool : (L.ink && L.ink.tool) || null;
@@ -2884,7 +2912,7 @@
       const fontGuide = guide === 'font' || (guide === 'hand' && !free);
       const guideView = free && guide === 'hand' ? showHand(root, Object.assign({}, opts, { faint: true, own: true, onProgress: null, onDone: null })) : null;
       const style = html('style', '', document.head);
-      style.textContent = `::highlight(ikd-wait) { color: ${fontGuide ? `rgba(${rgb},0.16)` : 'transparent'}; text-shadow: none; } ::highlight(ikd-now) { color: transparent; text-shadow: none; }`;
+      style.textContent = `::highlight(ikd-wait) { color: ${fontGuide ? `rgba(${rgb},${carved ? 0.3 : 0.16})` : 'transparent'}; text-shadow: none; } ::highlight(ikd-now) { color: transparent; text-shadow: none; }`;
       if (HL) {
         runs.forEach(r => { r.ranges = r.pieces.map(pc => range(pc.node, pc.start, pc.end)); r.ranges.forEach(x => wait.add(x)); });
         HLR.set('ikd-wait', wait); HLR.set('ikd-now', now);
@@ -2929,7 +2957,8 @@
       const EVEN_AIR = 130, EVEN_LEAD = 80, EVEN_DIP = 0.4;
       function evenPlan(s) {
         const L = s.L, rv = s.rv, items = [];
-        L.steps.forEach(st => { if (!items.includes(st.it)) items.push(st.it); });
+        if (L) L.steps.forEach(st => { if (!items.includes(st.it)) items.push(st.it); });
+        else items.push(...rv.items.slice().sort((a, b) => a.t0 - b.t0));
         let ink = 0, time = 0;
         items.forEach(it => { if (!it.dot && it.total > 0) { ink += it.total; time += it.t1 - it.t0; } });
         const V = ink > 0 && time > 0 ? ink / time : 0;
@@ -2942,7 +2971,7 @@
           push(i === 0 ? Math.min(Math.max(0, it.t0), EVEN_LEAD) : EVEN_AIR, it.t0);
           if (it.dot || !(it.total > 0)) { push(Math.max(60, Math.min(it.t1 - it.t0, 250)), it.t1); return; }
           const len = it.total, w = it.w || len / 10, ramp = Math.max(1e-6, Math.min(len / 3, 2 * w)), bw = ramp / 2;
-          const starts = L.steps.filter(st => st.it === it && st.s0 > 1e-6).map(st => st.s0);
+          const starts = L ? L.steps.filter(st => st.it === it && st.s0 > 1e-6).map(st => st.s0) : [];
           const f = x => {
             let v = Math.min(1, 0.15 + 0.85 * sm(x / ramp)) * Math.min(1, 0.15 + 0.85 * sm((len - x) / ramp));
             starts.forEach(b => { v *= 1 - EVEN_DIP * Math.exp(-(((x - b) / bw) ** 2)); });
@@ -2970,7 +2999,7 @@
           const k = Math.max(1, find(mt, t)), a = mt[k - 1], b = mt[k];
           return b > a ? tau[k - 1] + (tau[k] - tau[k - 1]) * (t - a) / (b - a) : tau[k];
         };
-        L.steps.forEach(st => { st.tEnd = of(st.tEnd); });
+        if (L) L.steps.forEach(st => { st.tEnd = of(st.tEnd); });
         s.E = { at, of, total: T };
       }
       // the hand's time now (the even pace maps ours onto it)
@@ -3037,7 +3066,7 @@
             const it0 = s.rv && s.rv.items[0], to = it0 ? px(it0.gx + it0.P[0][0], it0.gy - it0.P[0][1]) : null;
             const T0 = it0 ? it0.t0 : 0, now = handT();
             if (to && toolLast && now < T0) {
-              const from = s.toolFrom || (s.toolFrom = toolLast.slice(), s.toolT = now), u = Math.max(0, Math.min(1, (now - s.toolT) / Math.max(1, T0 - s.toolT)));
+              const from = s.toolFrom || (s.toolT = now, s.toolFrom = toolLast.slice()), u = Math.max(0, Math.min(1, (now - s.toolT) / Math.max(1, T0 - s.toolT)));
               const e = progress(u);
               tool.place(from[0] + e * (to[0] - from[0]), from[1] + e * (to[1] - from[1]), Math.sin(Math.PI * u), em);
             } else if (toolLast) tool.place(toolLast[0], toolLast[1], 1, em);
@@ -3093,15 +3122,22 @@
         if (Math.abs(hbW - w) > 1.5) player.stats.off.push({ text: s.text, page: Math.round(w * 10) / 10, shaped: Math.round(hbW * 10) / 10, before: ctx.before, after: ctx.after, lines: rects.length });
         const svg = s.svg = el('svg', { width: 1, height: 1, 'aria-hidden': 'true' }, layer);
         svg.style.cssText = `position:absolute;left:${s.x}px;top:${s.y}px;overflow:visible;color:${L.scratch || cs.color}`;
+        // the outline faint under the pen: on a groove (stone, palm leaf) apart, under the cut's filter (in it, it came out
+        // embossed), and stronger (0.3, as the words to come: at 0.13 it was lost in the texture); elsewhere in the reveal
+        if (fontGuide && carved) {
+          const gg = el('g', { transform: `scale(${k})`, class: 'ikd-guide' }, svg);
+          pls.forEach(pl => (pl.d || pl.parts) && outlineInto(el('g', { transform: `translate(${pl.gx},${pl.gy}) scale(1,-1)` }, gg), pl, 'ikd-ghost'));
+        }
         const g = el('g', { transform: `scale(${k})` }, dress(svg, k, L));
         pls[0].gap = 0;
         hide(s);
-        s.rv = reveal(g, pls, { ghost: fontGuide && !SF.groove, penR: Math.max(0.035 * upem, 2.2 / k), ink: inkFor(L, s.text), chisel: SF.chisel,
+        s.rv = reveal(g, pls, { ghost: fontGuide && !carved, penR: Math.max(0.035 * upem, 2.2 / k), ink: inkFor(L, s.text), chisel: SF.chisel, cut: cutOpt(SF, k),
                                 onStrike: SF.chisel ? (x, y, w) => chips(svg, k, x, y, w) : null, tool: toolFor(s, k) });
         const gap = (prevY === null ? 0 : Math.abs(s.rect.top - prevY) > 2 ? GAP.line : GAP.space) * hand.pauses;
         prevY = s.rect.top;
         elapsed = -gap;
         learnSetup(s);
+        if (SF.even && !s.E) evenPlan(s);          // (a palm leaf: the stylus dragged through at an even speed)
         if (s.L) { learnMarks(s, false); setTimeout(learnTell, 0); }
         return true;
       }

@@ -4,6 +4,129 @@ Changes to how Anulekha behaves: what changed, why, how, and what was measured. 
 Pages carry their own copy of the library (`writer.js`, `elements.js`), so a page gets a change only
 when it is rebuilt or its copy replaced.
 
+## 2026-12-09 · The finders' searches quicker, and how far they have got shown
+
+- **What**: after a Compute the searches the Miniatures, Composites and Derived tabs show run at once (were one after
+  another), and the derived glyphs' search is shared out over processes: on Noto Sans Telugu Thin (1,073 glyphs, 822 pairs
+  found) all three are ready ~21 s after they start (were ~3 min). While they look, the Derived tab's label shows how far
+  it has got (a %), the Composites tab's count pulses, both say what they are doing in a tooltip, and the open tab shows
+  "comparing the letters, 340 of 1,073" / "working out how each would be written, 240 of 822" with a bar.
+- **Why**: the owner opened the Derived tab after a Compute and it was "still running for the first time": it had started
+  with Compute but was queued behind the other two and took ~2 minutes; the tab didn't say so.
+- **How**: `derived.find(part=(i, n))` looks into every n-th glyph only (same results, shared out);
+  `derived.find_all(glyphs, profile, scripts, progress, workers)`: a spawn pool (min(FIND_WORKERS 8, cores − 1)), each
+  worker given the glyphs once (`_winit`), the comparing in 4 × workers parts, then `proposed` (moved from the server's
+  `_proposed`) PROPOSE_BATCH 6 pairs at a time, progress(what, done, total). Server: a finder's job carries {what, done,
+  total} (`Store.finding`), `keep_up(full)` starts the three then waits for each, GET …/composites and …/derived send
+  `progress` while busy, GET …/fonts/F/finders (`Store.finders`) each one's state. Editor: `findShare`, `findWords`,
+  `findingHTML`, polled every 1.5 s (was 3).
+- **Measured**: derived alone 51 s comparing + 120 s proposals → 18 s with 8 workers, the results identical (the JSON
+  compared). Composites (13 s, one process) now runs beside it.
+- **Checked** (8792, a scratch copy of the Telugu project, the saved results removed, a fresh server): the font page
+  opened, the tabs counting up to Miniatures 88 / Composites 651 / Derived 822 in ~21 s, the Derived tab's bar and words;
+  no console errors.
+
+## 2026-12-09 · Palm leaf: a stylus's cut
+
+- **What**: on Palm leaf the pen writes a thin, even cut along the centreline (0.3 × the stroke, at least 1.2 px), pale
+  with a fine dark edge above and left of it and a faint light one below and right, then blackened at the end as before;
+  in place of the font's outline uncovered under a mask with a soft emboss. Traced and freehand hands alike (a freehand
+  hand's own line, at the cut's width, no nib). Writing on palm is slower (pace 0.6) and at an even speed (Teach's even
+  pace: no quick-slow pulses, quick glides between strokes). Palm now shows the letter's path, not its weight.
+- **Why**: the owner: the palm leaf "doesn't feel like scratching". A stylus cuts a hairline whatever the letter's weight,
+  and is dragged through the leaf steadily; the masked outline with an emboss looked like a pressed or painted letter,
+  and the pulses of the hand's model like a pen.
+- **How**: writer.js SURFACES.palm: `cut: [0.3, dark, its opacity, light, its opacity]` (in place of `groove`), `scratch`
+  0.32 (the line lighter than the leaf; was −0.27, darker), `pace: 0.6`, `even: true`. `cutOpt(S, k)` -> reveal's
+  `opts.cut` {f, min} (playInline and showHand's still view): no mask, no ink outline, no junction pieces, caps or headline
+  copies; each stroke a visible polyline of `cutW(w)` drawn as it grows (`own` = free || cut where the code drew either a
+  hand's line or the mask), dots a disc of max(0.5 R, the cut), settle shows them all. `filterFor('cut', spec, px)`: the
+  source's alpha offset ±o (o = 0.45 × the line's px, ≥ 0.5) minus itself, flooded dark / light, merged under the line;
+  `dress` uses it for a surface with `cut`. `evenPlan` works without Learn's plan (the reveal's items by start time, no
+  part dips); playInline calls it for a surface with `even`. Stone's checks of `groove` (the faint outline apart, 0.3 for
+  the words to come) also take `cut` (`carved`).
+- **Fixed with it**: the tool's glide to a word's first stroke went NaN on every surface with a tool (`(s.toolFrom = …,
+  s.toolT = now)` gave `now`, a number, as the place to glide from), and the tool's lean stayed NaN from then on: ~950
+  console errors per writing, the stylus / chisel drawn unturned. Now the glide starts where the tool was; `place` ignores
+  a position that isn't a number.
+- **Checked** (8791, Try it, Arishtanemi Tamil "அஆ" at 110 px and a sentence at the page's size, Default and Default
+  freehand; Stone): the cut drawn as the stylus goes, the tool at the line's end, blackened at the end and kept in the
+  still view; Stone as before; no console errors. Page and the other surfaces take the same code as before (`own` is
+  `free` without a cut).
+
+## 2026-12-09 · The outline on stone and palm leaf; a surface kept when the text is replaced
+
+- **What**: (1) On Stone and Palm leaf, with the outline on Font, the word being written now shows faint under the
+  pen, as on the other surfaces; there and for the words to come the faint outline is 0.3 (was 0.13 / 0.16, lost in the
+  texture). (2) A surface stays when a page replaces its text's content (Try it showed Stone with no stone).
+- **Why**: the owner: on stone the font outline was not shown although the menu said Font.
+- **How**: writer.js playInline: on a groove surface the outline goes in its own group (`.ikd-guide`) under the cut's
+  filter (the reveal's ghost was off there because inside the filter it came out embossed); `::highlight(ikd-wait)` 0.3
+  on a groove. `surface()`: a MutationObserver puts the background layer back when it is taken out (Try it's `render`
+  sets the output's textContent), for every surface with a background (before: one only watched ruled paper's lines).
+- **Checked** (8791, Try it, Noto Sans Telugu Thin, three words): Stone and Palm leaf at rest keep their texture after
+  typing, and while writing show the rest of the word and the words to come faint; Page as before (no guide group, the
+  same faint text); no console errors.
+
+## 2026-12-09 · Derived glyphs: the base always first
+
+- **What**: a derived glyph (B derived from A) is written as A is written, all of it, then what B adds. Before, the
+  added ink went where it joined: it could be written into the start of one of A's strokes, as a loop in the middle of
+  one, or after the A stroke it touched, so before the rest of A.
+- **Why**: the owner: "it should always be A first.. that's the point of derived".
+- **How**: `derived._attach`: each piece of added lines (in the order of the base stroke they touch) runs on from the
+  end of the last stroke where it joins there, else is appended as strokes of its own, starting where it touches the base
+  if it can. The fallback (A can't be followed on B's lines: "written only roughly") takes, of the top 40 guesses, the one
+  with the least added ink before the base is done (in tenths), then the one drawing most like A. FINDERS derived 2 → 3
+  (the Derived tab's proposals worked out again).
+- **Measured / checked**: every pair the Derived tab finds in Noto Sans Grantha and the PUA Grantha font (833) and the
+  owner's one link (Noto Sans Telugu eetelu ← etelu): 658 built from the base, 161 of them add no lines; of the rest 92
+  wrote added lines before the base was done, now 0 (by the lines A's strokes use); 210 proposals changed; the 175
+  fallbacks are as many as before. eetelu ← etelu unchanged. Drawn and checked: j_ji ← j_ja (the added loop now last, was
+  in the middle), ddhi ← ddi (the small loop after, was inside the stroke), di ← da (the i-sign after da, was first),
+  nya ← ta.flat (ta first, then the left loop). A loop that a fluent hand would write on the way (ddhi) is now a stroke of
+  its own after the base: as asked.
+
+## 2026-12-08 · Ductus from another font, a habit of its own; glyphs paired by what they write
+
+- **What**: (1) Writing habits has two rows where it had one: **Default Latin ductus** (Off, Ball-and-stick, Continuous:
+  Latin letters, as before) and **Ductus from another font** (None, A font…: any script, with "checked letters only").
+  Both can be on: where the other font has the letter and it can be matched, it comes first; else the Latin ductus. The
+  Indic / Latin presets keep a font picked. (2) The model font's forms reach glyphs without a character of their own:
+  both fonts write the same syllables (HarfBuzz) and glyphs are paired by what they write, not by name (Noto Sans
+  Telugu's `kivoweltelu` ↔ Kohinoor Telugu's `tlKI`); before, only a glyph of the same name was found.
+- **Why**: the owner: the default Latin ductus "remains separate … latin have a different writing mode", and a Telugu
+  font saved as the model should carry to other Telugu fonts "even with different glyph models and components".
+- **How**: `Profile.font_model` ("font:PROJECT/FONT[:all]"; the key gets it after `model`, so a font model alone keeps
+  the key it had), an old profile's `model: "font:…"` moved there (`Profile.__post_init__`, `Store.to_profile`;
+  anulekha.json's profile as the editor reads it: `Store.profile_out`, key `fontModel`). `taught.teach` tries
+  `font_model` then `model` (`_teach` per model: the first that matches wins, else the first miss). `Profile.pairs`
+  (not in the key) = `Store.model_pairs` (per project font, `build/<font>/pairs.json` keyed by `pairing.VERSION` and
+  both files' mtime and size), set by `Store.with_model` in `profile()` and `font_profile()` (previews);
+  `taught.model_of(cp, model, name, pairs)`: character, accented base, pair, name. `pairing.py`: `texts` (per shared
+  script with 10+ letters: letters; consonant + each sign; consonant + virama + consonant, alone and + each sign; a
+  consonant is a LETTER whose name's last word ends in A and is not a vowel's), `_vote` (equal-length syllables place by
+  place; with anchors: sure pairs taken out of both first, the rest paired if as many), `_cores` (the characters in every
+  syllable a glyph is in; a vote counts only if one core is within the other), `_choose` (SHARE 0.6 of a glyph's votes,
+  or of its pair's name without the last suffix: tlKAc2 / tlKAc2.spacing), ROUNDS 3 with SURE 3, then alternates
+  (`X.spacing`: X's pair). Editor: `#h-model` (Latin only), `#h-fmodel` + the font select, `HAB.draft.fontModel`,
+  `describe`, `habName` ignores it.
+- **Measured / checked**: pairing Noto Sans Telugu Thin with Kohinoor Telugu and Telugu Sangam MN (macOS), both ways,
+  0.2 s each: Noto → Kohinoor 543 paired (+ 26 alternates), 503 of Noto's 634 glyphs without a character; Noto → Sangam
+  490 (+ 35), 458; Kohinoor → Noto 495 (+ 24). The first round alone paired Noto's u / uu spacing forms with Sangam's
+  `uni0C5A` (the fonts order హ్ౚూ differently): the anchored rounds fix them; the cores check took out exactly the 4
+  wrong pairs left (Kohinoor tlKU, tlKUU → kassatelu, tlCU, tlCUU → tsatelu), nothing else. Kohinoor computed with Noto
+  (all letters) as its font model: 454 glyphs reached through pairs written as Noto writes them (158 with a new first
+  guess; a sheet of 24 checked by eye: each pair the same letter, the new paths starting and turning as Noto's), 1
+  pair-reached miss; 174 by character. Unchanged without a font model: Ikshu's and the banner's fixed letters identical to
+  HEAD; `teach` on Arial with ball-and-stick, continuous and (old form) a Bradley Hand font model identical to HEAD
+  (candidates, taught, misses, cuts). Both models at once on Arial (half of Bradley's letters checked): 34 from the font,
+  34 ball-and-stick, 6 neither. The editor (scratch): the two rows, None / A font…, checked letters only, Undo; no console
+  errors.
+- **Not done**: a glyph one font writes as one and the other as two (Kohinoor's కై is one glyph, Noto's two) is not
+  paired; nor one glyph standing for several (Kohinoor's ra-subscript, Noto's per consonant). Hand-made decisions (Start
+  here marks, composites, headline marks) are not carried from the model font.
+
 ## 2026-12-08 · Composites from the font's components and drawn-in parts; Start here
 
 - **What**: (A) the Composites tab also finds glyphs the font builds from two or more of its own drawn glyphs (TrueType

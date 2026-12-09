@@ -19,6 +19,7 @@ with suggestions from `suggest`); it is then written by `derive`:
 
 The result is a fix ({graph?, path}), checked to be a walk that covers every line; else the guess that,
 with the added ink left out, draws most like the base (a note says so)."""
+import os
 import unicodedata
 
 import numpy as np
@@ -248,7 +249,8 @@ def derive(e, b, profile):
                 return dict(fix, path=path), None
             except ValueError as ex:
                 note = str(ex)
-    # 5. else: the guess that, without the added ink, draws most like the base
+    # 5. else: the guess that writes the base first (the least of the added ink before the base is done), and of those
+    # the one that, without the added ink, draws most like the base
     pro = Profile(**{**profile.__dict__, "top_n": max(40, profile.top_n)})
     r = rank(as_graph(dict(nodes=e["nodes"], edges=e["edges"]), w), None, profile=pro)
     want = _seq(strokes, w)
@@ -257,15 +259,20 @@ def derive(e, b, profile):
         seq = _seq(path_geometry(e["edges"], c["path"]), w)
         keep = on_base.query(seq)[0] < NEAR * w
         if keep.sum() < 3: continue
+        last = np.flatnonzero(keep)[-1]
+        early = round(float((~keep[:last]).sum()) / max(1, int((~keep).sum())), 1) if (~keep).any() else 0.0
         dd = _dtw(seq[keep], want)
-        if best is None or dd < best[0]: best = (dd, c["path"])
+        if best is None or (early, dd) < best[0]: best = ((early, dd), c["path"])
     if best is None:
         return None, "it could not be written as its base"
     return {"path": best[1]}, "written only roughly as its base" + (f" ({note})" if note else "")
 
 
 def _attach(G, path, w, profile):
-    """The base's strokes on the glyph's lines (path) with the lines left over written where they join."""
+    """The base's strokes on the glyph's lines (path), then the lines left over: always after the whole base (the
+    point of a derived glyph: the base written as it is, then what is added; the owner, 2026-12-09). Each piece of them
+    runs on from the end of the last stroke where it can, else is its strokes of its own, starting where it touches the
+    base if it can; pieces in the order of the base stroke they touch."""
     from .paths import as_graph, rank
     from .profile import Profile
     path = [list(st) for st in path]
@@ -285,6 +292,11 @@ def _attach(G, path, w, profile):
             for n in (G.edges[x]["a"], G.edges[x]["b"]):
                 todo += [y for y, _ in G.at.get(n, []) if y in left and y not in comp]
         seen |= comp; pieces.append(comp)
+    nb = len(path)
+    def first_touch(comp):
+        nodes = {G.edges[k][x] for k in comp for x in ("a", "b")}
+        return min([i for i in range(nb) if any(n in nodes for ref in path[i] for n in G.ends(ref))] or [nb])
+    pieces.sort(key=first_touch)
     pro = Profile(**{**profile.__dict__, "top_n": max(12, profile.top_n)})
     for comp in pieces:
         sub = {k: G.edges[k] for k in comp}
@@ -292,32 +304,14 @@ def _attach(G, path, w, profile):
         r = rank(as_graph(dict(nodes=nodes, edges=sub), w), None, profile=pro)
         cands = [c["path"] for c in (r or {}).get("candidates", [])]
         if not cands: return None
-        starts = [G.ends(st[0])[0] for st in path]; ends = [G.ends(st[-1])[1] for st in path]
-        passes = [[G.ends(ref)[1] for ref in st[:-1]] for st in path]
-        one = [c[0] for c in cands if len(c) == 1]
-        done = False
-        # run on from the end of a stroke (the last such stroke first)
-        for k in range(len(path) - 1, -1, -1):
-            c = next((c for c in one if G.ends(c[0])[0] == ends[k]), None)
-            if c: path[k] += c; done = True; break
-        if done: continue
-        # written into a stroke's start (ending where the stroke begins)
-        for k in range(len(path)):
-            c = next((c for c in one if G.ends(c[-1])[1] == starts[k]), None)
-            if c: path[k] = c + path[k]; done = True; break
-        if done: continue
-        # a loop where a stroke passes
-        for k in range(len(path)):
-            for j, n in enumerate(passes[k]):
-                c = next((c for c in one if G.ends(c[0])[0] == n and G.ends(c[-1])[1] == n), None)
-                if c: path[k] = path[k][:j + 1] + c + path[k][j + 1:]; done = True; break
-            if done: break
-        if done: continue
-        # strokes of their own, starting where they touch the base if they can, after the stroke they touch
+        end = G.ends(path[-1][-1])[1]
+        # run on from the end of the last stroke (the pen is there)
+        c = next((c[0] for c in cands if len(c) == 1 and G.ends(c[0][0])[0] == end), None)
+        if c: path[-1] += c; continue
+        # strokes of their own after it, starting where they touch the base if they can
         touch = {G.edges[k][x] for k in comp for x in ("a", "b")} & ({n for st in path for ref in st for n in G.ends(ref)})
         c = next((c for c in cands if G.ends(c[0][0])[0] in touch), cands[0])
-        after = max([k for k in range(len(path)) if any(n in touch for ref in path[k] for n in G.ends(ref))] or [len(path) - 1])
-        path[after + 1:after + 1] = [list(st) for st in c]
+        path += [list(st) for st in c]
     return path
 
 
@@ -373,7 +367,7 @@ ON = 0.9                # found by itself, the base lies on the glyph by this sh
 SIZE = 1.2              # scaled at most this much either way (searched for by hand: suggest's looser limits)
 
 
-def find(glyphs, skip=(), progress=None, scripts=None):
+def find(glyphs, skip=(), progress=None, scripts=None, part=None):
     """Every glyph that is another with more written on, its best base: [{glyph, base, share, extra, scale,
     score, others}], best first. Like suggest, for every glyph at once: each pair first only shifted (the two
     boxes' corners and centres lined up; the glyph's distance from its centreline looked up on a grid, every
@@ -381,7 +375,8 @@ def find(glyphs, skip=(), progress=None, scripts=None):
     of those again finely; kept when the base is COVERS of the glyph and scores FOUND. skip: glyphs not to
     look into (linked already). scripts: {glyph: [its scripts]} (scripts.glyph_info: a glyph without a
     character has those it is reached from), else a glyph's character's; a pair is compared when they share
-    one, or either is Common, Inherited, Internal or has none. Then `proposal` for each."""
+    one, or either is Common, Inherited, Internal or has none. part: (i, n): only every n-th glyph from the i-th
+    (find_all's workers: the same results, shared out). Then `proposal` for each."""
     from scipy.ndimage import distance_transform_edt
     from .composites import _script
     have = {n: _base_fields(e) for n, e in glyphs.items() if (e.get("base") or e).get("edges")}
@@ -403,7 +398,7 @@ def find(glyphs, skip=(), progress=None, scripts=None):
     out = []
     for gi, n in enumerate(names):
         if progress: progress(gi, len(names))
-        if n in skip: continue
+        if n in skip or (part and gi % part[1] != part[0]): continue
         P = pts[n]; pb = box[gi]
         ok = (cnt >= 0.35 * cnt[gi]) & (cnt <= 0.97 * cnt[gi])
         ok &= free | free[gi] | np.array([(b & bits[gi]) != 0 for b in bits])
@@ -501,6 +496,75 @@ def proposal(glyphs, f, profile):
     except Exception as ex:
         return dict(out, strokes=None, same=False, note=f"not derived: {type(ex).__name__}: {ex}")
     return dict(out, strokes=S, same=same_path(S, out["now"], w), **({"note": note} if note else {}))
+
+
+def proposed(glyphs, f, profile):
+    """A derived glyph found, with what linking it would write, from the paths as they are (nowPath, basePath: the
+    editor asks again for one whose paths have changed since)."""
+    f = {k: v for k, v in f.items() if k not in ("strokes", "same", "note", "nowPath", "basePath")}
+    return dict({k: v for k, v in proposal(glyphs, f, profile).items() if k != "now"}, nowPath=glyphs[f["glyph"]]["chosen"]["path"],
+                basePath=glyphs[f["base"]]["chosen"]["path"])
+
+
+# ---------------------------------------------------------------- the whole search, shared out over processes
+# The Derived tab's search (find, then proposed for each pair found) is the slowest of the three finders: on a font of
+# ~1,000 glyphs ~50 s comparing and ~2 min working out ~800 proposals in one process. find_all shares both out over a
+# pool of processes: the comparing by every n-th glyph (find's part), the proposals a few pairs at a time.
+FIND_WORKERS, PROPOSE_BATCH = 8, 6
+_W = {}
+
+
+def _winit(glyphs, scripts, profile):
+    _W.update(glyphs=glyphs, scripts=scripts, profile=profile)
+
+
+def _wfind(i, n):
+    return find(_W["glyphs"], scripts=_W["scripts"], part=(i, n))
+
+
+def _wpropose(fs):
+    return [proposed(_W["glyphs"], f, _W["profile"]) for f in fs]
+
+
+def _order(out):
+    out.sort(key=lambda f: (-f["score"], f["glyph"]))
+    return out
+
+
+def find_all(glyphs, profile, scripts=None, progress=None, workers=None):
+    """find and a proposal for each pair found, as the Derived tab shows them, shared out over processes (workers: how
+    many; 1: here, one after another). progress(what, done, total): what is "compare" (done / total: glyphs) or
+    "propose" (pairs)."""
+    import concurrent.futures as cf
+    import multiprocessing as mp
+    tell = progress or (lambda *a: None)
+    workers = workers or max(1, min(FIND_WORKERS, (os.cpu_count() or 2) - 1))
+    if workers < 2:
+        found = find(glyphs, scripts=scripts, progress=lambda i, n: tell("compare", i, n))
+        out = []
+        for i, f in enumerate(found):
+            tell("propose", i, len(found))
+            out.append(proposed(glyphs, f, profile))
+        return out
+    total = len(glyphs)
+    with cf.ProcessPoolExecutor(max_workers=workers, mp_context=mp.get_context("spawn"), initializer=_winit,
+                                initargs=(glyphs, scripts, profile)) as pool:
+        n = 4 * workers                               # (more parts than workers: the slow ones even out)
+        tell("compare", 0, total)
+        found = []
+        for k, fu in enumerate(cf.as_completed([pool.submit(_wfind, i, n) for i in range(n)])):
+            found += fu.result()
+            tell("compare", round(total * (k + 1) / n), total)
+        _order(found)
+        batches = [found[i:i + PROPOSE_BATCH] for i in range(0, len(found), PROPOSE_BATCH)]
+        futs = {pool.submit(_wpropose, b): i for i, b in enumerate(batches)}
+        got, done = [None] * len(batches), 0
+        tell("propose", 0, len(found))
+        for fu in cf.as_completed(futs):
+            got[futs[fu]] = fu.result()
+            done += len(got[futs[fu]])
+            tell("propose", done, len(found))
+    return [p for b in got for p in b]
 
 
 # ---------------------------------------------------------------- related by name: what Confirm all may take

@@ -116,9 +116,11 @@ rest]}, `notComposites`).
 
 **Derived from…** (in the glyph's workspace): a glyph that is another with more written on (Grantha aa is a with a
 swoosh; Latin h is n with a taller stem). Pick the glyph it is derived from (the picker suggests the glyphs whose shape
-lies in it, best first, after a few seconds; or search by name). It is then written as that glyph is written now, and
-what is added where it joins: the pen runs on into it from a stroke, or writes it into a stroke's start, or goes round it
-where a stroke passes, else writes it as a stroke of its own after the one it touches. It follows its base: fix a and aa
+lies in it, best first, after a few seconds; or search by name). It is then written as that glyph is written now, the
+whole of it first, then what is added: the pen runs on into it from the end of the last stroke where it joins there,
+else it is written as strokes of its own after the base (starting where it touches the base, if it can). Where the base
+can't be followed on the glyph's lines, the guess that writes the base first and most like it is taken ("written only
+roughly as its base"). It follows its base: fix a and aa
 follows. Its own fix wins ("but has its own path", **Follow** drops it); × or **Revert to Auto** unlinks it, and Undo
 brings it back. A glyph has one link: derived, a miniature or a composite. Where the base was redrawn a lot inside the
 derived glyph, check the result. Saved with the fixes (`derived`: {glyph: base}); the card shows ⊂.
@@ -505,14 +507,29 @@ are kept, so the Line tool shows exactly those; one glyph: the Line tool's Splin
 Ball-and-stick, Continuous: A–Z, a–z, 0–9 and their accented forms written as children are taught, that order of
 strokes made guess #1 and marked "as taught" wherever the font's letter allows it; a letter it can't be matched to keeps
 the cost's order and is marked Worth a look, "not as taught", with its taught order drawn dashed in the workspace to
-trace over; Looks right takes it off the list; **Another font**: another project's font's letters as the model, each
-letter here with the same character, else the same glyph name, else an accented letter's base, written as it is written
-there, "as model", in any script; **checked letters only** (the default) takes only its letters marked Looks right or
-fixed by hand: an earlier version of the font, or a font you have checked, carries its ductus over), an Indic and a Latin preset (Latin: lifts
-readily, the default Latin ductus ball-and-stick), and a link to "How the order is worked out" (the How it works page's Finding the order tab: the cost, every habit, and shapes to try them on). The glyph window shows each guess's
+trace over; Looks right takes it off the list), **Ductus from another font** (None, or A font…: another project's
+font's letters as the model, in any script, each letter here written as it is written there, "as model"; matched by
+character, else an accented letter's base, else by what the two fonts write with the glyph, else the same glyph name;
+**checked letters only** (the default) takes only its letters marked Looks right or fixed by hand: an earlier version of
+the font, or a font you have checked, carries its ductus over; both can be on: where the other font has a letter it
+comes first, the Latin ductus where it hasn't or can't be matched), an Indic and a Latin preset (Latin: lifts
+readily, the default Latin ductus ball-and-stick; a font picked as the model stays), and a link to "How the order is worked out" (the How it works page's Finding the order tab: the cost, every habit, and shapes to try them on). The glyph window shows each guess's
 cost and its three parts, and **Preview with the panel's settings** re-ranks the open glyph before
 anything is applied. **Apply** recomputes the font; a fix naming a guess ("#2") is first kept as
 the path it stands for.
+
+*How a glyph without a character finds its counterpart in the model font.* Glyph names differ from font to font (Noto
+Sans Telugu's `kivoweltelu` is another font's `ka_i` or `tlKI`), so both fonts write the same text with HarfBuzz, for
+each script they share: every letter alone, each consonant with each sign (vowel signs, virama, nukta…), every consonant
++ virama + consonant, alone and with each sign (Telugu: about 34,000 syllables, 0.2 s). Where both write a syllable in
+as many glyphs, the glyphs are paired place by place, and each glyph takes the model glyph it stood beside in at least
+60 % of its syllables. Then again three times with the pairs already sure taken out of both first, so a syllable whose
+glyphs the two fonts put in another order (a vowel sign before or after a subscript), or cut differently, pairs what is
+left. A vote counts only where the two glyphs could write the same thing: the characters in every syllable one is in
+are among the other's (so Kohinoor's కు, one glyph, is not paired with Noto's క్ష just because క్షు is two glyphs in
+both). An alternate never reached (`X.spacing`) takes X's pair. Kept in `build/<font>/pairs.json` while both font files
+are the same. Not paired: a glyph one font writes as one and the other as two (Kohinoor's కై as one, Noto's as two),
+and a glyph standing for several of the other's (one ra-subscript for Noto's per-consonant ones).
 
 **Written as one** (a tab beside Glyphs): signs that GPOS hangs on a letter (GDEF marks) written in
 one go with it where their centrelines touch. Add **texts** to the project (paste, or drop a

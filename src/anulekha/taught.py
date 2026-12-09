@@ -170,11 +170,12 @@ _B = _ball()
 TABLE = {"ball": _B, "continuous": _continuous(_B)}
 
 
-def model_of(cp, model, name=None):
+def model_of(cp, model, name=None, pairs=None):
     """The model's forms for the character cp (a list of forms, each a list of strokes in the unit box), the
     character it is taught as (an accented letter: its base letter's; a font model's glyph without a character: its
-    name), and whether that is a base letter (the mark written after), or (None, None, False). name: the glyph's name
-    (a font model takes a glyph of the same name where the character is not in it)."""
+    name there), and whether that is a base letter (the mark written after), or (None, None, False). name: the glyph's
+    name; a font model takes, where the character is not in it, the glyph pairs ({glyph: the model's glyph}, found by
+    shaping the same text in both fonts: pairing.py) gives, else a glyph of the same name."""
     if is_font(model):
         M = FONTS.get(model)
         if not M: return None, None, False
@@ -182,6 +183,8 @@ def model_of(cp, model, name=None):
             if cp in M["cps"]: return M["cps"][cp], chr(cp), False
             base = _base(chr(cp))
             if base and ord(base) in M["cps"]: return M["cps"][ord(base)], base, True
+        o = (pairs or {}).get(name)
+        if o and o in M["names"]: return M["names"][o], o, False
         if name and name in M["names"]: return M["names"][name], name, False
         return None, None, False
     if cp is None or model not in TABLE: return None, None, False
@@ -565,16 +568,32 @@ def teach(res, cp, profile, cut=True, name=None):
     hand; "taughtCuts" / "taughtParts" when its lines were cut for it). res itself
     otherwise. (On an entry already taught: worked out again from the search's guesses.) cut: whether its lines
     may be cut (not under a fix's own split points: their new lines' ids would move)."""
-    model = getattr(profile, "model", None)
     cands = res.get("candidates") or []
     had = any(c.get("taught") or c.get("made") for c in cands) or any(k in res for k in FIELDS[:2])
     if had: cands = untaught(cands)
-    forms, ch, accented = model_of(cp, model, name if name is not None else res.get("glyph"))
     keep = {k: res[k] for k in FIELDS[2:] if k in res}          # (cut before: the cuts stay, they are nodes now)
     out = dict({k: v for k, v in res.items() if k not in FIELDS}, candidates=cands, **keep)
-    if not forms or not cands or not res.get("edges"):
+    if not cands or not res.get("edges"):
         return out if had else res
+    name = name if name is not None else res.get("glyph")
+    # the font model first (the owner's checked letters), then the Latin one: the first that matches; a letter neither
+    # matches is reported as the first one that had it missed
+    miss = None
+    for model in (getattr(profile, "font_model", None), getattr(profile, "model", None)):
+        if not model: continue
+        forms, ch, accented = model_of(cp, model, name, getattr(profile, "pairs", None))
+        if not forms: continue
+        r = _teach(out, profile, cut, model, forms, ch, accented)
+        if "taughtMiss" not in r and r is not out: return r
+        miss = miss or r
+    return miss if miss is not None else (out if had else res)
+
+
+def _teach(out, profile, cut, model, forms, ch, accented):
+    """teach with one model's forms: out with the taught order first, or with taughtMiss, or out itself."""
     from .paths import path_geometry
+    cands = out["candidates"]
+    res = out
     w = res["strokeWidth"]
     ids = _main(res["edges"], accented)
     lo, hi = _box(res["edges"], ids)
