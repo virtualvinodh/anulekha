@@ -4,3 +4,4 @@ build/
 dist/
 .venv/
 demo/out/
+wasm/pyodide/

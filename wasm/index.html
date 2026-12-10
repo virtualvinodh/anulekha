@@ -1,0 +1,159 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Anulekha in the browser</title>
+<!-- Anulekha's analysis in the browser: Python compiled to WebAssembly (Pyodide), numpy, scipy and fontTools, all
+     from ./pyodide/ (scripts/fetch_pyodide.py), so it runs offline. Each worker is one Python running Compute's own
+     per-glyph step (build._work). A prototype to compare with the installed editor: speed, and the same results
+     (scripts/wasm_compare.py). Serve the repository (python3 -m http.server) and open /wasm/.
+     Copyright (C) 2026 Vinodh Rajan Sampath. GPL-3.0-or-later. -->
+<style>
+  :root { color-scheme: light dark; --paper: #f7f7f7; --card: #fff; --line: #e2e2e2; --ink: #111; --dim: #6f6f6f; }
+  @media (prefers-color-scheme: dark) { :root { --paper: #121212; --card: #1b1b1b; --line: #2e2e2e; --ink: #ececec; --dim: #9a9a9a; } }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--paper); color: var(--ink); font: 15px/1.55 system-ui, -apple-system, sans-serif; }
+  main { max-width: 1100px; margin: 0 auto; padding: 18px 16px 60px; }
+  h1 { font-size: 1.5rem; margin: 10px 0 2px; }
+  .lead { color: var(--dim); margin: 0 0 14px; max-width: 50em; }
+  .bar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 10px 14px; }
+  .bar label { font-size: 0.9rem; color: var(--dim); }
+  select, button { font: inherit; font-size: 0.9rem; padding: 4px 10px; border-radius: 7px; border: 1px solid var(--line); background: var(--card); color: var(--ink); }
+  button.go { background: var(--ink); color: var(--paper); border-color: var(--ink); }
+  button:disabled { opacity: 0.45; }
+  #drop { border: 1.5px dashed var(--line); border-radius: 8px; padding: 6px 14px; cursor: pointer; color: var(--dim); }
+  #drop.over { border-color: var(--ink); color: var(--ink); }
+  #stat { margin: 14px 0 6px; font-variant-numeric: tabular-nums; }
+  #prog { height: 4px; background: var(--line); border-radius: 2px; overflow: hidden; }
+  #prog i { display: block; height: 100%; width: 0; background: var(--ink); }
+  table.sum { border-collapse: collapse; margin: 12px 0; font-size: 0.92rem; font-variant-numeric: tabular-nums; }
+  table.sum td { padding: 3px 14px 3px 0; border-bottom: 1px solid var(--line); }
+  table.sum td:first-child { color: var(--dim); }
+  .note { color: var(--dim); font-size: 0.88rem; max-width: 50em; }
+  #grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 6px; margin-top: 14px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 4px; text-align: center; font-size: 0.68rem; color: var(--dim); overflow: hidden; }
+  .card svg { width: 100%; aspect-ratio: 1; display: block; }
+  .card.err { border-color: #c44; }
+  .card svg .s { fill: none; stroke: var(--ink); stroke-linecap: round; stroke-linejoin: round; }
+  .card svg .d { fill: var(--ink); }
+  code { font: 0.88em ui-monospace, Menlo, monospace; }
+</style>
+</head>
+<body>
+<main>
+<h1>Anulekha in the browser</h1>
+<p class="lead">The pen-path analysis running in this page: Python compiled to WebAssembly, with numpy, scipy and
+fontTools, all loaded from this folder (nothing from the internet, and the font never leaves your computer). Each worker
+is one Python computing glyphs as the editor's Compute does.</p>
+
+<div class="bar">
+  <span id="drop" tabindex="0">Choose or drop a <b>.ttf</b> / <b>.otf</b><input type="file" id="file" accept=".ttf,.otf" hidden></span>
+  <label>Habits <select id="profile"><option value="indic">Indic</option><option value="latin">Latin</option></select></label>
+  <label>Workers <select id="workers"></select></label>
+  <button class="go" id="go" disabled>Compute</button>
+  <button id="dl" disabled>Download results</button>
+</div>
+<div id="stat" class="note">No font yet.</div>
+<div id="prog"><i></i></div>
+<div id="sum"></div>
+<div id="grid"></div>
+</main>
+<script type="module">
+const $ = id => document.getElementById(id);
+const cores = navigator.hardwareConcurrency || 4;
+for (const n of [...new Set([1, 2, 4, Math.max(1, cores - 1)])].sort((a, b) => a - b))
+  $('workers').insertAdjacentHTML('beforeend', `<option value="${n}"${n === Math.min(4, Math.max(1, cores - 1)) ? ' selected' : ''}>${n}</option>`);
+
+let font = null, fontName = '', out = null;
+function pick(f) {
+  if (!f) return;
+  const ext = (f.name.split('.').pop() || '').toLowerCase();
+  if (!['ttf', 'otf'].includes(ext)) { $('stat').textContent = 'A .ttf or .otf, please.'; return; }
+  f.arrayBuffer().then(b => { font = { bytes: b, ext }; fontName = f.name; $('go').disabled = false; $('stat').textContent = `${f.name}, ${(b.byteLength / 1024).toFixed(0)} KB. Press Compute.`; });
+}
+$('drop').onclick = () => $('file').click();
+$('drop').onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') $('file').click(); };
+$('file').onchange = e => pick(e.target.files[0]);
+document.addEventListener('dragover', e => { e.preventDefault(); $('drop').classList.add('over'); });
+document.addEventListener('dragleave', () => $('drop').classList.remove('over'));
+document.addEventListener('drop', e => { e.preventDefault(); $('drop').classList.remove('over'); pick(e.dataTransfer.files[0]); });
+
+const sec = ms => (ms / 1000).toFixed(ms < 10000 ? 2 : 1) + ' s';
+function card(r) {
+  const d = document.createElement('div');
+  d.className = 'card' + (r.err ? ' err' : '');
+  d.title = r.err || `${r.name}: ${(r.secs * 1000).toFixed(0)} ms`;
+  const pts = (r.strokes || []).flat(2);
+  if (pts.length) {
+    const xs = pts.map(p => p[0]), ys = pts.map(p => p[1]);
+    const x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
+    const s = Math.max(x1 - x0, y1 - y0, 1), pad = s * 0.12, w = (r.res && r.res.strokeWidth || s / 10) * 0.35;
+    const vb = [x0 - pad - (s - (x1 - x0)) / 2, -(y1 + pad + (s - (y1 - y0)) / 2), s + 2 * pad, s + 2 * pad];
+    let g = '';
+    for (const st of r.strokes) {
+      for (const p of st) g += `<polyline class="s" stroke-width="${w.toFixed(1)}" points="${p.map(q => q[0] + ',' + (-q[1])).join(' ')}"/>`;
+      const a = st[0] && st[0][0];
+      if (a) g += `<circle class="d" cx="${a[0]}" cy="${-a[1]}" r="${(w * 1.6).toFixed(1)}"/>`;
+    }
+    d.innerHTML = `<svg viewBox="${vb.join(' ')}">${g}</svg>`;
+  } else d.innerHTML = '<svg viewBox="0 0 1 1"></svg>';
+  d.insertAdjacentHTML('beforeend', `<div>${r.name.replace(/&/g, '&amp;').replace(/</g, '&lt;')}</div>`);
+  return d;
+}
+
+$('go').onclick = async () => {
+  if (!font) return;
+  $('go').disabled = $('dl').disabled = true; $('grid').innerHTML = ''; $('sum').innerHTML = '';
+  const n = +$('workers').value, profile = $('profile').value, t0 = performance.now();
+  $('stat').textContent = `Loading Python in ${n} worker${n > 1 ? 's' : ''}…`;
+  const workers = Array.from({ length: n }, () => new Worker(new URL('./worker.js', import.meta.url), { type: 'module' }));
+  const call = (w, msg) => new Promise((ok, no) => { w.onmessage = ({ data }) => data.error ? no(new Error(data.error)) : ok(data); w.postMessage(msg); });
+  let ready;
+  try {
+    ready = await Promise.all(workers.map((w, i) => call(w, { init: { font: font.bytes.slice(0), ext: font.ext, profile, list: i === 0 } })));
+  } catch (e) { $('stat').textContent = 'Could not start: ' + e.message; workers.forEach(w => w.terminate()); $('go').disabled = false; return; }
+  const loaded = performance.now(), names = ready[0].names, queue = names.slice(), results = {};
+  let done = 0, perGlyph = 0, errs = 0;
+  const BATCH = 4;
+  const tick = () => {
+    const el = performance.now() - loaded;
+    $('stat').textContent = `Computing ${done} / ${names.length} · ${sec(el)} · ${(done / (el / 1000 || 1)).toFixed(1)} glyphs/s`;
+    $('prog').firstElementChild.style.width = (100 * done / names.length) + '%';
+  };
+  await Promise.all(workers.map(async w => {
+    while (queue.length) {
+      const batch = queue.splice(0, BATCH);
+      const { done: json } = await call(w, { run: batch });
+      for (const r of JSON.parse(json)) {
+        results[r.name] = r; done++; perGlyph += r.secs; if (r.err) errs++;
+        $('grid').append(card(r));
+      }
+      tick();
+    }
+  }));
+  workers.forEach(w => w.terminate());
+  const end = performance.now();
+  const slow = Object.values(results).sort((a, b) => b.secs - a.secs).slice(0, 5);
+  out = { font: fontName, profile, workers: n, python: ready[0].python, userAgent: navigator.userAgent,
+          loadMs: Math.round(loaded - t0), computeMs: Math.round(end - loaded), glyphs: names.length,
+          results: Object.fromEntries(names.map(k => [k, { secs: results[k].secs, err: results[k].err, res: results[k].res }])) };
+  $('stat').textContent = `Done: ${names.length} glyphs.`;
+  $('sum').innerHTML = `<table class="sum">
+    <tr><td>Loading Python + packages</td><td>${sec(loaded - t0)} (${n} worker${n > 1 ? 's' : ''} at once; Python ${ready[0].python})</td></tr>
+    <tr><td>Computing ${names.length} glyphs</td><td>${sec(end - loaded)} · ${(names.length / ((end - loaded) / 1000)).toFixed(1)} glyphs/s</td></tr>
+    <tr><td>Per glyph (median, in one worker)</td><td>${(Object.values(results).map(r => r.secs).sort((a, b) => a - b)[Math.floor(names.length / 2)] * 1000).toFixed(0)} ms</td></tr>
+    <tr><td>Slowest</td><td>${slow.map(r => `${r.name} ${(r.secs * 1000).toFixed(0)} ms`).join(', ')}</td></tr>
+    <tr><td>Errors</td><td>${errs}</td></tr></table>
+    <p class="note">To compare with Python on this computer, download the results and run
+    <code>python3 scripts/wasm_compare.py RESULTS.json FONT</code>: same pen paths?, and its own timings.</p>`;
+  $('dl').disabled = $('go').disabled = false;
+};
+$('dl').onclick = () => {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([JSON.stringify(out)], { type: 'application/json' }));
+  a.download = fontName.replace(/\.\w+$/, '') + `-wasm-${out.workers}w.json`; a.click();
+};
+</script>
+</body>
+</html>

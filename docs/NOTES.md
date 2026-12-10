@@ -1456,3 +1456,16 @@ light/dark, own dialogs.
     Writing habits ~2 days, save-as-model ~1–2 days. Risk: script / italic fonts stray from print forms (more fall back,
     flagged). Open question for the owner: which model "common print" follows where they differ.
     and for research, not yet as a feature for designers.
+15. **The analysis in the browser (WebAssembly)** (2026-12-10, prototype, not committed; the owner: "a version with
+    webassembly with all packages offline, so we can compare"): `scripts/fetch_pyodide.py` (Pyodide 314.0.8 with numpy,
+    scipy, fonttools into `wasm/pyodide/`, 30 MB, git-ignored, checked by sha256; packs `src/anulekha/*.py` as
+    anulekha.zip each run), `wasm/index.html` + `wasm/worker.js` (a font dropped in, N module workers each running
+    `build._work`, results downloadable; no outside requests; needs a static server, not file://),
+    `scripts/wasm_compare.py RESULTS FONT` (the same natively, one by one and pooled; identical / numbers / named apart
+    but drawn the same / drawn differently). Measured (12-core Mac, Chromium): Ikshu 1,500 glyphs, 11 workers 22.4 s +
+    4.9 s loading vs native pool 10.6 s; per glyph 145 vs 52 ms. Same pen paths: 1,450 / 1,500 every guess drawn
+    alike; the 50 others differ only in the order of guesses of exactly equal cost (20 of them in #1). **Edge ids and
+    a / b differ in 1,187 glyphs**: wasm32 Python's hashes are 32-bit, so `build_graph`'s `comp` set of pixels is
+    walked in another order (`ends[0]`, so which end is a) and the search meets tied walks in another order. Native is
+    deterministic across PYTHONHASHSEED. The owner (2026-12-10): the names may differ, what counts is that both write
+    the same; the projects' fixes are demo data and can be redone, so nothing was changed.
