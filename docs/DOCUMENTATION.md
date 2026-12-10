@@ -663,6 +663,12 @@ movement, and its time, number of movements and, in a hand variant, how far it s
 in stroke widths. Hover a shape (or Enter) to write it; Play all writes them all; Keep playing; ¼× to 4×; Size.
 **Save as a hand file** downloads the settings as a hands file for the editor's Handwriting › Import….
 
+### Getting started
+
+`/help` (the editor's **Help ↗**, top right; `app/help.html`): from a font to a page in six steps, the marks on a letter's
+card, and the editor's own words, each with what it is for. Its pictures are made by `scripts/make_help_shots.py` from the
+banner project.
+
 ### How the pen moves (an explainer)
 
 `/motion` (from the start page, the Handwriting panel's "How it works ↗" and the playground; `app/motion.html`)

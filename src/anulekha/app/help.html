@@ -1,0 +1,798 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Anulekha: getting started</title>
+<!-- Anulekha: getting started (the editor's help). Copyright (C) 2026 Vinodh Rajan Sampath.
+     GPL-3.0-or-later (see LICENSE). Served by the editor at /help; the pictures beside it in help/ are made by
+     scripts/make_help_shots.py (run it again when the editor changes). The live examples write with the start
+     page's banner package. Works as a static page beside writer.js and elements.js too. -->
+<style>
+  :root {
+    color-scheme: light dark;
+    --paper: #f7f7f7; --card: #ffffff; --line: #e2e2e2; --ink: #111111; --dim: #6f6f6f; --hover: #f1f1f1;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) { --paper: #121212; --card: #1b1b1b; --line: #2e2e2e; --ink: #ececec; --dim: #9a9a9a; --hover: #242424; }
+  }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  body { margin: 0; background: var(--paper); color: var(--ink); font: 15px/1.6 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  header { display: flex; align-items: center; gap: 14px; padding: 10px 18px; border-bottom: 1px solid var(--line); position: sticky; top: 0; background: var(--paper); z-index: 5; flex-wrap: wrap; }
+  header b { font-weight: 650; }
+  header a { color: var(--dim); font-size: 0.88rem; }
+  main { max-width: 900px; margin: 0 auto; padding: 18px 16px 90px; }
+  h1 { font-size: 1.8rem; margin: 18px 0 4px; letter-spacing: -0.01em; }
+  h2 { font-size: 1.3rem; margin: 54px 0 8px; padding-top: 12px; border-top: 1px solid var(--line); scroll-margin-top: 60px; }
+  h3 { font-size: 1.05rem; margin: 30px 0 6px; scroll-margin-top: 60px; }
+  p, li { max-width: 46em; }
+  main a { color: inherit; }
+  .lead { color: var(--dim); font-size: 1.05rem; margin-top: 0; }
+  .muted { color: var(--dim); }
+  kbd { font: 0.82em ui-monospace, Menlo, monospace; border: 1px solid var(--line); border-bottom-width: 2px; border-radius: 4px; padding: 0 4px; background: var(--card); }
+  .ui { font-weight: 600; white-space: nowrap; }
+  code { font: 0.9em ui-monospace, Menlo, monospace; }
+  nav.toc { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 10px 18px; font-size: 0.92rem; margin: 18px 0; }
+  nav.toc ol { margin: 4px 0; padding-left: 20px; }
+  nav.toc ol ol { list-style: none; padding-left: 0; display: flex; flex-wrap: wrap; gap: 2px 14px; color: var(--dim); }
+  /* the live writing at the top */
+  .hero { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 14px 18px 10px; margin: 18px 0; }
+  .hero anulekha-text { display: block; font-size: 64px; line-height: 1.25; }
+  .hero .cap, .live .cap { font-size: 0.84rem; color: var(--dim); margin: 4px 0 0; }
+  /* the steps */
+  ol.steps { list-style: none; padding: 0; margin: 0; counter-reset: step; }
+  ol.steps > li { counter-increment: step; position: relative; padding-left: 46px; margin: 34px 0 0; max-width: none; }
+  ol.steps > li::before { content: counter(step); position: absolute; left: 0; top: 0; width: 30px; height: 30px; border-radius: 50%; border: 1.5px solid var(--ink); display: grid; place-items: center; font-weight: 650; font-size: 0.95rem; }
+  ol.steps > li > h3 { margin: 2px 0 6px; }
+  figure.shot { margin: 12px 0 4px; }
+  figure.shot img { display: block; max-width: 100%; height: auto; border: 1px solid var(--line); border-radius: 10px; background: #f7f7f7; }
+  figure.shot.half img { max-width: min(100%, 440px); }
+  figure.shot figcaption { font-size: 0.84rem; color: var(--dim); margin-top: 6px; max-width: 46em; }
+  .tip { background: var(--card); border: 1px solid var(--line); border-left: 3px solid var(--ink); border-radius: 8px; padding: 8px 14px; margin: 14px 0; font-size: 0.92rem; }
+  .done { background: var(--card); border: 1px solid var(--ink); border-radius: 10px; padding: 12px 16px; margin: 40px 0 0; }
+  /* the marks on a card */
+  table.marks { border-collapse: collapse; margin: 10px 0; font-size: 0.92rem; }
+  table.marks td { padding: 5px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  table.marks td:first-child { font: 1.05rem ui-monospace, Menlo, monospace; white-space: nowrap; text-align: center; min-width: 3.2em; }
+  /* the words */
+  .words h3 { margin-top: 34px; font-size: 0.8rem; letter-spacing: 0.08em; text-transform: uppercase; color: var(--dim); }
+  dl.terms { margin: 6px 0; }
+  dl.terms dt { font-weight: 650; margin-top: 14px; scroll-margin-top: 60px; }
+  dl.terms dt small { font-weight: 400; color: var(--dim); margin-left: 6px; }
+  dl.terms dd { margin: 2px 0 0 0; max-width: 46em; }
+  .live { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin: 12px 0; }
+  .live > div { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 10px 14px; }
+  .live anulekha-text { display: block; font-size: 44px; line-height: 1.3; }
+  .live b { display: block; font-size: 0.9rem; }
+  .live.one { grid-template-columns: 1fr; }
+  #hero, #w-traced, #w-palm { font-family: 'Anulekha Help Quick'; }
+  #w-free { font-family: 'Anulekha Help Flowing'; }
+  #w-palm { display: inline-block; padding: 8px 22px 12px; margin: 18px 22px 22px; }
+  @media (max-width: 640px) { .live { grid-template-columns: 1fr; } .hero anulekha-text { font-size: 44px; } }
+  /* everything else: one folding part per place */
+  details.area { background: var(--card); border: 1px solid var(--line); border-radius: 10px; margin: 8px 0; padding: 0 16px; scroll-margin-top: 60px; }
+  details.area > summary { cursor: pointer; padding: 10px 0; font-weight: 650; }
+  details.area > summary .muted { font-weight: 400; font-size: 0.88rem; margin-left: 6px; }
+  details.area[open] > summary { border-bottom: 1px solid var(--line); margin-bottom: 4px; }
+  details.area h4 { margin: 16px 0 2px; font-size: 0.95rem; }
+  details.area p, details.area li { font-size: 0.92rem; }
+  details.area ul { padding-left: 20px; margin: 4px 0 10px; }
+  table.keys, table.sets { border-collapse: collapse; margin: 8px 0 14px; font-size: 0.9rem; }
+  table.keys td, table.sets td, table.sets th { padding: 4px 10px 4px 0; border-bottom: 1px solid var(--line); vertical-align: top; text-align: left; }
+  table.keys td:first-child { white-space: nowrap; }
+  table.sets th { font-size: 0.82rem; color: var(--dim); font-weight: 600; }
+  /* the workspace's tools: before -> after drawings */
+  .tools { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px; margin: 10px 0; }
+  .tool { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 10px 14px 4px; scroll-margin-top: 60px; }
+  .tool h4 { margin: 0 0 4px; font-size: 0.98rem; }
+  .tool h4 .ic { display: inline-block; width: 1.3em; }
+  .tool p { font-size: 0.88rem; margin: 6px 0 8px; }
+  .ba { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 4px; }
+  .ba svg { width: 100%; aspect-ratio: 1; display: block; background: var(--paper); border-radius: 8px; }
+  .ba .to { color: var(--dim); font-size: 1.1rem; }
+  .ba .lab { grid-row: 2; font-size: 0.75rem; color: var(--dim); text-align: center; }
+  .ba .ink { fill: none; stroke: #d4d4d4; stroke-width: 13; stroke-linecap: round; stroke-linejoin: round; }
+  .ba .ink.mitre { stroke-linejoin: miter; stroke-linecap: butt; }
+  .ba .hl { fill: none; stroke: #9a9a9a; stroke-width: 13; stroke-linecap: round; }
+  .ba .cl { fill: none; stroke: var(--ink); stroke-width: 1.3; stroke-linecap: round; stroke-linejoin: round; opacity: 0.55; }
+  .ba .pa { fill: none; stroke: var(--ink); stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+  .ba .ar { fill: none; stroke: var(--ink); stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+  .ba .nd { fill: var(--ink); }
+  .ba .num circle { fill: var(--card); stroke: var(--ink); stroke-width: 1.2; }
+  .ba .num text { font: 600 7px system-ui, sans-serif; fill: var(--ink); text-anchor: middle; dominant-baseline: central; }
+  .ba .mk { fill: var(--ink); stroke: none; }
+  .ba .mk.open { fill: var(--card); stroke: var(--ink); stroke-width: 1.3; }
+  .ba .ring { fill: none; stroke: var(--ink); stroke-width: 1.1; stroke-dasharray: 2 1.6; }
+  @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .ba .ink { stroke: #3c3c3c; } :root:not([data-theme="light"]) .ba .hl { stroke: #6a6a6a; } }
+</style>
+</head>
+<body>
+<header><b>Getting started</b><a href="/" id="home">Anulekha</a><a href="/motion" id="to-motion">How it works</a><a href="/playground" id="to-pg">The playground</a></header>
+<main>
+<h1>Getting started</h1>
+<p class="lead">Anulekha works out how every letter of a font is written (where the pen starts, the order of the strokes,
+which way each goes, where the pen lifts), lets you correct it, and writes text with it on a web page, moving as a
+hand does.</p>
+
+<div class="hero">
+  <anulekha-text id="hero" font="help-traced" still="drawn" autoplay>Anulekha</anulekha-text>
+  <anulekha-controls for="hero" hide="settings"></anulekha-controls>
+  <p class="cap">Written by Anulekha from the font Shantell Sans: the pen paths were worked out from its outlines, the A's
+  corrected by hand.</p>
+</div>
+
+<nav class="toc" aria-label="On this page">
+  <ol>
+    <li><a href="#start">Start here: from a font to a page in six steps</a>
+      <ol><li><a href="#s1">Add a font</a></li><li><a href="#s2">Pen paths</a></li><li><a href="#s3">Read the grid</a></li>
+        <li><a href="#s4">Fix a letter</a></li><li><a href="#s5">See it write</a></li><li><a href="#s6">Put it on a site</a></li></ol></li>
+    <li><a href="#tools">The workspace's tools, with an example each</a></li>
+    <li><a href="#all">Everything else, where it is</a></li>
+    <li><a href="#marks">The marks on a letter's card</a></li>
+    <li><a href="#words">Words, and what each thing is for</a></li>
+    <li><a href="#next">Where to go next</a></li>
+  </ol>
+</nav>
+
+<h2 id="start">Start here</h2>
+<p>These six steps are all you need. Everything else in the editor is optional: the <a href="#words">words</a> below
+say what each part is for, so you'll know it when you need it.</p>
+
+<ol class="steps">
+<li id="s1"><h3>Add a font</h3>
+  <p>On the start page, choose or drop a font: a <code>.ttf</code>, an <code>.otf</code>, or a <code>.zip</code> of a
+  <code>.ufo</code>. Each font is a project of its own: it keeps its pen paths, your corrections, its hands and its
+  settings. The fonts you have added are listed as cards; click one to open it.</p>
+  <figure class="shot"><img src="help/start.webp" alt="The start page: the Anulekha banner, a font's card, and the New box to choose or drop a font" width="1280" height="637" loading="lazy">
+  <figcaption>The start page. <span class="ui">New</span>: choose or drop a font.</figcaption></figure>
+</li>
+
+<li id="s2"><h3>Let it work out the pen paths</h3>
+  <p>A font you have just added starts at once: <span class="ui">Compute pen paths</span> runs by itself, with a
+  progress bar. For every glyph it finds the <a href="#t-centreline">centreline</a>, tries every way of walking it,
+  and ranks the ways by effort. That takes seconds for a small font and a minute or two for a thousand glyphs.</p>
+  <p><span class="ui">Writing habits ▾</span>, beside it, says how the script is written: left to right or right to
+  left, how readily the pen lifts. A new font gets the habits of its script; change them only if most letters come out
+  wrong in the same way, then <span class="ui">Apply &amp; compute</span>. Your corrections are kept.</p>
+  <figure class="shot half"><img src="help/habits.webp" alt="The Writing habits panel: writing direction, weights, how readily the pen lifts" width="330" height="641" loading="lazy">
+  <figcaption>Writing habits. The presets (Indic, Latin) are a good start.</figcaption></figure>
+</li>
+
+<li id="s3"><h3>Read the grid</h3>
+  <p>Every glyph is a card. The dark line is the pen's path over the letter: a dot where the pen starts, and when you
+  hover the card the strokes are numbered, arrows show the way each goes, and the letter is written once.</p>
+  <p>You don't need to look at every letter. Click the category <span class="ui">To be reviewed</span>: the letters
+  whose path may be wrong (two ways almost equally good, a loop whose start is a guess). A <b>?</b> on a card says the
+  same; hover it for the reason. <span class="ui">Settled</span> counts the letters someone has looked at; click it for the ones not yet.</p>
+  <figure class="shot"><img src="help/grid.webp" alt="The font page: Compute, Writing habits, the categories, and the grid of letters with their pen paths" width="1280" height="800" loading="lazy">
+  <figcaption>The font page. The <a href="#marks">marks</a> in a card's corner say what has been done to it.</figcaption></figure>
+</li>
+
+<li id="s4"><h3>Fix a letter</h3>
+  <p>Click a card. The panel on the right writes the letter and, under <span class="ui">Ductus</span>, lists the
+  <a href="#t-guess">guesses</a>: the other ways it could be written, best first, each with what makes it different
+  ("stroke 2 the other way"). If one of them is right, click it. That's it: it is saved.</p>
+  <p>If none is right, click <span class="ui">✎ Draw over the letter</span> and trace it as you would write it: each
+  stroke one drag, in order, in the direction you write it; let go where the pen lifts. Your rough line is snapped onto
+  the letter.</p>
+  <figure class="shot half"><img src="help/letter.webp" alt="The letter panel: the letter k written, Draw over the letter, and its guesses #1, #2, #3" width="330" height="722" loading="lazy">
+  <figcaption>The letter panel for k: guess #1 is the best by effort; #2 writes stroke 2 the other way.</figcaption></figure>
+  <p>For more, double-click the card (or <span class="ui">Workspace ↗</span>): the letter large, with tools down the
+  left side. The ones you'll use most:</p>
+  <ul>
+    <li><b>✎ Trace</b> <kbd>T</kbd>: draw over the letter, as above.</li>
+    <li><b>◆ Split</b> <kbd>S</kbd>: click where the pen should lift; the letter is planned again around it.</li>
+    <li><b>▶ Start here</b> <kbd>A</kbd>: click where the pen should start.</li>
+    <li><b>∠ Corner</b> <kbd>C</kbd>: make a rounded turn sharp (a hand stops there).</li>
+  </ul>
+  <p>The others (Move, Merge, Delete, Node, Line) correct the centreline itself, when it was found wrong.
+  <a href="#tools">The workspace's tools</a>, below, shows each one on a letter. When a letter is right as it is, press
+  <span class="ui">✓ Looks right</span> (<kbd>Enter</kbd>; <kbd>Enter</kbd> again goes to the next letter to look at).</p>
+  <figure class="shot"><img src="help/workspace.webp" alt="The workspace: the letter k large, its strokes numbered, tools on the left, guesses on the right" width="1280" height="800" loading="lazy">
+  <figcaption>The workspace. <span class="ui">‹ Grid</span> goes back; ‹ › go through the letters.</figcaption></figure>
+  <div class="tip">Everything saves itself (<span class="ui">Saved ✓</span> at the top). <span class="ui">Undo</span>
+  takes back the last change, in any letter; <span class="ui">History…</span> brings back the corrections as they were
+  earlier.</div>
+</li>
+
+<li id="s5"><h3>See it write</h3>
+  <p><span class="ui">Try it ↗</span> (at the top of the font page) opens a page where you type any text and press
+  <span class="ui">Write</span>: it is written with the paths as they are now. The <span class="ui">hand</span> menu
+  chooses how: <a href="#t-traced">Traced</a> follows the font's own shape, <a href="#t-traced">Freehand</a> lets the
+  model of the hand draw the letters. The Handwriting panel on the left of the font page sets how fast, how flowing,
+  how slanted each hand writes.</p>
+  <figure class="shot"><img src="help/try.webp" alt="Try it: the controls (Write, speed, hand, outline, surface), the text box, the text written below" width="1280" height="557" loading="lazy">
+  <figcaption>Try it. Click a letter at the bottom to see it written large, stroke by stroke.</figcaption></figure>
+  <p><span class="ui">Teach ↗</span>, beside it, shows one letter large with its strokes numbered, as a copybook
+  does, to play slowly, a stroke at a time, or to trace.</p>
+</li>
+
+<li id="s6"><h3>Put it on a site</h3>
+  <p><span class="ui">Put on a site…</span> makes everything a web page needs. Choose the hand it opens in, what it is
+  written on and with, and which controls the reader gets, then <span class="ui">Download the site kit</span>: a
+  folder to upload as it is. Or copy the snippet into a page of your own, with the kit's files beside it.</p>
+  <figure class="shot"><img src="help/site.webp" alt="The Put it on a site dialog: the hand, the look, the controls, the download button and the snippet" width="720" height="692" loading="lazy">
+  <figcaption>Put it on a site.</figcaption></figure>
+  <div class="tip">The page must come from a web server, not a double-click on the file (a browser won't load the font
+  from a file). On your own computer: <code>python3 -m http.server</code> in the kit's folder, then open the address
+  it prints.</div>
+</li>
+</ol>
+
+<div class="done"><b>That's all you need.</b> Add, check the letters to be reviewed, fix the wrong ones, put it on a
+site. When you change a letter later, the site needs the new package: download the kit again (or <span class="ui">Export
+package</span> for the font's file alone).</div>
+
+<h2 id="tools">The workspace's tools</h2>
+<p>Down the left side of the workspace. Press a tool (or its key), then click on the letter. Most act once and go back to
+Trace; Shift-click a tool to keep it on. Each example shows a letter before and after: the grey is the letter's ink, the
+thin line its <a href="#t-centreline">centreline</a>, the circled numbers where each stroke starts and the arrows which
+way it goes. Every change can be undone (<kbd>⌘Z</kbd>).</p>
+
+<h3>How the letter is written</h3>
+<div class="tools">
+  <div class="tool" id="tool-trace"><h4><span class="ic">✎</span> Trace <kbd>T</kbd></h4>
+    <div class="ba" data-fig="trace"></div>
+    <p>Draw over the letter as you write it: each stroke one drag, in order; let go where the pen lifts. Here the guess
+    wrote k's arm from the bottom up; traced, it comes in from the top right, touches the stem and goes out.</p></div>
+  <div class="tool" id="tool-split"><h4><span class="ic">◆</span> Split <kbd>S</kbd></h4>
+    <div class="ba" data-fig="split"></div>
+    <p>Click where the pen should lift (◆). The letter is planned again around it. Here the guess wrote T's bar in two
+    halves; a Split on the stem, just under the bar, takes the stem off: the bar in one go, then the stem.</p></div>
+  <div class="tool" id="tool-start"><h4><span class="ic">▶</span> Start here <kbd>A</kbd></h4>
+    <div class="ba" data-fig="start"></div>
+    <p>Click where the pen should start the letter (▶): every guess then starts there. Here U started at the right;
+    now it starts at the left.</p></div>
+  <div class="tool" id="tool-node"><h4><span class="ic">◎</span> Node <kbd>O</kbd></h4>
+    <div class="ba" data-fig="node"></div>
+    <p>A place on a line (◎) where the pen may stop and go back over the line it came along. This A's top is one round
+    line, so it was written up and over; with a Node at the top you can trace it down the left leg, back up, and down
+    the right.</p></div>
+</div>
+
+<h3>The centreline itself</h3>
+<p class="muted">The centreline is found from the outline, and thick strokes, joins and corners sometimes come out a
+little wrong. These tools correct it; the guesses are worked out again on the corrected line.</p>
+<div class="tools">
+  <div class="tool" id="tool-corner"><h4><span class="ic">∠</span> Corner <kbd>C</kbd></h4>
+    <div class="ba" data-fig="corner"></div>
+    <p>Click a turn that should be sharp (□). The line runs straight into the point, and a hand comes to a stop there,
+    as a pen does at the bottom of a V. Click a corner again to round it.</p></div>
+  <div class="tool" id="tool-move"><h4><span class="ic">✥</span> Move <kbd>V</kbd></h4>
+    <div class="ba" data-fig="move"></div>
+    <p>Drag a node (a dot where lines meet or end); the lines bend with it. Here t's bar met the stem lower than it is
+    drawn: the join dragged up, the bar is straight.</p></div>
+  <div class="tool" id="tool-merge"><h4><span class="ic">⋈</span> Merge <kbd>M</kbd></h4>
+    <div class="ba" data-fig="merge"></div>
+    <p>Click two nodes to make them one. Where two thick strokes cross, the centreline often has two joins with a short
+    line between; merged, the crossing is one point and the pen goes straight through.</p></div>
+  <div class="tool" id="tool-delete"><h4><span class="ic">✕</span> Delete <kbd>X</kbd></h4>
+    <div class="ba" data-fig="delete"></div>
+    <p>Click a node to take it away: an end takes its line with it. Here a short spur at L's thick corner (the pen
+    would have gone out to it and back) is gone.</p></div>
+  <div class="tool" id="tool-line"><h4><span class="ic">⌇</span> Line <kbd>B</kbd></h4>
+    <div class="ba" data-fig="line"></div>
+    <p>Click a line to straighten, smooth or bend it, or drag its control points to reshape it. Here a top bar that
+    is straight in the font but wobbled in its centreline is made straight.</p></div>
+  <div class="tool" id="tool-headline"><h4><span class="ic">▔</span> Headline <kbd>L</kbd></h4>
+    <div class="ba" data-fig="headline"></div>
+    <p>Only in scripts written from a headline (Devanagari, Bengali, Gurmukhi…). The lines found as the headline are
+    shaded; click a line to add it, or to take it away. A hand can then write the headline after the letter, or after
+    the word.</p></div>
+</div>
+
+<h2 id="all">Everything else, where it is</h2>
+<p>The rest of the editor, place by place. None of it is needed to start; open a part when you get there.</p>
+
+<details class="area" id="a-start"><summary>The start page <span class="muted">your fonts</span></summary>
+<ul>
+  <li><b>New</b>: choose or drop a font. Dropping a font whose file name matches one you have asks whether it is a new
+  version of it (<b>Update</b>, see below) or another font (<b>Add as new</b>).</li>
+  <li>A font's card writes its first letters when you hover it; a click opens the font. <b>Rename</b> changes the name
+  shown; <b>Remove</b> moves the font's folder aside to <code>.removed</code> in the projects folder (move it back to have
+  it again).</li>
+  <li>The banner: click it to see the word written freehand, again for traced.</li>
+</ul>
+</details>
+
+<details class="area" id="a-font"><summary>The font page <span class="muted">the buttons at the top, the grid, its categories and search</span></summary>
+<h4>At the top</h4>
+<ul>
+  <li><b>Saved ✓</b>: your corrections save themselves a second after each change (<b>Not saved · Retry</b> if they
+  couldn't, with why). <b>History…</b>: earlier versions of them, newest first, each with the letters that differ from
+  now; <b>Restore</b> puts one back (what you have now is kept as a version first, so it can be undone the same way).</li>
+  <li><b>Update font…</b>: a new version of the same font. Unchanged letters keep their paths; changed and new ones are
+  worked out again, your corrections carried over where they still fit. The ones that didn't fit are listed under the
+  category <b>Update: to check</b>; <b>New or changed in the update</b> lists them all.</li>
+  <li><b>Try it ↗</b>, <b>Teach ↗</b>, <b>Put on a site…</b>: below. <b>Export package</b>: the font's
+  <a href="#t-package">.anulekha</a> file alone, for a page of your own.</li>
+  <li>☀ switches between light and dark.</li>
+</ul>
+<h4>Above the grid</h4>
+<ul>
+  <li><b>Compute pen paths</b> (later <b>Recompute</b>): works out every glyph again; only what changed takes time.</li>
+  <li><b>Writing habits ▾</b>: writing direction; the three <b>weights</b> of the effort (extra travel, turning,
+  direction); <b>Lift the pen</b> (Never, Rarely, Sometimes, Readily); <b>Lines</b> (As found, or Spline: the centreline
+  smoothed into clean curves and straight lines before ranking); <a href="#t-taught">Default Latin ductus</a>;
+  <a href="#t-model">Ductus from another font</a>; <b>Guesses kept</b>; the <b>Indic</b> and <b>Latin</b> presets.
+  <b>Apply &amp; compute</b> works the font out again; <b>Undo changes</b> forgets what you changed in the panel.</li>
+  <li><b>Settled n / total</b>: letters marked Looks right, fixed by hand, or linked without a problem. A click lists the
+  others (the category <b>Not settled</b>).</li>
+  <li><b>Undo / Redo</b>: for the whole page, the last change first, in any letter (<kbd>⌘Z</kbd> / <kbd>⇧⌘Z</kbd>;
+  the tooltip names what it undoes).</li>
+</ul>
+<h4>Categories</h4>
+<ul>
+  <li>Your own groups of glyphs: select glyphs (<kbd>⌘</kbd>-click one more, <kbd>Shift</kbd>-click a run,
+  <kbd>⌘A</kbd> all shown, <kbd>Esc</kbd> clears) and drag them onto <b>+ New category</b>, or onto a category's name.
+  A selection bar offers <b>Add to…</b> and <b>Take out of</b>; ✎ renames a category, × deletes it (the glyphs stay).</li>
+  <li>After the “|”, automatic ones: <b>Hand-fixed ✎</b>, <b>Own settings</b> (letters with settings of their own in a
+  hand), <b>Empty</b> (no outline), <b>To be reviewed</b>; and, while they have letters, <b>Selected</b>, <b>Left
+  out</b>, and the two after an update.</li>
+</ul>
+<h4>Scripts and search</h4>
+<ul>
+  <li><b>Scripts</b>: one script's glyphs. A glyph without a character counts under the scripts that reach it through
+  the font's rules; <b>Common</b> is digits and punctuation; <b>Internal</b> is glyphs nothing reaches (unused, or rules
+  not written yet). With All, the grid is in sections by script, each folding. With one script picked,
+  <b>Leave out all n</b> leaves them all <a href="#t-left">out</a> (<b>Bring back</b> undoes).</li>
+  <li><b>Search</b> takes a glyph name, a character, a code point (<code>U+0B95</code>, <code>0B95</code>), words of the
+  Unicode name (<code>letter ka</code>), a script, or a syllable typed in the font's script: it finds the glyphs that
+  syllable is written with (Latin text in quotes).</li>
+  <li><b>Grid ▾</b>: the cards' size; on hover, whether a card plays, at what speed, again and again, with arrows and
+  start dots; on the cards, the pen path (traced) or the hand's own form (freehand); <b>Advanced</b>: the guesses' costs
+  in numbers, edge and node ids, speeds.</li>
+</ul>
+<h4>Cards</h4>
+<ul>
+  <li>Hover: which way each line goes, where each stroke starts, and the letter written once. Click: the letter panel.
+  Double-click (or <kbd>Enter</kbd>): the workspace.</li>
+  <li>With a <a href="#t-traced">Freehand</a> hand being edited, every card shows the letter as that hand draws it, so a
+  change shows across the whole grid.</li>
+  <li><b>Drag a card onto another</b> to make it <a href="#t-derived">derived</a> from that one (ā onto a: written as a,
+  then the accent). The card you drop on says what will happen, or why it can't.</li>
+  <li>When a letter's path changes, a bar offers to write its accented forms the same way: <b>Apply</b>, <b>Not now</b>,
+  <b>Never</b>.</li>
+</ul>
+</details>
+
+<details class="area" id="a-letter"><summary>The letter panel <span class="muted">one click on a card</span></summary>
+<ul>
+  <li>The letter written in the hand being edited; <b>▶ Play</b> and its speed (½× to 4×, or type one); <b>Teach ↗</b>
+  opens the copybook at this letter; <b>Workspace ↗</b> opens the workspace.</li>
+  <li><b>✎ Draw over the letter to override its ductus</b>: trace it, as in the workspace (<b>Undo stroke</b> while
+  drawing, <kbd>Esc</kbd> cancels). Once every line is drawn it becomes the letter's path.</li>
+  <li><b>Ductus</b> tab: the chips say what the letter is now (Auto, Guess #2, Traced, its warnings in words). The line
+  under them links it: <b>Miniature of…</b>, <b>Made of…</b>, <b>Derived from…</b> (or what the three tabs found for it,
+  with ✓ ✗ to answer here). Then the guesses (S / M / L sizes); a click picks one. <b>Leave out of the tracing</b>
+  takes the glyph out.</li>
+  <li><b>Hand</b> tab: what this letter changes in the hand being edited, its value beside the hand's. <b>Override</b>:
+  the Handwriting panel then changes this letter alone (“Overriding”, <b>Done</b> or <kbd>Esc</kbd> to go back); an
+  overridden value is bold, ↺ gives it the hand's again. <b>Copy</b> / <b>Paste</b> (<kbd>⌘C</kbd> / <kbd>⌘V</kbd> on the
+  grid) carry a letter's own settings to others; <b>Undo paste</b>.</li>
+  <li><b>Several letters</b> selected: the panel is for all of them. Hand changes a setting in all (≠ marks one that
+  differs); Ductus shows them small, with <b>Revert to Auto</b>, <b>Mark reviewed</b> and <b>Follow</b> for all at
+  once.</li>
+</ul>
+</details>
+
+<details class="area" id="a-ws"><summary>The workspace <span class="muted">besides the tools</span></summary>
+<h4>The bar at the top</h4>
+<ul>
+  <li><b>‹ Grid</b> goes back. <b>‹ ›</b> (<kbd>←</kbd> <kbd>→</kbd>) go through the letters of the list you came from
+  (“Worth a look 12 / 393”).</li>
+  <li><b>▶ Play</b> (<kbd>Space</kbd>) and its speed. <b>Undo / Redo</b>: this letter's own history.</li>
+  <li><b>View ▾</b>: <b>Advanced</b> (costs, ids, speeds in numbers); <b>Hand form at rest</b> (a freehand letter shown as
+  the hand draws it); <b>Taught order</b> (with the Latin ductus, a letter that doesn't match it shows the taught order
+  dashed, to trace over); <b>Edge ids</b> <kbd>E</kbd> and <b>Node ids</b> <kbd>N</kbd>; <b>Speed profile, joins'
+  timing</b> <kbd>P</kbd> (below).</li>
+  <li><b>?</b>: every tool and rule, in full.</li>
+</ul>
+<h4>On the right</h4>
+<ul>
+  <li><b>Ductus</b>: the guesses as small drawings (what is walked twice is dashed), each marked <b>best</b>, <b>as
+  good</b> or <b>worse</b>, and from size M what makes it different. Hover plays one on the canvas; a click or
+  <kbd>1</kbd>–<kbd>9</kbd> picks it. <b>Compare all ⊞</b> shows them all large. A path of your own (traced, typed,
+  followed) comes first as its own card, and stays there as “(before)” after you pick a guess, a click bringing it back.
+  <b>Rank with the panel's settings</b> tries the Writing habits you are changing on this letter alone, before they are
+  applied.</li>
+  <li><b>The path as text</b>, under the guesses: <code>e1- e5- e5+ e1+ | e4+ e2+</code> is the lines in the order
+  written, <code>+</code> along a line, <code>-</code> against it, <code>|</code> a pen lift. Type over it: the line
+  ids show on the canvas, what you type is checked as you go, <kbd>Enter</kbd> applies it, <kbd>Esc</kbd> puts it
+  back.</li>
+  <li><b>Revert to Auto</b>: forget this letter's corrections (and its link, if it has one).</li>
+  <li><b>✓ Looks right</b> (<kbd>Enter</kbd>), then <b>Next: NAME ›</b>.</li>
+  <li>Three tabs: <b>Traced</b> and <b>Freehand</b> set this letter's own settings in a hand of that kind;
+  <b>Movements</b> lists the model's six numbers for every movement of a freehand letter, to type over one (see
+  <a href="/motion">How it works</a>).</li>
+</ul>
+<h4>The speed profile and the timing of joins</h4>
+<p><kbd>P</kbd> shows the pen's speed under the letter: each movement's pulse, where they meet, the pen moving in the
+air. Hover it to see where the pen is. Click a join's ○ to give it a timing of the letter's own, in every hand:
+<b>Carry through</b>, <b>Short pause</b> or <b>Full stop</b>; or drag it (left: the next movement starts earlier, right:
+later).</p>
+</details>
+
+<details class="area" id="a-hand"><summary>The Handwriting panel <span class="muted">the hands, and every setting</span></summary>
+<ul>
+  <li><b>Traced / Freehand</b>: which kind of <a href="#t-traced">hand</a> you are editing. <b>Editing</b>: the font's own
+  <b>Default</b> of that kind, or one of your saved hands (✎ renames, × deletes); <b>+ New hand…</b> makes a copy of the
+  one you are editing. Every change is kept at once, and Try it and Teach open in the hand you edit.</li>
+  <li><b>Start from</b>: the library's presets (Traced: Fluent, Careful; Freehand: Unsteady, Measured), which replace the
+  settings (the letters' own stay; Undo). “n changed from the library's · <b>Reset</b>”; a dot marks each changed
+  row.</li>
+  <li><b>Export hands</b> / <b>Import…</b>: hands as a file, to move them between fonts. <b>Hide</b> folds the panel to one
+  line.</li>
+  <li>Each value can be slid or typed (click it: <kbd>Enter</kbd>, <kbd>Esc</kbd>, <kbd>↑</kbd> <kbd>↓</kbd> a step,
+  <kbd>Shift</kbd> ten). A traced hand has only the Speed tab.</li>
+</ul>
+<table class="sets">
+  <tr><th>Tab</th><th>Settings</th></tr>
+  <tr><td><b>Speed</b></td><td>Time per stroke · Pauses (between letters, syllables, words, lines) · Air time (the pen lifted) · Extra time for long strokes · Slow down at turns over and Hesitation (traced) · Headline (with headline fonts: the headline with each letter, after it, after the word, or before it)</td></tr>
+  <tr><td><b>Flow</b></td><td>Easing and Lag (how each movement ends and lingers; each can be set apart for downward movements with the link) · Flow at curves, corners, reversals, junctions, inflections (how early the next movement starts: high, the pen carries through and rounds the join; low, it nearly stops) · When strokes slow: run into the next, or push later</td></tr>
+  <tr><td><b>Form</b></td><td>Slant · Rotate · Roundness · Sharp corners at turns over · Retrace loops and Loop style (where the pen goes back over a line: a loop, crossed or open) · Hooks (stroke ends bend toward the next stroke)</td></tr>
+  <tr><td><b>Irregularity</b></td><td>Variation (every letter a little different) · Shakiness · Landing error (after a lift the next stroke lands a little off)</td></tr>
+  <tr><td><b>Pen</b></td><td>Nib: round, or broad (thin along its edge, thick across it), its width, angle and hairline</td></tr>
+</table>
+<p class="muted">Every setting tried on simple shapes: <a href="/playground">the playground</a>; what each does to the
+movement: <a href="/motion#settings">How it works › All settings</a>.</p>
+</details>
+
+<details class="area" id="a-links"><summary>Written as one, Miniatures, Composites, Derived <span class="muted">the tabs beside Glyphs</span></summary>
+<p>Each of the three link tabs lists what it found after Compute (a big font takes a minute; the tab shows how far it
+is), in two groups: <b>Strong</b>, where more than the shape says so (the font's own rules, a name, a close fit), and
+<b>Check each</b>.</p>
+<ul>
+  <li><b>✓</b> links one, <b>✗ Not</b> turns it down (not offered again). <b>Confirm the n strong</b> takes all the
+  strong ones; <b>Unconfirm all</b> puts the confirmed back; both have <b>Undo</b>. A search box finds a glyph in the
+  list; <b>＋ Add</b> links one the search missed.</li>
+  <li>Composites: <b>⇄</b> writes the parts in the other order; <b>Parts…</b> changes, adds, takes out or reorders the
+  parts, with a preview. Derived: <b>Other…</b> picks another base; <b>Hide the n written as now</b> leaves out those
+  whose path wouldn't change.</li>
+  <li>A glyph has one link. A linked glyph you then correct has a path of its own (“but has its own path”);
+  <b>Follow</b> gives it back its link. × or <b>Revert to Auto</b> unlinks it.</li>
+  <li><b>Written as one</b>: add <b>texts</b> (paste, or drop a <code>.txt</code>: a passage, a word list, syllables);
+  only their syllables are checked. Switch a sign on to join it to every letter it touches, untick a letter to leave it
+  out, or list syllables to write as one or keep separate. The joined syllables get cards of their own.</li>
+</ul>
+</details>
+
+<details class="area" id="a-strokes"><summary>Strokes <span class="muted">every stroke of the script, grouped</span></summary>
+<ul>
+  <li><b>Level</b>: where strokes are cut: only at pen lifts, also where the pen turns back, also at sharp corners (the
+  default), or also where it turns from going up to going down.</li>
+  <li><b>Alike</b>: how alike pieces must be to share a group; <b>keep size</b> keeps long and short apart.</li>
+  <li>Each group shows its pieces laid on each other (a dot where the pen starts, a chevron the way it goes) and its
+  letters (a click opens one). Name a group in its title; <b>Split</b> it, <b>Merge…</b> two; <b>Select letters</b>
+  selects its letters in the grid, to set their hand together.</li>
+  <li><b>Direction</b>: pieces that run the other way from most pieces shaped like them: worth a look (the grid's chip
+  <b>Stroke direction differs</b>). <b>Letters</b>: each letter read as its groups. <b>Join</b>: pieces that often come
+  one after the other become longer strokes (<b>across corners</b> too). <b>Print chart…</b>.</li>
+</ul>
+</details>
+
+<details class="area" id="a-try"><summary>Try it <span class="muted">your text, written</span></summary>
+<ul>
+  <li>Type in the box; <b>Write</b> (<kbd>W</kbd>) writes it. Click a word while it writes to jump there.</li>
+  <li>The bar: the speed; <b>hand</b>; <b>outline</b> (what shows faint under the pen: the font, the hand's own line, or
+  nothing); <b>on</b> (the <a href="#t-surface">surface</a> and its colour) and a colour box for any colour;
+  <b>with</b> (the ink and its colour) and a colour box; <b>tool</b> (the pen drawn writing, or a dot); <b>✎</b>
+  (<kbd>E</kbd>): click any syllable to see it large, numbered, stroke by stroke. <b>Size</b> of the text.</li>
+  <li>Every letter is listed below, by script; a click shows it large. <b>Reload font</b> after changing something in the
+  editor.</li>
+</ul>
+</details>
+
+<details class="area" id="a-teach"><summary>Teach <span class="muted">a copybook for the font</span></summary>
+<ul>
+  <li>One letter large, its plan shown: each stroke numbered where it starts, a small ring where it turns up or down, a
+  chevron the way to go, a dotted line for each pen lift, on ruled lines.</li>
+  <li><b>▶ Play</b> writes it at a teaching pace (<b>Pause</b> stops at the end of a part). <b>Next ▶</b>
+  (<kbd>Space</kbd> or <kbd>→</kbd>) one part at a time, <b>◀</b> (<kbd>←</kbd>) one back, <b>↺</b> the plan again.
+  <b>‹ ›</b> (<kbd>[</kbd> <kbd>]</kbd>) the letter before and after; every letter is listed below; <b>Write</b> takes any
+  letter, syllable or short word.</li>
+  <li><b>✎ Trace</b>: the learner writes over the faint letter; each stroke is checked for order, direction, start and
+  shape (<b>Check</b>: after each stroke or at the end; <b>Strict</b>: closer), and the end shows up to three stars and
+  the learner's letter beside the font's.</li>
+  <li><b>✍ Copy</b>: the learner writes the letter in a space beside it (<b>Undo</b>, <b>Done</b>); then both are shown
+  and written again, one after the other (<b>Watch both</b>). Nothing is marked.</li>
+  <li><b>Sheet</b>: many letters at once, each with its own buttons, with the snippet for a page of your own, and
+  <b>Print…</b>. Hand, speed, size and ruled lines are remembered.</li>
+</ul>
+</details>
+
+<details class="area" id="a-site"><summary>Put on a site <span class="muted">every choice in the dialog</span></summary>
+<ul>
+  <li><b>Opens in</b>: the hand the page writes in. <b>Outline</b> and <b>Speed</b>, as in Try it. The hands readers can
+  pick: untick the ones you were only trying out.</li>
+  <li><b>Looks</b>: <b>Written on</b> and <b>Its colour</b>; <b>With</b> and <b>Ink colour</b>; whether the tool is
+  shown.</li>
+  <li><b>On the page</b>: <b>Controls</b> (all the settings, only the Write button, or none); <b>Writes by itself</b>
+  (once the text is on screen); <b>Again</b> (after 2, 5 or 10 seconds).</li>
+  <li><b>Download the site kit</b>: <code>index.html</code> (a line to write, every letter as a button that shows it
+  large), <code>learn.html</code> (every letter large, to learn and print), the package, the library, and a README for
+  putting it on a host. Or copy <b>the snippet</b> into a page of your own.</li>
+</ul>
+</details>
+
+<details class="area" id="a-page"><summary>On a page of your own <span class="muted">the elements and what they take</span></summary>
+<p>The site kit's snippet is the start. Its parts:</p>
+<ul>
+  <li><code>&lt;anulekha-font package="Font.anulekha" register="Family" harfbuzz="harfbuzz/index.mjs"&gt;</code>: the font,
+  its pen paths and hands. <code>hand="Name"</code> picks the hand it writes in.</li>
+  <li><code>&lt;anulekha-text&gt;</code>: any text in the font, written where it stands. <code>autoplay</code> writes it
+  once it is on screen, <code>loop</code> again and again, <code>speed="2"</code>; <code>surface="palm"</code>,
+  <code>tint</code>, <code>ink</code>, <code>ink-color</code>, <code>tool</code> set its look; <code>pen</code> lets a
+  reader click a syllable to see it large.</li>
+  <li><code>&lt;anulekha-controls for="id"&gt;</code>: the Write button and the menus. <code>hide="settings"</code> leaves
+  only Write; or name the parts to hide (<code>hide="surface ink colors"</code>).</li>
+  <li><code>&lt;anulekha-teach&gt;</code> one letter as a copybook; <code>&lt;anulekha-sheet letters="அ ஆ இ"&gt;</code> a
+  sheet of them.</li>
+</ul>
+<p class="muted">Readers who ask their system for less motion see the text still. Every attribute: <code>docs/DOCUMENTATION.md</code>.</p>
+</details>
+
+<details class="area" id="a-keys"><summary>Keys</summary>
+<table class="keys">
+  <tr><td><kbd>⌘Z</kbd> <kbd>⇧⌘Z</kbd></td><td>undo, redo (the page; in the workspace, the letter)</td></tr>
+  <tr><td><kbd>⌘S</kbd></td><td>save now (it saves by itself anyway)</td></tr>
+  <tr><td><kbd>Esc</kbd></td><td>close a menu or dialog; in the workspace: back to Trace, then to the grid</td></tr>
+  <tr><td><kbd>⌘C</kbd> <kbd>⌘V</kbd></td><td>on the grid: copy and paste a letter's own hand settings</td></tr>
+  <tr><td><kbd>⌘A</kbd></td><td>on the grid: select every glyph shown</td></tr>
+  <tr><td><kbd>Space</kbd></td><td>workspace: play the letter</td></tr>
+  <tr><td><kbd>←</kbd> <kbd>→</kbd></td><td>workspace: the letter before, after</td></tr>
+  <tr><td><kbd>Enter</kbd></td><td>grid: open the workspace; workspace: ✓ Looks right, then the next letter</td></tr>
+  <tr><td><kbd>1</kbd>–<kbd>9</kbd></td><td>workspace: pick that guess</td></tr>
+  <tr><td><kbd>T</kbd> <kbd>S</kbd> <kbd>V</kbd> <kbd>M</kbd> <kbd>X</kbd> <kbd>C</kbd> <kbd>O</kbd> <kbd>A</kbd> <kbd>B</kbd> <kbd>L</kbd></td><td>workspace: the <a href="#tools">tools</a> (with <kbd>Shift</kbd>: keep it on)</td></tr>
+  <tr><td><kbd>E</kbd> <kbd>N</kbd> <kbd>P</kbd></td><td>workspace: edge ids, node ids, the speed profile</td></tr>
+  <tr><td><kbd>H</kbd></td><td>workspace: Traced / Freehand</td></tr>
+  <tr><td><kbd>W</kbd> <kbd>E</kbd></td><td>Try it and pages: Write, the ✎ pen</td></tr>
+</table>
+</details>
+
+<h2 id="marks">The marks on a letter's card</h2>
+<table class="marks">
+  <tr><td>?</td><td><b>Worth a look.</b> The path may be wrong; hover the mark for why.</td></tr>
+  <tr><td>✓</td><td><b>Looks right.</b> Someone looked at it and found it right as it is.</td></tr>
+  <tr><td>✎</td><td><b>Fixed by hand</b>: traced, another guess picked, typed, or edited. With <b>⋔</b>, its centreline
+    was corrected too.</td></tr>
+  <tr><td>✎•</td><td>A change not saved yet (it is, a second later).</td></tr>
+  <tr><td>↳</td><td>A <a href="#t-mini">miniature</a>: written as a bigger glyph is.</td></tr>
+  <tr><td>⊃2</td><td>Two miniatures follow this glyph: a change to it changes them.</td></tr>
+  <tr><td>⊕</td><td>A <a href="#t-composite">composite</a>: written part by part.</td></tr>
+  <tr><td>⊂</td><td><a href="#t-derived">Derived</a>: written as another glyph, then what is added.</td></tr>
+</table>
+<p class="muted">A ? after ↳, ⊕ or ⊂ means the link didn't quite work for this glyph; hover for why.</p>
+
+<h2 id="words">Words</h2>
+<p>Anulekha has a few words of its own. Here they are, grouped by what they are about, each with when you'd need it.</p>
+<div class="words">
+
+<h3>Letters and their paths</h3>
+<dl class="terms">
+  <dt id="t-ductus">Ductus</dt>
+  <dd>How a letter is written: where the pen starts, the order and direction of the strokes, where it lifts. What
+  Anulekha works out for every glyph, and what you correct.</dd>
+  <dt id="t-centreline">Centreline</dt>
+  <dd>The thin line down the middle of each stroke of the letter: the line the pen follows. It is found from the
+  outline. Where it comes out wrong (a stray spur, a rounded corner), the workspace's tools correct it.</dd>
+  <dt id="t-guess">Guess</dt>
+  <dd>One way to walk the whole centreline. Anulekha ranks every way by effort: the extra distance travelled, how much
+  the pen turns, and whether it goes against the way the script is written. #1 is the cheapest; the panel keeps the
+  best five.</dd>
+  <dt id="t-lift">Pen lift</dt>
+  <dd>Where the pen leaves the paper between two strokes. The guesses lift as the <a href="#t-habits">writing
+  habits</a> allow; <b>Split</b> puts one where you want it.</dd>
+  <dt id="t-habits">Writing habits</dt>
+  <dd>The rules for the whole font: the writing direction, how the three kinds of effort are weighed, how readily the
+  pen lifts. Change them when most letters go wrong the same way; correct single letters by hand.</dd>
+  <dt id="t-review">To be reviewed, Looks right, Settled</dt>
+  <dd>To be reviewed: letters whose path may be wrong. Looks right: you checked one and it is right. Settled: looked
+  at, fixed or linked, so no longer in question.</dd>
+  <dt id="t-taught">Default Latin ductus <small>Writing habits</small></dt>
+  <dd>Latin letters written as children are taught them (ball-and-stick or continuous print), not just by effort: the
+  path that matches the school order comes first.</dd>
+  <dt id="t-model">Ductus from another font <small>Writing habits</small></dt>
+  <dd>Letters written as you already corrected them in another font of the same script. For a second font, a weight
+  or a style: most of the work is done.</dd>
+  <dt id="t-head">Headline</dt>
+  <dd>The line along the top of Devanagari, Bengali and Gurmukhi letters. Found by itself; a hand can write it with
+  each letter, or after the whole word, as many people do. The Headline tool marks the lines it missed.</dd>
+  <dt id="t-left">Left out</dt>
+  <dd>Glyphs you don't want written (unused ones, symbols): not traced, not in the package; a page shows them
+  unwritten.</dd>
+  <dt id="t-update">Update font…</dt>
+  <dd>A new version of the same font: unchanged letters keep their paths, changed ones are worked out again with your
+  corrections carried over where they still fit.</dd>
+</dl>
+
+<h3>Hands</h3>
+<dl class="terms">
+  <dt id="t-hand">Hand</dt>
+  <dd>How the text is written: how fast, how the strokes flow into each other, slant, a shaky line or a steady one.
+  The letters' paths stay the same; the hand changes the movement. Set it in the Handwriting panel.</dd>
+  <dt id="t-traced">Traced and Freehand</dt>
+  <dd>The two kinds of hand. <b>Traced</b> follows the font's own outline: only the speed and the pauses change.
+  <b>Freehand</b> lets a model of the moving hand draw the letters itself, so they come out rounder, quicker or
+  slanted, as handwriting does. Each font has a Default of each kind; <span class="ui">+ New hand…</span> makes more.
+  <div class="live">
+    <div><b>Traced</b><anulekha-text id="w-traced" font="help-traced" still="drawn">Anulekha</anulekha-text>
+      <anulekha-controls for="w-traced" hide="settings"></anulekha-controls></div>
+    <div><b>Freehand</b><anulekha-text id="w-free" font="help-free" still="drawn">Anulekha</anulekha-text>
+      <anulekha-controls for="w-free" hide="settings"></anulekha-controls></div>
+  </div></dd>
+  <dt id="t-own">Own settings</dt>
+  <dd>Settings for one letter in one hand: a letter that should be slower, or loop where others don't (the letter
+  panel's Hand tab).</dd>
+  <dt id="t-movements">Movements</dt>
+  <dd>In a freehand hand, each stroke is made of movements, each a quick push of the hand that speeds up and slows
+  down. The workspace's Movements tab shows their numbers, to change one letter exactly. <a href="/motion">How it
+  works</a> explains them.</dd>
+</dl>
+
+<h3>Letters that belong together</h3>
+<p class="muted">The tabs beside Glyphs. Each finds glyphs that should be written like others, and asks you to confirm.
+Confirmed, a glyph follows the other one: correct the one, and the other changes with it. Use them when a font has many
+similar glyphs; skip them otherwise.</p>
+<dl class="terms">
+  <dt id="t-together">Written as one</dt>
+  <dd>A sign written in one go with the letter it is placed on (a vowel sign, a dot), not as a stroke of its own after
+  the word. Found from the font's mark positioning and from texts you give it.</dd>
+  <dt id="t-mini">Miniatures</dt>
+  <dd>A glyph that is a smaller copy of another: a subjoined consonant, a small capital. It is written as the big one
+  is.</dd>
+  <dt id="t-composite">Composites</dt>
+  <dd>One piece of ink that is really several letters drawn touching, such as a consonant with its vowel sign. Written
+  part by part, each part as that glyph is written, the pen lifted between.</dd>
+  <dt id="t-derived">Derived</dt>
+  <dd>A glyph that is another with more written on: ā from a, Ñ from N. It is written as the other one, then what is
+  added.</dd>
+  <dt id="t-strokes">Strokes</dt>
+  <dd>Every stroke of every letter, grouped by shape: a chart of the strokes a script is made of. A stroke written the
+  other way from all its kind is shown as one to check.</dd>
+</dl>
+
+<h3>On a page</h3>
+<dl class="terms">
+  <dt id="t-package">Package <small>.anulekha</small></dt>
+  <dd>One file with everything a page needs for a font: the font, the pen paths, the hands. <span class="ui">Export
+  package</span> makes it; the site kit has it inside.</dd>
+  <dt id="t-kit">Site kit</dt>
+  <dd>A folder ready to upload: a page that writes the font, the package, the library, and a page of every letter to
+  learn and print.</dd>
+  <dt id="t-surface">Surface, ink and tool</dt>
+  <dd>What the text is written on (the page, ruled paper, a palm leaf, papyrus, vellum, stone) and with (pencil,
+  ballpoint, fountain pen, reed, stylus, chisel). The reader can pick them, or the page sets them.
+  <div class="live one">
+    <div><b>On a palm leaf</b><anulekha-text id="w-palm" font="help-traced" surface="palm" still="drawn">Anulekha</anulekha-text>
+      <anulekha-controls for="w-palm" hide="settings"></anulekha-controls></div>
+  </div></dd>
+  <dt id="t-teach">Teach</dt>
+  <dd>One letter large, its strokes numbered, played slowly or a stroke at a time, for learners to watch and trace. On
+  a page: <code>&lt;anulekha-teach&gt;</code>, or a sheet of letters with <code>&lt;anulekha-sheet&gt;</code>.</dd>
+</dl>
+</div>
+
+<h2 id="next">Where to go next</h2>
+<ul>
+  <li><a href="/motion">How it works</a>: how the order is found, and how the pen moves, with live examples.</li>
+  <li><a href="/playground">The playground</a>: simple shapes, every setting of the hand to try on them.</li>
+  <li>The workspace's <span class="ui">?</span>: every tool, in full.</li>
+  <li><code>docs/DOCUMENTATION.md</code> in Anulekha's source: everything, in detail, including how to use it on your
+  own pages.</li>
+</ul>
+</main>
+
+<script>
+// the workspace's tools: each example a letter before and after, drawn as the workspace draws it (100 x 100, y down).
+// A state: lines (the centreline, drawn thin), path (strokes in order: numbered, arrows), nodes, marks, hl (headline)
+(() => {
+  const arc = (cx, cy, r, a0, a1, n = 18) => Array.from({ length: n + 1 }, (_, i) => {
+    const a = (a0 + (a1 - a0) * i / n) * Math.PI / 180; return [cx + r * Math.cos(a), cy + r * Math.sin(a)];
+  });
+  const rev = p => p.slice().reverse();
+  const U = [[25, 14], [25, 62], ...arc(50, 62, 25, 180, 0).slice(1, -1), [75, 62], [75, 14]];
+  const archL = [[20, 90], [20, 40], ...arc(50, 40, 30, 180, 270).slice(1)];           // left leg up to the top
+  const archR = [...arc(50, 40, 30, 270, 360).slice(0, -1), [80, 40], [80, 90]];        // the top down the right leg
+  const archBack = [[23, 90], [23, 40], ...arc(50, 40, 27, 180, 270).slice(1)];         // back up, beside the way down
+  const FIGS = {
+    trace: { ink: [[[30, 10], [30, 90]], [[74, 36], [31, 63], [74, 90]]],
+      before: { path: [[[30, 10], [30, 90]], [[74, 90], [31, 63], [74, 36]]] },
+      after: { path: [[[30, 10], [30, 90]], [[74, 36], [31, 63], [74, 90]]] } },
+    split: { ink: [[[15, 20], [85, 20]], [[50, 20], [50, 90]]],
+      before: { path: [[[15, 20], [50, 20], [50, 90]], [[85, 20], [51, 20]]] },
+      after: { path: [[[15, 20], [85, 20]], [[50, 22], [50, 90]]], marks: [{ k: 'split', at: [50, 38] }] } },
+    start: { ink: [U],
+      before: { path: [rev(U)] },
+      after: { path: [U], marks: [{ k: 'start', at: [12, 14] }] } },
+    node: { ink: [[...archL, ...archR.slice(1)], [[30, 66], [70, 66]]],
+      before: { path: [[...archL, ...archR.slice(1)], [[30, 66], [70, 66]]], arrows: [[0.3, 0.75]] },
+      after: { path: [[...rev(archL), ...archBack, ...archR], [[30, 66], [70, 66]]], arrows: [[0.17, 0.5, 0.83]],
+        marks: [{ k: 'node', at: [50, 10] }] } },
+    corner: { ink: [[[20, 12], [50, 88], [80, 12]]], mitre: true,
+      before: { lines: [[[20, 12], [41, 66], [46, 75], [50, 77], [54, 75], [59, 66], [80, 12]]] },
+      after: { lines: [[[20, 12], [50, 87], [80, 12]]], marks: [{ k: 'corner', at: [50, 87] }] } },
+    move: { ink: [[[42, 8], [42, 74], [46, 84], [62, 88]], [[20, 32], [66, 32]]],
+      before: { lines: [[[42, 8], [42, 44]], [[42, 44], [42, 74], [46, 84], [62, 88]], [[20, 32], [33, 33], [42, 44]], [[42, 44], [51, 33], [66, 32]]],
+        nodes: [[42, 44]], marks: [{ k: 'drag', from: [50, 46], to: [50, 33] }] },
+      after: { lines: [[[42, 8], [42, 74], [46, 84], [62, 88]], [[20, 32], [66, 32]]], nodes: [[42, 32]] } },
+    merge: { ink: [[[20, 14], [80, 86]], [[80, 14], [20, 86]]],
+      before: { lines: [[[20, 14], [42, 50]], [[20, 86], [42, 50]], [[42, 50], [58, 50]], [[58, 50], [80, 14]], [[58, 50], [80, 86]]],
+        nodes: [[42, 50], [58, 50]], marks: [{ k: 'ring', at: [42, 50] }, { k: 'ring', at: [58, 50] }] },
+      after: { lines: [[[20, 14], [80, 86]], [[80, 14], [20, 86]]], nodes: [[50, 50]] } },
+    delete: { ink: [[[26, 10], [26, 84], [84, 84]]], mitre: true,
+      before: { lines: [[[26, 10], [29, 78]], [[29, 78], [84, 82]], [[29, 78], [21, 90]]], nodes: [[29, 78], [21, 90]],
+        marks: [{ k: 'ring', at: [21, 90] }] },
+      after: { lines: [[[26, 10], [27, 82], [84, 83]]] } },
+    line: { ink: [[[12, 34], [88, 34]], [[50, 34], [50, 90]]],
+      before: { lines: [[[12, 34], [22, 31], [32, 37], [42, 32], [50, 35]], [[50, 35], [58, 31], [68, 37], [78, 32], [88, 34]], [[50, 35], [50, 90]]], nodes: [[50, 35]] },
+      after: { lines: [[[12, 34], [88, 34]], [[50, 34], [50, 90]]], nodes: [[50, 34]] } },
+    headline: { ink: [[[8, 22], [92, 22]], [[34, 22], [34, 88]], arc(34, 62, 13, -90, 90), [[72, 22], [72, 88]]],
+      before: { hl: [[[8, 22], [50, 22]]], lines: [[[8, 22], [50, 22]], [[50, 22], [92, 22]], [[34, 22], [34, 88]], arc(34, 62, 13, -90, 90), [[72, 22], [72, 88]]],
+        marks: [{ k: 'ring', at: [80, 22] }] },
+      after: { hl: [[[8, 22], [92, 22]]], lines: [[[8, 22], [92, 22]], [[34, 22], [34, 88]], arc(34, 62, 13, -90, 90), [[72, 22], [72, 88]]] } },
+  };
+  const P = pts => 'M' + pts.map(p => p.map(v => +v.toFixed(2)).join(' ')).join('L');
+  const len = pts => pts.slice(1).reduce((a, p, i) => a + Math.hypot(p[0] - pts[i][0], p[1] - pts[i][1]), 0);
+  function at(pts, f) {                    // point and direction a share f along a polyline
+    let want = len(pts) * f;
+    for (let i = 1; i < pts.length; i++) {
+      const [a, b] = [pts[i - 1], pts[i]], d = Math.hypot(b[0] - a[0], b[1] - a[1]);
+      if (want <= d || i === pts.length - 1) { const t = d ? Math.min(1, want / d) : 0; return [[a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t], Math.atan2(b[1] - a[1], b[0] - a[0])]; }
+      want -= d;
+    }
+  }
+  function chevron([[x, y], a]) {          // an open chevron pointing the way the pen goes
+    const s = 4.2, b = 0.55, p = (k) => [x - s * Math.cos(a + k * b), y - s * Math.sin(a + k * b)];
+    return `<path class="ar" d="${P([p(1), [x, y], p(-1)])}"/>`;
+  }
+  function draw(fig, st) {
+    let g = fig.ink.map(p => `<path class="ink${fig.mitre ? ' mitre' : ''}" d="${P(p)}"/>`).join('');
+    g += (st.hl || []).map(p => `<path class="hl" d="${P(p)}"/>`).join('');
+    g += (st.lines || []).map(p => `<path class="cl" d="${P(p)}"/>`).join('');
+    (st.path || []).forEach((p, i) => {
+      g += `<path class="pa" d="${P(p)}"/>`;
+      ((st.arrows && st.arrows[i]) || [0.5]).forEach(f => { g += chevron(at(p, f)); });
+    });
+    g += (st.nodes || []).map(([x, y]) => `<circle class="nd" cx="${x}" cy="${y}" r="2.1"/>`).join('');
+    for (const m of st.marks || []) {
+      const [x, y] = m.at || [];
+      if (m.k === 'split') g += `<path class="mk" d="M${x} ${y - 4.5}L${x + 4.5} ${y}L${x} ${y + 4.5}L${x - 4.5} ${y}Z"/>`;
+      if (m.k === 'start') g += `<path class="mk" d="M${x - 3.5} ${y - 4.5}L${x + 4.5} ${y}L${x - 3.5} ${y + 4.5}Z"/>`;
+      if (m.k === 'corner') g += `<rect class="mk open" x="${x - 3.2}" y="${y - 3.2}" width="6.4" height="6.4"/>`;
+      if (m.k === 'node') g += `<circle class="mk open" cx="${x}" cy="${y}" r="8.4"/>`;
+      if (m.k === 'ring') g += `<circle class="ring" cx="${x}" cy="${y}" r="5.5"/>`;
+      if (m.k === 'drag') g += `<path class="ar" d="${P([m.from, m.to])}"/>` + chevron([m.to, Math.atan2(m.to[1] - m.from[1], m.to[0] - m.from[0])]);
+    }
+    // the stroke numbers last: over the marks (a Node's ring goes round the number)
+    (st.path || []).forEach((p, i) => { g += `<g class="num"><circle cx="${p[0][0]}" cy="${p[0][1]}" r="5.6"/><text x="${p[0][0]}" y="${p[0][1] + 0.3}">${i + 1}</text></g>`; });
+    return `<svg viewBox="0 0 100 100" aria-hidden="true">${g}</svg>`;
+  }
+  document.querySelectorAll('.ba[data-fig]').forEach(box => {
+    const f = FIGS[box.dataset.fig];
+    box.innerHTML = draw(f, f.before) + '<span class="to">→</span>' + draw(f, f.after) +
+      '<span class="lab">before</span><span class="lab"></span><span class="lab">after</span>';
+  });
+})();
+</script>
+
+<!-- the start page's banner package (Shantell Sans cut down to the word, with its two hands) -->
+<script>
+  // the library: the editor serves it at /lib/; a copy of the package has it one folder up
+  const LIB = location.pathname.startsWith('/help') ? '/lib/' : '../';
+  const HERE = location.pathname.startsWith('/help') ? '/lib/' : './';
+  const HB = location.pathname.startsWith('/help') ? '/lib/harfbuzz/index.mjs' : '../vendor/harfbuzzjs/index.mjs';
+  // two fonts, one package: a hand is the font element's, so one writes in each
+  for (const [name, hand] of [['help-traced', 'Quick'], ['help-free', 'Flowing']]) {
+    const f = document.createElement('anulekha-font');
+    for (const [k, v] of Object.entries({ name, hand, package: HERE + 'banner.anulekha', register: 'Anulekha Help ' + hand, family: 'Anulekha Help ' + hand, harfbuzz: HB }))
+      f.setAttribute(k, v);
+    document.body.prepend(f);
+  }
+  for (const src of ['writer.js', 'elements.js']) {
+    const s = document.createElement('script'); s.src = LIB + src; s.async = false; document.body.append(s);
+  }
+</script>
+</body>
+</html>

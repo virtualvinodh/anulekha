@@ -189,6 +189,8 @@
   #dlg .row { justify-content: flex-end; margin-top: 8px; }
   .themebtn { margin-left: auto; padding: 4px 10px; font-size: 1rem !important; line-height: 1; border-radius: 7px; border: 1px solid var(--line); background: var(--card); cursor: pointer; font-size: 0.8rem; color: var(--dim); }
   .themebtn:hover { color: var(--ink); border-color: var(--ink); }
+  .helpbtn { padding: 4px 10px; border-radius: 7px; border: 1px solid var(--line); background: var(--card); color: var(--dim); font-size: 0.82rem; text-decoration: none; line-height: 1.2; }
+  .helpbtn:hover { color: var(--ink); border-color: var(--ink); }
   .btn:hover { background: var(--hover); }
   .btn.primary:hover { background: var(--accent); opacity: 0.88; }
   /* the font page: the handwriting on top, the glyphs below, the letter clicked beside them */
@@ -330,8 +332,8 @@
   #habits input[type="number"] { width: 90px; padding: 4px 6px; border-radius: 6px; border: 1px solid var(--line); background: var(--paper); color: inherit; font: inherit; }
   #hstate.stale { color: var(--warn); }
   /* tabs: Glyphs | Written as one */
-  .ftabs { display: flex; gap: 6px; margin-bottom: 12px; }
-  .ftab { padding: 6px 14px; border-radius: 8px; border: 1px solid var(--line); background: var(--card); cursor: pointer; }
+  .ftabs { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; }
+  .ftab { white-space: nowrap; padding: 6px 14px; border-radius: 8px; border: 1px solid var(--line); background: var(--card); cursor: pointer; }
   .ftab.on { background: var(--ink); color: var(--paper); border-color: var(--ink); }
   .ftab .n { opacity: 0.65; margin-left: 5px; font-variant-numeric: tabular-nums; }
   .mini-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-bottom: 12px; }
@@ -605,6 +607,7 @@
   <nav id="crumbs"></nav>
   <div id="hdr-acts"></div>
   <button class="themebtn" id="theme" type="button"></button>
+  <a class="helpbtn" id="helplink" href="/help" target="_blank" rel="noopener" title="Getting started: from a font to a page in six steps, and what each part of the editor is for">Help ↗</a>
 </header>
 <main id="app"></main>
 <div id="dragimg" aria-hidden="true"></div>
@@ -715,6 +718,7 @@
           <p>✓ Looks right (<kbd>Enter</kbd>) marks a glyph reviewed; <kbd>Enter</kbd> again goes to the next; the grid's "Still to look at" lists the ones worth a look that are neither reviewed nor fixed. Saved with the fixes.</p>
           <h4>Keys</h4>
           <p><kbd>Space</kbd> play · <kbd>←</kbd> <kbd>→</kbd> previous / next · <kbd>⌘Z</kbd> <kbd>⇧⌘Z</kbd> undo / redo · <kbd>⌘S</kbd> save · <kbd>H</kbd> the hand · <kbd>Esc</kbd> back to Trace, drop an unfinished trace, then back to the grid</p>
+          <p><a href="/help" target="_blank" rel="noopener">Getting started ↗</a>: the six steps from a font to a page, and what each part of the editor is for.</p>
         </div></span>
     </div>
     <div id="ws-tools" role="toolbar" aria-orientation="vertical" aria-label="Tools">
@@ -937,7 +941,7 @@ async function showProjects() {
     <h2>Fonts</h2><div class="list" id="plist"><div class="note">Loading…</div></div>
     <div id="drop" class="hdrop" tabindex="0"><b>New:</b> choose or drop a <b>.ttf</b>, an <b>.otf</b> or a zipped <b>.ufo</b>
       <input type="file" id="fpick" accept=".ttf,.otf,.zip" hidden></div><div class="note" id="pmsg" style="margin-top:6px"></div>
-    <p class="note" style="margin-top:22px">Each font keeps its own pen paths, your fixes, hands, writing habits and texts.</p>`;
+    <p class="note" style="margin-top:22px">Each font keeps its own pen paths, your fixes, hands, writing habits and texts. New here? <a href="/help" target="_blank" rel="noopener" style="color: inherit">Getting started ↗</a></p>`;
   heroBanner();
   homeDrop();
   const list = await api('');

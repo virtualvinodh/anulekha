@@ -72,12 +72,13 @@ src/anulekha/
   cli.py        anulekha serve | anulekha package
   app/index.html  the editor (one file)
   app/controls.js the setting controls (rows, sliders, choices, links, tabs), shared by the editor and the playground
+  app/help.html   Getting started (/help): six steps, the marks on a card, the words; its pictures in app/help/
   writer.js     the page writer: layout with HarfBuzz, reveal, players, motion model
   elements.js   <anulekha-font>, <anulekha-text>, <anulekha-controls>
   vendor/harfbuzzjs/  HarfBuzz for Try it, the site kit and the demo (shipped with the package)
 demo/           demo page + build_demo.py (makes demo/out/demo.anulekha)
 docs/           DOCUMENTATION.md (full usage), NOTES.md (this), CORRECTIONS.md, CHANGES.md (behaviour changes: what, why, how, measured)
-scripts/        make_banner.py (the start page's banner: app/banner.anulekha + banner-OFL.txt), make_ranking_demo.py (the How it works page's Finding the order data)
+scripts/        make_banner.py (the start page's banner: app/banner.anulekha + banner-OFL.txt), make_ranking_demo.py (the How it works page's Finding the order data), make_help_shots.py (the help page's pictures)
 banner/         the banner's internal project (Banner: the font cut down to the word, fixes, habits; OFL.txt)
 ```
 
@@ -848,6 +849,28 @@ recomputed byte-identical. Checked in the browser (scratch ITF project, Try it's
 traced and freehand (कमल नमस्ते), ध's notch unmarked, saved, recomputed, undo / redo, the choice; no console errors. Not
 done: units (written as one) keep their path whole; the Strokes tab's "mark a group as headline"; carrying marks to
 miniatures (they find their own).
+**Getting started** (2026-12-10; the owner asked whether the UI was mature enough to release, I answered that there are
+many features under names of our own and a newcomer needs one path; the owner: "a proper help page", I reported three
+layers, then "do it"): `app/help.html` at `/help` (server route; `/help/` redirects so its relative pictures resolve;
+`/help/NAME.webp|png` from `app/help/`; package data `app/help/*`), linked from the editor's header (**Help ↗**,
+`#helplink`, every page), the start page's note ("New here? Getting started ↗") and the end of the workspace's "?".
+Layer 1 **Start here**: six steps (add a font, the pen paths and Writing habits, read the grid and To be reviewed, fix a
+letter: guesses, Draw over, the workspace's main tools, Looks right, autosave / Undo / History, Try it and Teach, Put on a
+site), each with a picture; **the workspace's tools** (the owner asked for each side button with an example): ten cards
+(Trace, Split, Start here, Node | Corner, Move, Merge, Delete, Line, Headline), each a before → after drawing of a simple
+letter (k, T, U, A, V, t, X, L, a bar, a headline) drawn by the page's own script (`FIGS`: ink, centreline, path numbered
+with chevrons, nodes, marks ◆ ▶ □ ◎, dashed rings for what is clicked), no pictures to keep up; **Everything else, where it is** (the owner: "see if you're missing any functionality"; checked
+against DOCUMENTATION.md): folding parts per place (start page, font page, letter panel, workspace, Handwriting panel,
+the link tabs, Strokes, Try it, Teach, Put on a site, on a page of your own, keys), the newcomer path left short; add a
+new feature to its part; the marks on a card (? ✓ ✎ ⋔ ✎• ↳ ⊃n ⊕ ⊂); layer 3 **Words**, grouped (letters and their
+paths, hands, letters that belong together, on a page), each with when you'd need it. Layer 2 (How do I…) is not
+written: from the questions of the fresh-install test. Live examples from the banner package (two `anulekha-font`s of
+it, hands Quick and Flowing, since a hand belongs to the font element): the word written on opening, Traced beside
+Freehand, a palm leaf. The pictures: **`scripts/make_help_shots.py`** (Playwright: a copy of banner/Banner in a temp
+folder, its paths computed as make_banner does, the editor on a free port, 1280 × 800 at 2×, light, reduced motion; WebP
+86, ~500 KB in all; writes each picture's size into its `<img>`). **Run it again when a step's screen changes, and
+change the text with it.** Found with it: at 1280 px the font page's tab row ran under the letter panel (`.ftabs` now
+wraps, `.ftab` no-wrap).
 **How the pen moves** (2026-12-02; the owner: "a real page with live samples in the app", not a .md): `app/motion.html` at
 `/motion` (server route; links: start page, Handwriting panel "How it works ↗", playground header). Shares `app/pen-demo.js`
 with the playground (served at `/lib/pen-demo.js`; static: beside the page): the shapes (`ROWS`, `shape(id)`), `ownGraph`,
