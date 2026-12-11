@@ -1,6 +1,7 @@
 <!doctype html>
 <html lang="en">
 <head>
+<script src="lib/web/runtime.js"></script>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Anulekha</title>
@@ -607,7 +608,7 @@
   <nav id="crumbs"></nav>
   <div id="hdr-acts"></div>
   <button class="themebtn" id="theme" type="button"></button>
-  <a class="helpbtn" id="helplink" href="/help" target="_blank" rel="noopener" title="Getting started: from a font to a page in six steps, and what each part of the editor is for">Help ↗</a>
+  <a class="helpbtn" id="helplink" href="help.html" target="_blank" rel="noopener" title="Getting started: from a font to a page in six steps, and what each part of the editor is for">Help ↗</a>
 </header>
 <main id="app"></main>
 <div id="dragimg" aria-hidden="true"></div>
@@ -718,7 +719,7 @@
           <p>✓ Looks right (<kbd>Enter</kbd>) marks a glyph reviewed; <kbd>Enter</kbd> again goes to the next; the grid's "Still to look at" lists the ones worth a look that are neither reviewed nor fixed. Saved with the fixes.</p>
           <h4>Keys</h4>
           <p><kbd>Space</kbd> play · <kbd>←</kbd> <kbd>→</kbd> previous / next · <kbd>⌘Z</kbd> <kbd>⇧⌘Z</kbd> undo / redo · <kbd>⌘S</kbd> save · <kbd>H</kbd> the hand · <kbd>Esc</kbd> back to Trace, drop an unfinished trace, then back to the grid</p>
-          <p><a href="/help" target="_blank" rel="noopener">Getting started ↗</a>: the six steps from a font to a page, and what each part of the editor is for.</p>
+          <p><a href="help.html" target="_blank" rel="noopener">Getting started ↗</a>: the six steps from a font to a page, and what each part of the editor is for.</p>
         </div></span>
     </div>
     <div id="ws-tools" role="toolbar" aria-orientation="vertical" aria-label="Tools">
@@ -769,16 +770,16 @@
   </div>
 </div>
 
-<script src="/lib/writer.js"></script>
-<script src="/lib/elements.js"></script>
-<script src="/lib/controls.js"></script>
+<script src="lib/writer.js"></script>
+<script src="lib/elements.js"></script>
+<script src="lib/controls.js"></script>
 <script>
 'use strict';
 const $ = id => document.getElementById(id);
 const app = $('app');
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 async function api(path, opts = {}) {
-  const r = await fetch('/api/projects' + path, opts);
+  const r = await fetch('api/projects' + path, opts);
   const j = await r.json().catch(() => ({}));
   if (!r.ok) throw new Error(j.error || `HTTP ${r.status}`);
   return j;
@@ -931,7 +932,7 @@ async function showProjects() {
   view = { kind: 'projects' };
   crumbs([]);
   app.innerHTML = `<section class="hero">
-      <anulekha-font name="banner" package="/lib/banner.anulekha" hand="Quick" register="Anulekha Banner" family="Anulekha Banner" harfbuzz="/lib/harfbuzz/index.mjs"></anulekha-font>
+      <anulekha-font name="banner" package="lib/banner.anulekha" hand="Quick" register="Anulekha Banner" family="Anulekha Banner" harfbuzz="lib/harfbuzz/index.mjs"></anulekha-font>
       <div class="words" id="hero-words" title="Write it again" role="button" tabindex="0" aria-label="Anulekha: write it again">
         <anulekha-text id="hero-word" font="banner" still="drawn">Anulekha</anulekha-text>
       </div>
@@ -941,9 +942,11 @@ async function showProjects() {
     <h2>Fonts</h2><div class="list" id="plist"><div class="note">Loading…</div></div>
     <div id="drop" class="hdrop" tabindex="0"><b>New:</b> choose or drop a <b>.ttf</b>, an <b>.otf</b> or a zipped <b>.ufo</b>
       <input type="file" id="fpick" accept=".ttf,.otf,.zip" hidden></div><div class="note" id="pmsg" style="margin-top:6px"></div>
-    <p class="note" style="margin-top:22px">Each font keeps its own pen paths, your fixes, hands, writing habits and texts. New here? <a href="/help" target="_blank" rel="noopener" style="color: inherit">Getting started ↗</a></p>`;
+    <p class="note" style="margin-top:22px">Each font keeps its own pen paths, your fixes, hands, writing habits and texts. New here? <a href="help.html" target="_blank" rel="noopener" style="color: inherit">Getting started ↗</a></p>
+    <p class="note" id="where"></p>`;
   heroBanner();
   homeDrop();
+  whereKept();
   const list = await api('');
   if (view.kind !== 'projects') return;
   HOME.list = list;
@@ -972,6 +975,28 @@ async function showProjects() {
 const HOME = { list: [] };
 // the start page's two boxes, small: the playground (two of its shapes) and the handwriting model (the speed of one
 // stroke: a lognormal pulse, σ 0.3, μ −1.2 in seconds)
+// where the projects are kept (web/runtime.js): anulekha serve's folder, or, on a site without one, this browser's
+// storage or a folder picked on this computer (Chrome, Edge)
+async function whereKept() {
+  const R = window.AnulekhaRuntime, el = $('where');
+  if (!R || !el) return;
+  try { await R.ready; } catch (e) { return; }
+  const st = R.info && R.info.storage;
+  if (!st || st.kind === 'folder') {
+    el.textContent = st ? `Projects are kept in ${st.name}.` : '';
+    return;
+  }
+  el.innerHTML = st.picked
+    ? `Projects are kept in the folder “${esc(st.name)}” on this computer. <a href="#" data-k="browser" style="color: inherit">Keep them in this browser instead</a>`
+    : `Projects are kept in this browser's storage. ${R.canPickFolder ? '<a href="#" data-k="folder" style="color: inherit">Keep them in a folder on this computer…</a>' : '(This browser cannot keep them in a folder of your own.)'}`;
+  el.onclick = e => {
+    const k = e.target.dataset && e.target.dataset.k;
+    if (!k) return;
+    e.preventDefault();
+    if (k === 'folder') R.useFolder().catch(err => { if (err.name !== 'AbortError') el.append(` (${err.message})`); });
+    else R.useBrowser();
+  };
+}
 function heroCards() {
   const icon = (name, d) => `<svg viewBox="0 0 40 40" role="img" aria-label="${name}"><title>${name}</title><path d="${d}"/></svg>`;
   const sg = 0.3, mu = -1.2, T = 0.62, N = 80;
@@ -979,9 +1004,9 @@ function heroCards() {
   const vs = Array.from({ length: N + 1 }, (_, i) => v(T * i / N)), vmax = Math.max(...vs);
   const velD = 'M' + vs.map((x, i) => `${(2 + 76 * i / N).toFixed(1)} ${(36 - 32 * x / vmax).toFixed(1)}`).join('L');
   return `<div class="hero-cards">
-      <a class="hero-card" href="/playground" target="_blank" rel="noopener" title="Simple shapes written by the pen: try every setting of the hand on them">
+      <a class="hero-card" href="playground.html" target="_blank" rel="noopener" title="Simple shapes written by the pen: try every setting of the hand on them">
         <span class="hc-shapes">${icon('Circle', 'M20 7A13 13 0 1 0 20.01 7')}${icon('Right angle', 'M9 9L20 31L31 9')}</span>Playground ↗</a>
-      <a class="hero-card" href="/motion" target="_blank" rel="noopener" title="How the pen moves: the model behind it, with live examples">
+      <a class="hero-card" href="motion.html" target="_blank" rel="noopener" title="How the pen moves: the model behind it, with live examples">
         <svg class="hc-model" viewBox="0 0 80 40" role="img" aria-label="The speed of a stroke"><path class="ax" d="M2 37H78"/><path class="ln" d="${velD}"/></svg>How it works ↗</a>
     </div>`;
 }
@@ -1030,7 +1055,7 @@ async function teaser(p, card, i) {
   if (view.kind !== 'projects' || !slot.isConnected) return;
   if (!t.font) { slot.innerHTML = '<span class="note">pen paths not computed yet</span>'; return; }
   const fam = `Anulekha Card ${i}`;
-  slot.innerHTML = `<anulekha-font name="card${i}" package="/api/projects/${enc(p.id)}/fonts/${enc(t.font)}/teaser.anulekha" register="${esc(fam)}" family="${esc(fam)}" harfbuzz="/lib/harfbuzz/index.mjs"></anulekha-font>
+  slot.innerHTML = `<anulekha-font name="card${i}" package="api/projects/${enc(p.id)}/fonts/${enc(t.font)}/teaser.anulekha" register="${esc(fam)}" family="${esc(fam)}" harfbuzz="lib/harfbuzz/index.mjs"></anulekha-font>
     <anulekha-text font="card${i}" outline="font" still="drawn" style="font-family:'${esc(fam)}'">${esc(t.text)}</anulekha-text>`;
   const el = slot.querySelector('anulekha-text');
   // a click on the writing opens the font (before the writer's own click, which would move the pen there)
@@ -1199,7 +1224,7 @@ async function showFont(pid, fid) {
       <div id="lp-body"></div><div class="note" id="lp-msg"></div>
     </aside></div>`;
   setHH();
-  GLYPHS = await (await fetch(`/api/projects/${enc(pid)}/fonts/${enc(fid)}/glyphs`)).json();
+  GLYPHS = await (await fetch(`api/projects/${enc(pid)}/fonts/${enc(fid)}/glyphs`)).json();
   GLYPH = {}; GLYPHS.forEach(g => { GLYPH[g.name] = g; });
   makeFrame();
   try { CATS = await api(`/${enc(pid)}/fonts/${enc(fid)}/categories`); } catch (e) { CATS = []; }
@@ -1212,12 +1237,12 @@ async function showFont(pid, fid) {
   loadGlyphInfo(pid, fid);
   // the font itself, for its characters in the workspace (a UFO: its compiled copy, if any)
   const fam = 'anulekha-' + fid.replace(/[^A-Za-z0-9_-]/g, '_');
-  new FontFace(fam, `url(/api/projects/${enc(pid)}/fonts/${enc(fid)}/file)`).load()
+  fetch(`api/projects/${enc(pid)}/fonts/${enc(fid)}/file`).then(r => r.ok ? r.arrayBuffer() : Promise.reject()).then(b => new FontFace(fam, b).load())
     .then(ff => { document.fonts.add(ff); document.documentElement.style.setProperty('--projfont', `"${fam}"`); }).catch(() => {});
   $('compute').onclick = () => (rankChanged() ? applyHabits() : startCompute());
   $('compute-more').onclick = () => togglePop($('compute-more'), $('rank-pop'));
-  $('try-font').href = `/try?project=${enc(pid)}&font=${enc(fid)}`;
-  $('teach-font').href = `/teach?project=${enc(pid)}&font=${enc(fid)}`;
+  $('try-font').href = `try.html?project=${enc(pid)}&font=${enc(fid)}`;
+  $('teach-font').href = `teach.html?project=${enc(pid)}&font=${enc(fid)}`;
   $('export-pkg').onclick = () => exportPackage(pid, fid);
   $('embed-open').onclick = openEmbed;
   $('pcancel').onclick = () => api(`/${enc(pid)}/fonts/${enc(fid)}/compute`, { method: 'DELETE' });
@@ -1274,7 +1299,9 @@ async function loadFontFace() {
   const key = view.pid + '/' + view.fid;
   if (fontFaceFor === key) return;
   try {
-    const ff = new FontFace('AnulekhaFont', `url(/api/projects/${enc(view.pid)}/fonts/${enc(view.fid)}/file?${Date.now()})`);
+    const r = await fetch(`api/projects/${enc(view.pid)}/fonts/${enc(view.fid)}/file`, { cache: 'no-store' });
+    if (!r.ok) return;
+    const ff = new FontFace('AnulekhaFont', await r.arrayBuffer());
     await ff.load(); document.fonts.add(ff); fontFaceFor = key;
   } catch (e) { /* no compiled font yet: syllables show in the system font */ }
 }
@@ -1953,7 +1980,7 @@ const miniKey = f => f.mini + '>' + f.base;
 // comparison, whatever the threshold), then any glyph by name or character. -> name, or null
 // ---- Put on a site: the site kit (anulekha.sitekit: a page, the package, the library, HarfBuzz) and the snippet
 function openEmbed() {
-  const d = $('embed'), base = `/api/projects/${enc(view.pid)}/fonts/${enc(view.fid)}/sitekit`;
+  const d = $('embed'), base = `api/projects/${enc(view.pid)}/fonts/${enc(view.fid)}/sitekit`;
   const saved = HAND.hands.filter(h => h.name !== 'Default' && h.name !== 'Default freehand');
   $('embed-hand').innerHTML = `<option value="">Default (traced)</option><option value="Default freehand">Default freehand</option>` +
     saved.map(h => `<option value="${esc(h.name)}">${esc(h.name)}${isVariant(h.settings) ? ' (freehand)' : ''}</option>`).join('');
@@ -2030,7 +2057,7 @@ function openEmbed() {
     const o = opts();
     $('embed-zip').href = `${base}?${new URLSearchParams(o)}`; $('embed-zip').setAttribute('download', `${view.fid}-site.zip`);
     const tq = lookQuery(); delete tq.controls; delete tq.autoplay; delete tq.loop;     // (Try it: the look, with its own controls)
-    $('embed-try').href = `/try?${new URLSearchParams({ project: view.pid, font: view.fid, ...tq })}`;
+    $('embed-try').href = `try.html?${new URLSearchParams({ project: view.pid, font: view.fid, ...tq })}`;
     $('embed-msg').textContent = '';
     try { $('embed-snippet').textContent = (await api(`/${enc(view.pid)}/fonts/${enc(view.fid)}/sitekit`, { method: 'POST', body: JSON.stringify(o) })).snippet; }
     catch (e) { $('embed-snippet').textContent = ''; $('embed-msg').textContent = 'No snippet: ' + e.message; return; }
@@ -3161,7 +3188,6 @@ function strkPrint(D, groups) {
   const w = window.open('', '_blank');
   if (!w) return;
   w.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>Strokes: ${esc(font)}</title><style>
-    @font-face { font-family: ProjFont; src: url("${location.origin}/api/projects/${enc(view.pid)}/fonts/${enc(view.fid)}/file"); }
     body { font: 13px system-ui, sans-serif; margin: 18px; color: #111; }
     h1 { font-size: 18px; margin: 0 0 4px; } p { margin: 0 0 14px; color: #555; }
     .g { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
@@ -3170,9 +3196,13 @@ function strkPrint(D, groups) {
     .sp { stroke: #bbb; } .sp.ex { stroke: #111; } .sp.st { fill: #fff; stroke: #111; stroke-width: 0.05; }
     .t span, .l i { color: #777; font: 11px system-ui, sans-serif; } .l { font-family: ProjFont, system-ui; font-size: 18px; line-height: 1.3; color: #333; word-break: break-all; }
     @media print { body { margin: 0; } }
-  </style></head><body><h1>Kinds of stroke in ${esc(font)}</h1><p>Level: ${STRK_LEVELS[STRK.level][0]} · alike within ${STRK.t.toFixed(2)}${STRK.join && STRK.level ? ` · pieces joined where a pair comes in ${STRK.join}+ letters${STRK.across ? ', across corners too' : ''} (S1, S2…)` : ''} · ${gs.length} groups, most common first. The dot is where the pen starts, the chevron the way it goes.</p><div class="g">${cards}</div>
-  <script>document.fonts.ready.then(() => setTimeout(() => print(), 300));<\/script></body></html>`);
+  </style></head><body><h1>Kinds of stroke in ${esc(font)}</h1><p>Level: ${STRK_LEVELS[STRK.level][0]} · alike within ${STRK.t.toFixed(2)}${STRK.join && STRK.level ? ` · pieces joined where a pair comes in ${STRK.join}+ letters${STRK.across ? ', across corners too' : ''} (S1, S2…)` : ''} · ${gs.length} groups, most common first. The dot is where the pen starts, the chevron the way it goes.</p><div class="g">${cards}</div></body></html>`);
   w.document.close();
+  // the font from the server (in the browser: its Python), given to the window as a blob
+  fetch(`api/projects/${enc(view.pid)}/fonts/${enc(view.fid)}/file`).then(r => (r.ok ? r.blob() : null)).catch(() => null).then(b => {
+    if (b) { const st = w.document.createElement('style'); st.textContent = `@font-face { font-family: ProjFont; src: url("${URL.createObjectURL(b)}"); }`; w.document.head.appendChild(st); }
+    w.document.fonts.ready.then(() => setTimeout(() => w.print(), 300));
+  });
 }
 // a glyph drawn small: its outline faint, its centreline (the shape the match compared)
 function miniSVG(n) {
@@ -3740,7 +3770,7 @@ const HAND_MAIN = HAND_GROUPS.flatMap(gr => gr.main);
 let SETTINGS = null;
 async function loadSettings() {
   if (SETTINGS) return;
-  try { SETTINGS = await (await fetch('/lib/settings.json')).json(); } catch (e) { SETTINGS = {}; }
+  try { SETTINGS = await (await fetch('lib/settings.json')).json(); } catch (e) { SETTINGS = {}; }
 }
 function setDef(k, lo, hi, step) {
   const s = (SETTINGS || {})[k] || {};
@@ -4538,7 +4568,7 @@ function handPreview(play) {
   const charsOf = n => GLYPH[n] && GLYPH[n].unicodes.length ? String.fromCodePoint(GLYPH[n].unicodes[0]) : '', u = DU[name];
   const chars = !u.pt ? charsOf(name) : u.kd === 'syllable' ? name : (u.pt.every(([g]) => charsOf(g)) ? u.pt.map(([g]) => charsOf(g)).join('') : '');
   $('hp-learn').hidden = !chars;
-  if (chars) $('hp-learn').href = `/teach?project=${enc(view.pid)}&font=${enc(view.fid)}&text=${enc(chars)}`;
+  if (chars) $('hp-learn').href = `teach.html?project=${enc(view.pid)}&font=${enc(view.fid)}&text=${enc(chars)}`;
   $('hp-name').innerHTML = (DU[name].pt ? unitLabelHTML(name) : esc(name)) + (HAND.preview ? '' : ' (click a letter to see it)');
   const g = duGraph(name, (duEff(name) || {}).splits || []), w = g.w, [x0, y0, x1, y1] = g.b, pad = 1.2 * w;
   const outline = parent => {
@@ -6155,7 +6185,7 @@ async function exportPackage(pid, fid) {
   b.disabled = true; m.className = 'note'; m.textContent = 'Saving, then packaging…';
   try {
     await saveNow();
-    const r = await fetch(`/api/projects/${enc(pid)}/fonts/${enc(fid)}/package`, { cache: 'no-store' });
+    const r = await fetch(`api/projects/${enc(pid)}/fonts/${enc(fid)}/package`, { cache: 'no-store' });
     if (!r.ok) { let why = r.statusText; try { why = (await r.json()).error || why; } catch (e) { } throw new Error(why); }
     const blob = await r.blob(), url = URL.createObjectURL(blob), a = document.createElement('a');
     a.href = url; a.download = `${fid}.anulekha`; document.body.appendChild(a); a.click(); a.remove();
@@ -7457,7 +7487,7 @@ window.addEventListener('beforeunload', e => {
   if (view.kind !== 'font' || !duUnsavedCount()) return;
   clearTimeout(AS.t);
   let ok = false;
-  try { ok = navigator.sendBeacon(`/api/projects/${enc(view.pid)}/fonts/${enc(view.fid)}/fixes`, new Blob([JSON.stringify(savePayload())], { type: 'application/json' })); } catch (err) { ok = false; }
+  try { ok = navigator.sendBeacon(`api/projects/${enc(view.pid)}/fonts/${enc(view.fid)}/fixes`, new Blob([JSON.stringify(savePayload())], { type: 'application/json' })); } catch (err) { ok = false; }
   if (!ok) { e.preventDefault(); e.returnValue = ''; }
 });
 

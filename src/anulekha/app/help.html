@@ -108,7 +108,7 @@
 </style>
 </head>
 <body>
-<header><b>Getting started</b><a href="/" id="home">Anulekha</a><a href="/motion" id="to-motion">How it works</a><a href="/playground" id="to-pg">The playground</a></header>
+<header><b>Getting started</b><a href="./" id="home">Anulekha</a><a href="motion.html" id="to-motion">How it works</a><a href="playground.html" id="to-pg">The playground</a></header>
 <main>
 <h1>Getting started</h1>
 <p class="lead">Anulekha works out how every letter of a font is written (where the pen starts, the order of the strokes,
@@ -405,7 +405,7 @@ little wrong. These tools correct it; the guesses are worked out again on the co
   <li><b>✓ Looks right</b> (<kbd>Enter</kbd>), then <b>Next: NAME ›</b>.</li>
   <li>Three tabs: <b>Traced</b> and <b>Freehand</b> set this letter's own settings in a hand of that kind;
   <b>Movements</b> lists the model's six numbers for every movement of a freehand letter, to type over one (see
-  <a href="/motion">How it works</a>).</li>
+  <a href="motion.html">How it works</a>).</li>
 </ul>
 <h4>The speed profile and the timing of joins</h4>
 <p><kbd>P</kbd> shows the pen's speed under the letter: each movement's pulse, where they meet, the pen moving in the
@@ -435,8 +435,8 @@ later).</p>
   <tr><td><b>Irregularity</b></td><td>Variation (every letter a little different) · Shakiness · Landing error (after a lift the next stroke lands a little off)</td></tr>
   <tr><td><b>Pen</b></td><td>Nib: round, or broad (thin along its edge, thick across it), its width, angle and hairline</td></tr>
 </table>
-<p class="muted">Every setting tried on simple shapes: <a href="/playground">the playground</a>; what each does to the
-movement: <a href="/motion#settings">How it works › All settings</a>.</p>
+<p class="muted">Every setting tried on simple shapes: <a href="playground.html">the playground</a>; what each does to the
+movement: <a href="motion.html#settings">How it works › All settings</a>.</p>
 </details>
 
 <details class="area" id="a-links"><summary>Written as one, Miniatures, Composites, Derived <span class="muted">the tabs beside Glyphs</span></summary>
@@ -627,7 +627,7 @@ is), in two groups: <b>Strong</b>, where more than the shape says so (the font's
   panel's Hand tab).</dd>
   <dt id="t-movements">Movements</dt>
   <dd>In a freehand hand, each stroke is made of movements, each a quick push of the hand that speeds up and slows
-  down. The workspace's Movements tab shows their numbers, to change one letter exactly. <a href="/motion">How it
+  down. The workspace's Movements tab shows their numbers, to change one letter exactly. <a href="motion.html">How it
   works</a> explains them.</dd>
 </dl>
 
@@ -676,8 +676,8 @@ similar glyphs; skip them otherwise.</p>
 
 <h2 id="next">Where to go next</h2>
 <ul>
-  <li><a href="/motion">How it works</a>: how the order is found, and how the pen moves, with live examples.</li>
-  <li><a href="/playground">The playground</a>: simple shapes, every setting of the hand to try on them.</li>
+  <li><a href="motion.html">How it works</a>: how the order is found, and how the pen moves, with live examples.</li>
+  <li><a href="playground.html">The playground</a>: simple shapes, every setting of the hand to try on them.</li>
   <li>The workspace's <span class="ui">?</span>: every tool, in full.</li>
   <li><code>docs/DOCUMENTATION.md</code> in Anulekha's source: everything, in detail, including how to use it on your
   own pages.</li>
@@ -780,9 +780,9 @@ similar glyphs; skip them otherwise.</p>
 <!-- the start page's banner package (Shantell Sans cut down to the word, with its two hands) -->
 <script>
   // the library: the editor serves it at /lib/; a copy of the package has it one folder up
-  const LIB = location.pathname.startsWith('/help') ? '/lib/' : '../';
-  const HERE = location.pathname.startsWith('/help') ? '/lib/' : './';
-  const HB = location.pathname.startsWith('/help') ? '/lib/harfbuzz/index.mjs' : '../vendor/harfbuzzjs/index.mjs';
+  const LIB = location.protocol === 'file:' ? '../' : 'lib/';
+  const HERE = location.protocol === 'file:' ? './' : 'lib/';
+  const HB = location.protocol === 'file:' ? '../vendor/harfbuzzjs/index.mjs' : 'lib/harfbuzz/index.mjs';
   // two fonts, one package: a hand is the font element's, so one writes in each
   for (const [name, hand] of [['help-traced', 'Quick'], ['help-free', 'Flowing']]) {
     const f = document.createElement('anulekha-font');

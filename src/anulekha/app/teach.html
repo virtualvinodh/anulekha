@@ -1,6 +1,7 @@
 <!doctype html>
 <html lang="en">
 <head>
+<script src="lib/web/runtime.js"></script>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Teach a font · Anulekha</title>
@@ -76,8 +77,8 @@
 <header>
   <h1>Teach a font <small id="what"></small></h1>
   <span style="flex:1"></span>
-  <a id="try" href="/try">Try it</a>
-  <a id="back" href="/">Back to the editor</a>
+  <a id="try" href="try.html">Try it</a>
+  <a id="back" href="./">Back to the editor</a>
 </header>
 <main>
   <!-- no project / font in the address: pick one -->
@@ -128,7 +129,7 @@
     const $ = id => document.getElementById(id), enc = encodeURIComponent;
     const q = new URLSearchParams(location.search), pid = q.get('project'), fid = q.get('font');
     const status = (t, bad) => { $('status').textContent = t; $('status').className = 'note' + (bad ? ' bad' : ''); };
-    const api = async p => { const r = await fetch('/api/projects' + p); const j = await r.json(); if (!r.ok) throw new Error(j.error || r.status); return j; };
+    const api = async p => { const r = await fetch('api/projects' + p); const j = await r.json(); if (!r.ok) throw new Error(j.error || r.status); return j; };
 
     // ---- no font chosen: the fonts to pick from
     if (!pid || !fid) {
@@ -146,19 +147,19 @@
     // ---- the font, as Try it loads it
     $('what').textContent = pid;
     api('/' + enc(pid)).then(p => { $('what').textContent = p.name; document.title = `${p.name} · Teach a font · Anulekha`; }, () => {});
-    $('back').href = `/#/p/${enc(pid)}/f/${enc(fid)}`;
-    $('try').href = `/try?project=${enc(pid)}&font=${enc(fid)}`;
+    $('back').href = `./#/p/${enc(pid)}/f/${enc(fid)}`;
+    $('try').href = `try.html?project=${enc(pid)}&font=${enc(fid)}`;
     const FAMILY = 'AnulekhaTeach';
     document.documentElement.style.setProperty('--font', `"${FAMILY}"`);
     const fontEl = document.createElement('anulekha-font');
-    Object.entries({ name: 'teach', package: `/api/projects/${enc(pid)}/fonts/${enc(fid)}/package`, register: FAMILY, family: FAMILY,
-                     harfbuzz: '/lib/harfbuzz/index.mjs', presets: '' }).forEach(([k, v]) => fontEl.setAttribute(k, v));
+    Object.entries({ name: 'teach', package: `api/projects/${enc(pid)}/fonts/${enc(fid)}/package`, register: FAMILY, family: FAMILY,
+                     harfbuzz: 'lib/harfbuzz/index.mjs', presets: '' }).forEach(([k, v]) => fontEl.setAttribute(k, v));
     // the hand the editor's Handwriting panel edits last (its Default, or a hand of one's own)
     try { const m = JSON.parse(localStorage.getItem(`anulekha.handEdit.${pid}`) || '{}');
           if (m.kind) fontEl.setAttribute('hand', m.kind === 'free' ? m.freehand || 'Default freehand' : m.traced || 'Default'); } catch (e) { }
     document.body.prepend(fontEl);
     const load = src => new Promise((ok, no) => { const s = document.createElement('script'); s.src = src + '?v=' + Date.now(); s.onload = ok; s.onerror = no; document.head.appendChild(s); });
-    try { await load('/lib/writer.js'); await load('/lib/elements.js'); }
+    try { await load('lib/writer.js'); await load('lib/elements.js'); }
     catch (e) { status('Could not load the library from the server.', true); return; }
     await customElements.whenDefined('anulekha-font');
     status('Building the package…');
@@ -187,7 +188,7 @@
       || groups[b].length - groups[a].length);
     // within a script, as a copybook would: the characters Unicode names LETTER first (Tamil's ஃ is a sign), in code order
     let NAME = {};
-    try { NAME = await (await fetch('/lib/unicode-names?c=' + enc(data.letters || ''))).json(); } catch (e) { }
+    try { NAME = await (await fetch('api/unicode-names?c=' + enc(data.letters || ''))).json(); } catch (e) { }
     const isLetter = c => NAME[c] ? / LETTER /.test(' ' + NAME[c] + ' ') : /\p{L}/u.test(c);
     order.forEach(k => groups[k].sort((a, b) => (isLetter(b) - isLetter(a)) || a.codePointAt(0) - b.codePointAt(0)));
     const ALL = order.flatMap(k => groups[k]);

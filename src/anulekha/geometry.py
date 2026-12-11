@@ -432,12 +432,14 @@ def build_graph(glyphset, gname, chain):
     for i in range(1, ne + 1):
         comp = set(zip(*np.where(elab == i)))
         in_comp = lambda p: sum(q in comp for q in nbrs(sk, *p))
-        ends = [p for p in comp if in_comp(p) <= 1]
+        # (sorted: a set's order follows hashing, which differs between 64-bit Python and the browser's 32-bit one,
+        # and the first end decides which way the line runs and how it is named; ALGO 13)
+        ends = sorted(p for p in comp if in_comp(p) <= 1)
         if not ends:                       # closed loop with no node: pseudo-node at its top
             top = min(comp); nid = max(nodes, default=0) + 1
             nodes[nid] = dict(xy=np.array(tofont(*top)), kind='pseudo')
             comp.discard(top); lab[top] = nid
-            ends = [p for p in comp if in_comp(p) <= 1]
+            ends = sorted(p for p in comp if in_comp(p) <= 1)
             if not ends: continue
         chain_px, seen = [ends[0]], {ends[0]}
         while True:

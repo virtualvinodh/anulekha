@@ -37,14 +37,16 @@ where things stand** (written 2026-11-25 from a long session that built most of 
 - Node 22 is available (used for fast tests of `writer.js` outside a browser).
 - Servers the owner keeps running (do not kill them by pattern; kill by port/PID only):
   - `anulekha serve --port 8791` — the editor, projects in `~/anulekha-projects`
-    (Ikshu, Ikshu-old, Grantha). Restart it after changing Python server code
-    (`server.py`, `package.py`, analysis modules); `app/index.html`, `writer.js` and
-    `elements.js` are read fresh per request.
+    (since 2026-12-10 only Noto-Sans-Telugu-Thin; the rest in `.removed`). Its Python runs **in the browser** (see
+    **Python in the browser**): a change to the analysis, `server.py`'s API or any `.py` reaches it on a page reload
+    (`lib/anulekha.zip` is made again from the sources); restart the server only for its own part (static routes,
+    `/fs/`, `webbundle`). `anulekha serve --native` runs it here as before (restart after Python changes).
   - `python3 -m http.server 8790` in `~/personal/anulekha` — the demo at `/demo/`.
   - Ikshu's build server on 8765 — not ours, leave it alone.
 - For tests: run a second editor on **8792** against a **scratch copy** of a project
-  (`cp -R ~/anulekha-projects/Ikshu <scratch>/projects/`), never the owner's real projects.
-  Scripts that use the process pool (Compute) must run from a `.py` file, not stdin (spawn).
+  (`cp -R ~/anulekha-projects/Noto-Sans-Telugu-Thin <scratch>/projects/`), never the owner's real projects.
+  Scripts that use the process pool (Compute) must run from a `.py` file, not stdin (spawn). In Playwright the
+  browser's Python logs to its workers' consoles (`page.on("worker", …)`), not the page's.
 
 ## Layout
 
@@ -65,6 +67,12 @@ src/anulekha/
   compact.py    ductus.json -> the compact page format; page_data(font, d)
   build.py      the editor's Compute (parallel, cached by ALGO + profile + outline)
   units.py      "written as one": syllables from the project's texts, HarfBuzz clusters, GPOS
+  webrun.py     the server in the browser (Pyodide): requests in memory, threads / locks / sleeps / process pools
+                on the browser's workers (JSPI), the projects folder in memory and what changed in it
+  webbundle.py  Pyodide and its packages (downloaded once, ~/.cache/anulekha/), the UFO wheels, lib/anulekha.zip
+  web/          runtime.js (the page: starts the Python, sends it api/ requests), server.js (the server worker),
+                pool.js (the pool's workers), storage.js (where the projects are kept), py/ (uharfbuzz and cffsubr
+                stand-ins)
   package.py    the .anulekha package (build, from_project, read)
   scripts.py    each glyph's scripts (its character's, else by the font's substitutions) and Unicode names
   sitekit.py    a site kit (Put on a site): page + package + library + HarfBuzz in one zip, and the snippet
@@ -78,11 +86,12 @@ src/anulekha/
   vendor/harfbuzzjs/  HarfBuzz for Try it, the site kit and the demo (shipped with the package)
 demo/           demo page + build_demo.py (makes demo/out/demo.anulekha)
 docs/           DOCUMENTATION.md (full usage), NOTES.md (this), CORRECTIONS.md, CHANGES.md (behaviour changes: what, why, how, measured)
-scripts/        make_banner.py (the start page's banner: app/banner.anulekha + banner-OFL.txt), make_ranking_demo.py (the How it works page's Finding the order data), make_help_shots.py (the help page's pictures)
+scripts/        build_site.py (the static site: what anulekha serve serves, for github.io), compare_ductus.py (two
+                computations' pen paths compared: browser vs native), make_banner.py (the start page's banner: app/banner.anulekha + banner-OFL.txt), make_ranking_demo.py (the How it works page's Finding the order data), make_help_shots.py (the help page's pictures)
 banner/         the banner's internal project (Banner: the font cut down to the word, fixes, habits; OFL.txt)
 ```
 
-`ALGO` (in `__init__.py` and `build.py`, now **12**) must be bumped whenever the analysis output
+`ALGO` (in `__init__.py` and `build.py`, now **13**) must be bumped whenever the analysis output
 changes, so caches recompute.
 
 ## The method (analysis)
@@ -460,6 +469,51 @@ pool. Off: Ikshu and the banner byte-identical. Fixed with it: the project info 
 regex that allowed one nested list (`_json_list_at`). Checked in the browser (scratch ITF): pick, drag a point (path
 kept, one spline op replaced on a second drag), −, Straighten, Shift-click part + Smooth, bend, off-ink note, undo, Esc,
 saved; Lines: Spline applied and computed; no console errors.
+
+## Python in the browser (the default since 2026-12-10)
+
+The owner: one version, the WebAssembly one the default ("I want to maintain just one version"). The Python is the
+same; only where it runs changes. `anulekha serve` serves the pages and keeps `~/anulekha-projects`; the editor's
+Python (server.py's Store and requests, the analysis) runs in the browser in Pyodide 314.0.8 (Python 3.14, numpy 2.4.6,
+scipy 1.18.0, fontTools 4.62.1). `--native` runs it in the server as before (quicker: Compute ~3× faster; and the
+pages fall back to it when the browser can't run the Python). A static copy (`scripts/build_site.py OUT`, 45 files,
+37 MB) runs on any static host (github.io): projects in the browser's own storage (OPFS) or in a folder the user picks
+(Chrome, Edge: `showDirectoryPicker`, the handle kept in IndexedDB, permission asked again after a click).
+- **The page** (`web/runtime.js`, first in index / try / teach): `lib/web/bundle.json` says whether the server keeps a
+  folder (`folder`, set only by a live server, `self.server`); `window.fetch`, `navigator.sendBeacon` and clicks on links
+  to `api/…` go to the server worker (a beacon: sent, but returns false so the editor asks before leaving: the worker goes
+  with the page). Needs WebAssembly JSPI (`WebAssembly.Suspending`): Chrome / Edge 137+, Firefox 153+, Safari 27+
+  (caniuse; Safari not tried: this Mac has 18.6; without it, served by anulekha serve: the pages use its Python; elsewhere a note). `ANULEKHA_NATIVE` (set by `--native`): it
+  stands aside. `AnulekhaRuntime` {ready, mode, info {python, ms, storage}, canPickFolder, useFolder(), useBrowser()};
+  the start page's `whereKept()` line.
+- **The server worker** (`web/server.js`): Pyodide + packages + wheels + `lib/anulekha.zip`; `webrun.setup` patches
+  `threading.Thread` (a job beside the requests, run by `callPromising`), `threading.Lock` (waits by sleeping),
+  `time.sleep` (JSPI `run_sync`), `ProcessPoolExecutor` / `as_completed` (`webrun.Executor`: pickled calls to the pool),
+  `os.cpu_count`, fontTools' `have_uharfbuzz` (off: the stand-in can't repack). A request: `webrun.handle` =
+  `server.answer` (the Handler in memory; build_site uses it too) via `callPromising`, so while a job waits the requests
+  are answered; work that never waits (composites.find, ~13 s) holds the worker. HarfBuzz: `web/py/uharfbuzz.py` on
+  harfbuzzjs (imported in boot: a module that awaits its WebAssembly at the top made the worker drop the boot message).
+- **The pool** (`web/pool.js`, `Pool` in server.js): workers with Python of their own, min(cores − 1, 8, deviceMemory GB);
+  started at the first pool (~3–5 s); each gets the projects folder as it is (`webrun._snapshot`: a zip of everything
+  but histories and dot-folders, sent again only when it changed), then the initializer per pool, then calls.
+- **Storage** (`web/storage.js`): loaded whole into `/projects` at the start (not dot-folders: `.removed`), written
+  back after every request and every 3 s while a job runs (`webrun.changes()`: files written, folders made, files and
+  folders gone; `forget` on failure). anulekha serve: `/fs/load` (a zip with `.tree.json`), `PUT /fs/file?p=&mtime=`
+  (the time kept, so caches keyed by it hold), `DELETE /fs/file|dir`. Handles: `.anulekha-times.json` keeps each file's
+  own time. One tab writes; another tab (Try it, Teach) loads what is saved when it opens.
+- **The pages** have one set of addresses: `index.html`, `try.html`, `teach.html`, `help.html`, `motion.html`,
+  `playground.html`, `lib/…`, all relative (the old `/try`, `/help` … redirect); fonts as `FontFace` from fetched bytes
+  (CSS `url()` would not go through the runtime), the Strokes print window's font as a blob.
+- **Line names** (ALGO 13): `build_graph` took a line's first end from a set's order, which follows hashing, and
+  wasm32's hashes are 32-bit, so the browser named lines (and their a / b) otherwise than native in 1,187 of Ikshu's
+  1,500 glyphs, and a fix saved by line names read the other way (Telugu eetelu). Now sorted: Telugu 791 / 844 glyphs
+  identical browser vs native, 22 drawn the same, 31 only the order of exact ties; native line names changed once (the
+  owner: fixes are demo data); the banner's fixes still draw the same (all 34).
+- **Measured** (12-core Mac, Chromium, 8 workers): start 2.8 s (cached), Telugu 844 glyphs ~24 s (native 6 s), Ikshu
+  UFO 1,572 glyphs 31 s; compiling Ikshu's UFO (ufo2ft) 23 s. Checked: the grid, the workspace (a guess saved to the
+  folder), Try it, Teach, Export package, the site kit download, a UFO added, compiled and shaped, `--native`, the
+  static site (a font added, computed, still there after a reload); no console errors. Not checked: Firefox, Safari 27, a picked
+  folder (needs a real click), several tabs writing at once (the last write wins), make_help_shots in this mode.
 
 ## The editor (anulekha serve)
 
@@ -1456,16 +1510,3 @@ light/dark, own dialogs.
     Writing habits ~2 days, save-as-model ~1–2 days. Risk: script / italic fonts stray from print forms (more fall back,
     flagged). Open question for the owner: which model "common print" follows where they differ.
     and for research, not yet as a feature for designers.
-15. **The analysis in the browser (WebAssembly)** (2026-12-10, prototype, not committed; the owner: "a version with
-    webassembly with all packages offline, so we can compare"): `scripts/fetch_pyodide.py` (Pyodide 314.0.8 with numpy,
-    scipy, fonttools into `wasm/pyodide/`, 30 MB, git-ignored, checked by sha256; packs `src/anulekha/*.py` as
-    anulekha.zip each run), `wasm/index.html` + `wasm/worker.js` (a font dropped in, N module workers each running
-    `build._work`, results downloadable; no outside requests; needs a static server, not file://),
-    `scripts/wasm_compare.py RESULTS FONT` (the same natively, one by one and pooled; identical / numbers / named apart
-    but drawn the same / drawn differently). Measured (12-core Mac, Chromium): Ikshu 1,500 glyphs, 11 workers 22.4 s +
-    4.9 s loading vs native pool 10.6 s; per glyph 145 vs 52 ms. Same pen paths: 1,450 / 1,500 every guess drawn
-    alike; the 50 others differ only in the order of guesses of exactly equal cost (20 of them in #1). **Edge ids and
-    a / b differ in 1,187 glyphs**: wasm32 Python's hashes are 32-bit, so `build_graph`'s `comp` set of pixels is
-    walked in another order (`ends[0]`, so which end is a) and the search meets tied walks in another order. Native is
-    deterministic across PYTHONHASHSEED. The owner (2026-12-10): the names may differ, what counts is that both write
-    the same; the projects' fixes are demo data and can be redone, so nothing was changed.

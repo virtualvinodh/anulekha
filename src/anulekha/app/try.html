@@ -1,6 +1,7 @@
 <!doctype html>
 <html lang="en">
 <head>
+<script src="lib/web/runtime.js"></script>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Try a font · Anulekha</title>
@@ -47,8 +48,8 @@
 <header>
   <h1>Try a font <small id="what"></small></h1>
   <span style="flex:1"></span>
-  <a id="teach" href="/teach">Teach</a>
-  <a id="back" href="/">Back to the editor</a>
+  <a id="teach" href="teach.html">Teach</a>
+  <a id="back" href="./">Back to the editor</a>
 </header>
 <main>
   <!-- no project / font in the address: pick one -->
@@ -90,7 +91,7 @@
     for (const k of ['surface', 'tint', 'ink', 'ink-color', 'tool']) if (q.get(k)) $('sample').setAttribute(k, q.get(k));
     if (q.get('hide')) document.querySelector('anulekha-controls').setAttribute('hide', q.get('hide'));
     const status = (t, bad) => { $('status').textContent = t; $('status').className = 'note' + (bad ? ' bad' : ''); };
-    const api = async p => { const r = await fetch('/api/projects' + p); const j = await r.json(); if (!r.ok) throw new Error(j.error || r.status); return j; };
+    const api = async p => { const r = await fetch('api/projects' + p); const j = await r.json(); if (!r.ok) throw new Error(j.error || r.status); return j; };
 
     // ---- no font chosen: the fonts to pick from (a project is one font)
     if (!pid || !fid) {
@@ -108,28 +109,28 @@
     // ---- the font: its package from the server, the page's family registered from it
     $('what').textContent = pid;
     api('/' + enc(pid)).then(p => { $('what').textContent = p.fonts.length > 1 ? `${p.name} › ${fid}` : p.name; }, () => {});
-    $('back').href = `/#/p/${enc(pid)}/f/${enc(fid)}`;
-    $('teach').href = `/teach?project=${enc(pid)}&font=${enc(fid)}`;
+    $('back').href = `./#/p/${enc(pid)}/f/${enc(fid)}`;
+    $('teach').href = `teach.html?project=${enc(pid)}&font=${enc(fid)}`;
     document.title = `${fid} · Try a font · Anulekha`;
     const FAMILY = 'AnulekhaTry';
     document.documentElement.style.setProperty('--font', `"${FAMILY}"`);
     const fontEl = document.createElement('anulekha-font');
-    Object.entries({ name: 'try', package: `/api/projects/${enc(pid)}/fonts/${enc(fid)}/package`, register: FAMILY, family: FAMILY,
-                     harfbuzz: '/lib/harfbuzz/index.mjs', presets: '' }).forEach(([k, v]) => fontEl.setAttribute(k, v));
+    Object.entries({ name: 'try', package: `api/projects/${enc(pid)}/fonts/${enc(fid)}/package`, register: FAMILY, family: FAMILY,
+                     harfbuzz: 'lib/harfbuzz/index.mjs', presets: '' }).forEach(([k, v]) => fontEl.setAttribute(k, v));
     // the hand the editor's Handwriting panel edits last (its Default, or a hand of one's own)
     try { const m = JSON.parse(localStorage.getItem(`anulekha.handEdit.${pid}`) || '{}');
           if (m.kind) fontEl.setAttribute('hand', m.kind === 'free' ? m.freehand || 'Default freehand' : m.traced || 'Default'); } catch (e) { }
     document.body.prepend(fontEl);
     // the library (served fresh by the editor's server), after the element exists
     const load = src => new Promise((ok, no) => { const s = document.createElement('script'); s.src = src + '?v=' + Date.now(); s.onload = ok; s.onerror = no; document.head.appendChild(s); });
-    try { await load('/lib/writer.js'); await load('/lib/elements.js'); }
+    try { await load('lib/writer.js'); await load('lib/elements.js'); }
     catch (e) { status('Could not load the library from the server.', true); return; }
     await customElements.whenDefined('anulekha-font');
     status('Building the package…');
     let data = null;
     try { data = await fontEl.load(); } catch (e) { status('No package: ' + (e.message || e) + ' (has the font been computed? Compute in the editor first.)', true); return; }
     if (!data) { status('No package for this font: compute its pen paths in the editor first.', true); return; }
-    if (!(await fetch('/lib/harfbuzz/index.mjs')).ok) status('HarfBuzz is not available from the server (vendor/harfbuzzjs in the package), so text cannot be shaped.', true);
+    if (!(await fetch('lib/harfbuzz/index.mjs')).ok) status('HarfBuzz is not available from the server (vendor/harfbuzzjs in the package), so text cannot be shaped.', true);
     $('page').hidden = false;
 
     // ---- the text: remembered per font in this browser; the project's texts to load

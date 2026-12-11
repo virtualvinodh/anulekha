@@ -66,8 +66,8 @@
 </head>
 <body>
 <header>
-  <h1><a href="/" id="home">Anulekha</a> <span>playground</span></h1>
-  <a href="/motion" id="to-motion" class="note" title="How the pen moves: the model, its six numbers per movement, and every setting, explained with live examples">How the pen moves ↗</a>
+  <h1><a href="./" id="home">Anulekha</a> <span>playground</span></h1>
+  <a href="motion.html" id="to-motion" class="note" title="How the pen moves: the model, its six numbers per movement, and every setting, explained with live examples">How the pen moves ↗</a>
   <button class="btn primary" id="playall" title="Write every shape at once (Space)">▶ Play all</button>
   <label class="ck" title="Write them again and again"><input type="checkbox" id="loop"> Keep playing</label>
   <span class="seg" id="speeds" title="Playback speed"></span>
@@ -83,7 +83,7 @@
 <script>
 'use strict';
 // the library: the editor serves it at /lib/, a copy of the package has it one folder up
-const LIB = location.pathname.startsWith('/playground') ? '/lib/' : '../';
+const LIB = location.protocol === 'file:' ? '../' : 'lib/';
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const NS = 'http://www.w3.org/2000/svg';
@@ -325,7 +325,7 @@ async function start() {
   ({ W, pts, ROWS, ownGraph, PARAMS, GROUPS, PINNED_ONLY, NIB_ONLY, SET_COPY, LINK, toPos, fromPos, show, timeline, penAt, alongIdeal, inkOf, strayOf } = PenDemo);
   try { SET = await (await fetch(LIB + 'settings.json')).json(); } catch (e) { SET = PenDemo.SET_COPY; }
   HAND = Object.assign({}, A.STYLE, store.get('hand', {}));
-  if (!location.pathname.startsWith('/playground')) { $('home').removeAttribute('href'); $('to-motion').setAttribute('href', 'motion.html'); }
+  if (location.protocol === 'file:') { $('home').removeAttribute('href'); $('to-motion').setAttribute('href', 'motion.html'); }
   const size = store.get('size', 190);
   $('size').value = size; document.documentElement.style.setProperty('--cw', size + 'px');
   $('size').oninput = () => { document.documentElement.style.setProperty('--cw', $('size').value + 'px'); store.set('size', +$('size').value); };
@@ -339,7 +339,7 @@ async function start() {
   drawAll();
 }
 // the library, then the shapes (beside this page: the editor serves both at /lib/)
-const DEMO = location.pathname.startsWith('/playground') ? '/lib/' : './';
+const DEMO = location.protocol === 'file:' ? './' : 'lib/';
 const s = document.createElement('script');
 s.src = LIB + 'writer.js';
 s.onload = () => {                             // then the controls (shared with the editor), then the shapes

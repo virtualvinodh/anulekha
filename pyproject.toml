@@ -30,4 +30,4 @@ anulekha = "anulekha.cli:main"
 where = ["src"]
 
 [tool.setuptools.package-data]
-anulekha = ["writer.js", "elements.js", "settings.json", "app/*", "app/help/*", "vendor/harfbuzzjs/*"]
+anulekha = ["writer.js", "elements.js", "settings.json", "app/*", "app/help/*", "vendor/harfbuzzjs/*", "web/*.js", "web/py/*.py"]

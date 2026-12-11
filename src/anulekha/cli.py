@@ -1,5 +1,5 @@
-"""anulekha serve [PROJECTS_DIR] [--port N]: the editor as a local app (default projects
-folder: ~/anulekha-projects, port 8791).
+"""anulekha serve [PROJECTS_DIR] [--port N] [--native]: the editor as a local app (default projects
+folder: ~/anulekha-projects, port 8791); its Python runs in the browser unless --native.
 anulekha package FONT DUCTUS_JSON -o OUT.anulekha [--hands HANDS_JSON] [--name NAME]
 anulekha package --project DIR --font ID -o OUT.anulekha
     a package for pages (anulekha.package): the font, its pen paths and hands in one zip."""
@@ -14,6 +14,8 @@ def main(argv=None):
     s.add_argument("projects", nargs="?", default=os.path.expanduser("~/anulekha-projects"),
                    help="folder holding the projects (created if missing)")
     s.add_argument("--port", type=int, default=8791)
+    s.add_argument("--native", action="store_true",
+                   help="run the Python here instead of in the browser (quicker; needs this computer's Python packages)")
     k = sub.add_parser("package", help="one font's package for pages: font, pen paths, hands (a zip, .anulekha)")
     k.add_argument("font", nargs="?", help="the font file (with DUCTUS_JSON)")
     k.add_argument("ductus", nargs="?", help="its ductus.json")
@@ -25,7 +27,7 @@ def main(argv=None):
     a = ap.parse_args(argv)
     if a.cmd == "serve":
         from .server import serve
-        serve(a.projects, a.port)
+        serve(a.projects, a.port, native=a.native)
     elif a.cmd == "package":
         import json
         from . import package

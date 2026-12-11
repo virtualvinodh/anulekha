@@ -53,7 +53,7 @@ from .profile import INDIC
 from .taught import teach, FIELDS
 from . import headline as HL
 
-ALGO = 12         # same as anulekha.ALGO
+ALGO = 13         # same as anulekha.ALGO
 
 _W = {}
 

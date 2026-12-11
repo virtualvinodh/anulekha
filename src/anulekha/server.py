@@ -50,6 +50,7 @@ from importlib import resources
 from urllib.parse import parse_qs, unquote, urlparse
 from pathlib import Path
 
+from . import webbundle
 from .build import _read, check_fix, check_marks, composers, compute, derivers, edited, followers, refinalize, refinalize_in
 from .paths import finalize
 from .compact import compact, compact_units, entry as compact_entry
@@ -1344,7 +1345,16 @@ class Store:
         return job
 
 
-def make_handler(store):
+# the pages, at the names a static copy of the site has too (scripts/build_site.py)
+PAGES = {"/": "index.html", "/index.html": "index.html", "/try.html": "try.html", "/teach.html": "teach.html",
+         "/help.html": "help.html", "/motion.html": "motion.html", "/playground.html": "playground.html"}
+OLD_PAGES = {"/try": "/try.html", "/teach": "/teach.html", "/help": "/help.html", "/motion": "/motion.html",
+             "/playground": "/playground.html"}
+
+
+def make_handler(store, native=False):
+    """The server's requests. native: the pages use this server's API (anulekha serve --native); otherwise their
+    Python runs in the browser (web/), which keeps the projects folder here through /fs/."""
     app_dir = resources.files(__package__).joinpath("app")
     pkg = resources.files(__package__)
 
@@ -1373,10 +1383,103 @@ def make_handler(store):
             n = int(self.headers.get("Content-Length", 0))
             return self.rfile.read(n) if n else b""
 
+        def send_cached(self, data, ctype, tag):
+            """A file the browser may keep, asking again each time (304 while it is the same): the Python bundle."""
+            etag = f'"{tag}"'
+            if self.headers.get("If-None-Match") == etag:
+                self.send_response(304)
+                self.send_header("ETag", etag)
+                self.send_header("Content-Length", "0")
+                self.end_headers()
+                return
+            self.send_response(200)
+            self.send_header("Content-Type", ctype)
+            self.send_header("Content-Length", str(len(data)))
+            self.send_header("Cache-Control", "no-cache")
+            self.send_header("ETag", etag)
+            self.end_headers()
+            self.wfile.write(data)
+
+        def redirect(self, to):
+            self.send_response(301)
+            self.send_header("Location", to)
+            self.send_header("Content-Length", "0")
+            self.end_headers()
+
+        def page(self, name):
+            data = app_dir.joinpath(name).read_bytes()
+            if native:                     # (the page talks to this server: web/runtime.js stands aside)
+                data = data.replace(b"<head>", b"<head><script>window.ANULEKHA_NATIVE = true</script>", 1)
+            return self.send_file(data, "text/html; charset=utf-8")
+
+        def fs(self, method, what, q):
+            """The projects folder for the browser's Python (web/storage.js). GET load: every file (not the folders
+            starting with a dot: .removed) in a zip, with .tree.json {path: [mtime ms, size]}; PUT file?p=&mtime=: one
+            file written (its time kept, so the caches keyed by it hold); DELETE file?p=, dir?p= (only when empty)."""
+            root = store.root
+
+            def at(p):
+                parts = [x for x in (p or "").replace("\\", "/").split("/") if x not in ("", ".")]
+                if not parts or ".." in parts:
+                    raise ValueError("a path inside the projects folder")
+                return os.path.join(root, *parts)
+            one = lambda k: (q.get(k) or [""])[0]
+            try:
+                if method == "GET" and what == "hello":
+                    return self.send_json(dict(root=root, native=native))
+                if method == "GET" and what == "load":
+                    tree, buf = {}, io.BytesIO()
+                    with zipfile.ZipFile(buf, "w", zipfile.ZIP_STORED) as z:
+                        for d, dirs, files in os.walk(root):
+                            dirs[:] = sorted(x for x in dirs if not (d == root and x.startswith(".")))
+                            for f in sorted(files):
+                                if d == root and f.startswith("."):
+                                    continue
+                                p = os.path.join(d, f)
+                                r = os.path.relpath(p, root).replace(os.sep, "/")
+                                st = os.stat(p)
+                                tree[r] = [st.st_mtime_ns // 1_000_000, st.st_size]
+                                z.write(p, r)
+                            if not files and not dirs and d != root:
+                                tree[os.path.relpath(d, root).replace(os.sep, "/") + "/"] = [0, 0]
+                        z.writestr(".tree.json", json.dumps(tree))
+                    return self.send_file(buf.getvalue(), "application/zip")
+                if method == "PUT" and what == "file":
+                    p = at(one("p"))
+                    os.makedirs(os.path.dirname(p), exist_ok=True)
+                    with open(p + ".fs-tmp", "wb") as f:
+                        f.write(self.body())
+                    os.replace(p + ".fs-tmp", p)
+                    if one("mtime"):
+                        ns = int(float(one("mtime")) * 1_000_000)
+                        os.utime(p, ns=(ns, ns))
+                    return self.send_json({"ok": True})
+                if method == "PUT" and what == "dir":
+                    os.makedirs(at(one("p")), exist_ok=True)
+                    return self.send_json({"ok": True})
+                if method == "DELETE" and what == "file":
+                    p = at(one("p"))
+                    if os.path.isfile(p):
+                        os.remove(p)
+                    return self.send_json({"ok": True})
+                if method == "DELETE" and what == "dir":
+                    p = at(one("p"))
+                    try:
+                        os.rmdir(p)
+                    except OSError:
+                        pass
+                    return self.send_json({"ok": True})
+                return self.send_json({"error": "not found"}, 404)
+            except ValueError as e:
+                return self.send_json({"error": str(e)}, 400)
+
         def route(self, method):
             path = urlparse(self.path).path
-            if method == "GET" and path in ("/", "/index.html"):
-                return self.send_file(app_dir.joinpath("index.html").read_bytes(), "text/html; charset=utf-8")
+            query = urlparse(self.path).query
+            if method == "GET" and path in PAGES:
+                return self.page(PAGES[path])
+            if method == "GET" and path.rstrip("/") in OLD_PAGES:      # (the pages' old addresses)
+                return self.redirect(OLD_PAGES[path.rstrip("/")] + ("?" + query if query else ""))
             if method == "GET" and path == "/lib/settings.json":
                 return self.send_file(pkg.joinpath("settings.json").read_bytes(), "application/json")
             if method == "GET" and path in ("/lib/banner.anulekha", "/lib/banner-OFL.txt"):
@@ -1385,22 +1488,7 @@ def make_handler(store):
                 return self.send_file(f.read_bytes(), "application/zip" if path.endswith(".anulekha") else "text/plain; charset=utf-8")
             if method == "GET" and path in ("/lib/writer.js", "/lib/elements.js"):
                 return self.send_file(pkg.joinpath(path[5:]).read_bytes(), "text/javascript; charset=utf-8")
-            # the sample page for a font (?project=ID&font=ID) and the HarfBuzz it shapes with (the package's
-            # vendor/harfbuzzjs)
-            if method == "GET" and path in ("/playground", "/playground/"):
-                return self.send_file(app_dir.joinpath("playground.html").read_bytes(), "text/html; charset=utf-8")
-            if method == "GET" and path in ("/motion", "/motion/"):
-                return self.send_file(app_dir.joinpath("motion.html").read_bytes(), "text/html; charset=utf-8")
-            # getting started (app/help.html) and its pictures (app/help/, made by scripts/make_help_shots.py); the
-            # page's pictures are relative (help/x.png), so /help/ goes to /help
-            if method == "GET" and path == "/help":
-                return self.send_file(app_dir.joinpath("help.html").read_bytes(), "text/html; charset=utf-8")
-            if method == "GET" and path == "/help/":
-                self.send_response(301)
-                self.send_header("Location", "/help")
-                self.send_header("Content-Length", "0")
-                self.end_headers()
-                return
+            # the help page's pictures (app/help/, made by scripts/make_help_shots.py)
             if method == "GET" and path.startswith("/help/"):
                 name = path[len("/help/"):]
                 f = app_dir.joinpath("help", name)
@@ -1411,14 +1499,10 @@ def make_handler(store):
                 return self.send_file(app_dir.joinpath("pen-demo.js").read_bytes(), "text/javascript; charset=utf-8")
             if method == "GET" and path == "/lib/controls.js":
                 return self.send_file(app_dir.joinpath("controls.js").read_bytes(), "text/javascript; charset=utf-8")
-            if method == "GET" and path in ("/try", "/try/"):
-                return self.send_file(app_dir.joinpath("try.html").read_bytes(), "text/html; charset=utf-8")
-            if method == "GET" and path == "/lib/unicode-names":      # {character: its Unicode name} (the Teach page's order)
+            if method == "GET" and path in ("/lib/unicode-names", "/api/unicode-names"):      # {character: its Unicode name} (the Teach page's order)
                 import unicodedata
-                chars = parse_qs(urlparse(self.path).query).get("c", [""])[0][:20000]
+                chars = parse_qs(query).get("c", [""])[0][:20000]
                 return self.send_json({c: unicodedata.name(c, "") for c in dict.fromkeys(chars)})
-            if method == "GET" and path in ("/teach", "/teach/"):
-                return self.send_file(app_dir.joinpath("teach.html").read_bytes(), "text/html; charset=utf-8")
             if method == "GET" and path.startswith("/lib/harfbuzz/"):
                 name = path.rsplit("/", 1)[1]
                 types = {"index.mjs": "text/javascript; charset=utf-8", "harfbuzz.js": "text/javascript; charset=utf-8", "harfbuzz.wasm": "application/wasm"}
@@ -1426,6 +1510,29 @@ def make_handler(store):
                 if name not in types or not f.is_file():
                     return self.send_json({"error": "HarfBuzz is not here (vendor/harfbuzzjs)"}, 404)
                 return self.send_file(f.read_bytes(), types[name])
+            # Python in the browser (webbundle, webrun): the runtime, Pyodide and its packages, Anulekha's own Python
+            if method == "GET" and path == "/lib/web/bundle.json":
+                # (folder: the projects are kept here, through /fs/; a static copy of this file doesn't say so)
+                return self.send_json(dict(webbundle.manifest(), folder=self.server is not None, native=native))
+            if method == "GET" and path.startswith("/lib/web/"):
+                name = path[len("/lib/web/"):]
+                f = pkg.joinpath("web", name)
+                if not re.fullmatch(r"[a-z]+\.js", name) or not f.is_file():
+                    return self.send_json({"error": "not found"}, 404)
+                return self.send_file(f.read_bytes(), "text/javascript; charset=utf-8")
+            if method == "GET" and path == "/lib/anulekha.zip":
+                data = webbundle.source_zip()
+                return self.send_cached(data, "application/zip", hashlib.sha1(data).hexdigest()[:16])
+            if method == "GET" and (path.startswith("/lib/pyodide/") or path.startswith("/lib/wheels/")):
+                f = webbundle.files().get(path[len("/lib/"):])
+                if not f:
+                    return self.send_json({"error": "not here (anulekha serve fetches it at the start)"}, 404)
+                st = os.stat(f)
+                ctype = {".mjs": "text/javascript; charset=utf-8", ".wasm": "application/wasm", ".json": "application/json"}.get(os.path.splitext(f)[1], "application/octet-stream")
+                return self.send_cached(open(f, "rb").read(), ctype, f"{st.st_size}-{st.st_mtime_ns}")
+            # the projects folder for the Python in the browser (web/storage.js): read whole, written file by file
+            if path.startswith("/fs/"):
+                return self.fs(method, path[len("/fs/"):], parse_qs(query))
             parts = [unquote(p) for p in path.strip("/").split("/")]
             if parts[:2] != ["api", "projects"]:
                 return self.send_json({"error": "not found"}, 404)
@@ -1766,9 +1873,30 @@ def make_handler(store):
 
         def do_GET(self): self.route("GET")
         def do_POST(self): self.route("POST")
+        def do_PUT(self): self.route("PUT")
         def do_DELETE(self): self.route("DELETE")
 
     return Handler
+
+
+def answer(handler, method, url, headers=None, body=b""):
+    """One request answered by a Handler class (make_handler) in memory, no socket: (status, [(header, value)], body).
+    The browser's server (webrun.handle) and the static site (scripts/build_site.py) go through it."""
+    import http.client
+    h = handler.__new__(handler)
+    h.command, h.path, h.request_version = method, url, "HTTP/1.1"
+    h.requestline = f"{method} {url} HTTP/1.1"
+    h.client_address, h.server, h.close_connection = ("memory", 0), None, True
+    msg = http.client.HTTPMessage()
+    for k, v in (headers or {}).items():
+        msg[k] = v
+    if body and "Content-Length" not in msg:
+        msg["Content-Length"] = str(len(body))
+    h.headers, h.rfile, h.wfile = msg, io.BytesIO(body or b""), io.BytesIO()
+    h.route(method)
+    head, _, rest = h.wfile.getvalue().partition(b"\r\n\r\n")
+    lines = head.decode("latin-1").split("\r\n")
+    return int(lines[0].split(" ")[1]), [tuple(ln.split(": ", 1)) for ln in lines[1:] if ": " in ln], rest
 
 
 class Server(socketserver.ThreadingMixIn, http.server.HTTPServer):
@@ -1776,10 +1904,15 @@ class Server(socketserver.ThreadingMixIn, http.server.HTTPServer):
     allow_reuse_address = True
 
 
-def serve(root, port=8791, host="127.0.0.1"):
+def serve(root, port=8791, host="127.0.0.1", native=False):
+    """The editor at http://host:port/. Its Python runs in the browser (web/), the projects kept in root through
+    /fs/; native: run here instead (quicker, and for browsers without JSPI the pages fall back to it anyway)."""
     store = Store(root)
-    httpd = Server((host, port), make_handler(store))
-    print(f"Anulekha: projects in {store.root}\n  open http://{host}:{port}/   (Ctrl+C to stop)", flush=True)
+    if not native:
+        webbundle.ensure(lambda s: print(s, flush=True))
+    httpd = Server((host, port), make_handler(store, native))
+    how = "Python here (--native)" if native else "Python in the browser"
+    print(f"Anulekha: projects in {store.root}; {how}\n  open http://{host}:{port}/   (Ctrl+C to stop)", flush=True)
     try:
         httpd.serve_forever()
     except KeyboardInterrupt:

@@ -343,8 +343,24 @@ pip install -e .          # numpy, scipy, fonttools  (pip install -e ".[ufo]" fo
 ### The editor
 
 ```
-anulekha serve [PROJECTS_DIR] [--port 8791]     # default ~/anulekha-projects
+anulekha serve [PROJECTS_DIR] [--port 8791] [--native]     # default ~/anulekha-projects
 ```
+
+**Where the Python runs.** The editor's Python (the analysis, and the server's handling of projects, fixes and
+packages) runs in the browser, in Pyodide (Python compiled to WebAssembly, with numpy, scipy and fontTools): the
+server only serves the pages and keeps the projects folder. The first start downloads Pyodide once (about 30 MB, into
+`~/.cache/anulekha/pyodide-VERSION`, or `$ANULEKHA_PYODIDE`), each file checked against its checksum; after that
+nothing comes from the internet. Opening the editor starts it (about 3 s); Compute shares the letters out over
+workers of its own (a worker per core but one, at most 8). It needs a browser with WebAssembly JSPI: Chrome or Edge 137+,
+Firefox 153+, Safari 27+. **`--native`** runs the Python in the server instead, as before: Compute is about three times faster
+(Noto Sans Telugu Thin, 844 glyphs: 6 s against 24 s). A browser that can't run it (an older one) uses the server's
+own Python by itself. Both write the same projects folder and work out the same pen paths (letters whose guesses cost
+exactly the same may come in another order).
+
+**Without a server.** `python3 scripts/build_site.py OUT` makes the same editor as a folder of static files (about
+37 MB) for any web host, github.io among them. There the projects are kept in the browser's own storage, or, in Chrome
+and Edge, in a folder on your computer ("Keep them in a folder on this computer…" on the start page; the browser asks
+for permission again on a later visit).
 
 Open http://127.0.0.1:8791/. The start page writes Anulekha's name (click it: the hand draws it) and lists the
 fonts, each card with the first letters of the font's own script, written on hover in the library's Default hand (at 3×).

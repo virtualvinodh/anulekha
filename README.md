@@ -62,11 +62,21 @@ scipy and fontTools: `pip install -e .`
 anulekha serve
 ```
 
-Open http://127.0.0.1:8791/ in your browser. Your projects are kept in `~/anulekha-projects`; give another
-folder as `anulekha serve FOLDER`.
+Open http://127.0.0.1:8791/ in Chrome, Edge, Firefox or Safari (recent versions: Chrome / Edge 137, Firefox 153,
+Safari 27). Your projects are kept in
+`~/anulekha-projects`; give another folder as `anulekha serve FOLDER`.
+
+The editor's Python runs in your browser (Pyodide, Python compiled to WebAssembly): the first `anulekha serve`
+downloads it once (about 30 MB, into `~/.cache/anulekha/`), and after that nothing comes from the internet.
+`anulekha serve --native` runs it on your computer instead, which computes about three times faster. An older browser
+that can't run it uses the computer's Python on its own, when served by `anulekha serve`.
+
+The same editor runs without a server too: `python3 scripts/build_site.py OUT` makes a folder of static files for any
+web host (github.io). There the projects are kept in the browser's own storage, or in a folder you pick on your
+computer (Chrome, Edge).
 
 1. **Drop a font** on the start page (`.ttf`, `.otf`, or a zipped `.ufo`): it gets its own place, named by the font's
-   own name, and its pen paths are computed at once, in parallel (a font of 1,500 glyphs takes about 15 s).
+   own name, and its pen paths are computed at once, in parallel (a font of 1,500 glyphs takes about 30 s; 10 s with `--native`).
    **Compute** runs it again after a change of the writing habits; **Update font…** takes a new version.
 2. **Confirm what belongs together.** The **Miniatures** and **Composites** tabs list what was found from the
    shapes; ✓ what is right.

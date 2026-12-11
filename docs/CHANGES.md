@@ -4,6 +4,30 @@ Changes to how Anulekha behaves: what changed, why, how, and what was measured. 
 Pages carry their own copy of the library (`writer.js`, `elements.js`), so a page gets a change only
 when it is rebuilt or its copy replaced.
 
+## 2026-12-10 · The editor's Python runs in the browser
+
+- **What**: `anulekha serve` serves the pages and keeps the projects folder; the editor's Python (the analysis, the
+  server's handling of projects, fixes, packages, the finders) runs in the browser, in Pyodide (Python 3.14 compiled to
+  WebAssembly, with numpy, scipy, fontTools, ufoLib2 and ufo2ft). `anulekha serve --native` runs it in the server as
+  before. `scripts/build_site.py OUT` makes the same editor as static files for any host (github.io): there the
+  projects are kept in the browser's storage or a folder picked on the computer. The pages have one set of addresses
+  (`try.html`, `teach.html`, `help.html`, …; the old ones redirect). Line names: a line's first end is now the first in
+  sorted order (ALGO 13), so the browser and native name lines alike; native names changed once.
+- **Why**: the owner wants one version that people can use online without installing Python, the WebAssembly one the
+  default.
+- **How**: `webrun.py` (the server's threads, locks, sleeps and process pools on the browser's workers through JSPI,
+  requests answered in memory by the server's own Handler: `server.answer`), `web/` (runtime.js in the pages, the server
+  and pool workers, storage.js), `webbundle.py` (the download, `lib/anulekha.zip` from the sources), a uharfbuzz stand-in
+  on harfbuzzjs; server routes `/lib/web/`, `/lib/pyodide/`, `/lib/wheels/`, `/lib/anulekha.zip`, `/fs/`; see NOTES.md,
+  "Python in the browser".
+- **Measured** (12-core Mac, Chromium): the editor ready in 2.8 s; Compute of Noto Sans Telugu Thin (844 glyphs) 24 s
+  in the browser, 6 s native; Ikshu's UFO (1,572 glyphs) 31 s; compiling it with ufo2ft 23 s. Browser vs native, the
+  same project: 791 of 844 glyphs identical, 22 drawn the same, 31 differ only in the order of guesses of exactly equal
+  cost. Before sorting the line ends: 146 identical, and a traced fix (eetelu) read the other way round.
+- **Checked**: the grid, the workspace (a guess picked, saved to the folder), Try it, Teach, Export package, the site
+  kit download, a zipped UFO added, compiled and shaped, `--native`, the static site (a font added, computed, kept
+  after a reload), the banner rebuilt (all 34 letters drawn as before); no console errors.
+
 ## 2026-12-09 · The finders' searches quicker, and how far they have got shown
 
 - **What**: after a Compute the searches the Miniatures, Composites and Derived tabs show run at once (were one after
