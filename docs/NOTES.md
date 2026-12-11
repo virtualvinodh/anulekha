@@ -619,7 +619,8 @@ placed part (beyond 1.5 w: the rest), runs < RUN 1.5 w given to a neighbour, a `
 part (not within 0.75 w of its ends), `edited`, each edited line to its majority part, each part's lines ranked alone
 (top_n >= 12; ids are kept) and the guess whose geometry is closest to the part's own chosen path moved into place
 (DTW over points every w, so order and direction count; > 1.5 w: a note "drawn only roughly"), the parts' paths one
-after the other: fix = {graph, path}. build: `composers(doc, names)` (no own fix, not a followed miniature; composites of
+after the other (a part starting within RUN_ON 3 w of the pen, back along what is written, runs on in the same stroke:
+`run_on`, 2026-12-11; derived glyphs' added ink too): fix = {graph, path}. build: `composers(doc, names)` (no own fix, not a followed miniature; composites of
 composites after), `_apply_compose` (entry: follows "a + b", followFix, followNote, composedOf; compact `co`) in compute
 after followers and in refinalize_in after followers (names ∪ changed: a part changed, or a big glyph of a part). Server:
 SECTIONS composites {glyph: [parts]}, notComposites; check_doc; apply_doc refinalizes changed links; GET …/composites

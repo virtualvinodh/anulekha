@@ -4,6 +4,29 @@ Changes to how Anulekha behaves: what changed, why, how, and what was measured. 
 Pages carry their own copy of the library (`writer.js`, `elements.js`), so a page gets a change only
 when it is rebuilt or its copy replaced.
 
+## 2026-12-11 · Composites and derived glyphs run on where the next part starts close to the pen
+
+- **What**: where a composite's next part (or what a derived glyph adds) starts within 3 stroke widths of the pen, back
+  along the lines already written, the pen goes back over them and on in the same stroke, instead of lifting. ளு
+  (llauvowelsigntamil) as llatamil + the rest: ள, back up the stem's foot 2.5 w, round the sign, one stroke (before: a
+  lift and 12.4 w through the air to the sign's far end). A part far from the pen keeps its lift (Grantha mi's i-sign,
+  10.5 w away).
+- **Why**: the owner: "for Grantha ki/mi the new stroke is far far away, but ளு… the stroke is so close": distance
+  decides, not always lifting (composites so far lifted between every two parts).
+- **How**: composites.py `run_on(edges, path, bounds, w, turn)` (RUN_ON 3.0): at each stroke where a part begins, the
+  shortest way from the pen to its start over the lines already written; within RUN_ON·w it is joined (the retrace, then
+  the stroke). `turn`: may be written the other way round to start there: the rest of a composite and what a derived
+  glyph adds; a named part keeps its own way (else it lifts). `compose` records where each part begins; `derive` runs on
+  what `_attach` added. The Derived tab's search version 4 -> 5.
+- **Measured** (a simulation first, then the change; every link the finders found in scratch Noto Sans Tamil, Telugu,
+  Grantha Regular and the owner's PUA Grantha font): lifts between parts / before what is added, how far back the next
+  starts: most can't be joined (another piece of ink); of the rest, up to ~3 w looks like a hand (ளு, E + ogonek, a
+  virama or e-sign from the consonant's end, a circumflex's second arm), beyond it not (ð's bar 4.4 w up the stem, ṭṭī
+  4.6 w back along the base). Changed, all to fewer strokes, none to more: derived Tamil 15, Telugu 16, Noto Grantha 3,
+  PUA 11; composites Tamil 25, Telugu 42, Noto Grantha 17, PUA 17. Noto Grantha's ci, khi, d_vi join (the i-sign starts
+  exactly where the consonant ends: 0 w); the PUA font's i-signs keep their lift (not joined by written lines, or 10 w
+  and more). Every path reads; the links that can't be worked out are the same as before.
+
 ## 2026-12-11 · The link tabs: a drawing opens its glyph; Derived without the "now" drawing
 
 - **What**: in Miniatures, Composites and Derived, a click on any drawing in a row (or Enter / Space on it) opens that

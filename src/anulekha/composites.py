@@ -48,6 +48,54 @@ DRAWN = 0.85        # a part drawn into a glyph (not one of its components): thi
 PLACE = 0.3         # … its centre where it sits in the glyphs built from it, within this share of the box each way
 JOINS = 1           # … and joined to the rest at no more places than this (a talakattu, an accent: one or none; a curve of
                     # the letter that looks like a sign runs on at both ends)
+RUN_ON = 3.0        # stroke widths: a part (or what a derived glyph adds) that starts this close to the pen, back along the
+                    # lines already written, is written on from there in the same stroke (2026-12-11, the owner: ளு's sign
+                    # starts 2.5 back up the stem; Grantha mi's 10.5 away keeps its lift)
+
+
+def run_on(edges, path, bounds, w, turn=()):
+    """path with the pen lifts before the strokes at bounds (indices into path: where a part or what is added begins)
+    joined where the next stroke starts within RUN_ON·w of the pen, back along the lines already written: the pen goes
+    back over them (a retrace) and on. turn: those of bounds whose stroke may be written the other way round to start
+    there (the rest of a composite, what a derived glyph adds; a part keeps its own way). Returns a new path."""
+    import heapq
+    def ends(ref):
+        e = edges[ref[:-1]]
+        return (e["a"], e["b"]) if ref[-1] == "+" else (e["b"], e["a"])
+    def length(k):
+        P = np.asarray(edges[k]["points"], float)
+        return float(np.sum(np.hypot(*np.diff(P, axis=0).T))) if len(P) > 1 else 0.0
+    def back(written, a, targets):                     # the shortest way from a to one of targets over written lines
+        adj = {}
+        for k in written:
+            L = length(k)
+            adj.setdefault(edges[k]["a"], []).append((edges[k]["b"], k + "+", L))
+            adj.setdefault(edges[k]["b"], []).append((edges[k]["a"], k + "-", L))
+        best, q = {a: 0.0}, [(0.0, 0, a, [])]
+        tick = 0
+        while q:
+            d, _, n, refs = heapq.heappop(q)
+            if d > RUN_ON * w: return None
+            if n in targets: return d, refs, n
+            if d > best.get(n, 1e18): continue
+            for m, r, L in adj.get(n, []):
+                if d + L < best.get(m, 1e18):
+                    best[m] = d + L; tick += 1; heapq.heappush(q, (d + L, tick, m, refs + [r]))
+        return None
+    flip = lambda st: [r[:-1] + ("-" if r[-1] == "+" else "+") for r in reversed(st)]
+    out = []
+    for i, st in enumerate(path):
+        st = list(st)
+        if out and i in bounds and st and out[-1]:
+            written = {r[:-1] for s in out for r in s}
+            pen, s0, s1 = ends(out[-1][-1])[1], ends(st[0])[0], ends(st[-1])[1]
+            got = back(written, pen, {s0, s1} if i in turn else {s0})
+            if got is not None:
+                _, refs, at = got
+                out[-1] = out[-1] + refs + (st if at == s0 else flip(st))
+                continue
+        out.append(st)
+    return out
 
 
 def _points(e, step):
@@ -487,7 +535,7 @@ def compose(e, parts, profile):
         return to_part[max(length, key=length.get)]
     owner = {k: owner_of(Q, l) for k, (Q, l) in lab2.items()}
     pro = Profile(**{**profile.__dict__, "top_n": max(12, profile.top_n)})
-    path, notes = [], []
+    path, notes, starts, rests = [], [], [], []
     for i, (name, pe, off) in enumerate(placed):
         sub = {k: v for k, v in res["edges"].items() if owner[k] == i}
         if not sub:
@@ -497,8 +545,9 @@ def compose(e, parts, profile):
         if not r or not r["candidates"]:
             return None, f"{name if name != '*' else 'the rest'}: its lines can't be written"
         cands = [c["path"] for c in r["candidates"]]
+        starts.append(len(path))
         if name == "*":
-            path += cands[0]; continue
+            rests.append(len(path)); path += cands[0]; continue
         # the part's own pen path, where it lies in the composite: the guess that draws most like it
         from .graph import split
         pedges = pe["edges"]
@@ -514,5 +563,6 @@ def compose(e, parts, profile):
         scored.sort(key=lambda x: x[0])
         if scored[0][0] > 1.5 * w: notes.append(f"{name} drawn only roughly as its own")
         path += scored[0][1]
-    fix["path"] = path
+    # a part that starts close to where the pen is: on from there in the same stroke (the rest may be turned round)
+    fix["path"] = run_on(res["edges"], path, set(starts), w, turn=set(rests))
     return fix, ("; ".join(notes) or None)

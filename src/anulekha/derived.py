@@ -25,7 +25,7 @@ import unicodedata
 import numpy as np
 from scipy.spatial import cKDTree
 
-from .composites import _points, _box, place, _seq, _dtw, TOL, NEAR
+from .composites import _points, _box, place, _seq, _dtw, TOL, NEAR, run_on
 
 SCALE = (0.6, 1.5)      # the base's size in the glyph, each way
 MATCH = 0.55            # share of the base's points that must lie on the glyph (after the fit) to suggest it
@@ -256,6 +256,9 @@ def derive(e, b, profile):
     if base_path is not None:
         path = _attach(G, base_path, w, profile)
         if path is not None:
+            # what is added, starting close to where the pen is (back along what is written): on in the same stroke
+            added = set(range(len(base_path), len(path)))
+            path = run_on(res["edges"], path, added, w, turn=added)
             try:
                 path_geometry(res["edges"], path)
                 return dict(fix, path=path), None
