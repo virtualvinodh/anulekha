@@ -365,6 +365,11 @@ caches; each file's time kept); drop it on **New** (here, in another browser, wi
 project, numbered if the name is taken. With `--native`: a folder, `~/anulekha-projects` or the one given; the two don't
 see each other's projects.
 
+**One editor tab at a time.** Two tabs editing the same projects would overwrite each other's work, so a second tab of
+the editor asks first. **Use this tab** there: the other tab saves what it has and stops (it says so, with its own Use
+this tab to come back). Try it and Teach can be open beside the editor: they only read, and offer to reload when the
+editor saves.
+
 **Without a server.** `python3 scripts/build_site.py OUT` makes the same editor as a folder of static files (about
 37 MB) for any web host, github.io among them, the projects kept in the browser as above.
 

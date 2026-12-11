@@ -8,7 +8,7 @@ import { dbStore } from './storage.js';
 const LIB = new URL('../', import.meta.url);
 self.anulekhaSleep = ms => new Promise(r => setTimeout(r, ms));
 
-let py, W, store;
+let py, W, store, reader = false, stopped = false;
 let jobs = 0, flushing = Promise.resolve(), tick = null;
 
 // a thread of the server's (webrun.Thread): run beside the requests; its files written back as it goes and at its end
@@ -27,9 +27,10 @@ function flush() {
   return flushing;
 }
 async function write() {
+  if (reader || stopped) return;                     // (Try it, Teach: only read; a tab another one took over from)
   const c = W.changes();
   if (!c) return;
-  try { await store.apply(c); }
+  try { await store.apply(c); postMessage({ type: 'wrote' }); }
   catch (e) {
     console.error('anulekha: not saved', e);
     W.forget(c.writes.map(w => w[0]));               // written again next time
@@ -130,7 +131,14 @@ async function boot(m) {
 let booted = null;
 self.onmessage = async e => {
   const m = e.data;
+  if (m.type === 'stop') {                           // another tab takes over: the last of it written, then nothing more
+    try { await booted; await flush(); } catch (err) { }
+    stopped = true;
+    postMessage({ type: 'stopped' });
+    return;
+  }
   if (m.type === 'boot') {
+    reader = !!m.reader;
     booted = boot(m);
     try { postMessage({ type: 'ready', ...(await booted) }); }
     catch (err) { postMessage({ type: 'failed', error: String(err && err.message || err) }); }

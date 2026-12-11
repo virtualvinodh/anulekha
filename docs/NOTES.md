@@ -509,7 +509,10 @@ OPFS or a folder picked in Chrome / Edge: all three gone.)
   loaded whole into `/projects` at the start (`webrun.load_entries`; not records under a dot-folder; `.removed`, where
   Remove puts a project, emptied then: Remove frees the space), written back after every request and every 3 s while a job runs (`webrun.changes()`: files written,
   folders made, files and folders gone), each write-back one transaction (`apply`; failed: `forget` the writes, written
-  again next time). One tab writes; another tab (Try it, Teach) loads what is saved when it opens.
+  again next time). **One editor tab at a time** (2026-12-11, the owner): runtime.js holds a Web Lock while the editor
+  is open; a second editor tab asks ("Use this tab"), the first saves (`AnulekhaRuntime.beforeHandover`), stops its
+  worker and shows "stopped"; Try it / Teach (`data-reader`) write nothing back and offer a reload when the editor saves
+  (BroadcastChannel). See CHANGES.md.
 - **Project files** (2026-12-11, the owner: "just do the project download and import first", ahead of the Noto gallery
   whose Edit a copy will use it): `Store.export_project` -> `NAME.anulekha-project` (a zip: `anulekha-project.json`
   {format 1, name, id, algo, exported, times {path: mtime ns}} + `_project_files`: everything but dot-files, histories
@@ -533,7 +536,7 @@ OPFS or a folder picked in Chrome / Edge: all three gone.)
   UFO 1,572 glyphs 31 s; compiling Ikshu's UFO (ufo2ft) 23 s. Checked: the grid, the workspace (a guess saved to the
   folder), Try it, Teach, Export package, the site kit download, a UFO added, compiled and shaped, `--native`, the
   static site (a font added, computed, still there after a reload); no console errors. Not checked: Firefox, Safari 27, a picked
-  folder (needs a real click), several tabs writing at once (the last write wins), make_help_shots in this mode.
+  folder (needs a real click), make_help_shots in this mode.
 
 ## The editor (anulekha serve)
 
@@ -1530,3 +1533,8 @@ light/dark, own dialogs.
     Writing habits ~2 days, save-as-model ~1–2 days. Risk: script / italic fonts stray from print forms (more fall back,
     flagged). Open question for the owner: which model "common print" follows where they differ.
     and for research, not yet as a feature for designers.
+15. **Ink showing early at junctions in the traced view** (2026-12-11, the owner saw it; not started): the mask's
+    narrow zone (1.25 w round a junction) misses lines leaving at sharp angles, tight counters and centrelines bending
+    into a junction, worse in heavier weights (the gallery will be Noto Sans Regular). Causes, a measurement to make
+    first and two fixes (narrow the pen wherever other ink is close; or give each piece of ink to one line):
+    **docs/JUNCTION-BLEED.md**.

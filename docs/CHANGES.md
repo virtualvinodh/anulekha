@@ -4,6 +4,30 @@ Changes to how Anulekha behaves: what changed, why, how, and what was measured. 
 Pages carry their own copy of the library (`writer.js`, `elements.js`), so a page gets a change only
 when it is rebuilt or its copy replaced.
 
+## 2026-12-11 · One editor tab at a time
+
+- **What**: a second tab of the editor asks first: "Anulekha is open in another tab … Use this tab". Using it, the first
+  tab saves what it has (fixes, the hand being edited), stops its Python and says "This tab has stopped, so nothing is
+  overwritten", with its own Use this tab (a reload that takes over without asking again). A tab that doesn't answer in
+  10 s can be taken over anyway (what it hasn't saved is lost). Try it and Teach open beside the editor freely: they
+  only read, and offer "Changed in the editor · Reload" when it saves.
+- **Why**: the projects are one database per browser and address; two editor tabs each kept their own copy in memory
+  and wrote it back, so the last write won and the other tab's work was overwritten. The owner asked for a warning
+  that has the user work in the current tab.
+- **How**: web/runtime.js holds a Web Lock (`anulekha-editor`) for as long as the editor is open, asked for before the
+  Python starts; the hand-over over a BroadcastChannel (`anulekha`): `handover` -> the page's
+  `AnulekhaRuntime.beforeHandover` (index.html: handSaveNow, flushOther, saveNow), requests answered, the worker's last
+  write-back (`stop`), the worker ended (a Compute with it: carried on from its cache), the lock released; the new tab
+  then loads the database. Taken by force (`steal`): the old tab stops without saving. A stopped tab's requests answer
+  503, and leaving it asks nothing. try.html / teach.html load the runtime with `data-reader`: their worker writes
+  nothing back (its caches are made again when needed); the writer's worker reports each write (`wrote`), sent on as
+  `saved`. `--native` is unchanged (one Python on the computer).
+- **Checked** (Playwright, one browser, four tabs): the editor alone and Try it beside it: no question; a second editor
+  tab: asked, took over, the first stopped; a guess picked in the first tab just before (not yet autosaved) was in the
+  database when the second loaded; the stopped tab's fetch 503; Try it showed the reload note after a save; the first
+  tab back in one click; a tab whose saving never ends: "hasn't answered" after 10 s, taken over anyway, the other
+  stopped; leaving a stopped tab: no prompt; no console errors.
+
 ## 2026-12-11 · A project as one file
 
 - **What**: a font card's **Download** saves the project as `NAME.anulekha-project` (a zip: the font, anulekha.json,

@@ -7477,6 +7477,13 @@ window.addEventListener('beforeunload', e => {
   if (!ok) { e.preventDefault(); e.returnValue = ''; }
 });
 
+// another tab takes over (web/runtime.js): what is waiting goes first, the fixes, the hand being edited, the other kind's
+if (window.AnulekhaRuntime) window.AnulekhaRuntime.beforeHandover = async () => {
+  if (HAND.saveT) await handSaveNow();
+  if (HAND.otherT) await flushOther();
+  if (view && view.kind === 'font') await saveNow();
+};
+
 route();
 </script>
 </body>
