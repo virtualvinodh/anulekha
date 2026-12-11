@@ -1,0 +1,46 @@
+# The editor as a static site on GitHub Pages (https://virtualvinodh.github.io/anulekha/), built from master by
+# scripts/build_site.py: the pages, the library and the Python that runs them in the browser (Pyodide, fetched once
+# and cached). Nothing built is committed.
+name: Site
+
+on:
+  push:
+    branches: [master]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.13"
+      - uses: actions/cache@v4
+        with:
+          path: ~/.cache/anulekha
+          key: pyodide-${{ hashFiles('src/anulekha/webbundle.py') }}
+      - run: pip install -e .
+      - run: python scripts/build_site.py _site
+      - uses: actions/upload-pages-artifact@v4
+        with:
+          path: _site
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

@@ -73,7 +73,7 @@ downloads it once (about 30 MB, into `~/.cache/anulekha/`), and after that nothi
 are kept in a folder, `~/anulekha-projects` (or `anulekha serve --native FOLDER`). Use it too for a browser too old to
 run the Python.
 
-The same editor runs without a server too: `python3 scripts/build_site.py OUT` makes a folder of static files for any
+The same editor is online at https://virtualvinodh.github.io/anulekha/, and runs without a server anywhere: `python3 scripts/build_site.py OUT` makes a folder of static files for any
 web host (github.io), the projects kept in the browser as above.
 
 1. **Drop a font** on the start page (`.ttf`, `.otf`, or a zipped `.ufo`): it gets its own place, named by the font's

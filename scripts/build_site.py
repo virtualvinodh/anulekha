@@ -5,8 +5,8 @@ runs them in the browser (Pyodide with its packages, Anulekha's own package), fo
     python3 scripts/build_site.py OUT_DIR
 
 Every file is what `anulekha serve` serves at that address (asked of its own Handler, in memory), so the site and the
-local editor are the same pages. With no server behind it, the editor keeps projects in the browser's own storage, or
-in a folder the user picks (Chrome, Edge). Needs the Python bundle (downloaded once: anulekha.webbundle).
+local editor are the same pages; the projects are kept in the browser's database, as there. Needs the Python bundle
+(downloaded once: anulekha.webbundle). GitHub Pages builds it from master: .github/workflows/site.yml.
 """
 import os
 import shutil

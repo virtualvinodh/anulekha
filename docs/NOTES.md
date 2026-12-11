@@ -21,9 +21,11 @@ where things stand** (written 2026-11-25 from a long session that built most of 
   explanations with a concrete example when something is confusing).
 - Keep the owner's email and personal details out of anything sent to outside services.
 - Commit messages end with the attribution line the session gives.
-- **There is no git remote yet.** Ikshu's committed page depends on Anulekha, so Anulekha needs a
-  GitHub remote before Ikshu is useful to anyone else (not done; ask before creating one,
-  public or private).
+- **The remote** (2026-12-11, the owner): https://github.com/virtualvinodh/anulekha, public, `master`. Commits use the
+  GitHub no-reply address (repo-local `user.email`; the history was rewritten to it before the first push: keep the
+  owner's work email out). "commit" is not "push". The site, https://virtualvinodh.github.io/anulekha/, is built by
+  GitHub Actions on every push to master (`.github/workflows/site.yml`: `scripts/build_site.py`); nothing built is
+  committed.
 - **Licence: GPL-3.0-or-later** (the owner's choice, 2026-12-02): `LICENSE`, `pyproject.toml`, a header in
   writer.js / elements.js (they are copied into other people's pages), and the site kit carries
   `anulekha/LICENSE` (`sitekit.license_text`). harfbuzzjs keeps its own (MIT-style) licence.
