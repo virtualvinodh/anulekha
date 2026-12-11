@@ -1354,7 +1354,8 @@ OLD_PAGES = {"/try": "/try.html", "/teach": "/teach.html", "/help": "/help.html"
 
 def make_handler(store, native=False):
     """The server's requests. native: the pages use this server's API (anulekha serve --native); otherwise their
-    Python runs in the browser (web/), which keeps the projects folder here through /fs/."""
+    Python runs in the browser (web/), the projects kept in the browser's database, and store is None here: this
+    server only serves the pages (the Python in the browser answers api/ with a handler of its own, webrun.start)."""
     app_dir = resources.files(__package__).joinpath("app")
     pkg = resources.files(__package__)
 
@@ -1412,67 +1413,6 @@ def make_handler(store, native=False):
                 data = data.replace(b"<head>", b"<head><script>window.ANULEKHA_NATIVE = true</script>", 1)
             return self.send_file(data, "text/html; charset=utf-8")
 
-        def fs(self, method, what, q):
-            """The projects folder for the browser's Python (web/storage.js). GET load: every file (not the folders
-            starting with a dot: .removed) in a zip, with .tree.json {path: [mtime ms, size]}; PUT file?p=&mtime=: one
-            file written (its time kept, so the caches keyed by it hold); DELETE file?p=, dir?p= (only when empty)."""
-            root = store.root
-
-            def at(p):
-                parts = [x for x in (p or "").replace("\\", "/").split("/") if x not in ("", ".")]
-                if not parts or ".." in parts:
-                    raise ValueError("a path inside the projects folder")
-                return os.path.join(root, *parts)
-            one = lambda k: (q.get(k) or [""])[0]
-            try:
-                if method == "GET" and what == "hello":
-                    return self.send_json(dict(root=root, native=native))
-                if method == "GET" and what == "load":
-                    tree, buf = {}, io.BytesIO()
-                    with zipfile.ZipFile(buf, "w", zipfile.ZIP_STORED) as z:
-                        for d, dirs, files in os.walk(root):
-                            dirs[:] = sorted(x for x in dirs if not (d == root and x.startswith(".")))
-                            for f in sorted(files):
-                                if d == root and f.startswith("."):
-                                    continue
-                                p = os.path.join(d, f)
-                                r = os.path.relpath(p, root).replace(os.sep, "/")
-                                st = os.stat(p)
-                                tree[r] = [st.st_mtime_ns // 1_000_000, st.st_size]
-                                z.write(p, r)
-                            if not files and not dirs and d != root:
-                                tree[os.path.relpath(d, root).replace(os.sep, "/") + "/"] = [0, 0]
-                        z.writestr(".tree.json", json.dumps(tree))
-                    return self.send_file(buf.getvalue(), "application/zip")
-                if method == "PUT" and what == "file":
-                    p = at(one("p"))
-                    os.makedirs(os.path.dirname(p), exist_ok=True)
-                    with open(p + ".fs-tmp", "wb") as f:
-                        f.write(self.body())
-                    os.replace(p + ".fs-tmp", p)
-                    if one("mtime"):
-                        ns = int(float(one("mtime")) * 1_000_000)
-                        os.utime(p, ns=(ns, ns))
-                    return self.send_json({"ok": True})
-                if method == "PUT" and what == "dir":
-                    os.makedirs(at(one("p")), exist_ok=True)
-                    return self.send_json({"ok": True})
-                if method == "DELETE" and what == "file":
-                    p = at(one("p"))
-                    if os.path.isfile(p):
-                        os.remove(p)
-                    return self.send_json({"ok": True})
-                if method == "DELETE" and what == "dir":
-                    p = at(one("p"))
-                    try:
-                        os.rmdir(p)
-                    except OSError:
-                        pass
-                    return self.send_json({"ok": True})
-                return self.send_json({"error": "not found"}, 404)
-            except ValueError as e:
-                return self.send_json({"error": str(e)}, 400)
-
         def route(self, method):
             path = urlparse(self.path).path
             query = urlparse(self.path).query
@@ -1512,8 +1452,7 @@ def make_handler(store, native=False):
                 return self.send_file(f.read_bytes(), types[name])
             # Python in the browser (webbundle, webrun): the runtime, Pyodide and its packages, Anulekha's own Python
             if method == "GET" and path == "/lib/web/bundle.json":
-                # (folder: the projects are kept here, through /fs/; a static copy of this file doesn't say so)
-                return self.send_json(dict(webbundle.manifest(), folder=self.server is not None, native=native))
+                return self.send_json(webbundle.manifest())
             if method == "GET" and path.startswith("/lib/web/"):
                 name = path[len("/lib/web/"):]
                 f = pkg.joinpath("web", name)
@@ -1530,12 +1469,12 @@ def make_handler(store, native=False):
                 st = os.stat(f)
                 ctype = {".mjs": "text/javascript; charset=utf-8", ".wasm": "application/wasm", ".json": "application/json"}.get(os.path.splitext(f)[1], "application/octet-stream")
                 return self.send_cached(open(f, "rb").read(), ctype, f"{st.st_size}-{st.st_mtime_ns}")
-            # the projects folder for the Python in the browser (web/storage.js): read whole, written file by file
-            if path.startswith("/fs/"):
-                return self.fs(method, path[len("/fs/"):], parse_qs(query))
             parts = [unquote(p) for p in path.strip("/").split("/")]
             if parts[:2] != ["api", "projects"]:
                 return self.send_json({"error": "not found"}, 404)
+            if store is None:
+                return self.send_json({"error": "this server keeps no projects: they are kept in the browser, whose "
+                                                "Python answers this (or run anulekha serve --native)"}, 404)
             parts = parts[2:]
             try:
                 if not parts:
@@ -1873,7 +1812,6 @@ def make_handler(store, native=False):
 
         def do_GET(self): self.route("GET")
         def do_POST(self): self.route("POST")
-        def do_PUT(self): self.route("PUT")
         def do_DELETE(self): self.route("DELETE")
 
     return Handler
@@ -1904,15 +1842,18 @@ class Server(socketserver.ThreadingMixIn, http.server.HTTPServer):
     allow_reuse_address = True
 
 
-def serve(root, port=8791, host="127.0.0.1", native=False):
-    """The editor at http://host:port/. Its Python runs in the browser (web/), the projects kept in root through
-    /fs/; native: run here instead (quicker, and for browsers without JSPI the pages fall back to it anyway)."""
-    store = Store(root)
-    if not native:
+def serve(root=None, port=8791, host="127.0.0.1", native=False):
+    """The editor at http://host:port/. Its Python runs in the browser (web/), the projects kept in the browser's
+    database; native: run here instead, the projects in the folder root (quicker; for browsers without JSPI)."""
+    if native:
+        store = Store(root or os.path.expanduser("~/anulekha-projects"))
+        how = f"Python here (--native), projects in {store.root}"
+    else:
+        store = None
         webbundle.ensure(lambda s: print(s, flush=True))
+        how = "Python and projects in the browser"
     httpd = Server((host, port), make_handler(store, native))
-    how = "Python here (--native)" if native else "Python in the browser"
-    print(f"Anulekha: projects in {store.root}; {how}\n  open http://{host}:{port}/   (Ctrl+C to stop)", flush=True)
+    print(f"Anulekha: {how}\n  open http://{host}:{port}/   (Ctrl+C to stop)", flush=True)
     try:
         httpd.serve_forever()
     except KeyboardInterrupt:

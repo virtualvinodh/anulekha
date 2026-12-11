@@ -3,12 +3,9 @@
 // are the same whether their Python runs here or in `anulekha serve --native` (which sets ANULEKHA_NATIVE: then this
 // stands aside).
 //
-// Where the projects are kept:
-//   served by `anulekha serve`: its projects folder (through its /fs/)
-//   any other server (a static copy, github.io): the browser's own storage, or a folder picked on this computer
-//   (Chrome, Edge: AnulekhaRuntime.useFolder()), remembered
-// A browser without WebAssembly JSPI (Safari before 27) can't run it: served by `anulekha serve`, the pages then use its
-// own Python; elsewhere they say so.
+// The projects are kept in this browser's own database (storage.js), wherever the pages are served from (anulekha serve,
+// a static copy, github.io). A browser without WebAssembly JSPI (Chrome / Edge before 137, Firefox before 153, Safari
+// before 27) can't run the Python: the pages say so (`anulekha serve --native` runs it on the computer instead).
 (function () {
   'use strict';
   if (window.ANULEKHA_NATIVE) return;
@@ -16,64 +13,13 @@
   const SITE = new URL('../../', ME).href, API = SITE + 'api/';
   const realFetch = window.fetch.bind(window), realBeacon = navigator.sendBeacon && navigator.sendBeacon.bind(navigator);
   const canRun = typeof WebAssembly === 'object' && typeof WebAssembly.Suspending === 'function';
-  const DB = 'anulekha-runtime';
-  let mode = null, worker = null, seq = 0, storage = null, info = null;
+  let mode = null, worker = null, seq = 0, info = null;
   const waiting = new Map();
-
-  // ---- remembered storage choice (IndexedDB: a folder handle can be kept there)
-  function idb(op, value) {
-    return new Promise((ok, bad) => {
-      const r = indexedDB.open(DB, 1);
-      r.onupgradeneeded = () => r.result.createObjectStore('kv');
-      r.onerror = () => bad(r.error);
-      r.onsuccess = () => {
-        const t = r.result.transaction('kv', op === 'get' ? 'readonly' : 'readwrite').objectStore('kv');
-        const q = op === 'get' ? t.get('folder') : op === 'put' ? t.put(value, 'folder') : t.delete('folder');
-        q.onsuccess = () => ok(q.result); q.onerror = () => bad(q.error);
-      };
-    });
-  }
-  async function browserStorage() {
-    let h = null;
-    try { h = await idb('get'); } catch (e) { }
-    if (h) {
-      let p = await h.queryPermission({ mode: 'readwrite' });
-      if (p !== 'granted') p = await askAgain(h);
-      if (p === 'granted') return { kind: 'handle', handle: h, name: h.name, picked: true };
-    }
-    const root = await navigator.storage.getDirectory();
-    try { await navigator.storage.persist(); } catch (e) { }
-    return { kind: 'handle', handle: await root.getDirectoryHandle('anulekha-projects', { create: true }), name: 'this browser', picked: false };
-  }
-  // a folder picked on an earlier visit: the browser asks again, after a click
-  function askAgain(h) {
-    return new Promise(done => {
-      const box = note(`<b>Anulekha keeps your projects in the folder “${esc(h.name)}”.</b> The browser needs your permission again to open it.
-        <span style="display:flex;gap:8px;margin-top:8px"><button data-k="yes">Open “${esc(h.name)}”</button><button data-k="no">Use this browser's storage</button></span>`, true);
-      box.addEventListener('click', async e => {
-        const k = e.target.dataset && e.target.dataset.k;
-        if (!k) return;
-        let p = 'denied';
-        if (k === 'yes') { try { p = await h.requestPermission({ mode: 'readwrite' }); } catch (err) { } }
-        else { try { await idb('del'); } catch (err) { } }
-        box.remove(); done(p);
-      });
-    });
-  }
 
   // ---- starting
   const ready = (async () => {
-    // served by anulekha serve (it says so in lib/web/bundle.json; a static copy doesn't): its folder
-    let hello = null;
-    try {
-      const b = await (await realFetch(new URL('bundle.json', ME), { cache: 'no-store' })).json();
-      if (b.folder) hello = await (await realFetch(SITE + 'fs/hello', { cache: 'no-store' })).json();
-    } catch (e) { }
-    if (!canRun) {
-      if (hello) { mode = 'native'; return; }
-      throw new Error('This browser cannot run Anulekha’s Python: it needs WebAssembly JSPI (Chrome or Edge 137+, Firefox 153+, Safari 27+).');
-    }
-    storage = hello ? { kind: 'folder', site: SITE, name: hello.root } : await browserStorage();
+    if (!canRun) throw new Error('This browser cannot run Anulekha’s Python: it needs WebAssembly JSPI (Chrome or Edge 137+, Firefox 153+, Safari 27+). Or run <code>anulekha serve --native</code>, which runs it on your computer.');
+    try { await navigator.storage.persist(); } catch (e) { }       // (asks the browser not to clear it when space runs low)
     let starting = null;
     const slow = setTimeout(() => { if (!info) starting = note('Starting Python in your browser…'); }, 700);
     worker = new Worker(new URL('server.js', ME), { type: 'module' });
@@ -86,13 +32,11 @@
       };
       worker.onerror = e => bad(new Error(e.message || 'the Python worker failed to start'));
     });
-    const { handle, ...shown } = storage;
-    worker.postMessage({ type: 'boot', cores: navigator.hardwareConcurrency || 4, memory: navigator.deviceMemory || 0, store: storage.kind === 'folder' ? { kind: 'folder', site: SITE } : { kind: 'handle', handle } });
+    worker.postMessage({ type: 'boot', cores: navigator.hardwareConcurrency || 4, memory: navigator.deviceMemory || 0 });
     try { info = await up; } finally { clearTimeout(slow); if (starting) starting.remove(); }
     mode = 'browser';
-    info.storage = shown;
   })();
-  ready.catch(e => note(`<b>Anulekha could not start.</b> ${esc(e.message || e)}`, true));
+  ready.catch(e => note(`<b>Anulekha could not start.</b> ${canRun ? esc(e.message || e) : e.message}`, true));
 
   function call(method, url, headers, body) {
     const id = ++seq;
@@ -113,7 +57,6 @@
     const url = new URL(req ? req.url : String(input), document.baseURI).href;
     if (!url.startsWith(API)) return realFetch(input, init);
     await ready;
-    if (mode === 'native') return realFetch(input, init);
     const method = ((init && init.method) || (req && req.method) || 'GET').toUpperCase();
     const headers = {};
     new Headers((init && init.headers) || (req && req.headers) || {}).forEach((v, k) => { headers[k] = v; });
@@ -124,7 +67,7 @@
   };
   if (realBeacon) navigator.sendBeacon = function (url, data) {
     const u = new URL(String(url), document.baseURI).href;
-    if (!u.startsWith(API) || mode === 'native') return realBeacon(url, data);
+    if (!u.startsWith(API)) return realBeacon(url, data);
     if (mode !== 'browser') return false;
     // the worker goes with the page: send it now, and say it isn't sent yet, so the page asks before leaving
     new Response(data).arrayBuffer().then(b => call('POST', u.slice(SITE.length - 1), { 'content-type': 'application/json' }, b));
@@ -133,7 +76,7 @@
   // links to what the server makes (the site kit, a package): fetched here, then saved
   document.addEventListener('click', e => {
     const a = e.target.closest && e.target.closest('a[href]');
-    if (!a || mode === 'native') return;
+    if (!a) return;
     const u = new URL(a.getAttribute('href'), document.baseURI).href;
     if (!u.startsWith(API)) return;
     e.preventDefault();
@@ -165,15 +108,7 @@
 
   window.AnulekhaRuntime = {
     ready,
-    get mode() { return mode; },                 // 'browser' | 'native' (null while starting)
-    get info() { return info; },                 // {python, ms, storage: {kind, name, picked?}}
-    canPickFolder: typeof window.showDirectoryPicker === 'function',
-    // keep the projects in a folder on this computer from now on (a click's handler: the browser asks)
-    async useFolder() {
-      const h = await window.showDirectoryPicker({ id: 'anulekha-projects', mode: 'readwrite' });
-      await idb('put', h);
-      location.reload();
-    },
-    async useBrowser() { await idb('del'); location.reload(); },
+    get mode() { return mode; },                 // 'browser' once started (null while starting)
+    get info() { return info; },                 // {python, ms}
   };
 })();

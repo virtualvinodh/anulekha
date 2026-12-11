@@ -36,15 +36,18 @@ where things stand** (written 2026-11-25 from a long session that built most of 
   `source ~/personal/ikshu-tulu-tigalari/tools/.venv/bin/activate`.
 - Node 22 is available (used for fast tests of `writer.js` outside a browser).
 - Servers the owner keeps running (do not kill them by pattern; kill by port/PID only):
-  - `anulekha serve --port 8791` — the editor, projects in `~/anulekha-projects`
-    (since 2026-12-10 only Noto-Sans-Telugu-Thin; the rest in `.removed`). Its Python runs **in the browser** (see
-    **Python in the browser**): a change to the analysis, `server.py`'s API or any `.py` reaches it on a page reload
-    (`lib/anulekha.zip` is made again from the sources); restart the server only for its own part (static routes,
-    `/fs/`, `webbundle`). `anulekha serve --native` runs it here as before (restart after Python changes).
+  - `anulekha serve --port 8791` — the editor. Its Python and projects are **in the browser** (see **Python in the
+    browser**; since 2026-12-11 the projects in the browser's database, the owner started empty there): a change to the
+    analysis, `server.py`'s API or any `.py` reaches it on a page reload (`lib/anulekha.zip` is made again from the
+    sources); restart the server only for its own part (static routes, `webbundle`). `~/anulekha-projects` (only
+    Noto-Sans-Telugu-Thin; the rest in `.removed`) is what `anulekha serve --native` opens (restart after Python
+    changes).
   - `python3 -m http.server 8790` in `~/personal/anulekha` — the demo at `/demo/`.
   - Ikshu's build server on 8765 — not ours, leave it alone.
-- For tests: run a second editor on **8792** against a **scratch copy** of a project
-  (`cp -R ~/anulekha-projects/Noto-Sans-Telugu-Thin <scratch>/projects/`), never the owner's real projects.
+- For tests: run a second editor on **8792** (`anulekha serve --port 8792`: Playwright's browser has a database of its
+  own, empty in each new context: add the font through `POST api/projects` with X-Filename), or `--native` against a
+  **scratch copy** of a project (`cp -R ~/anulekha-projects/Noto-Sans-Telugu-Thin <scratch>/projects/`), never the
+  owner's real projects.
   Scripts that use the process pool (Compute) must run from a `.py` file, not stdin (spawn). In Playwright the
   browser's Python logs to its workers' consoles (`page.on("worker", …)`), not the page's.
 
@@ -68,7 +71,7 @@ src/anulekha/
   build.py      the editor's Compute (parallel, cached by ALGO + profile + outline)
   units.py      "written as one": syllables from the project's texts, HarfBuzz clusters, GPOS
   webrun.py     the server in the browser (Pyodide): requests in memory, threads / locks / sleeps / process pools
-                on the browser's workers (JSPI), the projects folder in memory and what changed in it
+                on the browser's workers (JSPI), the projects in memory and what changed in them
   webbundle.py  Pyodide and its packages (downloaded once, ~/.cache/anulekha/), the UFO wheels, lib/anulekha.zip
   web/          runtime.js (the page: starts the Python, sends it api/ requests), server.js (the server worker),
                 pool.js (the pool's workers), storage.js (where the projects are kept), py/ (uharfbuzz and cffsubr
@@ -473,19 +476,22 @@ saved; Lines: Spline applied and computed; no console errors.
 ## Python in the browser (the default since 2026-12-10)
 
 The owner: one version, the WebAssembly one the default ("I want to maintain just one version"). The Python is the
-same; only where it runs changes. `anulekha serve` serves the pages and keeps `~/anulekha-projects`; the editor's
+same; only where it runs changes. `anulekha serve` serves the pages, nothing more; the editor's
 Python (server.py's Store and requests, the analysis) runs in the browser in Pyodide 314.0.8 (Python 3.14, numpy 2.4.6,
-scipy 1.18.0, fontTools 4.62.1). `--native` runs it in the server as before (quicker: Compute ~3× faster; and the
-pages fall back to it when the browser can't run the Python). A static copy (`scripts/build_site.py OUT`, 45 files,
-37 MB) runs on any static host (github.io): projects in the browser's own storage (OPFS) or in a folder the user picks
-(Chrome, Edge: `showDirectoryPicker`, the handle kept in IndexedDB, permission asked again after a click).
-- **The page** (`web/runtime.js`, first in index / try / teach): `lib/web/bundle.json` says whether the server keeps a
-  folder (`folder`, set only by a live server, `self.server`); `window.fetch`, `navigator.sendBeacon` and clicks on links
+scipy 1.18.0, fontTools 4.62.1), the projects in the browser's database. `--native` runs it in the server as before,
+the projects in a folder (`~/anulekha-projects`; quicker: Compute ~3× faster; and for browsers without JSPI). A static
+copy (`scripts/build_site.py OUT`, 45 files, 37 MB) runs on any static host (github.io) the same way. (2026-12-11, the
+owner: "we want localstorage for the files … we don't [want] a storage in the local folder"; then: "wouldn't it be better
+to use the local database": IndexedDB, not OPFS. First the server kept the folder through `/fs/`, and a static copy used
+OPFS or a folder picked in Chrome / Edge: all three gone.)
+- **The page** (`web/runtime.js`, first in index / try / teach): `window.fetch`, `navigator.sendBeacon` and clicks on links
   to `api/…` go to the server worker (a beacon: sent, but returns false so the editor asks before leaving: the worker goes
   with the page). Needs WebAssembly JSPI (`WebAssembly.Suspending`): Chrome / Edge 137+, Firefox 153+, Safari 27+
-  (caniuse; Safari not tried: this Mac has 18.6; without it, served by anulekha serve: the pages use its Python; elsewhere a note). `ANULEKHA_NATIVE` (set by `--native`): it
-  stands aside. `AnulekhaRuntime` {ready, mode, info {python, ms, storage}, canPickFolder, useFolder(), useBrowser()};
-  the start page's `whereKept()` line.
+  (caniuse; Safari not tried: this Mac has 18.6); without it a note (and `--native`). `navigator.storage.persist()`
+  asked at the start. `ANULEKHA_NATIVE` (set by `--native`): it stands aside. `AnulekhaRuntime` {ready, mode, info
+  {python, ms}}; the start page's `whereKept()` line (this browser, this address). anulekha serve without `--native`
+  keeps no projects: `make_handler(None)`, `api/projects…` there answers 404 with a note (the browser's Python answers
+  them in the worker); the CLI refuses a projects folder without `--native`.
 - **The server worker** (`web/server.js`): Pyodide + packages + wheels + `lib/anulekha.zip`; `webrun.setup` patches
   `threading.Thread` (a job beside the requests, run by `callPromising`), `threading.Lock` (waits by sleeping),
   `time.sleep` (JSPI `run_sync`), `ProcessPoolExecutor` / `as_completed` (`webrun.Executor`: pickled calls to the pool),
@@ -496,11 +502,13 @@ pages fall back to it when the browser can't run the Python). A static copy (`sc
 - **The pool** (`web/pool.js`, `Pool` in server.js): workers with Python of their own, min(cores − 1, 8, deviceMemory GB);
   started at the first pool (~3–5 s); each gets the projects folder as it is (`webrun._snapshot`: a zip of everything
   but histories and dot-folders, sent again only when it changed), then the initializer per pool, then calls.
-- **Storage** (`web/storage.js`): loaded whole into `/projects` at the start (not dot-folders: `.removed`), written
-  back after every request and every 3 s while a job runs (`webrun.changes()`: files written, folders made, files and
-  folders gone; `forget` on failure). anulekha serve: `/fs/load` (a zip with `.tree.json`), `PUT /fs/file?p=&mtime=`
-  (the time kept, so caches keyed by it hold), `DELETE /fs/file|dir`. Handles: `.anulekha-times.json` keeps each file's
-  own time. One tab writes; another tab (Try it, Teach) loads what is saved when it opens.
+- **Storage** (`web/storage.js` `dbStore`): IndexedDB `anulekha`, store `files` keyed by `path`: {path, data, mtime ms}
+  (the time as the Python wrote it, so caches keyed by it hold across visits), an empty folder `x/` with data null;
+  loaded whole into `/projects` at the start (`webrun.load_entries`; not records under a dot-folder; `.removed`, where
+  Remove puts a project, emptied then: Remove frees the space), written back after every request and every 3 s while a job runs (`webrun.changes()`: files written,
+  folders made, files and folders gone), each write-back one transaction (`apply`; failed: `forget` the writes, written
+  again next time). One tab writes; another tab (Try it, Teach) loads what is saved when it opens. Per browser and
+  address; cleared with the site's data. The help pictures (`make_help_shots.py`) use `--native`.
 - **The pages** have one set of addresses: `index.html`, `try.html`, `teach.html`, `help.html`, `motion.html`,
   `playground.html`, `lib/…`, all relative (the old `/try`, `/help` … redirect); fonts as `FontFace` from fetched bytes
   (CSS `url()` would not go through the runtime), the Strokes print window's font as a blob.

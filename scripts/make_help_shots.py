@@ -51,7 +51,8 @@ def project_copy(tmp):
 
 def serve(projects, port):
     code = "import sys; from anulekha.cli import main; main(sys.argv[1:])"
-    p = subprocess.Popen([sys.executable, "-c", code, "serve", projects, "--port", str(port)],
+    # --native: the pictures are of a project made here (in the browser the projects would start empty)
+    p = subprocess.Popen([sys.executable, "-c", code, "serve", "--native", projects, "--port", str(port)],
                          stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     for _ in range(100):
         try:

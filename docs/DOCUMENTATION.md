@@ -343,32 +343,36 @@ pip install -e .          # numpy, scipy, fonttools  (pip install -e ".[ufo]" fo
 ### The editor
 
 ```
-anulekha serve [PROJECTS_DIR] [--port 8791] [--native]     # default ~/anulekha-projects
+anulekha serve [--port 8791]                       # projects in the browser
+anulekha serve --native [PROJECTS_DIR] [--port 8791]   # projects in a folder, default ~/anulekha-projects
 ```
 
 **Where the Python runs.** The editor's Python (the analysis, and the server's handling of projects, fixes and
 packages) runs in the browser, in Pyodide (Python compiled to WebAssembly, with numpy, scipy and fontTools): the
-server only serves the pages and keeps the projects folder. The first start downloads Pyodide once (about 30 MB, into
+server only serves the pages. The first start downloads Pyodide once (about 30 MB, into
 `~/.cache/anulekha/pyodide-VERSION`, or `$ANULEKHA_PYODIDE`), each file checked against its checksum; after that
 nothing comes from the internet. Opening the editor starts it (about 3 s); Compute shares the letters out over
 workers of its own (a worker per core but one, at most 8). It needs a browser with WebAssembly JSPI: Chrome or Edge 137+,
 Firefox 153+, Safari 27+. **`--native`** runs the Python in the server instead, as before: Compute is about three times faster
-(Noto Sans Telugu Thin, 844 glyphs: 6 s against 24 s). A browser that can't run it (an older one) uses the server's
-own Python by itself. Both write the same projects folder and work out the same pen paths (letters whose guesses cost
-exactly the same may come in another order).
+(Noto Sans Telugu Thin, 844 glyphs: 6 s against 24 s), and for a browser too old to run it. Both work out the same pen
+paths (letters whose guesses cost exactly the same may come in another order).
+
+**Where the projects are kept.** In the browser: its own database (IndexedDB), one for each browser and each address
+(`http://127.0.0.1:8791` and `http://localhost:8791` are two, and so is another port), kept across visits; every save is
+written whole or not at all. Another browser starts empty, and clearing the site's data removes them (Export package
+keeps a font's pen paths and hands). With `--native`: a folder, `~/anulekha-projects` or the one given; the two don't
+see each other's projects.
 
 **Without a server.** `python3 scripts/build_site.py OUT` makes the same editor as a folder of static files (about
-37 MB) for any web host, github.io among them. There the projects are kept in the browser's own storage, or, in Chrome
-and Edge, in a folder on your computer ("Keep them in a folder on this computer…" on the start page; the browser asks
-for permission again on a later visit).
+37 MB) for any web host, github.io among them, the projects kept in the browser as above.
 
 Open http://127.0.0.1:8791/. The start page writes Anulekha's name (click it: the hand draws it) and lists the
 fonts, each card with the first letters of the font's own script, written on hover in the library's Default hand (at 3×).
 **New**: choose or drop a `.ttf`, an `.otf`, or a `.zip` of a `.ufo` on the start page: it is opened, its glyph grid at once
-(outlines, the characters they map to). Each font is a **project** of its own (a folder in the projects folder holding the
+(outlines, the characters they map to). Each font is a **project** of its own (a folder of the projects holding the
 font, its pen paths, your fixes, hands, writing habits and texts), named by the font's own name (family and style from its
 name table; a second of the same name gets a number). A card's **Rename** changes the name shown (the folder and links stay);
-**Remove** moves the folder aside to `.removed/` in the projects folder (move it back to have it again). **Compute pen
+**Remove** moves the folder aside to `.removed/` (with `--native`, move it back to have it again). **Compute pen
 paths** analyses every glyph in parallel with a progress bar (Ikshu's 1,500 glyphs: about 15 s; again after a change: only
 what changed). **Update font…** (on the font page, or dropping a font of the same file name on the start page and choosing
 Update) takes a new version of the font: its file replaces the old one (kept in the project's history), the

@@ -281,27 +281,8 @@ def _set_time(p, ms):
     os.utime(p, ns=(ns, ns))
 
 
-def load_zip(data):
-    """The folder as anulekha serve sends it (GET fs/load): a zip with .tree.json {path: [mtime ms, size]}."""
-    import json
-    os.makedirs(ROOT, exist_ok=True)
-    with zipfile.ZipFile(io.BytesIO(data.to_bytes() if hasattr(data, "to_bytes") else bytes(data))) as z:
-        tree = json.loads(z.read(".tree.json"))
-        for path, (ms, _) in tree.items():
-            p = os.path.join(ROOT, path)
-            if path.endswith("/"):
-                os.makedirs(p, exist_ok=True)
-                continue
-            os.makedirs(os.path.dirname(p), exist_ok=True)
-            with open(p, "wb") as f:
-                f.write(z.read(path))
-            _set_time(p, ms)
-    _saved.clear()
-    _saved.update(_now())
-
-
 def load_entries(entries):
-    """The folder as a handle gives it (web/storage.js): [[path, bytes or None for a folder, mtime ms]]."""
+    """The projects as the browser's database gives them (web/storage.js): [[path, bytes or None for a folder, mtime ms]]."""
     os.makedirs(ROOT, exist_ok=True)
     for path, data, ms in entries.to_py() if hasattr(entries, "to_py") else entries:
         p = os.path.join(ROOT, path)

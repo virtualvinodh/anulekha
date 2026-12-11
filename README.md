@@ -63,17 +63,18 @@ anulekha serve
 ```
 
 Open http://127.0.0.1:8791/ in Chrome, Edge, Firefox or Safari (recent versions: Chrome / Edge 137, Firefox 153,
-Safari 27). Your projects are kept in
-`~/anulekha-projects`; give another folder as `anulekha serve FOLDER`.
+Safari 27). Your projects are kept in the browser, in its own database for that address: they are still there when you
+come back, but another browser (or `localhost:8791` in place of `127.0.0.1:8791`) starts empty, and clearing the site's
+data removes them.
 
 The editor's Python runs in your browser (Pyodide, Python compiled to WebAssembly): the first `anulekha serve`
 downloads it once (about 30 MB, into `~/.cache/anulekha/`), and after that nothing comes from the internet.
-`anulekha serve --native` runs it on your computer instead, which computes about three times faster. An older browser
-that can't run it uses the computer's Python on its own, when served by `anulekha serve`.
+`anulekha serve --native` runs it on your computer instead, which computes about three times faster; then the projects
+are kept in a folder, `~/anulekha-projects` (or `anulekha serve --native FOLDER`). Use it too for a browser too old to
+run the Python.
 
 The same editor runs without a server too: `python3 scripts/build_site.py OUT` makes a folder of static files for any
-web host (github.io). There the projects are kept in the browser's own storage, or in a folder you pick on your
-computer (Chrome, Edge).
+web host (github.io), the projects kept in the browser as above.
 
 1. **Drop a font** on the start page (`.ttf`, `.otf`, or a zipped `.ufo`): it gets its own place, named by the font's
    own name, and its pen paths are computed at once, in parallel (a font of 1,500 glyphs takes about 30 s; 10 s with `--native`).
@@ -113,7 +114,7 @@ disk can carry the package inside it (see the documentation).
 ## From the command line, or Python
 
 ```
-anulekha package --project ~/anulekha-projects/MyProject --font myfont -o MyFont.anulekha
+anulekha package --project ~/anulekha-projects/MyProject --font myfont -o MyFont.anulekha    # a --native project
 anulekha package MyFont.ttf ductus.json -o MyFont.anulekha [--hands hands.json]
 ```
 

@@ -1,8 +1,8 @@
 // Anulekha's server in a browser worker: Python (Pyodide) running server.py's Store and requests (anulekha.webrun),
-// the projects folder in memory and written back (storage.js), a pool of workers for Compute and the finders
+// the projects in memory and written back to the browser's database (storage.js), a pool of workers for Compute and the finders
 // (pool.js). Started by runtime.js, which sends it the page's requests.
 import { loadPyodide } from '../pyodide/pyodide.mjs';
-import { folderStore, handleStore } from './storage.js';
+import { dbStore } from './storage.js';
 
 // (HarfBuzz is imported in boot: its module waits for its WebAssembly, and a message sent meanwhile would be lost)
 const LIB = new URL('../', import.meta.url);
@@ -21,7 +21,7 @@ self.anulekhaSpawn = fn => {
   }, 0);
 };
 
-// the files written since the last time, to the storage (one at a time)
+// the files written since the last time, to the database (one write-back at a time, each one transaction)
 function flush() {
   flushing = flushing.then(write, write);
   return flushing;
@@ -29,19 +29,11 @@ function flush() {
 async function write() {
   const c = W.changes();
   if (!c) return;
-  const failed = [];
-  try {
-    for (const d of c.dirs) await store.mkdir(d);
-    for (const [p, data, mtime] of c.writes) {
-      try { await store.write(p, data, mtime); } catch (e) { failed.push(p); console.error('anulekha: not saved', p, e); }
-    }
-    for (const p of c.removes) {
-      try { await store.remove(p); } catch (e) { failed.push(p); }
-    }
-    for (const d of c.rmdirs) await store.rmdir(d);
-    await store.done();
-  } catch (e) { console.error('anulekha storage:', e); }
-  if (failed.length) W.forget(failed);
+  try { await store.apply(c); }
+  catch (e) {
+    console.error('anulekha: not saved', e);
+    W.forget(c.writes.map(w => w[0]));               // written again next time
+  }
 }
 
 // the pool: workers with Python of their own, for the server's ProcessPoolExecutor (webrun.Executor)
@@ -126,7 +118,7 @@ async function boot(m) {
   stage('webrun');
   W = py.pyimport('anulekha.webrun');
   W.setup(m.cores || 4);
-  store = m.store.kind === 'folder' ? folderStore(m.store.site) : handleStore(m.store.handle);
+  store = dbStore();
   stage('load');
   await store.load(W);
   stage('start');

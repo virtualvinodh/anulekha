@@ -967,7 +967,7 @@ async function showProjects() {
   });
   $('plist').querySelectorAll('[data-rm]').forEach(b => b.onclick = async () => {
     const p = list[+b.dataset.rm];
-    if (!await ask({ title: `Remove ${p.name}?`, text: `It is moved aside, with its fixes, hands and texts, to .removed/${p.id} in the projects folder (move it back to have it again).`, ok: 'Remove' })) return;
+    if (!await ask({ title: `Remove ${p.name}?`, text: window.AnulekhaRuntime ? `Its pen paths, fixes, hands and texts are removed from this browser.` : `It is moved aside, with its fixes, hands and texts, to .removed/${p.id} in the projects folder (move it back to have it again).`, ok: 'Remove' })) return;
     try { await api(`/${enc(p.id)}`, { method: 'DELETE' }); showProjects(); }
     catch (e) { $('pmsg').textContent = e.message; $('pmsg').className = 'note bad'; }
   });
@@ -975,27 +975,12 @@ async function showProjects() {
 const HOME = { list: [] };
 // the start page's two boxes, small: the playground (two of its shapes) and the handwriting model (the speed of one
 // stroke: a lognormal pulse, σ 0.3, μ −1.2 in seconds)
-// where the projects are kept (web/runtime.js): anulekha serve's folder, or, on a site without one, this browser's
-// storage or a folder picked on this computer (Chrome, Edge)
+// where the projects are kept (web/runtime.js, storage.js): this browser's database, one for each address
 async function whereKept() {
   const R = window.AnulekhaRuntime, el = $('where');
   if (!R || !el) return;
   try { await R.ready; } catch (e) { return; }
-  const st = R.info && R.info.storage;
-  if (!st || st.kind === 'folder') {
-    el.textContent = st ? `Projects are kept in ${st.name}.` : '';
-    return;
-  }
-  el.innerHTML = st.picked
-    ? `Projects are kept in the folder “${esc(st.name)}” on this computer. <a href="#" data-k="browser" style="color: inherit">Keep them in this browser instead</a>`
-    : `Projects are kept in this browser's storage. ${R.canPickFolder ? '<a href="#" data-k="folder" style="color: inherit">Keep them in a folder on this computer…</a>' : '(This browser cannot keep them in a folder of your own.)'}`;
-  el.onclick = e => {
-    const k = e.target.dataset && e.target.dataset.k;
-    if (!k) return;
-    e.preventDefault();
-    if (k === 'folder') R.useFolder().catch(err => { if (err.name !== 'AbortError') el.append(` (${err.message})`); });
-    else R.useBrowser();
-  };
+  el.textContent = `Projects are kept in this browser, for this address (${location.host || 'this page'}). Clearing the site's data removes them.`;
 }
 function heroCards() {
   const icon = (name, d) => `<svg viewBox="0 0 40 40" role="img" aria-label="${name}"><title>${name}</title><path d="${d}"/></svg>`;
