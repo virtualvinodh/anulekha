@@ -165,6 +165,18 @@ def follow(G, S, w, used=None, again=0.5, reach=None, first=False, tail=True):
             j = int(np.searchsorted(arc, arc[i] + min(Le, rem)))
             win = S[i:max(j, i + 2)]
             score = float(np.mean([_proj(Pe, x)[0] for x in win])) if len(Pe) > 1 else 9 * w
+            # a loop (a line from a node back to it): both ways round leave this node and lie on the same points, so
+            # the distance can't tell them apart (it was left to rounding: ஆ derived from அ went round a loop the
+            # other way about half the time, 2026-12-11); the way the stroke goes round is in its order along the line
+            if len(Pe) > 2 and G.edges[k]["a"] == G.edges[k]["b"] and len(win) > 2:
+                # which way the stroke enters it: the first half of the stretch (a base that fits the glyph less well
+                # may go round only part of it and come back), its points on the loop (not past it)
+                pr = np.array([_proj(Pe, x) for x in win[:max(3, len(win) // 2)]])
+                Lp = float(np.sum(np.hypot(*np.diff(Pe, axis=0).T)))
+                on = pr[:, 0] < 0.75 * w
+                steps = np.diff(pr[:, 1])[on[:-1] & on[1:]]
+                steps = steps[np.abs(steps) < Lp / 2]          # (not the jump where the loop closes)
+                if steps.size and steps.sum() < -0.125 * Lp: score += w
             if k in used or k in mine: score += again * w
             if path and k == path[-1][:-1]: score += again * w
             # where along S the line ends: the nearest point of S from half the line on; a line running on past

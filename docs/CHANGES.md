@@ -4,6 +4,41 @@ Changes to how Anulekha behaves: what changed, why, how, and what was measured. 
 Pages carry their own copy of the library (`writer.js`, `elements.js`), so a page gets a change only
 when it is rebuilt or its copy replaced.
 
+## 2026-12-11 · The link tabs: a drawing opens its glyph; Derived without the "now" drawing
+
+- **What**: in Miniatures, Composites and Derived, a click on any drawing in a row (or Enter / Space on it) opens that
+  glyph in the workspace, as its name below did (a composite's parts each open their own; the rest, ＊, doesn't). A
+  Derived row shows the glyph as it would be written, then its base: the drawing of its path now is gone, with a tag
+  "changes its path" beside the "written as now" one; two rows to a line, the drawings at their old size.
+- **Why**: the owner: clicking the glyph did nothing, only its name below; and the Derived rows showed the same glyph
+  twice (now and as it would be), which read as the base shown twice.
+- **How**: index.html `mgOpen(n)` (data-open, role button, tabindex) on the rows' drawings, `openWire(box)` in place of
+  each tab's own wiring of names (keys on the drawings); `#derv .mini-list` columns from 260 px.
+- **Checked** (scratch Noto Sans Tamil Regular, the editor, Chromium): a Derived glyph's drawing and, by Enter, its
+  base's open them; a composite's part and a miniature's drawing open theirs; tags shown; no console errors.
+
+## 2026-12-11 · Derived glyphs go round a loop the way their base does
+
+- **What**: a derived glyph (ஆ from அ) now goes round each loop the way its base does. Before, which way round was left
+  to chance: ஆ derived from அ reversed a loop for three of அ's first four guesses.
+- **Why**: the owner saw ஆ's first loop not match அ's in Noto Sans Tamil Regular. A derived glyph follows its base's
+  pen path line by line (`derived.follow`), at each node taking the line that lies closest to where the base's pen goes.
+  Leaving a node along an ordinary line there is one way; a loop (a line from a node back to it) leaves both ways and
+  lies on the same points, so the distance scored both alike and rounding decided.
+- **How**: for a loop, `follow` also looks at which way the base's pen enters it: the first half of the stretch it
+  compares, its points on the loop (within 0.75 w), their positions along the line; going backwards by more than an
+  eighth of the loop costs a stroke width. The first half, the points on the loop and the eighth: where a base fits
+  the glyph less well (an out-and-back of the base that the glyph has as a small loop, a base that goes round only part
+  of it), the whole stretch's direction is noise. The Derived tab's search version 3 -> 4 (its proposals worked out
+  again); confirmed derived glyphs are written again at the next Compute.
+- **Measured** (scratch projects of Noto Sans Tamil, Telugu and Grantha Regular, every proposal of the Derived tab,
+  1,061; and Shantell Sans as taught): ஆ ← அ for each of அ's first four guesses: அ's path exactly, then the added
+  stroke (before: a loop reversed in three). Proposals changed 176 (Grantha 65, Tamil 39, Telugu 72), all the same
+  strokes with a loop going the other way; 174 now closer to the base's pen in order (DTW over the base's ink), 2 a
+  little further (Telugu thai / dhai length marks from ssai's, 1.36 -> 1.42 and 1.31 -> 1.33 w: a base that fits only
+  roughly, drawn and checked: the pen goes along the loop's bottom the new way there). Latin letters as taught (which
+  follow their model with the same function): no path changed. Glyphs' own paths: none changed.
+
 ## 2026-12-11 · One editor tab at a time
 
 - **What**: a second tab of the editor asks first: "Anulekha is open in another tab … Use this tab". Using it, the first

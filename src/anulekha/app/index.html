@@ -349,7 +349,7 @@
   .marr { color: var(--dim); }
   #comp .mpair .mg { flex: 1 1 0; min-width: 0; }
   #derv .mpair .mg { flex: 1 1 0; min-width: 0; }
-  #derv .mini-list { grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); }
+  #derv .mini-list { grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); }   /* (two drawings a row: the glyph, its base) */
   /* the Strokes tab */
   .strk-t { display: inline-flex; align-items: center; gap: 6px; font-size: 0.8rem; } .strk-t input { width: 160px; } #strk-tv { font-variant-numeric: tabular-nums; min-width: 2.4em; }
   .strk-size { font-size: 0.8rem; display: inline-flex; gap: 4px; align-items: center; }
@@ -381,6 +381,8 @@
   .mrow .bad { color: var(--warn); }
   .mpair .mg { transition: transform 0.12s; transform-origin: center; position: relative; }
   .mpair .mg:hover { transform: scale(2.4); z-index: 5; background: var(--card); border-radius: 8px; box-shadow: 0 2px 12px rgba(0,0,0,0.25); }
+  .mpair .mg[data-open] { cursor: pointer; }
+  .mpair .mg[data-open]:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 6px; }
   .mrow .tag { font-size: 0.7rem; color: var(--dim); border: 1px solid var(--line); border-radius: 999px; padding: 0 7px; }
   #comp .mg.rest { display: flex; align-items: center; justify-content: center; color: var(--dim); font-size: 1.4rem; }
   .mnames { font: 0.74rem ui-monospace, Menlo, monospace; word-break: break-all; }
@@ -2442,6 +2444,15 @@ function compSet(f, st) {
   if (st === 'no') COMP.rejected.add(f.glyph);
 }
 // a glyph with its pen path: each stroke numbered where it starts (the order is what a composite changes)
+// a drawing in a link tab's row that opens its glyph in the workspace, as its name below does (2026-12-11, the owner)
+const mgOpen = n => `data-open="${esc(n)}" role="button" tabindex="0"`;
+// the link tabs' names and drawings: a click (or Enter / Space on a drawing) opens the glyph
+function openWire(box, open = openWin) {
+  box.querySelectorAll('[data-open]').forEach(b => {
+    b.onclick = () => { if (DU[b.dataset.open]) open(b.dataset.open); };
+    if (b.classList.contains('mg')) b.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); b.onclick(); } };
+  });
+}
 function pathSVG(n) {
   const g = GLYPH[n];
   if (!g) return '';
@@ -2620,13 +2631,14 @@ function renderDervs() {
       ${DERV.undo ? `<button type="button" class="btn" id="derv-undo" title="${esc(DERV.undo.what)}: back as it was">Undo</button>` : ''}
       ${nSame ? `<button type="button" class="btn" id="derv-same" aria-pressed="${!!DERV.hideSame}" title="Glyphs whose path would stay as it is (confirming them still makes them follow their base when it changes)">${DERV.hideSame ? 'Show' : 'Hide'} the ${nSame} written as now</button>` : ''}
       ${lqHTML('derv')}<button type="button" class="btn add" id="derv-add" title="A derived glyph the search missed, or one to confirm: pick the glyph, then the glyph it is with less written (one already listed is confirmed)">＋ Add a derived glyph</button>
-      <span class="note">Glyphs that are another glyph with more written on (aa from a), found from the shapes: each with its path now → what it would be, from its base. A confirmed one is written as its base is, then what is added where it joins, and follows its base when that changes.${DERV.err ? ' Could not look: ' + esc(DERV.err) : ''}</span></div>
+      <span class="note">Glyphs that are another glyph with more written on (aa from a), found from the shapes: each as it would be written, from its base (click a glyph to open it). A confirmed one is written as its base is, then what is added where it joins, and follows its base when that changes.${DERV.err ? ' Could not look: ' + esc(DERV.err) : ''}</span></div>
     <div class="mini-list">${groupedRows(rows, strongDerv, f => {
       const st = dervState(f.glyph), b = dervBase(f), p = st === 'yes' ? null : dervProp(f);
-      const after = st === 'yes' ? `<div class="mg" title="${esc(f.glyph)}: written as ${esc(b)}, then what is added">${pathSVG(f.glyph)}</div>`
+      const after = st === 'yes' ? `<div class="mg" ${mgOpen(f.glyph)} title="${esc(f.glyph)}: written as ${esc(b)}, then what is added (click: open it)">${pathSVG(f.glyph)}</div>`
         : !p ? '<div class="mg rest" title="Working it out…">…</div>'
-        : p.strokes ? `<div class="mg" title="${esc(f.glyph)} derived from ${esc(b)}: how it would be written">${strokesSVG(f.glyph, p.strokes)}</div>`
+        : p.strokes ? `<div class="mg" ${mgOpen(f.glyph)} title="${esc(f.glyph)} derived from ${esc(b)}: how it would be written (click: open it, with its path now)">${strokesSVG(f.glyph, p.strokes)}</div>`
         : `<div class="mg rest" title="${esc(p.note || '')}">?</div>`;
+      const changes = st !== 'yes' && p && p.strokes && !p.same;
       const notes = [];
       if (f.share != null && b === f.base) notes.push(`${Math.round(100 * f.share)} % of ${esc(b)} in it · +${Math.round(100 * f.extra)} % · match ${Math.round(100 * (f.score || 0))} %`);
       if (b !== f.base && !f.hand) notes.push(`found: ${esc(f.base)}`);
@@ -2634,10 +2646,10 @@ function renderDervs() {
       const oth = st !== 'yes' && elsewhere(f.glyph, 'derv');
       if (oth) notes.push(oth);
       return `<div class="mrow ${st}" data-g="${esc(f.glyph)}">
-        <div class="mpair">${st === 'yes' ? '' : `<div class="mg" title="${esc(f.glyph)}: its pen path now">${pathSVG(f.glyph)}</div><span class="marr">→</span>`}${after}<span class="marr">from</span><div class="mg" title="${esc(b)}: its pen path">${pathSVG(b)}</div></div>
+        <div class="mpair">${after}<span class="marr">from</span><div class="mg" ${mgOpen(b)} title="${esc(b)}: its pen path (click: open it)">${pathSVG(b)}</div></div>
         <div class="mnames"><button type="button" class="linkbtn" data-open="${esc(f.glyph)}">${esc(f.glyph)}</button> ← <button type="button" class="linkbtn" data-open="${esc(b)}">${esc(b)}</button></div>
         ${notes.length ? `<div class="note">${notes.join(' · ')}</div>` : ''}
-        ${f.hand || (p && p.same) ? `<div>${f.hand ? '<span class="hand">added by hand</span> ' : ''}${p && p.same ? '<span class="tag" title="Its path would draw as it does now">written as now</span>' : ''}</div>` : ''}
+        ${f.hand || (p && p.same) || changes ? `<div>${f.hand ? '<span class="hand">added by hand</span> ' : ''}${p && p.same ? '<span class="tag" title="Its path would draw as it does now">written as now</span>' : ''}${changes ? '<span class="tag" title="Its path would draw otherwise than now: click the glyph to see it as it is">changes its path</span>' : ''}</div>` : ''}
         <div class="mbtns"><button type="button" class="btn" data-a="yes" aria-pressed="${st === 'yes'}" title="Yes: written as ${esc(b)}, then what is added">✓ Derived</button><button type="button" class="btn" data-a="no" aria-pressed="${st === 'no'}" title="No: written by its own guess">✗ Not</button><button type="button" class="btn" data-a="other" title="Derived from another glyph: pick it">Other…</button></div>
       </div>`;
     }, 'derv', grouped, list) || `<div class="note">${LQ.derv.trim() ? 'Nothing here matches the search.' : DERV.found.length ? 'Nothing in this list.' : 'No derived glyphs found in this font.'}</div>`}</div>
@@ -2671,7 +2683,7 @@ function renderDervs() {
       DERV.undo = null; refreshCard(f.glyph); renderDervs(); updateSaveAll();
     });
   });
-  box.querySelectorAll('[data-open]').forEach(b => b.onclick = () => { if (DU[b.dataset.open]) openWin(b.dataset.open); });
+  openWire(box);
   dervAsk(rows);
   updateSaveAll();
 }
@@ -2702,7 +2714,7 @@ function renderComps() {
     <div class="mini-list">${groupedRows(list, strongComp, f => {
       const st = compState(f.glyph), parts = compPartsOf(f), oth = elsewhere(f.glyph, 'comp'), lo = Math.min(...Object.values(f.scores || { x: 1 }));
       return `<div class="mrow ${st}" data-g="${esc(f.glyph)}">
-        <div class="mpair"><div class="mg" title="${esc(f.glyph)}: its pen path now">${pathSVG(f.glyph)}</div><span class="marr">=</span>${parts.map(p => p === '*' ? '<div class="mg rest" title="The rest: the ink no part covers, written with its own guess">＊</div>' : `<div class="mg" title="${esc(p)}">${pathSVG(p)}</div>`).join('<span class="marr">+</span>')}</div>
+        <div class="mpair"><div class="mg" ${mgOpen(f.glyph)} title="${esc(f.glyph)}: its pen path now (click: open it)">${pathSVG(f.glyph)}</div><span class="marr">=</span>${parts.map(p => p === '*' ? '<div class="mg rest" title="The rest: the ink no part covers, written with its own guess">＊</div>' : `<div class="mg" ${mgOpen(p)} title="${esc(p)} (click: open it)">${pathSVG(p)}</div>`).join('<span class="marr">+</span>')}</div>
         <div class="mnames"><button type="button" class="linkbtn" data-open="${esc(f.glyph)}">${esc(f.glyph)}</button> = ${parts.map(label).join(' + ')}</div>
         <div class="note">${f.touching ? 'one piece (touching)' : 'apart'}${f.gsub ? ' · from the font\'s ligatures' : f.comp ? ' · built from these in the font' : f.drawn ? ' · drawn in: the rest, then the part' : ''}${f.scores ? ` · the parts fit ${Math.round(100 * lo)} % or better` : ''}${oth ? ' · ' + oth : ''}</div>
         ${f.hand ? '<span class="hand">added by hand</span>' : ''}
@@ -2736,7 +2748,7 @@ function renderComps() {
     });
     linkWire(row.querySelector('.mbtns'), f.glyph, { here: () => FTAB === 'comp', open: x => openWin(x), done: (msg, cls) => { COMP.undo = null; renderComps(); if (cls !== 'bad') return; const r = $('comp').querySelector(`.mrow[data-g="${CSS.escape(f.glyph)}"] .note`); if (r) { r.textContent = msg; r.style.color = 'var(--warn)'; } } });
   });
-  box.querySelectorAll('[data-open]').forEach(b => b.onclick = () => { if (DU[b.dataset.open]) openWin(b.dataset.open); });
+  openWire(box);
   updateSaveAll();
 }
 // ---- the Strokes tab: the font's pen paths cut into pieces and grouped by shape (strokes.py), so the script's kinds of
@@ -3231,7 +3243,7 @@ function renderMinis() {
     <div class="mini-list">${groupedRows(list, strongMini, f => {
       const st = miniState(f), oth = elsewhere(f.mini, 'mini'), sc = !f.scale[0] ? '' : f.scale[0] === f.scale[1] || Math.abs(f.scale[0] - f.scale[1]) < 0.01 ? `×${f.scale[0].toFixed(2)}` : `×${f.scale[0].toFixed(2)} across, ×${f.scale[1].toFixed(2)} up`;
       return `<div class="mrow ${st}" data-k="${esc(miniKey(f))}">
-        <div class="mpair"><div class="mg" title="${esc(f.base)}">${miniSVG(f.base)}</div><span class="marr">→</span><div class="mg" title="${esc(f.mini)}">${miniSVG(f.mini)}</div></div>
+        <div class="mpair"><div class="mg" ${mgOpen(f.base)} title="${esc(f.base)} (click: open it)">${miniSVG(f.base)}</div><span class="marr">→</span><div class="mg" ${mgOpen(f.mini)} title="${esc(f.mini)} (click: open it)">${miniSVG(f.mini)}</div></div>
         <div class="mnames"><button type="button" class="linkbtn" data-open="${esc(f.base)}">${esc(f.base)}</button> → <button type="button" class="linkbtn" data-open="${esc(f.mini)}">${esc(f.mini)}</button></div>
         <div class="note">${sc ? sc + ' · ' : ''}${f.close ? 'close match' : f.d < 0.035 ? 'looser match' : 'shapes differ'}${f.same ? ' · same skeleton' : ' · skeletons differ: its path may not carry'}${oth ? ' · ' + oth : ''}</div>
         ${f.hand ? '<span class="hand">added by hand</span>' : ''}
@@ -3256,7 +3268,7 @@ function renderMinis() {
     const f = all.find(x => miniKey(x) === row.dataset.k);
     row.querySelectorAll('[data-a]').forEach(b => b.onclick = () => { miniSet(f, miniState(f) === b.dataset.a ? 'todo' : b.dataset.a); MINI.undo = null; renderMinis(); updateSaveAll(); });
   });
-  box.querySelectorAll('[data-open]').forEach(b => b.onclick = () => { if (DU[b.dataset.open]) openWin(b.dataset.open); });
+  openWire(box);
   updateSaveAll();
 }
 const waoChanged = () => JSON.stringify(WAO) !== JSON.stringify(WAO_SAVED);

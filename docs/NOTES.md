@@ -671,7 +671,7 @@ NEAR); score share × (1 − added) × e^(−2 Σ|ln s|)). Ranks: Noto aa ← a 
 path as written now, laid on by `fit`; a base stroke's end inside one of the glyph's lines that runs on through more of the
 base -> a `lift` there; running on into added ink: left whole (the stroke runs on); each stroke followed along the lines
 (`follow`: at each node the line whose points best explain the next stretch of the stroke, mean distance; going over a
-line again +0.5 w; stops past 1.5 w); the lines left over (`_attach`, per piece, ranked alone, pieces in the order of the base stroke they
+line again +0.5 w; a loop also by the way the stroke enters it, 2026-12-11, CHANGES.md; stops past 1.5 w); the lines left over (`_attach`, per piece, ranked alone, pieces in the order of the base stroke they
 touch), **always after the whole base** (2026-12-09; the owner: "it should always be A first.. that's the point of
 derived"; before, also into a stroke's start, a loop where a stroke passes, or after the stroke they touch): run on
 from the end of the last stroke, else strokes of their own appended, starting where they touch if they can;
@@ -708,8 +708,9 @@ tail (score < ~0.55, "written only roughly"), ì ← danda (Common). Server: GET
 like composites (`_dervs`), build/F/derived.json keyed by cache.json's mtime and size + 1 (bump when find changes), each
 entry {glyph, base, share, extra, scale, score, others, strokes, same, note?, nowPath, basePath}; `?glyph=&base=` one
 proposal from the saved paths; fixes section `notDerived` [glyph]. Editor: tab Derived (`loadDervs` polling while busy,
-`dervAll`: found minus glyphs linked as miniatures / composites, plus hand links; `renderDervs`: rows now → proposal
-(`strokesSVG`, numbered as `pathSVG`, both via `numStroke`) from base, or for a confirmed one its path as written (live
+`dervAll`: found minus glyphs linked as miniatures / composites, plus hand links; `renderDervs`: rows proposal
+(`strokesSVG`, numbered as `pathSVG`, both via `numStroke`; the path now no longer drawn, 2026-12-11: a tag "changes its
+path"; every drawing in the link tabs opens its glyph, `mgOpen` / `openWire`) from base, or for a confirmed one its path as written (live
 follow) from base; ✓ Derived / ✗ Not / Other… (the picker with suggestions); Confirm all / Unconfirm all + Undo; Hide /
 Show the n written as now; 60 rows at a time, Show more; the ones changing the path first). A proposal is the search's
 while `dervSig` (DU's p of the glyph and base) matches its nowPath / basePath, else asked again (`dervAsk`, 12 at a time,
