@@ -940,8 +940,8 @@ async function showProjects() {
       ${heroCards()}
     </section>
     <h2>Fonts</h2><div class="list" id="plist"><div class="note">Loading…</div></div>
-    <div id="drop" class="hdrop" tabindex="0"><b>New:</b> choose or drop a <b>.ttf</b>, an <b>.otf</b> or a zipped <b>.ufo</b>
-      <input type="file" id="fpick" accept=".ttf,.otf,.zip" hidden></div><div class="note" id="pmsg" style="margin-top:6px"></div>
+    <div id="drop" class="hdrop" tabindex="0"><b>New:</b> choose or drop a <b>.ttf</b>, an <b>.otf</b>, a zipped <b>.ufo</b> or a project file (<b>.anulekha-project</b>)
+      <input type="file" id="fpick" accept=".ttf,.otf,.zip,.anulekha-project" hidden></div><div class="note" id="pmsg" style="margin-top:6px"></div>
     <p class="note" style="margin-top:22px">Each font keeps its own pen paths, your fixes, hands, writing habits and texts. New here? <a href="help.html" target="_blank" rel="noopener" style="color: inherit">Getting started ↗</a></p>
     <p class="note" id="where"></p>`;
   heroBanner();
@@ -955,7 +955,7 @@ async function showProjects() {
   $('plist').innerHTML = list.length ? list.map((p, i) => `<div class="item" data-i="${i}"><a class="open" href="${openOf(p)}"><h3>${esc(p.name)}</h3></a>
       <a class="teaser" href="${openOf(p)}" tabindex="-1" aria-hidden="true"></a>
       <div class="card-foot"><span class="note">${p.file ? esc(p.file) : 'no font'}${p.fonts > 1 ? ` + ${p.fonts - 1} more` : ''}</span>
-        <span class="card-acts"><button class="linkbtn" data-ren="${i}" type="button">Rename</button><button class="linkbtn" data-rm="${i}" type="button">Remove</button></span></div></div>`).join('')
+        <span class="card-acts"><a class="linkbtn" href="api/projects/${enc(p.id)}/export" download title="The font with its pen paths, fixes, hands, habits and texts, as one file: keep it, or open it in another browser with New">Download</a><button class="linkbtn" data-ren="${i}" type="button">Rename</button><button class="linkbtn" data-rm="${i}" type="button">Remove</button></span></div></div>`).join('')
     : '<div class="note">No fonts yet: drop one below.</div>';
   list.forEach((p, i) => teaser(p, $('plist').querySelector(`[data-i="${i}"]`), i));
   $('plist').querySelectorAll('[data-ren]').forEach(b => b.onclick = async () => {
@@ -980,7 +980,7 @@ async function whereKept() {
   const R = window.AnulekhaRuntime, el = $('where');
   if (!R || !el) return;
   try { await R.ready; } catch (e) { return; }
-  el.textContent = `Projects are kept in this browser, for this address (${location.host || 'this page'}). Clearing the site's data removes them.`;
+  el.textContent = `Projects are kept in this browser, for this address (${location.host || 'this page'}). Clearing the site's data removes them: a card's Download keeps one as a file.`;
 }
 function heroCards() {
   const icon = (name, d) => `<svg viewBox="0 0 40 40" role="img" aria-label="${name}"><title>${name}</title><path d="${d}"/></svg>`;
@@ -1073,7 +1073,8 @@ function homeDrop() {
     if (!file) return;
     const msg = $('pmsg'); msg.className = 'note'; msg.textContent = `Reading ${file.name}…`;
     try {
-      const same = HOME.list.filter(p => p.font && p.fonts === 1 && stemOf(p.file) === stemOf(file.name));
+      const project = /\.anulekha-project$/i.test(file.name);     // a project file: read in as a new project
+      const same = project ? [] : HOME.list.filter(p => p.font && p.fonts === 1 && stemOf(p.file) === stemOf(file.name));
       if (same.length) {
         msg.textContent = '';
         const names = same.map(p => p.name).join(', ');
@@ -1093,7 +1094,7 @@ function homeDrop() {
         msg.textContent = `Reading ${file.name}…`;
       }
       const r = await api('', { method: 'POST', headers: { 'X-Filename': enc(file.name) }, body: file });
-      AUTO_COMPUTE.add(r.id + '/' + r.font);
+      AUTO_COMPUTE.add(r.id + '/' + r.font);            // (a project file with its pen paths opens as it is)
       location.hash = `#/p/${enc(r.id)}/f/${enc(r.font)}`;
     } catch (e) { msg.textContent = `${file.name}: ${e.message}`; msg.className = 'note bad'; }
   };

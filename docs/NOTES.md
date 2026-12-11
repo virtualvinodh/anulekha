@@ -509,7 +509,17 @@ OPFS or a folder picked in Chrome / Edge: all three gone.)
   loaded whole into `/projects` at the start (`webrun.load_entries`; not records under a dot-folder; `.removed`, where
   Remove puts a project, emptied then: Remove frees the space), written back after every request and every 3 s while a job runs (`webrun.changes()`: files written,
   folders made, files and folders gone), each write-back one transaction (`apply`; failed: `forget` the writes, written
-  again next time). One tab writes; another tab (Try it, Teach) loads what is saved when it opens. Per browser and
+  again next time). One tab writes; another tab (Try it, Teach) loads what is saved when it opens.
+- **Project files** (2026-12-11, the owner: "just do the project download and import first", ahead of the Noto gallery
+  whose Edit a copy will use it): `Store.export_project` -> `NAME.anulekha-project` (a zip: `anulekha-project.json`
+  {format 1, name, id, algo, exported, times {path: mtime ns}} + `_project_files`: everything but dot-files, histories
+  and build/ other than each font's ductus.json and glyphs.json, so a copy opens computed, not stale);
+  `is_project_file` (PK + the mark + anulekha.json), `import_project` (only anulekha.json, fonts, fixes, texts,
+  categories, the two build files; a path outside refused; the fonts must be in it; name " 2" if taken, folder "-2";
+  times put back; removed again on failure; PROJECT_MAX 1 GB unzipped). GET `…/P/export`; POST `/api/projects` with
+  X-Filename takes a project file too (`imported`). Editor: the card's Download, New accepts `.anulekha-project` (no
+  Update question for it). Telugu Thin: 0.99 MB, 0.1 s; read back the same files with the same times; computed, not
+  stale. Browser: downloaded from one fresh browser, read into another in 3.3 s, no Compute, the fixes the same. Per browser and
   address; cleared with the site's data. The help pictures (`make_help_shots.py`) use `--native`.
 - **The pages** have one set of addresses: `index.html`, `try.html`, `teach.html`, `help.html`, `motion.html`,
   `playground.html`, `lib/…`, all relative (the old `/try`, `/help` … redirect); fonts as `FontFace` from fetched bytes

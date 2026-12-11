@@ -13,7 +13,8 @@ anulekha serve: the editor as a local app. Projects are folders under one direct
                                                {"version": 1, "categories": [{"name", "glyphs": [...]}]}
     <projects>/<project>/build/<font id>/      glyphs.json (the grid), ductus.json, cache.json
 
-API (JSON): GET/POST /api/projects; GET /api/projects/P; POST /api/projects/P/fonts (the file as
+API (JSON): GET/POST /api/projects (POST with X-Filename: a font, or a project file, read in as a new project);
+GET /api/projects/P; GET /api/projects/P/export (Download project: a .anulekha-project file); POST /api/projects/P/fonts (the file as
 the body, its name in X-Filename: a .ttf / .otf, or a .zip holding a .ufo); DELETE …/fonts/F;
 GET …/fonts/F/glyphs; POST / GET / DELETE …/fonts/F/compute (start, progress, cancel);
 GET /help: getting started (app/help.html, its pictures at /help/NAME.png); GET /playground: simple shapes written with the hand's settings (app/playground.html); GET /motion: how the pen moves, explained with live examples (app/motion.html; both use /lib/pen-demo.js; the playground and the editor /lib/controls.js); GET /try?project=ID&font=ID: a sample page for a font (its package, written by the library); GET /teach?project=ID&font=ID[&text=…]: a copybook, one letter large in <anulekha-teach> (app/teach.html); GET …/fonts/F/ductus; POST …/fonts/F/fixes {ductus, paths, joins, together, apart}; POST …/profile;
@@ -216,6 +217,129 @@ class Store:
         for c in (self._minis, self._ductus, self._found, self._finding, self._keep):
             for k in [k for k in c if k[0] == pid]: c.pop(k, None)
         return os.path.relpath(to, self.root)
+
+    # ---- a project as one file (Download project / New): a zip of what it is made of, read back as a new project
+    PROJECT_EXT = ".anulekha-project"
+    PROJECT_MARK = "anulekha-project.json"
+    PROJECT_KEEP = ("ductus.json", "glyphs.json")        # of build/<font>/: the pen paths, so a copy opens at once
+    PROJECT_MAX = 1 << 30                                # bytes, unzipped
+
+    def _project_files(self, pid):
+        """(path in the project, full path) of what a project file carries: anulekha.json, the fonts, fixes, texts,
+        categories, and each font's pen paths and outlines; not histories, caches or the finders' results (worked out
+        again when wanted)."""
+        d = self.pdir(pid)
+        out = []
+        for top, dirs, files in os.walk(d):
+            rel = os.path.relpath(top, d).replace(os.sep, "/")
+            rel = "" if rel == "." else rel + "/"
+            dirs[:] = sorted(x for x in dirs if not x.startswith(".") and x != "history")
+            for f in sorted(files):
+                if f.startswith("."):
+                    continue
+                p = rel + f
+                parts = p.split("/")
+                if parts[0] == "build" and not (len(parts) == 3 and parts[2] in self.PROJECT_KEEP):
+                    continue
+                out.append((p, os.path.join(top, f)))
+        return out
+
+    def export_project(self, pid):
+        """The project as one file: (file name, zip bytes). Each file's time is kept in anulekha-project.json, so a
+        copy's pen paths are as new as they were (not seen as older than its fixes)."""
+        m = self.meta(pid)
+        files = self._project_files(pid)
+        times = {p: os.stat(full).st_mtime_ns for p, full in files}
+        from . import ALGO
+        mark = dict(format=1, name=m.get("name", pid), id=pid, algo=ALGO,
+                    exported=time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), times=times)
+        buf = io.BytesIO()
+        with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED, compresslevel=6) as z:
+            z.writestr(self.PROJECT_MARK, json.dumps(mark, indent=1, ensure_ascii=False))
+            for p, full in files:
+                z.write(full, p)
+        return slug(m.get("name", pid)) + self.PROJECT_EXT, buf.getvalue()
+
+    @classmethod
+    def is_project_file(cls, body):
+        """A project file (Download project), not a font or a zipped UFO."""
+        if not body[:2] == b"PK":
+            return False
+        try:
+            names = zipfile.ZipFile(io.BytesIO(body)).namelist()
+        except zipfile.BadZipFile:
+            return False
+        return cls.PROJECT_MARK in names and "anulekha.json" in names
+
+    def import_project(self, body):
+        """A project file read in as a new project (its name with a number if taken). Returns (project id, font id)."""
+        try:
+            z = zipfile.ZipFile(io.BytesIO(body))
+        except zipfile.BadZipFile:
+            raise ValueError("not a project file (a zip made by Download project)")
+        if sum(i.file_size for i in z.infolist()) > self.PROJECT_MAX:
+            raise ValueError("too big to be a project file")
+        try:
+            mark = json.loads(z.read(self.PROJECT_MARK))
+            meta = json.loads(z.read("anulekha.json"))
+        except (KeyError, ValueError):
+            raise ValueError("not a project file (a zip made by Download project)")
+        if mark.get("format") != 1:
+            raise ValueError("a project file from a newer Anulekha: update it to read this one")
+        fonts = meta.get("fonts") or []
+        if not isinstance(fonts, list) or not fonts:
+            raise ValueError("the project file has no font")
+        # the files to take: only what a project is made of, inside it
+        take = []
+        for info in z.infolist():
+            p = info.filename
+            if info.is_dir() or p == self.PROJECT_MARK:
+                continue
+            parts = p.split("/")
+            if p.startswith("/") or "\\" in p or any(x in ("", ".", "..") for x in parts) or parts[0].startswith("."):
+                raise ValueError(f"the project file holds a path outside it: {p}")
+            if parts[0] not in ("anulekha.json", "fonts", "fixes", "texts", "categories", "build"):
+                continue
+            if parts[0] == "build" and not (len(parts) == 3 and parts[2] in self.PROJECT_KEEP):
+                continue
+            take.append(info)
+        names = {i.filename for i in take}
+        for f in fonts:
+            fp = (f.get("file") or "").replace("\\", "/")
+            if not (fp in names or any(n.startswith(fp.rstrip("/") + "/") for n in names)):
+                raise ValueError(f"the project file lacks its font ({fp or 'no file'})")
+        # its name, with a number if one of the same name is here
+        name = str(meta.get("name") or mark.get("name") or "Project").strip()[:120] or "Project"
+        others = {p["name"].lower() for p in self.projects()}
+        base, k = name, 2
+        while name.lower() in others:
+            name = f"{base} {k}"; k += 1
+        pid = slug(name)
+        d = os.path.join(self.root, pid)
+        k = 2
+        while os.path.exists(d):
+            pid = f"{slug(name)}-{k}"; d = os.path.join(self.root, pid); k += 1
+        try:
+            times = mark.get("times") or {}
+            for info in take:
+                full = os.path.join(d, *info.filename.split("/"))
+                os.makedirs(os.path.dirname(full), exist_ok=True)
+                with z.open(info) as src, open(full, "wb") as out:
+                    shutil.copyfileobj(src, out)
+                t = times.get(info.filename)
+                if isinstance(t, int):
+                    os.utime(full, ns=(t, t))
+            meta["name"] = name
+            with open(os.path.join(d, "anulekha.json"), "w", encoding="utf-8") as f:
+                json.dump(meta, f, indent=2, ensure_ascii=False)
+            t = times.get("anulekha.json")
+            if isinstance(t, int):
+                os.utime(os.path.join(d, "anulekha.json"), ns=(t, t))
+            self.meta(pid)
+        except Exception:
+            shutil.rmtree(d, ignore_errors=True)
+            raise
+        return pid, fonts[0]["id"]
 
     @staticmethod
     def to_profile(p):
@@ -1480,7 +1604,11 @@ def make_handler(store, native=False):
                 if not parts:
                     if method == "GET": return self.send_json(store.projects())
                     if method == "POST" and self.headers.get("X-Filename"):     # a font: its project made for it
-                        pid, fid = store.create_from_font(unquote(self.headers.get("X-Filename", "")), self.body())
+                        body = self.body()
+                        if store.is_project_file(body):                      # a project file (Download project)
+                            pid, fid = store.import_project(body)
+                            return self.send_json({"id": pid, "font": fid, "name": store.meta(pid).get("name", pid), "imported": True})
+                        pid, fid = store.create_from_font(unquote(self.headers.get("X-Filename", "")), body)
                         return self.send_json({"id": pid, "font": fid, "name": store.meta(pid).get("name", pid)})
                     if method == "POST":
                         name = json.loads(self.body() or b"{}").get("name", "")
@@ -1494,6 +1622,16 @@ def make_handler(store, native=False):
                     m = store.meta(pid)
                     return self.send_json(dict(id=pid, name=m.get("name", pid), profile=store.profile_out(m), profileFrom=m.get("profileFrom"), handwriting=m.get("handwriting", {}), defaults=store.defaults(pid), hands=m.get("hands", []), defaultHand=m.get("defaultHand"),
                                                fonts=[store.font_info(pid, f) for f in m.get("fonts", [])]))
+                if parts[1:] == ["export"] and method == "GET":        # Download project: the project as one file
+                    name, data = store.export_project(pid)
+                    self.send_response(200)
+                    self.send_header("Content-Type", "application/zip")
+                    self.send_header("Content-Disposition", f'attachment; filename="{name}"')
+                    self.send_header("Content-Length", str(len(data)))
+                    self.send_header("Cache-Control", "no-store")
+                    self.end_headers()
+                    self.wfile.write(data)
+                    return
                 if parts[1:] == ["teaser"] and method == "GET":
                     t = store.teaser(pid)
                     return self.send_json(dict(font=t[0], text=t[1]) if t else dict(font=None))

@@ -4,6 +4,21 @@ Changes to how Anulekha behaves: what changed, why, how, and what was measured. 
 Pages carry their own copy of the library (`writer.js`, `elements.js`), so a page gets a change only
 when it is rebuilt or its copy replaced.
 
+## 2026-12-11 · A project as one file
+
+- **What**: a font card's **Download** saves the project as `NAME.anulekha-project` (a zip: the font, anulekha.json,
+  fixes, texts, categories and its pen paths); **New** takes the file back as a new project (a number added if the
+  name is taken), in any browser or with `--native`.
+- **Why**: projects are kept in one browser at one address; this is their backup and the way to move them. It is also
+  what the planned Noto gallery's "Edit a copy" will use.
+- **How**: `Store.export_project` / `import_project` (server.py), GET `…/projects/P/export`, POST `/api/projects`
+  recognising a project file; each file's time kept in `anulekha-project.json`, so the copy's pen paths are not seen as
+  older than its fixes; caches, histories and the finders' results left out (worked out again).
+- **Measured / checked**: Noto Sans Telugu Thin 0.99 MB (14 MB on disk, mostly caches), made in 0.1 s, read back with
+  the same files and times, computed and not stale; paths outside the project refused (`../`, absolute); in the
+  browser, downloaded in one fresh browser and opened in another in 3.3 s with nothing computed, the fixes the same,
+  a second copy named "… 2"; no console errors.
+
 ## 2026-12-10 · The editor's Python runs in the browser
 
 - **What**: `anulekha serve` serves the pages; the editor's Python (the analysis, the

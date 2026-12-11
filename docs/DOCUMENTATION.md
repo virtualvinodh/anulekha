@@ -359,8 +359,10 @@ paths (letters whose guesses cost exactly the same may come in another order).
 
 **Where the projects are kept.** In the browser: its own database (IndexedDB), one for each browser and each address
 (`http://127.0.0.1:8791` and `http://localhost:8791` are two, and so is another port), kept across visits; every save is
-written whole or not at all. Another browser starts empty, and clearing the site's data removes them (Export package
-keeps a font's pen paths and hands). With `--native`: a folder, `~/anulekha-projects` or the one given; the two don't
+written whole or not at all. Another browser starts empty, and clearing the site's data removes them. A card's **Download** saves a project as one file, `NAME.anulekha-project` (a zip: the
+font, anulekha.json, fixes, texts, categories, and the pen paths, so it opens without computing; not histories or
+caches; each file's time kept); drop it on **New** (here, in another browser, with `--native`) to have it as a new
+project, numbered if the name is taken. With `--native`: a folder, `~/anulekha-projects` or the one given; the two don't
 see each other's projects.
 
 **Without a server.** `python3 scripts/build_site.py OUT` makes the same editor as a folder of static files (about
@@ -372,7 +374,8 @@ fonts, each card with the first letters of the font's own script, written on hov
 (outlines, the characters they map to). Each font is a **project** of its own (a folder of the projects holding the
 font, its pen paths, your fixes, hands, writing habits and texts), named by the font's own name (family and style from its
 name table; a second of the same name gets a number). A card's **Rename** changes the name shown (the folder and links stay);
-**Remove** moves the folder aside to `.removed/` (with `--native`, move it back to have it again). **Compute pen
+**Remove** moves the folder aside to `.removed/` (with `--native`, move it back to have it again). **Download** saves
+the project as one file; **New** takes such a file back. **Compute pen
 paths** analyses every glyph in parallel with a progress bar (Ikshu's 1,500 glyphs: about 15 s; again after a change: only
 what changed). **Update font…** (on the font page, or dropping a font of the same file name on the start page and choosing
 Update) takes a new version of the font: its file replaces the old one (kept in the project's history), the
