@@ -1544,6 +1544,11 @@ def make_handler(store, native=False):
                 return self.page(PAGES[path])
             if method == "GET" and path.rstrip("/") in OLD_PAGES:      # (the pages' old addresses)
                 return self.redirect(OLD_PAGES[path.rstrip("/")] + ("?" + query if query else ""))
+            if method == "GET" and path == "/sw.js":     # the service worker (web/sw.js), at the root: its scope is the site
+                extra = sorted("help/" + n for n in os.listdir(str(app_dir.joinpath("help"))) if re.fullmatch(r"[a-z0-9-]+\.(png|webp)", n))
+                body = pkg.joinpath("web", "sw.js").read_text(encoding="utf-8").replace("__HEAVY__", webbundle.heavy_version(str(HARFBUZZ))) \
+                    .replace("__EXTRA__", json.dumps(extra))
+                return self.send_file(body.encode("utf-8"), "text/javascript; charset=utf-8")
             if method == "GET" and path == "/lib/settings.json":
                 return self.send_file(pkg.joinpath("settings.json").read_bytes(), "application/json")
             if method == "GET" and path in ("/lib/banner.anulekha", "/lib/banner-OFL.txt"):

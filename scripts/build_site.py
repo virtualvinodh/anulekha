@@ -33,7 +33,7 @@ Included, each under its own licence:
 
 
 def paths():
-    out = [p for p in PAGES if p != "/"]
+    out = [p for p in PAGES if p != "/"] + ["/sw.js"]
     out += [f"/help/{n}" for n in sorted(os.listdir(os.path.join(PKG, "app", "help")))]
     out += ["/lib/writer.js", "/lib/elements.js", "/lib/controls.js", "/lib/pen-demo.js", "/lib/settings.json",
             "/lib/banner.anulekha", "/lib/banner-OFL.txt", "/lib/anulekha.zip", "/lib/web/bundle.json"]

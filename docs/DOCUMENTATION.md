@@ -370,6 +370,10 @@ the editor asks first. **Use this tab** there: the other tab saves what it has a
 this tab to come back). Try it and Teach can be open beside the editor: they only read, and offer to reload when the
 editor saves.
 
+**Kept in the browser.** The first visit downloads the Python (about 37 MB); the browser then keeps it, with the pages
+(a service worker), so later visits start without downloading it again, and the editor, Try it, Teach and the help work
+offline. A new version of the pages shows at the next load; a new Python bundle replaces the copy kept.
+
 **Without a server.** `python3 scripts/build_site.py OUT` makes the same editor as a folder of static files (about
 37 MB) for any web host, github.io among them, the projects kept in the browser as above.
 

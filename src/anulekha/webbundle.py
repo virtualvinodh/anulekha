@@ -114,6 +114,17 @@ def ensure(say=print):
 MAX_WORKERS = 8       # the pool's workers at most (each a Python of its own, a few hundred MB)
 
 
+def heavy_version(harfbuzz_dir=None):
+    """What the service worker (web/sw.js) keeps the bundle under: changes when the bundle (Pyodide's version, the
+    packages, the wheels) or HarfBuzz does, and only then."""
+    import hashlib
+    h = hashlib.sha1(json.dumps([VERSION, list(WANT), [w[0] for w in WHEELS]]).encode())
+    if harfbuzz_dir and os.path.isdir(harfbuzz_dir):
+        for n in sorted(os.listdir(harfbuzz_dir)):
+            h.update(f"{n}:{os.path.getsize(os.path.join(harfbuzz_dir, n))}".encode())
+    return VERSION + "-" + h.hexdigest()[:10]
+
+
 def manifest():
     """lib/web/bundle.json: what the workers load (Pyodide's packages by name, the wheels from lib/wheels/)."""
     return dict(version=VERSION, packages=list(WANT), wheels=[w[0] for w in WHEELS], maxWorkers=MAX_WORKERS)

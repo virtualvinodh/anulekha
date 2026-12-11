@@ -4,6 +4,27 @@ Changes to how Anulekha behaves: what changed, why, how, and what was measured. 
 Pages carry their own copy of the library (`writer.js`, `elements.js`), so a page gets a change only
 when it is rebuilt or its copy replaced.
 
+## 2026-12-11 · The Python and the pages kept in the browser (a service worker)
+
+- **What**: the first visit's Python bundle (Pyodide, its packages, the wheels, HarfBuzz: ~37 MB) is kept in the
+  browser and later visits take it from there; the pages, the library and the help pictures are kept too, so the editor,
+  Try it, Teach and the help open offline (the projects are in the browser already).
+- **Why**: the owner asked to cache Pyodide and the rest as much as possible. github.io sends every file with
+  `max-age=600` and, the site being built again at every push, new ETags: every deploy made each visitor download the
+  whole bundle again.
+- **How**: `web/sw.js`, served at `/sw.js` (the site's scope) with the bundle's version (`webbundle.heavy_version`) and
+  the help pictures filled in. The bundle: cache first, under its version (an older copy deleted when the service worker
+  of a new bundle activates). Everything else: network first (a change shows at the next load), the kept copy offline.
+  Kept at install: the pages, the library, Anulekha's own Python, the help pictures (~1 MB). api/ is not touched.
+  runtime.js registers it before starting the Python and, on a first visit, waits until it controls the page (≤ 6 s), so
+  the workers' downloads go through it from the start. Not with `--native`. build_site.py includes `/sw.js`.
+- **Checked** (Chromium, a persistent profile; anulekha serve on a port and the static site under `/anulekha/` as on
+  github.io): the first visit fetches the bundle once (16 files; the pool's eight workers then take it from the cache); a
+  second visit fetches none of it, only the 10 small page files (network first); offline: the start page with its
+  projects, Teach never opened before and the help with its pictures, Python started; a new bundle version replaced the
+  old copy; no console errors. Python's start locally about the same (2.7–3.0 s: the local server is quick); on github.io
+  the 37 MB after each deploy is what goes.
+
 ## 2026-12-11 · Composites and derived glyphs run on where the next part starts close to the pen
 
 - **What**: where a composite's next part (or what a derived glyph adds) starts within 3 stroke widths of the pen, back

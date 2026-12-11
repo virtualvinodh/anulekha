@@ -524,6 +524,16 @@ OPFS or a folder picked in Chrome / Edge: all three gone.)
   Update question for it). Telugu Thin: 0.99 MB, 0.1 s; read back the same files with the same times; computed, not
   stale. Browser: downloaded from one fresh browser, read into another in 3.3 s, no Compute, the fixes the same. Per browser and
   address; cleared with the site's data. The help pictures (`make_help_shots.py`) use `--native`.
+- **The service worker** (2026-12-11, the owner: "cache pyodide js and other stuff as much as possible"; github.io sends
+  every file with max-age=600 and new ETags at every deploy, so each push made visitors download the ~37 MB again):
+  `web/sw.js`, served at the site's root `/sw.js` (scope: the site) with `__HEAVY__` = `webbundle.heavy_version` (Pyodide's
+  version, the packages, the wheels, HarfBuzz's file sizes) and `__EXTRA__` = the help pictures. lib/pyodide/, lib/wheels/,
+  lib/harfbuzz/: cache first under `anulekha-bundle-HEAVY` (older ones deleted at activate); the rest: network first,
+  `anulekha-pages`, the copy when offline (a page by any query); the pages, library and help pictures kept at install;
+  api/ untouched. runtime.js registers it before the Python starts and on a first visit waits (≤ 6 s) until it controls
+  the page, so the workers' downloads (server worker, the pool's, which it controls too) go through it. Not in --native.
+  Measured: a second visit fetches none of the bundle (10 small page files, network first); offline the editor, Teach
+  (never opened) and help open and Python starts; a changed bundle replaces the old copy. See CHANGES.md.
 - **The pages** have one set of addresses: `index.html`, `try.html`, `teach.html`, `help.html`, `motion.html`,
   `playground.html`, `lib/…`, all relative (the old `/try`, `/help` … redirect); fonts as `FontFace` from fetched bytes
   (CSS `url()` would not go through the runtime), the Strokes print window's font as a blob.

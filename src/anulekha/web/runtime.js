@@ -95,11 +95,24 @@
   // a stopped tab leaves without the editor's "not saved" question (there is nothing it could save)
   window.addEventListener('beforeunload', e => { if (stopped) e.stopImmediatePropagation(); }, true);
 
+  // ---- the service worker (web/sw.js): keeps the Python bundle and the pages in the browser. On a first visit it is
+  // waited for (briefly) until it controls the page, so the Python's own downloads already go through it and are kept.
+  async function serviceWorker() {
+    if (!('serviceWorker' in navigator)) return;
+    try {
+      await navigator.serviceWorker.register(SITE + 'sw.js', { scope: SITE });
+      if (navigator.serviceWorker.controller) return;
+      await Promise.race([new Promise(ok => navigator.serviceWorker.addEventListener('controllerchange', ok, { once: true })),
+                          new Promise(ok => setTimeout(ok, 6000))]);   // (it keeps the pages first: ~1 MB)
+    } catch (e) { }                              // (none: the browser's own cache, as before)
+  }
+
   // ---- starting
   const ready = (async () => {
     if (!canRun) throw new Error('This browser cannot run Anulekha’s Python: it needs WebAssembly JSPI (Chrome or Edge 137+, Firefox 153+, Safari 27+). Or run <code>anulekha serve --native</code>, which runs it on your computer.');
     await claim();
     try { await navigator.storage.persist(); } catch (e) { }       // (asks the browser not to clear it when space runs low)
+    await serviceWorker();
     let starting = null;
     const slow = setTimeout(() => { if (!info) starting = note('Starting Python in your browser…'); }, 700);
     worker = new Worker(new URL('server.js', ME), { type: 'module' });
