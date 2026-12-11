@@ -197,9 +197,11 @@ LIFT_HIT = 0.6          # stroke widths: a lift this near a node is at that node
 LIFT_NEAR = 1.5         # a lift on a line this near a junction takes that line off the junction
 LIFT_STRAIGHT = 60      # degrees: at a junction, two lines carrying on through it within this stay one stroke
 LINE_HIT = 1.0          # stroke widths: a line edit's "at" (and "to") this near a line is on it
+PULL_ALONG = 1.5        # stroke widths: a line pulled off a node with it is named by its point this far out (or half way)
+PULL_MIN = 0.25         # stroke widths: a node is pulled apart at least this far
 LINE_OPS = ("straighten", "smooth", "bend", "spline", "run")
 OPS_ANYWHERE = ("fitall",)  # edits of the whole glyph (no "at")
-OPS = ("delete", "merge", "move", "corner", "lift", "node", "start") + LINE_OPS + OPS_ANYWHERE   # (start: where the pen starts; not an edit
+OPS = ("delete", "merge", "move", "corner", "lift", "node", "start", "pull") + LINE_OPS + OPS_ANYWHERE   # (start: where the pen starts; not an edit
                                                                                             # of the centreline, ranked by build.edited)
 
 
@@ -634,6 +636,47 @@ def _run(nodes, edges, op, w, new_edge, log):
     return None
 
 
+def pull_point(P, w):
+    """The point naming a line pulled off a node (P leading away from it): PULL_ALONG widths out, or half way."""
+    c = _cum(P)
+    return [_rnd(v) for v in _at(P, c, min(PULL_ALONG * w, 0.5 * c[-1]))]
+
+
+def _pull(nodes, edges, op, w, new_edge):
+    """The pull edit: a junction the thinning made of two (lines meeting close together) pulled apart.
+    A new node at "to", joined to the node at "at" by a short straight line; the lines named in "lines"
+    (each by its pull_point) leave the old node for the new one, bent near their end as Move bends them.
+    Returns a problem, or None."""
+    nid = _nearest(nodes, op["at"], w)
+    if nid is None: return "no node there (skipped)"
+    if any(e.get("dot") and nid in (e["a"], e["b"]) for e in edges.values()): return "a dot can't be pulled apart (skipped)"
+    n, to = nodes[nid], op["to"]
+    d = (to[0] - n["x"], to[1] - n["y"])
+    if math.hypot(*d) < PULL_MIN * w: return "not pulled far enough (skipped)"
+    ends = [(k, which, pull_point(P, w)) for k, P, which in _ends_at(edges, nid)]
+    pairs = sorted((math.hypot(q[0] - p[0], q[1] - p[1]), i, j) for j, q in enumerate(op["lines"]) for i, (_, _, p) in enumerate(ends))
+    took, used = set(), set()
+    for dist, i, j in pairs:                  # each named point to the nearest line end not yet taken
+        if dist > LINE_HIT * w or i in took or j in used: continue
+        took.add(i); used.add(j)
+    if not took: return f"none of {nid}'s lines where the edit names them (skipped)"
+    if len(took) == len(ends): return f"every line of {nid} would go with it: move it instead (skipped)"
+    new = f"n{max(map(_num, nodes), default=0) + 1}"
+    nodes[new] = dict(x=_rnd(to[0]), y=_rnd(to[1]), kind="junction")
+    level = min(edges[k]["level"] for k, _, _ in ends)
+    for i in sorted(took):
+        k, which, _ = ends[i]
+        e = edges[k]
+        e["points"] = _bend_end(e["points"], which == "a", d, w)
+        e[which] = new
+        e["length"] = _plen(e["points"])
+    L = math.hypot(*d)
+    m = max(1, int(L // max(0.25 * w, 1.0)))
+    pts = [[_rnd(n["x"] + d[0] * j / m), _rnd(n["y"] + d[1] * j / m)] for j in range(m + 1)]
+    edges[new_edge()] = dict(a=nid, b=new, length=_plen(pts), level=level, points=pts)
+    return None
+
+
 def _nearest(nodes, at, w, skip=None):
     best = None
     for nid, n in nodes.items():
@@ -741,7 +784,8 @@ def edit(nodes, edges, ops, w, log=None):
     """The centreline (ductus.json format, not changed: copies come back) edited by hand, ops in
     order (see above). delete: an end node takes its edge (a spur) with it; a node with two edges is
     dissolved (the two become one); a junction goes with all its edges; either node of a dot takes
-    the dot. merge: the two nodes become one: where "to" says (a node dropped on another), else an
+    the dot; with "line": True, the line at "at" goes alone (a doubled line, a stray loop: its nodes tidied
+    as below). merge: the two nodes become one: where "to" says (a node dropped on another), else an
     end merged with a junction goes to the end's place (the stroke turns there; the junction keeps
     its id), else halfway; an edge between them shorter than MERGE_SHORT stroke widths or nearly
     straight (MERGE_STRAIGHT) goes (a curve stays, as a loop), the other's edges come along (two ends
@@ -752,7 +796,8 @@ def edit(nodes, edges, ops, w, log=None):
     marked; on a corner or a sharp node it undoes that (a corner's two
     edges join again, the turn rounded): also how a corner the analysis found is taken away. lift:
     the pen lifts there, the centreline taken apart (see _lift; the Split tool). node: a place where the
-    pen may start, end or turn back (a retrace), kept by the search (see _node; the Node tool). straighten, smooth,
+    pen may start, end or turn back (a retrace), kept by the search (see _node; the Node tool). pull: a junction the
+    thinning made of two pulled apart, the lines named in "lines" going to a new node at "to" (see _pull; Shift-drag in Move). straighten, smooth,
     bend, spline: a line's shape (see _line_edit; the Line tool): nodes and ids stay; a spline with "was" (the control
     points before) moves only the stretch the changed points govern. fitall (no "at"): every line refitted as a spline
     (op "tol", stroke widths). A line keeps its control points ("ctrl") until another edit changes it. run: the lines between two nodes
@@ -818,6 +863,17 @@ def _apply(nodes, edges, op, kind, at, w, new_edge, log, problems, i):
         problem = _line_edit(nodes, edges, op, w)
         if problem: problems.append(f"{where}: {problem}")
         return
+    if kind == "pull" and at:
+        problem = _pull(nodes, edges, op, w, new_edge)
+        if problem: problems.append(f"{where}: {problem}")
+        return
+    if kind == "delete" and at and op.get("line"):     # one line, clicked on (its nodes stay, cleaned up below)
+        d, eid, _ = _closest(at, edges)
+        if eid is None or d > LINE_HIT * w:
+            problems.append(f"{where}: no line there (skipped)"); return
+        e = edges.pop(eid)
+        _tidy(nodes, edges, {e["a"], e["b"]}, w, new_edge)
+        return
     nid = _nearest(nodes, at, w) if at else None
     if nid is None:
         problems.append(f"{where}: no node there (skipped)"); return
@@ -869,8 +925,12 @@ def _apply(nodes, edges, op, kind, at, w, new_edge, log, problems, i):
         _move(nodes, edges, nid, to, w)
     else:
         problems.append(f"{where}: not an operation (skipped)"); return
-    # afterwards: nodes left with no edge go; with two (on two edges) they are dissolved where the
-    # line runs on smoothly (a gap closed), kept where it turns (a corner)
+    _tidy(nodes, edges, touched, w, new_edge)
+
+
+def _tidy(nodes, edges, touched, w, new_edge):
+    """After an edit: nodes left with no edge go; with two (on two edges) they are dissolved where the
+    line runs on smoothly (a gap closed), kept where it turns (a corner)."""
     for t in sorted(touched):
         if t not in nodes: continue
         inc = [k for k, e in edges.items() if t in (e["a"], e["b"])]

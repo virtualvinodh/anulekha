@@ -422,6 +422,11 @@ then the bar, is recorded as [["e1-","e5-","e5+","e1+","e7+","e6-"],["e4+","e2+"
 the same walk change a little with the node in place (Shantell A.alt2 #1 0.206 -> 0.234). Glyphs without a node op: unchanged.
 Written up in docs/CHANGES.md.
 
+**Delete a line, pull apart** (2026-12-11; the owner: two lines between the same nodes, and a junction the thinning
+merged "so that when I move the duplicate node I will get a short edge"): `{"op": "delete", "at", "line": true}` (the
+Delete tool, a click away from nodes; `SK.hover` dashes the line) and `{"op": "pull", "at", "to", "lines"}` (`graph._pull`,
+`pull_point`; Move with Shift: `duPullEnds` / `duPullPick` / `duPullLive`, then `duPullToggle` replaces the edit while
+`SK.pulled`). CHANGES.md.
 **Lines: splines** (2026-12-07; the owner: "the skeleton … is not editable"; the thesis laid a B-spline over the skeleton
 to shape the centreline by taste; ka's top bar "basically a straight line"; I reported a full spline tool, then a lighter
 one, the owner: both, the spline "as an option", and "an overall setting as well"). `spline.py`: clamped uniform

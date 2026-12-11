@@ -441,7 +441,10 @@ profile) and "?" (the rules); tools down the side: **Trace** (the default: draw
 it as written, fitted onto the centreline; double-click the line to split it), **Split** (a tap where the pen lifts: the
 letter is planned again around the lift, so the guesses change; at a junction the lines carrying straight on stay one
 stroke and the others come off, a tap on a line just by a junction takes that line off it; a ◆ again takes it away),
-**Move**, **Merge**, **Delete**, **Corner** (make a turn sharp, mark a junction sharp, or undo a corner), **Node** (O: a
+**Move** (Shift-drag a junction: pulled apart, a new node joined back by a short line, the lines on the side
+dragged towards going with it; then a click on a line by the two nodes moves it to the other one; kept as
+`{"op": "pull", "at", "to", "lines": [a point on each line that goes]}`), **Merge**, **Delete** (a node, or a line
+clicked away from its nodes: that line alone, `{"op": "delete", "at", "line": true}`), **Corner** (make a turn sharp, mark a junction sharp, or undo a corner), **Node** (O: a
 place on the line where the pen may start, end or turn back over the line, a retrace, without lifting; trace the letter
 through it; click it again to take it away), **Start here** (A, ▶: where the pen starts the letter: it is planned
 again with every guess starting there, at the nearest place a stroke can start (an end, a junction, a loop's node);

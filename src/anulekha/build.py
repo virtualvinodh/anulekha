@@ -15,11 +15,12 @@ Computing a font's pen paths (the editor's Compute button) and applying hand fix
     check_fix(entry)  -> raises ValueError if a fix entry is not {"candidate": n} or
                          {"path": [["e1+", ...], ...]}, either optionally with "splits": [[x, y], ...]
                          and "graph": [{"op": "delete" | "merge" | "move" | "corner" | "lift" | "node" | "straighten" |
-                         "smooth" | "bend" | "spline", "at": [x, y], ...}]
+                         "smooth" | "bend" | "spline" | "run" | "pull", "at": [x, y], ...}]
                          (merge: "with", optionally "to"; move: "to"; straighten / smooth: optionally "to", a
                          part of the line; bend: "by" [dx, dy]; spline: "ctrl" [[x, y], ...], optionally "was" (the
                          points before: only what they govern moves); run: "to" a node, optionally "via" [nodes
-                         between]; fitall: no "at", "tol")
+                         between]; fitall: no "at", "tol"; delete: optionally "line": true, the line at
+                         "at"; pull: "to" and "lines" [a point on each line going with the new node])
                          (the centreline edited by hand: graph.edit); splits or graph alone: guess #1;
                          and "timing": [{"at": [x, y], "dir": degrees, "nth": k, "flow": f}], how the letter
                          times some of its joins in every hand (writer.js timedJoins; alone: the
@@ -462,7 +463,8 @@ def carry(small, big, big_fix, profile=INDIC, scale=(1, 1), shift=(0, 0)):
                 **({"by": [round(op["by"][0] * sx), round(op["by"][1] * sy)]} if "by" in op else {}),
                 **({"ctrl": [R(q) for q in op["ctrl"]]} if "ctrl" in op else {}),
                 **({"was": [R(q) for q in op["was"]]} if "was" in op else {}),
-                **({"via": [R(q) for q in op["via"]]} if "via" in op else {}))
+                **({"via": [R(q) for q in op["via"]]} if "via" in op else {}),
+                **({"lines": [R(q) for q in op["lines"]]} if "lines" in op else {}))
            for op in (big_fix or {}).get("graph", [])]
     if ops: fix["graph"] = ops
     if big["chosen"].get("timing"):              # where it times its joins; the direction through the scale too
@@ -701,6 +703,15 @@ def check_fix(e):
                 continue
             if not (isinstance(op, dict) and op.get("op") in OPS and pt(op.get("at"))):
                 raise ValueError('a graph edit is {"op": "' + '" | "'.join(OPS) + '", "at": [x, y], ...}')
+            if op["op"] == "pull":
+                V = op.get("lines")
+                if not (pt(op.get("to")) and isinstance(V, list) and 1 <= len(V) <= 50 and all(map(pt, V)) and set(op) == {"op", "at", "to", "lines"}):
+                    raise ValueError('pull: {"op", "at", "to", "lines"}: the node, where its new node goes, and a point on each line that goes with it, as [x, y]')
+                continue
+            if op["op"] == "delete" and "line" in op:
+                if op["line"] is not True or set(op) != {"op", "at", "line"}:
+                    raise ValueError('delete a line: {"op": "delete", "at": [x, y] on the line, "line": true}')
+                continue
             need = {"delete": set(), "merge": {"with"}, "move": {"to"}, "corner": set(), "lift": set(), "node": set(), "start": set(),
                     "straighten": set(), "smooth": set(), "bend": {"by"}, "spline": {"ctrl"}, "run": {"to"}}[op["op"]]
             may = {"to"} if op["op"] in ("merge", "straighten", "smooth") else set()   # a merge's place; the end of a part of a line

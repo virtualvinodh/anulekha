@@ -4,6 +4,28 @@ Changes to how Anulekha behaves: what changed, why, how, and what was measured. 
 Pages carry their own copy of the library (`writer.js`, `elements.js`), so a page gets a change only
 when it is rebuilt or its copy replaced.
 
+## 2026-12-11 · Delete a line; pull a junction apart
+
+- **What**: the Delete tool takes a line clicked away from its nodes (only that line; the one nearer the click where
+  two lines join the same two nodes). In Move, Shift-drag on a junction pulls it apart: a new node where it is dropped,
+  joined back by a short straight line, the lines on the side dragged towards going with it; a click on a line by the
+  two nodes then moves it to the other one (the edit replaced).
+- **Why**: the owner: two lines between the same nodes could not be taken apart (deleting either node took the other
+  lines too), and where the thinning has made one junction of two (a stem crossing a bar just where a curve joins it)
+  there was no way to get the short line between them back.
+- **How**: graph.py `{"op": "delete", "at", "line": true}` (the nearest line within LINE_HIT 1 w goes; its nodes tidied
+  as after other edits: none left, gone; two running straight on, joined; else kept, a corner or an end) and
+  `{"op": "pull", "at", "to", "lines"}` (`_pull`: each line named by `pull_point`, 1.5 w out from the node or half way,
+  matched within 1 w; the lines named bent onto the new node as Move bends them; refused when none or all would go, for a
+  dot, or under 0.25 w). Junctions close together are joined only when the centreline is first found
+  (geometry.BRIDGE), so the pulled-apart line stays through ranking. build.check_fix and `carry` (miniatures, font
+  updates) take both. Editor: `duPullEnds`, `duPullPick` (within 60° of the drag, never all), `duPullLive`,
+  `duPullToggle`; the Delete tool's hover (`SK.hover`).
+- **Checked**: on a made-up skeleton (a five-line junction: the two lines named go, the rest stay; all or none refused;
+  of two lines between the same nodes the clicked one goes; a node left with two straight lines joined) and in the
+  browser (Shantell's A: Shift-drag the crossing, the leg goes along, a click adds the bar's left part; a line deleted by
+  a click, dashed on hover; undo; saved; no console errors). Without these edits nothing changes.
+
 ## 2026-12-11 · The Python and the pages kept in the browser (a service worker)
 
 - **What**: the first visit's Python bundle (Pyodide, its packages, the wheels, HarfBuzz: ~37 MB) is kept in the
